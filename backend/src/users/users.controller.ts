@@ -1,0 +1,59 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { ClerkAuthGuard } from '../common/guards/clerk-auth.guard';
+import { UsersService } from './users.service';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UserResponseDto } from './dto/user-response.dto';
+
+/**
+ * UsersController exposes REST endpoints for user registration and lookup.
+ * All routes require a valid Clerk JWT via ClerkAuthGuard.
+ */
+@ApiTags('users')
+@ApiBearerAuth('clerk-jwt')
+@UseGuards(ClerkAuthGuard)
+@Controller('users')
+export class UsersController {
+  constructor(private readonly usersService: UsersService) {}
+
+  @Post()
+  @ApiOperation({
+    summary: 'Register a new user',
+    description:
+      'Called once after a user completes Clerk sign-up. Persists the Clerk ' +
+      'userId alongside email and role in the platform database.',
+  })
+  @ApiResponse({ status: 201, description: 'User created successfully', type: UserResponseDto })
+  @ApiResponse({ status: 400, description: 'Validation error' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 409, description: 'User already exists' })
+  create(@Body() dto: CreateUserDto): Promise<UserResponseDto> {
+    return this.usersService.create(dto);
+  }
+
+  @Get(':id')
+  @ApiOperation({
+    summary: 'Get a user by Clerk userId',
+    description: 'Returns the full user profile for the given Clerk userId.',
+  })
+  @ApiParam({ name: 'id', description: 'Clerk userId', example: 'user_2abc123xyz' })
+  @ApiResponse({ status: 200, description: 'User found', type: UserResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  findOne(@Param('id') id: string): Promise<UserResponseDto> {
+    return this.usersService.findOne(id);
+  }
+}

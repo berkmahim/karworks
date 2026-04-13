@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+build/
+.next/
+**/dist/
+**/.next/
+
+# Generated Prisma client
+backend/generated/
+
+# Environment files — never commit real secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Editor / OS artifacts
+.DS_Store
+*.log
+.vscode/
+.idea/

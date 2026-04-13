@@ -1,0 +1,92 @@
+// AI Video Interview Platform — Prisma Schema
+// Database: PostgreSQL
+// ORM: Prisma 6+
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  CANDIDATE
+  RECRUITER
+}
+
+enum InterviewStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+// ---------------------------------------------------------------------------
+// Models
+// ---------------------------------------------------------------------------
+
+/// Stores all platform users. The `id` field maps directly to Clerk's userId
+/// so we never generate our own user IDs — Clerk is the source of truth.
+model User {
+  id        String   @id                    // Clerk userId (e.g. "user_2abc...")
+  email     String   @unique
+  role      UserRole @default(CANDIDATE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  interviews   Interview[]    @relation("CandidateInterviews")
+  jobPostings  JobPosting[]   @relation("RecruiterJobPostings")
+}
+
+/// Job postings created by recruiters. Each posting carries an `aiPrompt`
+/// that instructs the AI interviewer on what to focus on.
+model JobPosting {
+  id          String   @id @default(uuid())
+  companyId   String                         // Clerk org ID or recruiter userId
+  title       String
+  aiPrompt    String   @db.Text
+  status      String   @default("ACTIVE")    // ACTIVE | CLOSED | DRAFT
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  recruiter   User        @relation("RecruiterJobPostings", fields: [companyId], references: [id])
+  interviews  Interview[]
+}
+
+/// Represents a single interview session between a candidate and the AI.
+model Interview {
+  id          String          @id @default(uuid())
+  candidateId String
+  jobId       String?                        // nullable — candidate may do a generic interview
+  status      InterviewStatus @default(PENDING)
+  transcript  String?         @db.Text
+  videoUrl    String?
+  createdAt   DateTime        @default(now())
+
+  // Relations
+  candidate   User        @relation("CandidateInterviews", fields: [candidateId], references: [id])
+  job         JobPosting? @relation(fields: [jobId], references: [id])
+  scorecard   Scorecard?
+}
+
+/// AI-generated scorecard produced after an interview is completed.
+model Scorecard {
+  id                 String   @id @default(uuid())
+  interviewId        String   @unique               // one-to-one with Interview
+  technicalScore     Int
+  communicationScore Int
+  overallScore       Int
+  feedbackJson       Json                           // structured breakdown from Gemini/OpenAI
+  createdAt          DateTime @default(now())
+
+  // Relations
+  interview Interview @relation(fields: [interviewId], references: [id])
+}
