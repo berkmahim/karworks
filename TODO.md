@@ -61,5 +61,5 @@
 - [ ] Company dashboard & talent pool browser
 
 ### Infrastructure
-- [ ] Run `prisma migrate dev` once PostgreSQL is available
+- [x] Run `prisma migrate dev --name init` — migration `20260414171124_init` applied ✓
 - [ ] Set real Clerk keys in `.env.local` and backend `.env`
