@@ -53,13 +53,33 @@
 - [ ] Highlight video generation (Cloudflare R2 integration)
 - [ ] Company invite flow
 
-### Phase 6 — Frontend UI
-- [ ] Landing page (dark mode, developer-focused)
-- [ ] Candidate onboarding & dashboard
+### Phase 3 — Frontend Foundation ✅
+- [x] shadcn v4 initialized — Radix + Nova preset, Tailwind v4 compatible
+- [x] Components added: button, card, input, label, dialog, dropdown-menu, avatar, table
+- [x] `next-themes` installed, `ThemeProvider` created (dark mode enforced by default)
+- [x] `app/globals.css` — font variables mapped, dark theme tokens set
+- [x] `app/layout.tsx` — ClerkProvider + ThemeProvider wired, `suppressHydrationWarning`
+- [x] `app/sign-in/[[...sign-in]]/page.tsx` — dark-themed Clerk SignIn page
+- [x] `app/sign-up/[[...sign-up]]/page.tsx` — dark-themed Clerk SignUp page
+- [x] `proxy.ts` — updated to protect `/dashboard`, `/interview`, `/recruiter`
+- [x] `components/layout/top-nav.tsx` — sticky nav with logo, links, UserButton
+- [x] `app/dashboard/layout.tsx` + `app/dashboard/page.tsx` — candidate dashboard skeleton
+- [x] `app/recruiter/layout.tsx` + `app/recruiter/page.tsx` — recruiter dashboard skeleton
+- [x] `app/page.tsx` — dark landing page with CTA
+- [x] Build verified clean (0 errors, 0 warnings) ✓
+
+### Code Review Refactor ✅
+- [x] `proxy.ts` — confirmed correct for Next.js 16 (middleware.ts is deprecated in v16)
+- [x] RBAC guards in `dashboard/layout.tsx` + `recruiter/layout.tsx` via `getUserRole()` + `redirect()`
+- [x] `lib/user.ts` — `getDisplayName()` (firstName → email prefix → "User") + `getUserRole()`
+- [x] Skeletons use `animate-pulse` instead of fixed opacities
+- [x] TopNav `z-50` confirmed; dialogs documented to use `z-[60]+`
+- [x] `frontend/.env.example` + `backend/.env.example` created with all required keys
+
+### Phase 6 — Frontend UI (remaining)
 - [ ] Interview room (WebRTC video + audio)
-- [ ] Scorecard results page
-- [ ] Company dashboard & talent pool browser
+- [ ] Scorecard results page (post-interview)
 
 ### Infrastructure
 - [x] Run `prisma migrate dev --name init` — migration `20260414171124_init` applied ✓
-- [ ] Set real Clerk keys in `.env.local` and backend `.env`
+- [x] Set real Clerk keys in `.env.local` and backend `.env` ✓

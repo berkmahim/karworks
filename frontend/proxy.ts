@@ -1,14 +1,19 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
 /**
- * Defines which routes require an authenticated Clerk session.
- * Unauthenticated requests to these paths are redirected to Clerk's sign-in.
+ * Route protection rules:
+ * - /dashboard/*  — candidate-facing, requires auth
+ * - /interview/*  — live interview room, requires auth
+ * - /recruiter/*  — company-facing, requires auth
+ *
+ * /sign-in and /sign-up are implicitly public (not matched below).
  *
  * Note: In Next.js 16+ this file is named `proxy.ts` (was `middleware.ts`).
  */
 const isProtectedRoute = createRouteMatcher([
   "/dashboard(.*)",
   "/interview(.*)",
+  "/recruiter(.*)",
 ]);
 
 export const proxy = clerkMiddleware(async (auth, request) => {
