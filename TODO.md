@@ -55,6 +55,21 @@
 
 ## 🔲 Up Next
 
+### Testing Foundation ✅
+
+**Backend (Jest 30 + ts-jest + @nestjs/testing)**
+- [x] `users.service.spec.ts` — 13 tests covering `create` (conflict), `findOne` (not found), `updateRole`, `updateProfile` (partial update, invalid input, not found), `upsertForOnboarding`
+- [x] `interviews.service.spec.ts` — 6 tests covering `create` (candidateId isolation, jobId passthrough, null jobId, UUID returned, DB error propagation, PENDING status enforcement)
+- [x] All 19 backend tests passing ✓
+
+**Frontend (Jest 30 + ts-jest + Testing Library + jsdom)**
+- [x] Jest + React Testing Library configured (`jest.config.ts`, `tsconfig.test.json`)
+- [x] `__tests__/lib/user.test.ts` — 23 tests for `getDisplayName` (null, empty, email formats, firstName priority) and `getUserRole` (valid roles, unrecognised, null, type-guard) and RBAC routing logic
+- [x] `__tests__/lib/api.test.ts` — 6 tests for `fetchUserProfile` (200, 404, 401, network error, cache header, URL construction)
+- [x] All 29 frontend tests passing ✓
+
+**Total: 48 tests, 5 test suites, 0 failures**
+
 ### Progressive Profiling ✅
 - [x] Prisma schema: `bio`, `targetRole`, `techStack[]`, `experienceLevel`, `githubUrl`, `resumeUrl` added to `User`
 - [x] Migration `20260415101612_add_candidate_profile_fields` applied ✓
