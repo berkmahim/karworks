@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -15,9 +16,11 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ClerkAuthGuard } from '../common/guards/clerk-auth.guard';
+import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 
 /**
@@ -44,6 +47,24 @@ export class UsersController {
   @ApiResponse({ status: 409, description: 'User already exists' })
   create(@Body() dto: CreateUserDto): Promise<UserResponseDto> {
     return this.usersService.create(dto);
+  }
+
+  @Patch('profile')
+  @ApiOperation({
+    summary: 'Update the authenticated user\'s candidate profile',
+    description:
+      'Partial update — only fields present in the request body are written. ' +
+      'The userId is sourced from the Clerk JWT, never the body.',
+  })
+  @ApiResponse({ status: 200, description: 'Profile updated', type: UserResponseDto })
+  @ApiResponse({ status: 400, description: 'Validation error' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  updateProfile(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: UpdateProfileDto,
+  ): Promise<UserResponseDto> {
+    return this.usersService.updateProfile(req.auth.sub, dto);
   }
 
   @Get(':id')

@@ -1,20 +1,41 @@
-import { currentUser } from "@clerk/nextjs/server";
-import { getDisplayName } from "@/lib/user";
+import { auth, currentUser } from "@clerk/nextjs/server";
+import { getDisplayName, getUserRole } from "@/lib/user";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Clock, TrendingUp, FileText } from "lucide-react";
 import { StartInterviewButton } from "@/components/dashboard/start-interview-button";
+import { ProfileBanner } from "@/components/dashboard/profile-banner";
+import { fetchUserProfile } from "@/lib/api";
 
 /**
  * CandidateDashboard — landing page for authenticated candidates.
  * Shows a welcome header, CTA to start an AI interview, and a
  * placeholder grid of past scorecard results.
+ *
+ * Profile completeness check: fetches the DB record server-side and shows
+ * a non-intrusive banner if targetRole or techStack are missing.
  */
 export default async function CandidateDashboardPage() {
-  const user = await currentUser();
+  const [user, { getToken }] = await Promise.all([currentUser(), auth()]);
   const displayName = getDisplayName(user);
+  const role = getUserRole(user);
+
+  // Only check profile completeness for candidates
+  let showProfileBanner = false;
+  if (role === "CANDIDATE" && user) {
+    const token = await getToken();
+    if (token) {
+      const profile = await fetchUserProfile(user.id, token);
+      const hasTargetRole = !!profile?.targetRole;
+      const hasTechStack = (profile?.techStack?.length ?? 0) > 0;
+      showProfileBanner = !hasTargetRole || !hasTechStack;
+    }
+  }
 
   return (
     <div className="flex flex-col gap-10">
+      {/* ── Profile completeness banner ── */}
+      {showProfileBanner && <ProfileBanner />}
+
       {/* ── Header ── */}
       <section className="flex flex-col gap-4 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>

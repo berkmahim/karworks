@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 
 /**
@@ -24,6 +24,31 @@ export class UserResponseDto {
     example: UserRole.CANDIDATE,
   })
   role: UserRole;
+
+  // ── Candidate profile fields ──────────────────────────────────────────────
+
+  @ApiPropertyOptional({ description: 'Short professional bio' })
+  bio?: string | null;
+
+  @ApiPropertyOptional({ description: 'Target job role', example: 'Senior Backend Engineer' })
+  targetRole?: string | null;
+
+  @ApiPropertyOptional({ description: 'Tech stack tags', example: ['TypeScript', 'Node.js'] })
+  techStack?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Self-assessed seniority',
+    enum: ['Junior', 'Mid', 'Senior', 'Staff', 'Principal'],
+  })
+  experienceLevel?: string | null;
+
+  @ApiPropertyOptional({ description: 'GitHub profile URL' })
+  githubUrl?: string | null;
+
+  @ApiPropertyOptional({ description: 'Resume URL' })
+  resumeUrl?: string | null;
+
+  // ── Timestamps ────────────────────────────────────────────────────────────
 
   @ApiProperty({
     description: 'ISO timestamp of account creation',

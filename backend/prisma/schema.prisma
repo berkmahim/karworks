@@ -33,11 +33,19 @@ enum InterviewStatus {
 /// Stores all platform users. The `id` field maps directly to Clerk's userId
 /// so we never generate our own user IDs — Clerk is the source of truth.
 model User {
-  id        String   @id                    // Clerk userId (e.g. "user_2abc...")
-  email     String   @unique
-  role      UserRole @default(CANDIDATE)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String   @id                    // Clerk userId (e.g. "user_2abc...")
+  email           String   @unique
+  role            UserRole @default(CANDIDATE)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Candidate profile fields (progressive profiling — all optional)
+  bio             String?  @db.Text
+  targetRole      String?
+  techStack       String[]
+  experienceLevel String?                        // e.g. "Junior" | "Mid" | "Senior" | "Staff"
+  githubUrl       String?
+  resumeUrl       String?
 
   // Relations
   interviews   Interview[]    @relation("CandidateInterviews")

@@ -55,6 +55,20 @@
 
 ## 🔲 Up Next
 
+### Progressive Profiling ✅
+- [x] Prisma schema: `bio`, `targetRole`, `techStack[]`, `experienceLevel`, `githubUrl`, `resumeUrl` added to `User`
+- [x] Migration `20260415101612_add_candidate_profile_fields` applied ✓
+- [x] `UpdateProfileDto` — all optional, full `class-validator` + Swagger decorators
+- [x] `PATCH /users/profile` — updates profile fields for authenticated user (userId from JWT)
+- [x] `UserResponseDto` updated to include all profile fields
+- [x] `app/profile/setup/page.tsx` + `components/profile/profile-setup-form.tsx` — dark multi-field form with tag input, experience select, resume drop zone, Skip + Save
+- [x] `lib/api.ts` — `fetchUserProfile` server-side helper
+- [x] `components/dashboard/profile-banner.tsx` — amber non-intrusive nudge
+- [x] `app/dashboard/page.tsx` — fetches DB profile server-side; shows banner when `targetRole`/`techStack` missing
+- [x] `/profile` added to `proxy.ts` protected routes
+- [x] Backend build verified clean ✓
+- [x] Frontend build verified clean ✓
+
 ### Track A — Interview Data Flow ✅
 - [x] `backend/src/interviews/` — InterviewsModule, InterviewsController, InterviewsService
 - [x] `CreateInterviewDto` (optional `jobId`) + `InterviewResponseDto` with full Swagger decorators
