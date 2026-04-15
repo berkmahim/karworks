@@ -1,4 +1,12 @@
-import type { User } from "@clerk/nextjs/server";
+/**
+ * Minimal structural type that works for both the server-side Clerk `User`
+ * and the client-side `UserResource` returned by `useUser()`.
+ */
+export interface ClerkUserLike {
+  firstName?: string | null;
+  emailAddresses?: Array<{ emailAddress: string }>;
+  publicMetadata?: Record<string, unknown>;
+}
 
 /**
  * Returns the best available display name for a Clerk user.
@@ -8,7 +16,7 @@ import type { User } from "@clerk/nextjs/server";
  * 2. Capitalized prefix of their primary email (e.g. "john.doe@..." → "John.doe")
  * 3. "User" as a final fallback
  */
-export function getDisplayName(user: User | null): string {
+export function getDisplayName(user: ClerkUserLike | null): string {
   if (user?.firstName) return user.firstName;
 
   const email = user?.emailAddresses?.[0]?.emailAddress;
@@ -25,7 +33,9 @@ export function getDisplayName(user: User | null): string {
  * Returns null if no role has been set (e.g. brand-new user who hasn't
  * completed the registration flow yet).
  */
-export function getUserRole(user: User | null): "CANDIDATE" | "RECRUITER" | null {
+export function getUserRole(
+  user: ClerkUserLike | null,
+): "CANDIDATE" | "RECRUITER" | null {
   const role = user?.publicMetadata?.role;
   if (role === "CANDIDATE" || role === "RECRUITER") return role;
   return null;

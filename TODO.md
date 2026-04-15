@@ -26,29 +26,43 @@
 - [x] Frontend `proxy.ts` protecting `/dashboard` and `/interview` routes (Next.js 16 convention)
 - [x] Both builds verified clean ✓
 
+### Phase 4 — Real-time AI Interview Engine ✅
+- [x] Install WebSocket deps: `@nestjs/websockets`, `@nestjs/platform-socket.io`, `socket.io`, `ws`, `@types/ws`
+- [x] `WsAuthGuard` — Clerk JWT verification for Socket.IO connections (handshake auth)
+- [x] `InterviewStreamModule` — Socket.IO gateway on `/interview-stream` namespace
+- [x] `InterviewGateway` — handles `start_interview`, `audio_in`, `end_interview` events
+- [x] `OpenaiRealtimeService` — manages ws connections to OpenAI Realtime API, per-interview session map
+- [x] Frontend: `socket.io-client` installed
+- [x] `hooks/useInterviewStream.ts` — Socket.IO client hook (connect, startInterview, sendAudioChunk, endInterview)
+- [x] `app/interview/[id]/page.tsx` — dark interview room UI with pulsing AI orb, mic mute, end button
+- [x] `lib/user.ts` — refactored to structural `ClerkUserLike` type (works in both server and client contexts)
+- [x] `docs/interview-stream-module.md` — gateway architecture, event table, hook API
+- [x] Backend build verified clean ✓
+- [x] Frontend build verified clean ✓
+
 ---
 
 ## 🔲 Up Next
 
-### Phase 2 — Job Postings Module
+### Phase 5 — Audio Pipeline (PCM16 + OpenAI Session Config)
+- [ ] AudioWorklet processor for PCM16 mic capture in browser
+- [ ] OpenAI session config event (voice, instructions, turn detection)
+- [ ] Transcript persistence — write `response.audio_transcript.done` to `Interview.transcript`
+- [ ] `end_interview` → commit_audio_buffer + response.create flow
+
+### Phase 6 — Job Postings Module
 - [ ] Define `CreateJobPostingDto`, `JobPostingResponseDto`
 - [ ] Implement `JobsModule` (Controller + Service)
 - [ ] Wire Prisma `JobPosting` model into service
 - [ ] Swagger docs on all endpoints
 
-### Phase 3 — Interview Session Lifecycle
-- [ ] Define `CreateInterviewDto`, `InterviewSessionDto`
-- [ ] Implement `InterviewsModule` (REST + WebSocket Gateway)
-- [ ] OpenAI Realtime API bridge in `AIModule`
-- [ ] Session recording & transcript persistence
-
-### Phase 4 — AI Analysis & Scorecard
+### Phase 7 — AI Analysis & Scorecard
 - [ ] Define `ScorecardDto` (structured JSON output)
 - [ ] Implement `AIService.analyzeTranscript()` (Gemini / OpenAI)
 - [ ] Save scorecard to DB
 - [ ] Notify candidate via WebSocket on completion
 
-### Phase 5 — Talent Pool & Company Features
+### Phase 8 — Talent Pool & Company Features
 - [ ] Implement `CandidatesModule` (filtered queries by score, role)
 - [ ] Highlight video generation (Cloudflare R2 integration)
 - [ ] Company invite flow
@@ -76,8 +90,9 @@
 - [x] TopNav `z-50` confirmed; dialogs documented to use `z-[60]+`
 - [x] `frontend/.env.example` + `backend/.env.example` created with all required keys
 
-### Phase 6 — Frontend UI (remaining)
-- [ ] Interview room (WebRTC video + audio)
+### Frontend UI (remaining)
+- [x] Interview room skeleton — `/interview/[id]` with pulsing orb, mic mute, end button
+- [ ] Wire AudioWorklet PCM16 capture into `sendAudioChunk` (Phase 5)
 - [ ] Scorecard results page (post-interview)
 
 ### Infrastructure
