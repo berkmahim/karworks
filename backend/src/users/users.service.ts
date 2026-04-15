@@ -2,7 +2,8 @@ import { ConflictException, Injectable, Logger, NotFoundException } from '@nestj
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
-import { User } from '@prisma/client';
+import { UpdateUserRoleDto } from './dto/update-user-role.dto';
+import { User, UserRole } from '@prisma/client';
 
 /**
  * UsersService handles all business logic for user lifecycle management.
@@ -55,6 +56,51 @@ export class UsersService {
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
       this.logger.error(`Failed to find user ${id}`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Upserts a user record during onboarding — creates if missing, updates role
+   * if the record already exists. Called by the onboarding Server Action after
+   * Clerk metadata has been written.
+   */
+  async upsertForOnboarding(
+    id: string,
+    email: string,
+    role: UserRole,
+  ): Promise<UserResponseDto> {
+    try {
+      const user = await this.prisma.user.upsert({
+        where: { id },
+        create: { id, email, role },
+        update: { role },
+      });
+      return this.toResponseDto(user);
+    } catch (error) {
+      this.logger.error(`Failed to upsert user ${id} for onboarding`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Updates only the role of an existing user.
+   * Throws NotFoundException if no record exists.
+   */
+  async updateRole(id: string, dto: UpdateUserRoleDto): Promise<UserResponseDto> {
+    try {
+      const existing = await this.prisma.user.findUnique({ where: { id } });
+      if (!existing) {
+        throw new NotFoundException(`User with id ${id} not found`);
+      }
+      const user = await this.prisma.user.update({
+        where: { id },
+        data: { role: dto.role },
+      });
+      return this.toResponseDto(user);
+    } catch (error) {
+      if (error instanceof NotFoundException) throw error;
+      this.logger.error(`Failed to update role for user ${id}`, error);
       throw error;
     }
   }

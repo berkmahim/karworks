@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import {
 import { ClerkAuthGuard } from '../common/guards/clerk-auth.guard';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 
 /**
@@ -55,5 +57,24 @@ export class UsersController {
   @ApiResponse({ status: 404, description: 'User not found' })
   findOne(@Param('id') id: string): Promise<UserResponseDto> {
     return this.usersService.findOne(id);
+  }
+
+  @Patch(':id/role')
+  @ApiOperation({
+    summary: 'Update a user\'s platform role',
+    description:
+      'Called during onboarding after Clerk publicMetadata has been updated. ' +
+      'Updates the role in the platform database to stay in sync.',
+  })
+  @ApiParam({ name: 'id', description: 'Clerk userId', example: 'user_2abc123xyz' })
+  @ApiResponse({ status: 200, description: 'Role updated', type: UserResponseDto })
+  @ApiResponse({ status: 400, description: 'Validation error' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  updateRole(
+    @Param('id') id: string,
+    @Body() dto: UpdateUserRoleDto,
+  ): Promise<UserResponseDto> {
+    return this.usersService.updateRole(id, dto);
   }
 }

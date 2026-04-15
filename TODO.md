@@ -26,6 +26,17 @@
 - [x] Frontend `proxy.ts` protecting `/dashboard` and `/interview` routes (Next.js 16 convention)
 - [x] Both builds verified clean ✓
 
+### Auth UX Fix — Onboarding & Routing ✅
+- [x] `app/onboarding/page.tsx` — role selection UI (Candidate / Recruiter cards)
+- [x] `app/onboarding/layout.tsx` — server-side redirect if role already set
+- [x] `app/actions/onboarding.ts` — Server Action: writes Clerk publicMetadata + upserts DB record
+- [x] `backend/src/users/dto/update-user-role.dto.ts` + `PATCH /users/:id/role` endpoint
+- [x] Sign-in/sign-up: `fallbackRedirectUrl="/onboarding"` added to both Clerk components
+- [x] `NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL` and `AFTER_SIGN_UP_URL` → `/onboarding`
+- [x] `proxy.ts` — `/onboarding` added to protected routes
+- [x] `top-nav.tsx` — signed-out shows Sign In + Sign Up; signed-in shows role-based dashboard link
+- [x] Both backend + frontend builds verified clean ✓
+
 ### Phase 4 — Real-time AI Interview Engine ✅
 - [x] Install WebSocket deps: `@nestjs/websockets`, `@nestjs/platform-socket.io`, `socket.io`, `ws`, `@types/ws`
 - [x] `WsAuthGuard` — Clerk JWT verification for Socket.IO connections (handshake auth)

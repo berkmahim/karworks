@@ -25,6 +25,7 @@ export default function SignInPage() {
         </div>
 
         <SignIn
+          fallbackRedirectUrl="/onboarding"
           appearance={{
             elements: {
               rootBox: "shadow-none",
