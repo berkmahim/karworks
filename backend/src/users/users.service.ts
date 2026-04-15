@@ -2,7 +2,7 @@ import { ConflictException, Injectable, Logger, NotFoundException } from '@nestj
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
-import { User } from '../../generated/prisma';
+import { User } from '@prisma/client';
 
 /**
  * UsersService handles all business logic for user lifecycle management.

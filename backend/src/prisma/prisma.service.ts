@@ -1,9 +1,12 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
-import { PrismaClient } from '../../generated/prisma';
+import { PrismaClient } from '@prisma/client';
 
 /**
- * PrismaService wraps the generated PrismaClient and integrates its lifecycle
- * with NestJS module init/destroy hooks so connections are managed cleanly.
+ * PrismaService wraps PrismaClient and integrates its lifecycle with NestJS
+ * module init/destroy hooks so the database connection is managed cleanly.
+ *
+ * Prisma 5 reads DATABASE_URL from the environment automatically via the
+ * datasource block in schema.prisma — no manual constructor config needed.
  */
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {

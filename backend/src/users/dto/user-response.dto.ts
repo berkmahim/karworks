@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { UserRole } from '../../../generated/prisma';
+import { UserRole } from '@prisma/client';
 
 /**
  * DTO for all outbound user responses. Never exposes internal implementation

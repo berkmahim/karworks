@@ -1,3 +1,4 @@
+import 'dotenv/config'; // Must be the very first import so env vars are available before any module loads
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
