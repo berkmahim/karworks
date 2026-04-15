@@ -55,6 +55,17 @@
 
 ## 🔲 Up Next
 
+### Track A — Interview Data Flow ✅
+- [x] `backend/src/interviews/` — InterviewsModule, InterviewsController, InterviewsService
+- [x] `CreateInterviewDto` (optional `jobId`) + `InterviewResponseDto` with full Swagger decorators
+- [x] `POST /interviews` — creates PENDING record, candidateId sourced from `request.auth.sub`
+- [x] `AuthenticatedRequest` interface in `common/types/` for type-safe JWT payload access
+- [x] `components/dashboard/start-interview-button.tsx` — client component: POST → navigate to `/interview/[id]` with loading state
+- [x] `app/dashboard/page.tsx` — Start AI Interview button now live (was `disabled`)
+- [x] `app/interview/[id]/page.tsx` — full session UUID displayed for visual confirmation
+- [x] Backend build verified clean ✓
+- [x] Frontend build verified clean ✓
+
 ### Phase 5 — Audio Pipeline (PCM16 + OpenAI Session Config)
 - [ ] AudioWorklet processor for PCM16 mic capture in browser
 - [ ] OpenAI session config event (voice, instructions, turn detection)

@@ -1,8 +1,8 @@
 import { currentUser } from "@clerk/nextjs/server";
 import { getDisplayName } from "@/lib/user";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BrainCircuit, Clock, TrendingUp, FileText } from "lucide-react";
+import { Clock, TrendingUp, FileText } from "lucide-react";
+import { StartInterviewButton } from "@/components/dashboard/start-interview-button";
 
 /**
  * CandidateDashboard — landing page for authenticated candidates.
@@ -30,15 +30,7 @@ export default async function CandidateDashboardPage() {
         </div>
 
         {/* Primary CTA */}
-        <Button
-          size="lg"
-          className="gap-2 self-start sm:self-auto"
-          disabled
-          title="Coming in Phase 4"
-        >
-          <BrainCircuit className="h-4 w-4" />
-          Start AI Interview
-        </Button>
+        <StartInterviewButton />
       </section>
 
       {/* ── Stats row ── */}

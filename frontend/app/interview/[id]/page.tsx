@@ -119,7 +119,10 @@ export default function InterviewRoomPage() {
               ? "AI is speaking…"
               : "Listening…"}
           </h1>
-          <p className="text-zinc-500 text-sm mt-1">Interview #{interviewId.slice(0, 8)}</p>
+          {/* Full UUID displayed for visual confirmation that a real DB session exists */}
+          <p className="text-zinc-600 text-xs mt-2 font-mono">
+            Session: {interviewId}
+          </p>
         </div>
       </div>
 
