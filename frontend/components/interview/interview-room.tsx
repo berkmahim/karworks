@@ -1,0 +1,389 @@
+"use client";
+
+import { useState, useCallback, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@clerk/nextjs";
+import { useConversation } from "@elevenlabs/react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Mic, MicOff, PhoneOff, Loader2 } from "lucide-react";
+
+interface InterviewRoomProps {
+  interviewId: string;
+}
+
+/**
+ * InterviewRoom is the full interactive UI for a live AI interview session.
+ *
+ * Session lifecycle:
+ *  1. User clicks "Start Interview"
+ *  2. A 15-second countdown begins — giving the user time to prepare
+ *  3. At zero the SDK connects: mic permission is requested and the signed
+ *     WebSocket URL is passed to startSession()
+ *  4. AI speaks  → blue orb glow + sound-wave bars   (isSpeaking)
+ *  5. User speaks → green orb glow + mic-wave bars   (mode === "listening")
+ *  6. User clicks "End Interview" → endSession() → navigate to /dashboard
+ *
+ * Must be rendered inside <ConversationProvider> (see page.tsx).
+ */
+export function InterviewRoom({ interviewId }: InterviewRoomProps) {
+  const router = useRouter();
+  const { getToken } = useAuth();
+
+  const conversation = useConversation();
+
+  const [isStarting, setIsStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+
+  // 15-second pre-session countdown (null = not active)
+  const [countdown, setCountdown] = useState<number | null>(null);
+
+  // Holds the signed URL while the countdown is ticking so we can pass it to
+  // startSession() when the counter reaches zero.
+  const pendingSignedUrlRef = useRef<string | null>(null);
+
+  const status = conversation.status;
+  const isSpeaking = conversation.isSpeaking;
+  const mode = conversation.mode; // "speaking" | "listening"
+  const isConnected = status === "connected";
+  const isSessionActive = isConnected || status === "connecting";
+
+  // true while the user's mic is the active turn
+  const isUserTurn = isConnected && mode === "listening";
+
+  // ── Countdown effect ──────────────────────────────────────────────────────
+
+  useEffect(() => {
+    if (countdown === null) return;
+
+    if (countdown === 0) {
+      // Time's up — connect to ElevenLabs now
+      const url = pendingSignedUrlRef.current;
+      pendingSignedUrlRef.current = null;
+      setCountdown(null);
+      if (url) {
+        conversation.startSession({ signedUrl: url });
+      }
+      return;
+    }
+
+    const id = setTimeout(() => setCountdown((c) => (c !== null ? c - 1 : null)), 1000);
+    return () => clearTimeout(id);
+  }, [countdown, conversation]);
+
+  // ── Session start ─────────────────────────────────────────────────────────
+
+  const handleStart = useCallback(async () => {
+    setIsStarting(true);
+    setStartError(null);
+
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("Not authenticated — please sign in again.");
+
+      const agentId = process.env.NEXT_PUBLIC_ELEVENLABS_AGENT_ID;
+      if (!agentId) throw new Error("ElevenLabs agent ID is not configured.");
+
+      const backendUrl =
+        process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
+
+      const res = await fetch(
+        `${backendUrl}/elevenlabs/token?agentId=${encodeURIComponent(agentId)}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      if (!res.ok) {
+        const body = await res.text();
+        throw new Error(`Token endpoint returned ${res.status}: ${body}`);
+      }
+
+      const { signedUrl } = (await res.json()) as { signedUrl: string };
+
+      // Stash the URL and kick off the 15-second countdown
+      pendingSignedUrlRef.current = signedUrl;
+      setIsStarting(false);
+      setCountdown(15);
+    } catch (err) {
+      setStartError(err instanceof Error ? err.message : "Failed to start session");
+      setIsStarting(false);
+    }
+  }, [getToken]);
+
+  // ── Session end ───────────────────────────────────────────────────────────
+
+  const handleEnd = useCallback(async () => {
+    // Also cancel a pending countdown
+    if (countdown !== null) {
+      pendingSignedUrlRef.current = null;
+      setCountdown(null);
+      return;
+    }
+    conversation.endSession();
+    router.push("/dashboard");
+  }, [conversation, router, countdown]);
+
+  // ── Derived UI labels ─────────────────────────────────────────────────────
+
+  const statusLabel: Record<string, string> = {
+    disconnected: "Ready",
+    connecting: "Connecting…",
+    connected: mode === "speaking" ? "AI is speaking…" : "Listening to you…",
+    error: "Connection error",
+  };
+
+  const statusDotColor: Record<string, string> = {
+    disconnected: "bg-zinc-600",
+    connecting: "bg-yellow-400 animate-pulse",
+    connected: isUserTurn ? "bg-emerald-400 animate-pulse" : "bg-blue-400 animate-pulse",
+    error: "bg-red-500",
+  };
+
+  const isCountingDown = countdown !== null;
+
+  // ── Render ────────────────────────────────────────────────────────────────
+
+  return (
+    <div className="min-h-screen bg-black flex flex-col items-center justify-center gap-10 px-4">
+
+      {/* ── Visualizer orb ── */}
+      <div className="flex flex-col items-center gap-6">
+        <div className="relative flex items-center justify-center w-48 h-48">
+
+          {/* AI speaking — outermost slow ping (blue) */}
+          {isSpeaking && (
+            <div className="absolute inset-0 rounded-full border border-blue-500/20 animate-ping" />
+          )}
+
+          {/* User turn — outermost slow ping (green) */}
+          {isUserTurn && !isSpeaking && (
+            <div className="absolute inset-0 rounded-full border border-emerald-500/20 animate-ping" />
+          )}
+
+          {/* Countdown — outer ring pulse */}
+          {isCountingDown && (
+            <div className="absolute inset-0 rounded-full border-2 border-amber-400/30 animate-pulse" />
+          )}
+
+          {/* Mid pulse ring — AI speaking (blue) */}
+          <div
+            className={[
+              "absolute rounded-full border-2 transition-all duration-500",
+              isSpeaking
+                ? "inset-4 border-blue-400/50 animate-ping"
+                : "inset-8 border-zinc-700/30 opacity-0",
+            ].join(" ")}
+          />
+
+          {/* Mid pulse ring — user turn (green) */}
+          <div
+            className={[
+              "absolute rounded-full border-2 transition-all duration-500",
+              isUserTurn && !isSpeaking
+                ? "inset-4 border-emerald-400/50 animate-ping"
+                : "inset-8 border-transparent opacity-0",
+            ].join(" ")}
+          />
+
+          {/* Sound-wave bars — AI speaking (blue) */}
+          {isSpeaking && (
+            <div className="absolute flex items-end gap-1 h-12">
+              {[0.6, 1, 0.8, 1.2, 0.7, 1, 0.5].map((h, i) => (
+                <div
+                  key={i}
+                  className="w-1.5 rounded-full bg-blue-400/70"
+                  style={{
+                    height: `${h * 100}%`,
+                    animation: `soundBar 0.${6 + i}s ease-in-out infinite alternate`,
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Mic-wave bars — user turn (green) */}
+          {isUserTurn && !isSpeaking && (
+            <div className="absolute flex items-end gap-1 h-12">
+              {[0.5, 0.9, 1.1, 0.7, 1.2, 0.8, 0.6].map((h, i) => (
+                <div
+                  key={i}
+                  className="w-1.5 rounded-full bg-emerald-400/70"
+                  style={{
+                    height: `${h * 100}%`,
+                    animation: `soundBar 0.${5 + i}s ease-in-out infinite alternate`,
+                    animationDelay: `${i * 0.07}s`,
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Core orb */}
+          <div
+            className={[
+              "w-32 h-32 rounded-full flex items-center justify-center transition-all duration-700",
+              isSpeaking
+                ? "bg-blue-700/40 shadow-[0_0_60px_rgba(59,130,246,0.6)] border-2 border-blue-400/60 scale-110"
+                : isUserTurn
+                ? "bg-emerald-700/30 shadow-[0_0_50px_rgba(52,211,153,0.45)] border-2 border-emerald-400/50 scale-105"
+                : isCountingDown
+                ? "bg-amber-900/30 border-2 border-amber-500/40 scale-100"
+                : isConnected
+                ? "bg-zinc-800/80 border border-zinc-600 scale-100"
+                : "bg-zinc-900 border border-zinc-700/60 scale-95",
+            ].join(" ")}
+          >
+            {/* Countdown number overlay */}
+            {isCountingDown ? (
+              <span className="text-4xl font-bold text-amber-300 tabular-nums leading-none select-none">
+                {countdown}
+              </span>
+            ) : status === "connecting" ? (
+              <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
+            ) : (
+              <svg
+                viewBox="0 0 40 40"
+                className={[
+                  "w-10 h-10 transition-all duration-500",
+                  isSpeaking
+                    ? "text-blue-300"
+                    : isUserTurn
+                    ? "text-emerald-300"
+                    : "text-zinc-500",
+                ].join(" ")}
+                fill="currentColor"
+              >
+                {/* Waveform icon */}
+                <rect x="4"  y="16" width="4" height="8"  rx="2" opacity={isSpeaking || isUserTurn ? "1" : "0.4"} />
+                <rect x="11" y="10" width="4" height="20" rx="2" opacity={isSpeaking || isUserTurn ? "1" : "0.4"} />
+                <rect x="18" y="6"  width="4" height="28" rx="2" />
+                <rect x="25" y="10" width="4" height="20" rx="2" opacity={isSpeaking || isUserTurn ? "1" : "0.4"} />
+                <rect x="32" y="16" width="4" height="8"  rx="2" opacity={isSpeaking || isUserTurn ? "1" : "0.4"} />
+              </svg>
+            )}
+          </div>
+        </div>
+
+        {/* Status label */}
+        <div className="text-center">
+          <h1 className="text-white text-xl font-semibold tracking-tight">
+            {isCountingDown
+              ? "Get ready…"
+              : statusLabel[status] ?? "Ready"}
+          </h1>
+          {isCountingDown && (
+            <p className="text-amber-400/80 text-sm mt-1">
+              Interview starts in {countdown}s
+            </p>
+          )}
+          <p className="text-zinc-600 text-xs mt-2 font-mono">
+            Session: {interviewId}
+          </p>
+        </div>
+      </div>
+
+      {/* ── Controls card ── */}
+      <Card className="bg-zinc-900/80 border-zinc-800 w-full max-w-sm backdrop-blur-sm">
+        <CardContent className="flex flex-col gap-4 pt-6">
+
+          {/* Status indicator row */}
+          <div className="flex items-center gap-2 text-sm">
+            <span
+              className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                isCountingDown
+                  ? "bg-amber-400 animate-pulse"
+                  : (statusDotColor[status] ?? "bg-zinc-600")
+              }`}
+            />
+            <span className="text-zinc-400 capitalize">
+              {isCountingDown ? "preparing" : status}
+            </span>
+            {isConnected && (
+              <span className="ml-auto text-xs text-zinc-600">
+                {mode === "speaking" ? "AI turn" : "Your turn"}
+              </span>
+            )}
+          </div>
+
+          {/* Error */}
+          {(startError || status === "error") && (
+            <p className="text-xs text-red-400 bg-red-950/30 border border-red-900/40 rounded-lg px-3 py-2">
+              {startError ?? "Connection error"}
+            </p>
+          )}
+
+          {/* Action row */}
+          <div className="flex gap-3">
+            {/* Mic mute toggle — only active during session */}
+            <Button
+              variant="outline"
+              size="icon"
+              disabled={!isConnected}
+              onClick={() => conversation.setMuted(!conversation.isMuted)}
+              className={[
+                "flex-shrink-0 border-zinc-700 transition-colors",
+                conversation.isMuted
+                  ? "bg-red-950/40 border-red-800 text-red-400 hover:bg-red-950/60"
+                  : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700 disabled:opacity-30",
+              ].join(" ")}
+              aria-label={conversation.isMuted ? "Unmute" : "Mute"}
+              title={conversation.isMuted ? "Unmute microphone" : "Mute microphone"}
+            >
+              {conversation.isMuted
+                ? <MicOff className="w-4 h-4" />
+                : <Mic className="w-4 h-4" />}
+            </Button>
+
+            {/* Start / Cancel countdown / End */}
+            {isCountingDown ? (
+              <Button
+                variant="outline"
+                className="flex-1 border-amber-700 bg-amber-950/30 text-amber-300 hover:bg-amber-950/50 gap-2"
+                onClick={handleEnd}
+              >
+                Cancel
+              </Button>
+            ) : !isSessionActive ? (
+              <Button
+                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white gap-2"
+                onClick={handleStart}
+                disabled={isStarting}
+              >
+                {isStarting
+                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Starting…</>
+                  : "Start Interview"}
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                className="flex-1 border-red-800 bg-red-950/40 text-red-300 hover:bg-red-950/60 gap-2"
+                onClick={handleEnd}
+              >
+                <PhoneOff className="w-4 h-4" />
+                End Interview
+              </Button>
+            )}
+          </div>
+
+          {!isSessionActive && !isStarting && !isCountingDown && (
+            <p className="text-xs text-zinc-600 text-center">
+              Microphone access will be requested when you start.
+            </p>
+          )}
+          {isCountingDown && (
+            <p className="text-xs text-zinc-500 text-center">
+              You have {countdown} second{countdown !== 1 ? "s" : ""} to prepare before the AI connects.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Keyframe animation for sound bars */}
+      <style>{`
+        @keyframes soundBar {
+          from { transform: scaleY(0.4); }
+          to   { transform: scaleY(1.0); }
+        }
+      `}</style>
+    </div>
+  );
+}

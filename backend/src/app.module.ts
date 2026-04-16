@@ -4,10 +4,10 @@ import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersModule } from './users/users.module';
 import { InterviewsModule } from './interviews/interviews.module';
-import { InterviewStreamModule } from './interview-stream/interview-stream.module';
+import { ElevenlabsModule } from './elevenlabs/elevenlabs.module';
 
 @Module({
-  imports: [PrismaModule, UsersModule, InterviewsModule, InterviewStreamModule],
+  imports: [PrismaModule, UsersModule, InterviewsModule, ElevenlabsModule],
   controllers: [AppController],
   providers: [AppService],
 })

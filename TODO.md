@@ -1,5 +1,11 @@
 # Project TODO — AI Video Interview Platform
 
+## ⚠️ Dependency Constraints
+
+- **Prisma pinned to `^5.22.0`** — Prisma 7 emits ESM-only TypeScript output (`import.meta.url`)
+  which is incompatible with NestJS's CommonJS compilation target. Do not upgrade until NestJS
+  ships native ESM support or Prisma restores a dual CJS/ESM output format.
+
 ## ✅ Done
 
 - [x] Root project structure established (`frontend/`, `backend/`, `docs/`)
@@ -54,6 +60,20 @@
 ---
 
 ## 🔲 Up Next
+
+### Phase 4 — ElevenLabs Conversational AI ✅
+- [x] `ELEVENLABS_API_KEY` written to `backend/.env` (never in code)
+- [x] `ElevenlabsModule` — service + controller + module scaffold
+- [x] `ElevenlabsService.getSignedUrl(agentId)` — fetches signed WebSocket URL via `xi-api-key` header; guards missing env var; wraps all errors as `InternalServerErrorException`
+- [x] `GET /elevenlabs/token?agentId=` — protected by `ClerkAuthGuard`; returns `{ signedUrl }` to the browser
+- [x] `elevenlabs.service.spec.ts` — 8 tests: happy path, correct URL+headers, URL encoding, 401, 500, network failure, missing API key
+- [x] Backend: 27/27 tests passing ✓
+- [x] `@elevenlabs/react` installed in frontend
+- [x] `app/interview/[id]/page.tsx` — wraps room in `<ConversationProvider>`, handles RBAC redirect
+- [x] `components/interview/interview-room.tsx` — full interactive room using `useConversation` hook: fetches signed URL from backend → `startSession({ signedUrl })`, pulsing orb + sound-wave bars on `isSpeaking`, mic mute toggle via `setMuted()`, End Interview → `endSession()` + navigate
+- [x] `NEXT_PUBLIC_ELEVENLABS_AGENT_ID` added to `.env.local` and `.env.example`
+- [x] Frontend build verified clean ✓
+- [x] Frontend: 29/29 tests passing ✓
 
 ### Testing Foundation ✅
 
