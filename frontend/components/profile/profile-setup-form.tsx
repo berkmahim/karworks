@@ -25,6 +25,9 @@ import {
   ArrowRight,
   ArrowLeft,
   CheckCircle2,
+  UploadCloud,
+  FileText,
+  AlertCircle,
 } from "lucide-react";
 
 // ---------------------------------------------------------------------------
@@ -644,6 +647,21 @@ export function ProfileSetupForm() {
             ))}
           </div>
 
+          {/* Resume upload — feeds the Deep Evaluation engine */}
+          <FieldGroup
+            label={
+              <>
+                Resume <span className="text-zinc-600 font-normal">(optional, PDF)</span>
+              </>
+            }
+          >
+            <ResumeUpload getToken={getToken} />
+            <p className="text-xs text-zinc-600">
+              We parse your CV so the AI can cross-reference your claims against
+              what you demonstrate in the interview.
+            </p>
+          </FieldGroup>
+
           {/* Bio */}
           <FieldGroup label={<>Bio <span className="text-zinc-600 font-normal">(optional)</span></>}>
             <Textarea
@@ -838,6 +856,169 @@ function EmptySlot({ label }: { label: string }) {
   return (
     <div className="rounded-xl border border-dashed border-zinc-800 py-6 flex items-center justify-center">
       <p className="text-sm text-zinc-600">{label}</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Resume upload — sends the PDF directly to POST /users/resume.
+// Uploads independently of the final "Save & Finish" submit so users can
+// upload, see the parsed status, and continue filling out the rest.
+// ---------------------------------------------------------------------------
+
+type UploadStatus =
+  | { kind: "idle" }
+  | { kind: "uploading"; fileName: string }
+  | { kind: "uploaded"; fileName: string }
+  | { kind: "error"; message: string };
+
+function ResumeUpload({
+  getToken,
+}: {
+  getToken: () => Promise<string | null>;
+}) {
+  const [status, setStatus] = useState<UploadStatus>({ kind: "idle" });
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const uploadFile = async (file: File) => {
+    if (file.type !== "application/pdf") {
+      setStatus({ kind: "error", message: "Only PDF files are supported." });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setStatus({ kind: "error", message: "File is larger than 10 MB." });
+      return;
+    }
+
+    setStatus({ kind: "uploading", fileName: file.name });
+
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("Not authenticated");
+
+      const backendUrl =
+        process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
+
+      const form = new FormData();
+      form.append("file", file);
+
+      const res = await fetch(`${backendUrl}/users/resume`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(text || `Upload failed (${res.status})`);
+      }
+
+      setStatus({ kind: "uploaded", fileName: file.name });
+    } catch (err) {
+      setStatus({
+        kind: "error",
+        message: err instanceof Error ? err.message : "Upload failed",
+      });
+    }
+  };
+
+  const handlePick = () => inputRef.current?.click();
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) void uploadFile(file);
+    e.target.value = "";
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) void uploadFile(file);
+  };
+
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={handleDrop}
+      className={[
+        "rounded-xl border-2 border-dashed px-5 py-8 flex flex-col items-center gap-3 text-center transition-colors",
+        isDragging
+          ? "border-blue-500 bg-blue-500/5"
+          : status.kind === "uploaded"
+          ? "border-emerald-700/60 bg-emerald-950/20"
+          : status.kind === "error"
+          ? "border-red-800/60 bg-red-950/20"
+          : "border-zinc-800 bg-zinc-900/40 hover:border-zinc-700",
+      ].join(" ")}
+    >
+      <input
+        ref={inputRef}
+        type="file"
+        accept="application/pdf"
+        onChange={handleChange}
+        className="hidden"
+      />
+
+      {status.kind === "uploading" ? (
+        <>
+          <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
+          <p className="text-sm text-zinc-300">
+            Parsing {status.fileName}…
+          </p>
+        </>
+      ) : status.kind === "uploaded" ? (
+        <>
+          <CheckCircle2 className="w-8 h-8 text-emerald-400" />
+          <p className="text-sm font-medium text-emerald-200">
+            {status.fileName}
+          </p>
+          <p className="text-xs text-emerald-400/80">
+            Parsed and ready for deep evaluation.
+          </p>
+          <button
+            type="button"
+            onClick={handlePick}
+            className="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-2"
+          >
+            Replace
+          </button>
+        </>
+      ) : status.kind === "error" ? (
+        <>
+          <AlertCircle className="w-8 h-8 text-red-400" />
+          <p className="text-sm text-red-300">{status.message}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handlePick}
+            className="gap-2 border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
+          >
+            <FileText className="w-3.5 h-3.5" /> Try another file
+          </Button>
+        </>
+      ) : (
+        <>
+          <UploadCloud className="w-8 h-8 text-zinc-500" />
+          <p className="text-sm text-zinc-300">
+            Drop a PDF here, or{" "}
+            <button
+              type="button"
+              onClick={handlePick}
+              className="text-blue-400 hover:text-blue-300 underline underline-offset-2"
+            >
+              browse
+            </button>
+          </p>
+          <p className="text-xs text-zinc-600">Max 10 MB · PDF only</p>
+        </>
+      )}
     </div>
   );
 }

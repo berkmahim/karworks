@@ -67,6 +67,9 @@ export class UserResponseDto {
   @ApiPropertyOptional() githubUrl?: string | null;
   @ApiPropertyOptional() resumeUrl?: string | null;
 
+  @ApiProperty({ description: 'Whether a parsed resume is on file (drives UI status)', example: true })
+  hasResume: boolean;
+
   // ── Interview preferences ─────────────────────────────────────────────────
 
   @ApiProperty({ example: 'English' })

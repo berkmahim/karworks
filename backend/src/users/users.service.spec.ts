@@ -1,9 +1,22 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UserRole } from '@prisma/client';
 import type { User, Education, Experience, Project } from '@prisma/client';
+
+// ---------------------------------------------------------------------------
+// Mock pdf-parse — we don't actually parse real PDFs in unit tests
+// ---------------------------------------------------------------------------
+
+const mockGetText = jest.fn();
+const mockDestroy = jest.fn();
+jest.mock('pdf-parse', () => ({
+  PDFParse: jest.fn().mockImplementation(() => ({
+    getText: mockGetText,
+    destroy: mockDestroy,
+  })),
+}));
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -21,6 +34,7 @@ const mockUser: User = {
   resumeUrl: null,
   interviewLanguage: 'English',
   interviewType: 'Technical',
+  cvText: null,
   createdAt: new Date('2026-01-01T00:00:00Z'),
   updatedAt: new Date('2026-01-01T00:00:00Z'),
 };
@@ -388,6 +402,84 @@ describe('UsersService', () => {
       await expect(
         service.updateProfile('user_abc123', { targetRole: 'Engineer' }),
       ).rejects.toThrow('Transaction failed');
+    });
+  });
+
+  // ── uploadResume ─────────────────────────────────────────────────────────
+
+  describe('uploadResume', () => {
+    const FAKE_PDF_BUFFER = Buffer.from('%PDF-1.4 fake pdf bytes');
+
+    beforeEach(() => {
+      mockGetText.mockReset();
+      mockDestroy.mockReset();
+      mockDestroy.mockResolvedValue(undefined);
+    });
+
+    it('parses the PDF and persists the extracted text to cvText', async () => {
+      mockGetText.mockResolvedValue({ text: '  Extracted resume body  ' });
+      const updatedUser = {
+        ...mockUser,
+        cvText: 'Extracted resume body',
+        education: [],
+        experiences: [],
+        projects: [],
+      };
+      mockPrismaService.user.update.mockResolvedValue(updatedUser);
+
+      const result = await service.uploadResume('user_abc123', FAKE_PDF_BUFFER);
+
+      expect(mockPrismaService.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'user_abc123' },
+          data: { cvText: 'Extracted resume body' },
+        }),
+      );
+      expect(result.hasResume).toBe(true);
+      expect(mockDestroy).toHaveBeenCalled();
+    });
+
+    it('throws BadRequestException when the PDF contains no readable text', async () => {
+      mockGetText.mockResolvedValue({ text: '   ' });
+
+      await expect(
+        service.uploadResume('user_abc123', FAKE_PDF_BUFFER),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrismaService.user.update).not.toHaveBeenCalled();
+    });
+
+    it('throws BadRequestException on parse failure', async () => {
+      mockGetText.mockRejectedValue(new Error('Corrupt PDF'));
+
+      await expect(
+        service.uploadResume('user_abc123', FAKE_PDF_BUFFER),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws BadRequestException when the buffer is empty', async () => {
+      await expect(
+        service.uploadResume('user_abc123', Buffer.alloc(0)),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockGetText).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when Prisma reports the user does not exist', async () => {
+      mockGetText.mockResolvedValue({ text: 'Some CV text' });
+      const prismaError = Object.assign(new Error('Record to update not found'), {
+        code: 'P2025',
+      });
+      // Simulate PrismaClientKnownRequestError shape
+      Object.setPrototypeOf(
+        prismaError,
+        (
+          jest.requireActual('@prisma/client') as typeof import('@prisma/client')
+        ).Prisma.PrismaClientKnownRequestError.prototype,
+      );
+      mockPrismaService.user.update.mockRejectedValue(prismaError);
+
+      await expect(
+        service.uploadResume('user_missing', FAKE_PDF_BUFFER),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });

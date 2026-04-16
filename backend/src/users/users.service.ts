@@ -1,5 +1,12 @@
-import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { PDFParse } from 'pdf-parse';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
@@ -205,6 +212,65 @@ export class UsersService {
     }
   }
 
+  /**
+   * Parses an uploaded resume (PDF) and persists the extracted raw text to
+   * `User.cvText` so the Deep Evaluation engine can cross-reference CV claims
+   * against in-interview performance.
+   *
+   * @param userId  Clerk userId from request.auth.sub
+   * @param buffer  Raw PDF bytes from the multipart upload
+   * @returns       Updated user profile (with relations loaded)
+   */
+  async uploadResume(userId: string, buffer: Buffer): Promise<UserResponseDto> {
+    // Require a non-empty buffer — multer will never give us one but guard anyway
+    if (!buffer || buffer.length === 0) {
+      throw new BadRequestException('Resume file is empty');
+    }
+
+    let cvText: string;
+    try {
+      const parser = new PDFParse({ data: new Uint8Array(buffer) });
+      try {
+        const result = await parser.getText();
+        cvText = result.text.trim();
+      } finally {
+        await parser.destroy();
+      }
+    } catch (error) {
+      this.logger.error(`Failed to parse resume PDF for user ${userId}`, error);
+      throw new BadRequestException(
+        'Could not parse the uploaded file. Please ensure it is a valid PDF.',
+      );
+    }
+
+    if (!cvText) {
+      throw new BadRequestException(
+        'No readable text found in the PDF. Scanned/image-only resumes are not supported yet.',
+      );
+    }
+
+    try {
+      const user = await this.prisma.user.update({
+        where: { id: userId },
+        data: { cvText },
+        include: PROFILE_INCLUDE,
+      });
+      this.logger.log(
+        `Resume parsed for user ${userId} (${cvText.length} chars extracted)`,
+      );
+      return this.toResponseDto(user);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new NotFoundException(`User with id ${userId} not found`);
+      }
+      this.logger.error(`Failed to persist cvText for user ${userId}`, error);
+      throw error;
+    }
+  }
+
   // ── Private helpers ────────────────────────────────────────────────────────
 
   /** Maps a Prisma User (with optional loaded relations) to the outbound DTO. */
@@ -219,6 +285,7 @@ export class UsersService {
     dto.experienceLevel = user.experienceLevel;
     dto.githubUrl = user.githubUrl;
     dto.resumeUrl = user.resumeUrl;
+    dto.hasResume = Boolean(user.cvText && user.cvText.length > 0);
     dto.interviewLanguage = user.interviewLanguage;
     dto.interviewType = user.interviewType;
     dto.education = (user.education ?? []).map((e) => ({

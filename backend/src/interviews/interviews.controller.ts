@@ -1,6 +1,9 @@
 import {
   Body,
   Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
   Post,
   Req,
   UseGuards,
@@ -8,6 +11,7 @@ import {
 import {
   ApiBearerAuth,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -16,6 +20,8 @@ import type { AuthenticatedRequest } from '../common/types/authenticated-request
 import { InterviewsService } from './interviews.service';
 import { CreateInterviewDto } from './dto/create-interview.dto';
 import { InterviewResponseDto } from './dto/interview-response.dto';
+import { EvaluateInterviewDto } from './dto/evaluate-interview.dto';
+import { EvaluationResponseDto } from './dto/evaluation-response.dto';
 
 /**
  * InterviewsController exposes REST endpoints for interview session management.
@@ -35,7 +41,7 @@ export class InterviewsController {
     summary: 'Create a new interview session',
     description:
       'Creates a PENDING interview record for the authenticated candidate. ' +
-      'Returns the interview UUID which becomes the WebSocket room ID for audio streaming. ' +
+      'Returns the interview UUID which is used as the session identifier. ' +
       'Optionally links the session to a specific job posting.',
   })
   @ApiResponse({
@@ -50,5 +56,46 @@ export class InterviewsController {
     @Body() dto: CreateInterviewDto,
   ): Promise<InterviewResponseDto> {
     return this.interviewsService.create(req.auth.sub, dto);
+  }
+
+  @Post(':id/evaluate')
+  @ApiOperation({
+    summary: 'Run the Deep Evaluation pipeline on a finished interview',
+    description:
+      "Fetches the ElevenLabs transcript, fuses it with the candidate's CV " +
+      'and declared profile, then calls the evaluation engine to produce a ' +
+      'structured scorecard. Idempotent — returns the existing scorecard if ' +
+      'evaluation has already been run for this interview.',
+  })
+  @ApiParam({ name: 'id', description: 'Interview UUID', example: '550e8400-e29b-41d4-a716-446655440000' })
+  @ApiResponse({ status: 201, description: 'Evaluation produced', type: EvaluationResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 403, description: 'Interview does not belong to the caller' })
+  @ApiResponse({ status: 404, description: 'Interview or conversation not found' })
+  evaluate(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: EvaluateInterviewDto,
+  ): Promise<EvaluationResponseDto> {
+    return this.interviewsService.evaluate(id, dto.conversationId, req.auth.sub);
+  }
+
+  @Get(':id/evaluation')
+  @ApiOperation({
+    summary: 'Fetch the persisted Deep Evaluation scorecard',
+    description:
+      'Returns the InterviewEvaluation for the given interview. Used by the ' +
+      'results page to render the scorecard without re-running the evaluator.',
+  })
+  @ApiParam({ name: 'id', description: 'Interview UUID' })
+  @ApiResponse({ status: 200, description: 'Evaluation found', type: EvaluationResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 403, description: 'Interview does not belong to the caller' })
+  @ApiResponse({ status: 404, description: 'Interview or evaluation not found' })
+  getEvaluation(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<EvaluationResponseDto> {
+    return this.interviewsService.getEvaluation(id, req.auth.sub);
   }
 }

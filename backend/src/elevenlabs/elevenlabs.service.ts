@@ -1,8 +1,29 @@
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 
 /** Shape of the ElevenLabs signed URL response. */
 interface SignedUrlResponse {
   signed_url: string;
+}
+
+/** One message in the ElevenLabs conversation transcript. */
+export interface ConversationTranscriptMessage {
+  role: 'user' | 'agent' | string;
+  message: string | null;
+  time_in_call_secs?: number;
+}
+
+/** Subset of the ElevenLabs conversation payload we rely on. */
+export interface ConversationSummary {
+  conversation_id: string;
+  agent_id: string;
+  status?: string;
+  transcript: ConversationTranscriptMessage[];
+  metadata?: Record<string, unknown>;
 }
 
 /**
@@ -22,6 +43,9 @@ export class ElevenlabsService {
 
   private readonly SIGNED_URL_ENDPOINT =
     'https://api.elevenlabs.io/v1/convai/conversation/get_signed_url';
+
+  private readonly CONVERSATION_ENDPOINT =
+    'https://api.elevenlabs.io/v1/convai/conversations';
 
   /**
    * Fetches a signed WebRTC session URL for the given ElevenLabs agent.
@@ -62,6 +86,65 @@ export class ElevenlabsService {
     } catch (error) {
       if (error instanceof InternalServerErrorException) throw error;
       this.logger.error('Unexpected error calling ElevenLabs API', error);
+      throw new InternalServerErrorException('Failed to reach ElevenLabs API');
+    }
+  }
+
+  /**
+   * Fetches the full transcript for a completed ElevenLabs conversation.
+   *
+   * Consumed by the evaluation engine to analyse what the candidate actually
+   * said during the interview (as opposed to what they claimed on their CV).
+   *
+   * @param conversationId  ID returned from `conversation.getId()` on the client
+   * @throws NotFoundException           if the conversation does not exist
+   * @throws InternalServerErrorException if the API call fails or the key is missing
+   */
+  async getConversationTranscript(
+    conversationId: string,
+  ): Promise<ConversationSummary> {
+    const apiKey = process.env.ELEVENLABS_API_KEY;
+    if (!apiKey) {
+      throw new InternalServerErrorException('ELEVENLABS_API_KEY is not configured');
+    }
+
+    const url = `${this.CONVERSATION_ENDPOINT}/${encodeURIComponent(conversationId)}`;
+
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: { 'xi-api-key': apiKey },
+      });
+
+      if (response.status === 404) {
+        throw new NotFoundException(
+          `ElevenLabs conversation ${conversationId} not found`,
+        );
+      }
+
+      if (!response.ok) {
+        const body = await response.text();
+        this.logger.error(
+          `ElevenLabs API returned ${response.status} for conversation ${conversationId}: ${body}`,
+        );
+        throw new InternalServerErrorException(
+          `Failed to fetch conversation from ElevenLabs (${response.status})`,
+        );
+      }
+
+      const data = (await response.json()) as ConversationSummary;
+      this.logger.log(
+        `Transcript fetched for conversation ${conversationId} (${data.transcript?.length ?? 0} messages)`,
+      );
+      return data;
+    } catch (error) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof InternalServerErrorException
+      ) {
+        throw error;
+      }
+      this.logger.error('Unexpected error calling ElevenLabs conversations API', error);
       throw new InternalServerErrorException('Failed to reach ElevenLabs API');
     }
   }

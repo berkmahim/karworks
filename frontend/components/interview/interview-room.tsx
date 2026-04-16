@@ -36,6 +36,8 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
 
   const [isStarting, setIsStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  const [isEvaluating, setIsEvaluating] = useState(false);
+  const [evaluateError, setEvaluateError] = useState<string | null>(null);
 
   // 15-second pre-session countdown (null = not active)
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -119,15 +121,67 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
   // ── Session end ───────────────────────────────────────────────────────────
 
   const handleEnd = useCallback(async () => {
-    // Also cancel a pending countdown
+    // Also cancel a pending countdown (before any session is live)
     if (countdown !== null) {
       pendingSignedUrlRef.current = null;
       setCountdown(null);
       return;
     }
-    conversation.endSession();
-    router.push("/dashboard");
-  }, [conversation, router, countdown]);
+
+    // Capture the ElevenLabs conversation ID BEFORE tearing the session down —
+    // the SDK clears it once endSession() is called.
+    const conversationId = conversation.getId();
+
+    try {
+      await conversation.endSession();
+    } catch {
+      // best-effort — even if the SDK teardown errors, still try to evaluate
+    }
+
+    if (!conversationId) {
+      // No transcript to evaluate — bail to dashboard with an error banner
+      setEvaluateError(
+        "Could not capture the conversation ID. Your session may not have connected.",
+      );
+      router.push("/dashboard");
+      return;
+    }
+
+    setIsEvaluating(true);
+    setEvaluateError(null);
+
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("Not authenticated — please sign in again.");
+
+      const backendUrl =
+        process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
+
+      const res = await fetch(
+        `${backendUrl}/interviews/${interviewId}/evaluate`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ conversationId }),
+        },
+      );
+
+      if (!res.ok) {
+        const body = await res.text();
+        throw new Error(`Evaluation failed (${res.status}): ${body}`);
+      }
+
+      router.push(`/interview/${interviewId}/results`);
+    } catch (err) {
+      setEvaluateError(
+        err instanceof Error ? err.message : "Failed to run evaluation",
+      );
+      setIsEvaluating(false);
+    }
+  }, [conversation, router, countdown, getToken, interviewId]);
 
   // ── Derived UI labels ─────────────────────────────────────────────────────
 
@@ -312,10 +366,18 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
           </div>
 
           {/* Error */}
-          {(startError || status === "error") && (
+          {(startError || evaluateError || status === "error") && (
             <p className="text-xs text-red-400 bg-red-950/30 border border-red-900/40 rounded-lg px-3 py-2">
-              {startError ?? "Connection error"}
+              {evaluateError ?? startError ?? "Connection error"}
             </p>
+          )}
+
+          {/* Evaluation in progress — post-session loader */}
+          {isEvaluating && (
+            <div className="flex items-center gap-2 text-xs text-blue-300 bg-blue-950/30 border border-blue-900/40 rounded-lg px-3 py-2">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              Generating your deep evaluation scorecard…
+            </div>
           )}
 
           {/* Action row */}
@@ -348,6 +410,14 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
                 onClick={handleEnd}
               >
                 Cancel
+              </Button>
+            ) : isEvaluating ? (
+              <Button
+                className="flex-1 bg-blue-600 text-white gap-2"
+                disabled
+              >
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Evaluating…
               </Button>
             ) : !isSessionActive ? (
               <Button

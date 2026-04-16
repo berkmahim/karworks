@@ -42,6 +42,7 @@ export interface UserProfile {
   experienceLevel?: string | null;
   githubUrl?: string | null;
   resumeUrl?: string | null;
+  hasResume?: boolean;
   interviewLanguage: string;
   interviewType: string;
   education: EducationItem[];
@@ -70,6 +71,44 @@ export async function fetchUserProfile(
     });
     if (!res.ok) return null;
     return (await res.json()) as UserProfile;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Deep Evaluation Scorecard
+// ---------------------------------------------------------------------------
+
+export interface InterviewEvaluation {
+  id: string;
+  interviewId: string;
+  cvScore: number;
+  interviewScore: number;
+  overallScore: number;
+  pros: string[];
+  cons: string[];
+  cvDiscrepancies: string[];
+  hiddenStrengths: string[];
+  detailedFeedback: string;
+  createdAt: string;
+}
+
+/**
+ * Fetches the persisted evaluation for a given interview.
+ * Returns null if the evaluation has not been produced yet (404).
+ */
+export async function fetchEvaluation(
+  interviewId: string,
+  token: string,
+): Promise<InterviewEvaluation | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/interviews/${interviewId}/evaluation`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as InterviewEvaluation;
   } catch {
     return null;
   }

@@ -104,6 +104,21 @@
 - [x] Backend build verified clean ✓
 - [x] Frontend build verified clean ✓
 
+### Phase 5 — Deep Evaluation Scorecard ✅
+- [x] Prisma: `cvText` (String?) added to `User`; new `InterviewEvaluation` model (cvScore, interviewScore, overallScore, pros[], cons[], cvDiscrepancies[], hiddenStrengths[], detailedFeedback); migration `20260416204937_add_evaluation_scorecard` applied ✓
+- [x] `pdf-parse` installed — `POST /users/resume` (`FileInterceptor`, 10 MB cap, PDF-only) parses uploaded resumes into `cvText`
+- [x] `UserResponseDto.hasResume` flag — drives the upload-status UI without leaking raw CV text
+- [x] `ElevenlabsService.getConversationTranscript(conversationId)` — fetches post-session transcript from ElevenLabs
+- [x] `InterviewsService.evaluate()` — fuses profile + `cvText` + transcript, calls OpenAI `gpt-4o-mini` via Structured Outputs (`json_schema`, `strict: true`), persists `InterviewEvaluation`, marks the interview COMPLETED; idempotent on repeat calls
+- [x] `InterviewsService.getEvaluation()` — ownership-checked scorecard read for the results page
+- [x] `POST /interviews/:id/evaluate` + `GET /interviews/:id/evaluation` with full Swagger decorators
+- [x] Service tests cover `uploadResume` (parse + BadRequest + NotFound paths), `evaluate` (happy path, idempotency, forbidden, missing API key, empty OpenAI response), `getEvaluation`, and the ElevenLabs transcript fetcher (404 / 500 / network / missing key)
+- [x] Frontend: resume dropzone in profile wizard Step 3 (drag-drop + browse, PDF validation, status states)
+- [x] `InterviewRoom.handleEnd` captures `conversation.getId()` before teardown, POSTs to `/interviews/:id/evaluate`, shows an "Evaluating…" loader, navigates to `/interview/:id/results`
+- [x] `/interview/[id]/results` page — recharts radial gauges (CV / Interview / Overall), Pros, Cons, CV Discrepancies, Hidden Strengths, detailed feedback; short polling for the race where the scorecard isn't yet persisted
+- [x] Backend: 53 tests passing, build verified clean ✓
+- [x] Frontend: 29 tests passing, build verified clean ✓
+
 ### Track A — Interview Data Flow ✅
 - [x] `backend/src/interviews/` — InterviewsModule, InterviewsController, InterviewsService
 - [x] `CreateInterviewDto` (optional `jobId`) + `InterviewResponseDto` with full Swagger decorators
@@ -163,8 +178,8 @@
 
 ### Frontend UI (remaining)
 - [x] Interview room skeleton — `/interview/[id]` with pulsing orb, mic mute, end button
-- [ ] Wire AudioWorklet PCM16 capture into `sendAudioChunk` (Phase 5)
-- [ ] Scorecard results page (post-interview)
+- [x] Scorecard results page — `/interview/[id]/results` with radial gauges + pros/cons/discrepancies cards
+- [ ] Wire AudioWorklet PCM16 capture into `sendAudioChunk` (obsolete — ElevenLabs SDK handles audio)
 
 ### Infrastructure
 - [x] Run `prisma migrate dev --name init` — migration `20260414171124_init` applied ✓

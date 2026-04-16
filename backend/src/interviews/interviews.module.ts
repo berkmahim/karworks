@@ -1,14 +1,17 @@
 import { Module } from '@nestjs/common';
 import { InterviewsController } from './interviews.controller';
 import { InterviewsService } from './interviews.service';
+import { ElevenlabsModule } from '../elevenlabs/elevenlabs.module';
 
 /**
  * InterviewsModule bundles the REST controller and service for interview
- * session lifecycle management.
+ * session lifecycle management, including the Deep Evaluation pipeline.
  *
  * PrismaModule is global so no explicit import is needed here.
+ * ElevenlabsModule is imported so InterviewsService can fetch transcripts.
  */
 @Module({
+  imports: [ElevenlabsModule],
   controllers: [InterviewsController],
   providers: [InterviewsService],
   exports: [InterviewsService],

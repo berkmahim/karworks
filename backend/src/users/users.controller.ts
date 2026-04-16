@@ -1,15 +1,22 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   Param,
+  ParseFilePipe,
   Patch,
   Post,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiOperation,
   ApiParam,
   ApiResponse,
@@ -22,6 +29,9 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UserResponseDto } from './dto/user-response.dto';
+
+// 10 MB cap — generous for a resume, tight enough to prevent abuse
+const RESUME_MAX_BYTES = 10 * 1024 * 1024;
 
 /**
  * UsersController exposes REST endpoints for user registration and lookup.
@@ -67,6 +77,47 @@ export class UsersController {
   @ApiResponse({ status: 409, description: 'User already exists' })
   create(@Body() dto: CreateUserDto): Promise<UserResponseDto> {
     return this.usersService.create(dto);
+  }
+
+  @Post('resume')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiOperation({
+    summary: "Upload and parse the authenticated user's resume",
+    description:
+      'Accepts a PDF upload, extracts the raw text, and persists it to ' +
+      'User.cvText so the Deep Evaluation engine can cross-reference CV ' +
+      'claims with in-interview performance.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary', description: 'Resume PDF (max 10 MB)' },
+      },
+      required: ['file'],
+    },
+  })
+  @ApiResponse({ status: 201, description: 'Resume parsed and saved', type: UserResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid file or unreadable PDF' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  uploadResume(
+    @Req() req: AuthenticatedRequest,
+    @UploadedFile(
+      new ParseFilePipe({
+        fileIsRequired: true,
+      }),
+    )
+    file: Express.Multer.File,
+  ): Promise<UserResponseDto> {
+    if (file.size > RESUME_MAX_BYTES) {
+      throw new BadRequestException('Resume file is too large (max 10 MB).');
+    }
+    if (file.mimetype !== 'application/pdf') {
+      throw new BadRequestException('Only PDF resumes are supported.');
+    }
+    return this.usersService.uploadResume(req.auth.sub, file.buffer);
   }
 
   @Patch('profile')

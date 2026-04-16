@@ -51,6 +51,11 @@ model User {
   interviewLanguage String @default("English")
   interviewType     String @default("Technical") // "Technical" | "Behavioral" | "System Design"
 
+  // Parsed CV text — extracted from an uploaded resume (PDF/Word) and fed
+  // into the Deep Evaluation engine so the AI can cross-reference claims
+  // on the CV with what the candidate actually demonstrates in-interview.
+  cvText          String?  @db.Text
+
   // Relational profile sections
   education    Education[]
   experiences  Experience[]
@@ -134,6 +139,34 @@ model Interview {
   candidate   User        @relation("CandidateInterviews", fields: [candidateId], references: [id])
   job         JobPosting? @relation(fields: [jobId], references: [id])
   scorecard   Scorecard?
+  evaluation  InterviewEvaluation?
+}
+
+/// Deep Evaluation Scorecard — the signature artefact of the platform.
+///
+/// Produced post-interview by the evaluation engine which fuses:
+///   1. The parsed CV text (User.cvText)
+///   2. The ElevenLabs conversation transcript
+///   3. The candidate's declared profile (targetRole, techStack, experiences…)
+///
+/// Unlike Scorecard (legacy, may be deprecated), InterviewEvaluation surfaces
+/// *discrepancies* between the CV and the interview ("claimed Next.js but
+/// couldn't explain hydration") and *hidden strengths* not visible on the CV
+/// ("excellent communication, strong systems-thinking").
+model InterviewEvaluation {
+  id                String   @id @default(uuid())
+  interviewId       String   @unique                 // one-to-one with Interview
+  cvScore           Int                              // 0-100
+  interviewScore    Int                              // 0-100
+  overallScore      Int                              // 0-100 — weighted blend
+  pros              String[]
+  cons              String[]
+  cvDiscrepancies   String[]                         // CV claim vs. in-interview reality
+  hiddenStrengths   String[]                         // positives not visible on the CV
+  detailedFeedback  String   @db.Text
+  createdAt         DateTime @default(now())
+
+  interview         Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
 }
 
 /// AI-generated scorecard produced after an interview is completed.
