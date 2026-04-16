@@ -20,6 +20,7 @@ import {
 import { CreateInterviewDto } from './dto/create-interview.dto';
 import { InterviewResponseDto } from './dto/interview-response.dto';
 import { EvaluationResponseDto } from './dto/evaluation-response.dto';
+import { InterviewListItemDto } from './dto/interview-list-item.dto';
 
 // ── Prisma include spec for profile + CV fields used by the evaluator ─────────
 const EVALUATOR_PROFILE_INCLUDE = {
@@ -117,6 +118,29 @@ export class InterviewsService {
       );
       throw error;
     }
+  }
+
+  /**
+   * Returns all interviews for the given candidate, newest first, each with a
+   * lightweight evaluation summary so the dashboard can render scorecard tiles
+   * without a follow-up request per row.
+   */
+  async listByCandidate(candidateId: string): Promise<InterviewListItemDto[]> {
+    const interviews = await this.prisma.interview.findMany({
+      where: { candidateId },
+      include: { evaluation: true },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return interviews.map((i) => ({
+      id: i.id,
+      status: i.status,
+      createdAt: i.createdAt,
+      hasEvaluation: i.evaluation !== null,
+      overallScore: i.evaluation?.overallScore ?? null,
+      cvScore: i.evaluation?.cvScore ?? null,
+      interviewScore: i.evaluation?.interviewScore ?? null,
+    }));
   }
 
   /**

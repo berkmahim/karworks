@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { Button } from "@/components/ui/button";
 import { BrainCircuit, Loader2 } from "lucide-react";
+import { createInterview } from "@/lib/api";
 
 /**
  * StartInterviewButton handles the "Start AI Interview" CTA on the candidate
@@ -29,25 +30,8 @@ export function StartInterviewButton() {
       const token = await getToken();
       if (!token) throw new Error("Not authenticated");
 
-      const backendUrl =
-        process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
-
-      const res = await fetch(`${backendUrl}/interviews`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({}), // no jobId — generic practice session
-      });
-
-      if (!res.ok) {
-        const body = await res.text();
-        throw new Error(`Server error ${res.status}: ${body}`);
-      }
-
-      const interview = await res.json() as { id: string };
-      router.push(`/interview/${interview.id}`);
+      const interviewId = await createInterview(token);
+      router.push(`/interview/${interviewId}`);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong";
       setError(message);

@@ -1,0 +1,30 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { InterviewStatus } from '@prisma/client';
+
+/**
+ * Dashboard row item for a candidate's past interview.
+ * Pulls just enough evaluation signal to render a scorecard tile without
+ * forcing the client to make N+1 round-trips for every interview.
+ */
+export class InterviewListItemDto {
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  id: string;
+
+  @ApiProperty({ enum: InterviewStatus, example: InterviewStatus.COMPLETED })
+  status: InterviewStatus;
+
+  @ApiProperty({ example: '2026-04-16T12:00:00.000Z' })
+  createdAt: Date;
+
+  @ApiProperty({ description: 'True when an evaluation scorecard exists for this interview' })
+  hasEvaluation: boolean;
+
+  @ApiPropertyOptional({ description: 'Weighted overall score (0-100) if evaluated', example: 77 })
+  overallScore?: number | null;
+
+  @ApiPropertyOptional({ description: 'CV score (0-100) if evaluated', example: 82 })
+  cvScore?: number | null;
+
+  @ApiPropertyOptional({ description: 'Interview score (0-100) if evaluated', example: 74 })
+  interviewScore?: number | null;
+}

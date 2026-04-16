@@ -176,6 +176,22 @@
 - [x] TopNav `z-50` confirmed; dialogs documented to use `z-[60]+`
 - [x] `frontend/.env.example` + `backend/.env.example` created with all required keys
 
+### Frontend UX Gaps Fix ✅
+- [x] `GET /interviews` backend endpoint — lists candidate's interviews with evaluation summary (newest first)
+- [x] `InterviewListItemDto` — `id`, `status`, `createdAt`, `hasEvaluation`, `overallScore`, `cvScore`, `interviewScore`
+- [x] `listByCandidate` service method + 2 unit tests (with evaluations, empty list)
+- [x] Dashboard real past-interviews list — `PastInterviews` component with clickable scorecard links
+- [x] Dashboard stats populated from real data (completed count, avg score, last interview date)
+- [x] Dashboard quick-links row: profile edit + CV status indicator
+- [x] TopNav: "Profile" link for candidates
+- [x] Results page "Practise again" rewired — creates a new session via `POST /interviews` (was 404 to `/interview/new`)
+- [x] Profile setup form pre-fills from existing DB profile (prevents overwriting saved data)
+- [x] Profile form shows loading spinner during hydration
+- [x] `fetchInterviews` + `createInterview` shared API helpers in `lib/api.ts`
+- [x] `StartInterviewButton` refactored to use `createInterview` helper
+- [x] Backend: 55 tests passing, build verified clean ✓
+- [x] Frontend: 29 tests passing, build verified clean ✓
+
 ### Frontend UI (remaining)
 - [x] Interview room skeleton — `/interview/[id]` with pulsing orb, mic mute, end button
 - [x] Scorecard results page — `/interview/[id]/results` with radial gauges + pros/cons/discrepancies cards

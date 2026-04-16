@@ -114,6 +114,66 @@ export async function fetchEvaluation(
   }
 }
 
+// ---------------------------------------------------------------------------
+// Interview list (dashboard tiles)
+// ---------------------------------------------------------------------------
+
+export type InterviewStatus =
+  | "PENDING"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "FAILED";
+
+export interface InterviewListItem {
+  id: string;
+  status: InterviewStatus;
+  createdAt: string;
+  hasEvaluation: boolean;
+  overallScore?: number | null;
+  cvScore?: number | null;
+  interviewScore?: number | null;
+}
+
+/**
+ * Fetches the caller's interviews, newest first. Returns an empty array if the
+ * request fails so the dashboard can still render.
+ */
+export async function fetchInterviews(
+  token: string,
+): Promise<InterviewListItem[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/interviews`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as InterviewListItem[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Client-side helper to create a new interview session and return its UUID.
+ * Used by "Start AI Interview" / "Practise again" CTAs.
+ */
+export async function createInterview(token: string): Promise<string> {
+  const res = await fetch(`${BACKEND_URL}/interviews`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not start interview (${res.status}): ${body}`);
+  }
+  const data = (await res.json()) as { id: string };
+  return data.id;
+}
+
 /**
  * Builds the ElevenLabs `dynamicVariables` record from a UserProfile.
  * These are injected into the AI agent's prompt at session start.

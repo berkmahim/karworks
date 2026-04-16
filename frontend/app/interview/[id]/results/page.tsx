@@ -18,7 +18,7 @@ import {
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
-import { fetchEvaluation, type InterviewEvaluation } from "@/lib/api";
+import { fetchEvaluation, createInterview, type InterviewEvaluation } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -61,6 +61,7 @@ export default function InterviewResultsPage() {
   const [evaluation, setEvaluation] = useState<InterviewEvaluation | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isStarting, setIsStarting] = useState(false);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -246,10 +247,24 @@ export default function InterviewResultsPage() {
               Back to dashboard
             </Button>
             <Button
-              onClick={() => router.push("/interview/new")}
+              onClick={async () => {
+                setIsStarting(true);
+                try {
+                  const token = await getToken();
+                  if (!token) throw new Error("Not authenticated");
+                  const newId = await createInterview(token);
+                  router.push(`/interview/${newId}`);
+                } catch {
+                  setIsStarting(false);
+                }
+              }}
+              disabled={isStarting}
               className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"
             >
-              Practise again
+              {isStarting ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : null}
+              {isStarting ? "Starting…" : "Practise again"}
             </Button>
           </div>
         </div>

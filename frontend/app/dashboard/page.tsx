@@ -1,35 +1,53 @@
+import Link from "next/link";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getDisplayName, getUserRole } from "@/lib/user";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Clock, TrendingUp, FileText } from "lucide-react";
+import {
+  Clock,
+  TrendingUp,
+  FileText,
+  UserCog,
+  FileCheck2,
+  FileWarning,
+} from "lucide-react";
 import { StartInterviewButton } from "@/components/dashboard/start-interview-button";
 import { ProfileBanner } from "@/components/dashboard/profile-banner";
-import { fetchUserProfile } from "@/lib/api";
+import { PastInterviews } from "@/components/dashboard/past-interviews";
+import { fetchUserProfile, fetchInterviews, type InterviewListItem } from "@/lib/api";
 
 /**
  * CandidateDashboard — landing page for authenticated candidates.
- * Shows a welcome header, CTA to start an AI interview, and a
- * placeholder grid of past scorecard results.
- *
- * Profile completeness check: fetches the DB record server-side and shows
- * a non-intrusive banner if targetRole or techStack are missing.
+ * Shows a welcome header, the Start-AI-Interview CTA, rolling stats derived
+ * from past sessions, and a real list of past interviews with links back to
+ * their scorecards.
  */
 export default async function CandidateDashboardPage() {
   const [user, { getToken }] = await Promise.all([currentUser(), auth()]);
   const displayName = getDisplayName(user);
   const role = getUserRole(user);
 
-  // Only check profile completeness for candidates
-  let showProfileBanner = false;
-  if (role === "CANDIDATE" && user) {
-    const token = await getToken();
-    if (token) {
-      const profile = await fetchUserProfile(user.id, token);
-      const hasTargetRole = !!profile?.targetRole;
-      const hasTechStack = (profile?.techStack?.length ?? 0) > 0;
-      showProfileBanner = !hasTargetRole || !hasTechStack;
-    }
-  }
+  const isCandidate = role === "CANDIDATE" && !!user;
+
+  const token = isCandidate ? await getToken() : null;
+  const [profile, interviews] = await Promise.all([
+    token && user ? fetchUserProfile(user.id, token) : Promise.resolve(null),
+    token ? fetchInterviews(token) : Promise.resolve<InterviewListItem[]>([]),
+  ]);
+
+  const hasTargetRole = !!profile?.targetRole;
+  const hasTechStack = (profile?.techStack?.length ?? 0) > 0;
+  const showProfileBanner = isCandidate && (!hasTargetRole || !hasTechStack);
+
+  const evaluated = interviews.filter((i) => i.hasEvaluation);
+  const completedCount = evaluated.length;
+  const averageScore =
+    completedCount > 0
+      ? Math.round(
+          evaluated.reduce((sum, i) => sum + (i.overallScore ?? 0), 0) /
+            completedCount,
+        )
+      : null;
+  const lastInterview = interviews[0] ?? null;
 
   return (
     <div className="flex flex-col gap-10">
@@ -54,22 +72,61 @@ export default async function CandidateDashboardPage() {
         <StartInterviewButton />
       </section>
 
+      {/* ── Quick links row (profile + CV status) ── */}
+      {isCandidate && (
+        <section className="grid gap-3 sm:grid-cols-2">
+          <QuickLink
+            href="/profile/setup"
+            icon={<UserCog className="h-4 w-4" />}
+            title={hasTargetRole && hasTechStack ? "Edit your profile" : "Complete your profile"}
+            description={
+              hasTargetRole && hasTechStack
+                ? "Keep your target role, tech stack and experience fresh so questions stay relevant."
+                : "Tell us your target role and tech stack so the AI can tailor your interview."
+            }
+          />
+          <QuickLink
+            href="/profile/setup"
+            icon={
+              profile?.hasResume ? (
+                <FileCheck2 className="h-4 w-4 text-emerald-400" />
+              ) : (
+                <FileWarning className="h-4 w-4 text-amber-400" />
+              )
+            }
+            title={profile?.hasResume ? "Resume on file" : "Upload your resume"}
+            description={
+              profile?.hasResume
+                ? "Your CV will be cross-referenced against every interview transcript."
+                : "Upload a PDF CV — it unlocks the CV-vs-interview gap analysis."
+            }
+          />
+        </section>
+      )}
+
       {/* ── Stats row ── */}
       <section className="grid gap-4 sm:grid-cols-3">
         <StatCard
           icon={<FileText className="h-4 w-4 text-muted-foreground" />}
           label="Interviews Completed"
-          value="0"
+          value={String(completedCount)}
         />
         <StatCard
           icon={<TrendingUp className="h-4 w-4 text-muted-foreground" />}
           label="Average Overall Score"
-          value="—"
+          value={averageScore != null ? `${averageScore}` : "—"}
         />
         <StatCard
           icon={<Clock className="h-4 w-4 text-muted-foreground" />}
           label="Last Interview"
-          value="Never"
+          value={
+            lastInterview
+              ? new Date(lastInterview.createdAt).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                })
+              : "Never"
+          }
         />
       </section>
 
@@ -78,16 +135,7 @@ export default async function CandidateDashboardPage() {
         <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
           Past Interviews
         </h2>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <ScorecardSkeleton key={i} />
-          ))}
-        </div>
-
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          No interviews yet — start your first one above.
-        </p>
+        <PastInterviews interviews={interviews} />
       </section>
     </div>
   );
@@ -121,27 +169,31 @@ function StatCard({
   );
 }
 
-function ScorecardSkeleton() {
+function QuickLink({
+  href,
+  icon,
+  title,
+  description,
+}: {
+  href: string;
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+}) {
   return (
-    <Card className="animate-pulse bg-card border-border">
-      <CardHeader className="pb-3">
-        <div className="h-4 w-32 rounded bg-muted" />
-        <div className="mt-1 h-3 w-20 rounded bg-muted" />
-      </CardHeader>
-      <CardContent className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <div className="h-3 w-24 rounded bg-muted" />
-          <div className="h-5 w-10 rounded bg-muted" />
-        </div>
-        <div className="flex items-center justify-between">
-          <div className="h-3 w-28 rounded bg-muted" />
-          <div className="h-5 w-10 rounded bg-muted" />
-        </div>
-        <div className="flex items-center justify-between">
-          <div className="h-3 w-20 rounded bg-muted" />
-          <div className="h-5 w-10 rounded bg-muted" />
-        </div>
-      </CardContent>
-    </Card>
+    <Link
+      href={href}
+      className="group flex items-start gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40"
+    >
+      <div className="mt-0.5 rounded-md border border-border bg-muted/40 p-2 text-foreground">
+        {icon}
+      </div>
+      <div className="flex flex-col gap-0.5">
+        <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">
+          {title}
+        </span>
+        <span className="text-xs text-muted-foreground">{description}</span>
+      </div>
+    </Link>
   );
 }

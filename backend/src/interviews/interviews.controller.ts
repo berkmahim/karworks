@@ -22,6 +22,7 @@ import { CreateInterviewDto } from './dto/create-interview.dto';
 import { InterviewResponseDto } from './dto/interview-response.dto';
 import { EvaluateInterviewDto } from './dto/evaluate-interview.dto';
 import { EvaluationResponseDto } from './dto/evaluation-response.dto';
+import { InterviewListItemDto } from './dto/interview-list-item.dto';
 
 /**
  * InterviewsController exposes REST endpoints for interview session management.
@@ -56,6 +57,20 @@ export class InterviewsController {
     @Body() dto: CreateInterviewDto,
   ): Promise<InterviewResponseDto> {
     return this.interviewsService.create(req.auth.sub, dto);
+  }
+
+  @Get()
+  @ApiOperation({
+    summary: "List the authenticated candidate's interviews",
+    description:
+      'Returns all interview sessions owned by the caller, newest first. ' +
+      'Each row includes a lightweight evaluation summary (overall score and ' +
+      'hasEvaluation flag) so the dashboard can render without follow-up calls.',
+  })
+  @ApiResponse({ status: 200, description: 'Interview list', type: [InterviewListItemDto] })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  list(@Req() req: AuthenticatedRequest): Promise<InterviewListItemDto[]> {
+    return this.interviewsService.listByCandidate(req.auth.sub);
   }
 
   @Post(':id/evaluate')

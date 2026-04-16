@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useRef, KeyboardEvent } from "react";
+import { useState, useRef, useEffect, useCallback, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth, useUser } from "@clerk/nextjs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -165,16 +165,18 @@ function StepIndicator({ current }: { current: number }) {
 export function ProfileSetupForm() {
   const router = useRouter();
   const { getToken } = useAuth();
+  const { user } = useUser();
 
   // ── Step state ─────────────────────────────────────────────────────────
 
   const [step, setStep] = useState(1);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   // ── Step 1 — Core Identity ─────────────────────────────────────────────
 
-  const [targetRole, setTargetRole] = useState("C# / .NET Full-Stack Developer");
+  const [targetRole, setTargetRole] = useState("");
   const [experienceLevel, setExperienceLevel] = useState("Junior");
-  const [techStack, setTechStack] = useState<string[]>(["C#", ".NET 8", "Next.js"]);
+  const [techStack, setTechStack] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
   const [interviewType, setInterviewType] = useState("Technical");
   const [interviewLanguage, setInterviewLanguage] = useState("English");
@@ -195,6 +197,74 @@ export function ProfileSetupForm() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // ── Hydrate from DB when editing an existing profile ──────────────────
+
+  const hydrateFromBackend = useCallback(async () => {
+    if (!user) return;
+    const token = await getToken();
+    if (!token) return;
+
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
+    try {
+      const res = await fetch(`${backendUrl}/users/${user.id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const profile = await res.json();
+
+      if (profile.targetRole) setTargetRole(profile.targetRole);
+      if (profile.experienceLevel) setExperienceLevel(profile.experienceLevel);
+      if (profile.techStack?.length) setTechStack(profile.techStack);
+      if (profile.interviewType) setInterviewType(profile.interviewType);
+      if (profile.interviewLanguage) setInterviewLanguage(profile.interviewLanguage);
+      if (profile.bio) setBio(profile.bio);
+      if (profile.githubUrl) setGithubUrl(profile.githubUrl);
+
+      if (profile.experiences?.length) {
+        setExperiences(
+          profile.experiences.map((e: Record<string, string>) => ({
+            company: e.company ?? "",
+            role: e.role ?? "",
+            startDate: e.startDate ?? "",
+            endDate: e.endDate ?? "",
+            description: e.description ?? "",
+          })),
+        );
+      }
+      if (profile.projects?.length) {
+        setProjects(
+          profile.projects.map((p: Record<string, string>) => ({
+            name: p.name ?? "",
+            role: p.role ?? "",
+            description: p.description ?? "",
+            url: p.url ?? "",
+          })),
+        );
+      }
+      if (profile.education?.length) {
+        setEducationList(
+          profile.education.map((e: Record<string, string>) => ({
+            school: e.school ?? "",
+            degree: e.degree ?? "",
+            fieldOfStudy: e.fieldOfStudy ?? "",
+            startDate: e.startDate ?? "",
+            endDate: e.endDate ?? "",
+            activities: e.activities ?? "",
+          })),
+        );
+      }
+    } catch {
+      // best-effort: new users without a DB record just see blank defaults
+    } finally {
+      setIsHydrated(true);
+    }
+  }, [user, getToken]);
+
+  useEffect(() => {
+    void hydrateFromBackend();
+  }, [hydrateFromBackend]);
 
   // ── Tag input logic ────────────────────────────────────────────────────
 
@@ -290,6 +360,15 @@ export function ProfileSetupForm() {
   const handleSkipAll = () => router.push("/dashboard");
 
   // ── Render ─────────────────────────────────────────────────────────────
+
+  if (!isHydrated) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 py-20">
+        <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
+        <p className="text-sm text-zinc-500">Loading your profile…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-8">

@@ -53,6 +53,18 @@ export function TopNav() {
               >
                 {dashboardLabel}
               </Link>
+              {role !== "RECRUITER" && (
+                <Link
+                  href="/profile/setup"
+                  className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+                    isActive("/profile")
+                      ? "bg-muted text-foreground font-medium"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                  }`}
+                >
+                  Profile
+                </Link>
+              )}
             </nav>
 
             <div className="flex items-center gap-3">

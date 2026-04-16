@@ -94,6 +94,7 @@ const mockPrismaService = {
   interview: {
     create: jest.fn(),
     findUnique: jest.fn(),
+    findMany: jest.fn(),
     update: jest.fn(),
   },
   interviewEvaluation: {
@@ -208,6 +209,53 @@ describe('InterviewsService', () => {
       await expect(service.create(MOCK_CANDIDATE_ID, {})).rejects.toThrow(
         'DB connection lost',
       );
+    });
+  });
+
+  // ── listByCandidate ─────────────────────────────────────────────────────
+
+  describe('listByCandidate', () => {
+    it('returns interviews newest-first with evaluation summary fields', async () => {
+      const evaluatedInterview = {
+        ...makeMockInterview({ status: InterviewStatus.COMPLETED }),
+        evaluation: makeMockEvaluation({ overallScore: 77, cvScore: 82, interviewScore: 74 }),
+      };
+      const pendingInterview = {
+        ...makeMockInterview({ id: 'interview-2', status: InterviewStatus.PENDING }),
+        evaluation: null,
+      };
+      mockPrismaService.interview.findMany.mockResolvedValue([
+        evaluatedInterview,
+        pendingInterview,
+      ]);
+
+      const result = await service.listByCandidate(MOCK_CANDIDATE_ID);
+
+      expect(mockPrismaService.interview.findMany).toHaveBeenCalledWith({
+        where: { candidateId: MOCK_CANDIDATE_ID },
+        include: { evaluation: true },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual({
+        id: MOCK_INTERVIEW_ID,
+        status: InterviewStatus.COMPLETED,
+        createdAt: evaluatedInterview.createdAt,
+        hasEvaluation: true,
+        overallScore: 77,
+        cvScore: 82,
+        interviewScore: 74,
+      });
+      expect(result[1].hasEvaluation).toBe(false);
+      expect(result[1].overallScore).toBeNull();
+    });
+
+    it('returns an empty array when the candidate has no interviews', async () => {
+      mockPrismaService.interview.findMany.mockResolvedValue([]);
+
+      const result = await service.listByCandidate(MOCK_CANDIDATE_ID);
+
+      expect(result).toEqual([]);
     });
   });
 
