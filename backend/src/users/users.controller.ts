@@ -34,6 +34,26 @@ import { UserResponseDto } from './dto/user-response.dto';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
+  /**
+   * POST /users/sync — Upsert the authenticated user during onboarding.
+   * Creates the record if it doesn't exist, otherwise updates the role.
+   * This is the preferred onboarding endpoint — a single atomic call replaces
+   * the POST + 409 + PATCH fallback pattern.
+   */
+  @Post('sync')
+  @ApiOperation({
+    summary: 'Upsert user during onboarding',
+    description:
+      'Atomically creates or updates the platform user record. ' +
+      'Called once after the user selects their role on the onboarding page.',
+  })
+  @ApiResponse({ status: 201, description: 'User synced successfully', type: UserResponseDto })
+  @ApiResponse({ status: 400, description: 'Validation error' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  sync(@Body() dto: CreateUserDto): Promise<UserResponseDto> {
+    return this.usersService.upsertForOnboarding(dto.id, dto.email, dto.role);
+  }
+
   @Post()
   @ApiOperation({
     summary: 'Register a new user',

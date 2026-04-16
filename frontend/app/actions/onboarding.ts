@@ -1,6 +1,6 @@
 "use server";
 
-import { clerkClient, currentUser } from "@clerk/nextjs/server";
+import { auth, clerkClient, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 
 type Role = "CANDIDATE" | "RECRUITER";
@@ -12,11 +12,11 @@ type Role = "CANDIDATE" | "RECRUITER";
  * It performs three operations atomically from the server:
  *  1. Verifies the current session is active (guards against direct POST calls)
  *  2. Writes `publicMetadata.role` to Clerk so the JWT carries the role claim
- *  3. Upserts the user record in our Postgres DB via the backend REST API —
- *     creates the row if this is their first login, updates the role otherwise
+ *  3. Upserts the user record in our Postgres DB via POST /users/sync —
+ *     a single atomic call that creates or updates the role in one request.
  *
  * On success the user is redirected to the correct dashboard based on role.
- * Errors are thrown so the client's useFormState / useTransition can display them.
+ * Errors are thrown so the client's useTransition can surface them.
  */
 export async function setUserRole(role: Role): Promise<never> {
   const user = await currentUser();
@@ -31,23 +31,26 @@ export async function setUserRole(role: Role): Promise<never> {
   });
 
   // 2. Upsert user record in the platform DB.
-  //    The Server Action runs on the Next.js server so it can call the backend
-  //    directly via the internal URL without going through the browser.
+  //    POST /users/sync is a single atomic upsert — no 409 fallback needed.
   const backendUrl =
     process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
 
-  // Retrieve a fresh Clerk session token to authenticate the backend call
-  const { getToken } = await import("@clerk/nextjs/server").then((m) =>
-    m.auth()
-  );
+  const { getToken } = await auth();
   const token = await getToken();
 
-  const primaryEmail = user.emailAddresses.find(
-    (e) => e.id === user.primaryEmailAddressId,
-  )?.emailAddress ?? user.emailAddresses[0]?.emailAddress;
+  if (!token) {
+    throw new Error("Unable to retrieve session token — please sign in again.");
+  }
 
-  // Try to create first; if the user already exists (409) fall back to PATCH
-  const createRes = await fetch(`${backendUrl}/users`, {
+  const primaryEmail =
+    user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)
+      ?.emailAddress ?? user.emailAddresses[0]?.emailAddress;
+
+  if (!primaryEmail) {
+    throw new Error("No verified email address found on this account.");
+  }
+
+  const syncRes = await fetch(`${backendUrl}/users/sync`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -56,26 +59,9 @@ export async function setUserRole(role: Role): Promise<never> {
     body: JSON.stringify({ id: user.id, email: primaryEmail, role }),
   });
 
-  if (!createRes.ok && createRes.status !== 409) {
-    const body = await createRes.text();
-    throw new Error(`Failed to sync user to DB: ${createRes.status} ${body}`);
-  }
-
-  if (createRes.status === 409) {
-    // User already in DB — just update the role
-    const patchRes = await fetch(`${backendUrl}/users/${user.id}/role`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ role }),
-    });
-
-    if (!patchRes.ok) {
-      const body = await patchRes.text();
-      throw new Error(`Failed to update user role in DB: ${patchRes.status} ${body}`);
-    }
+  if (!syncRes.ok) {
+    const body = await syncRes.text();
+    throw new Error(`Failed to sync user to DB: ${syncRes.status} ${body}`);
   }
 
   // 3. Redirect to the correct dashboard

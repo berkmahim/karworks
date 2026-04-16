@@ -18,46 +18,182 @@ import {
 import {
   BrainCircuit,
   X,
-  Upload,
+  Plus,
+  Trash2,
   Loader2,
   Link2,
   ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
 } from "lucide-react";
 
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+
 const EXPERIENCE_LEVELS = ["Junior", "Mid", "Senior", "Staff", "Principal"] as const;
+const INTERVIEW_TYPES = ["Technical", "Behavioral", "System Design", "Mixed"] as const;
+const LANGUAGES = ["English", "Turkish", "German", "French", "Spanish"] as const;
+const TOTAL_STEPS = 3;
+
+const STEP_LABELS = [
+  "Core Identity",
+  "Experience & Projects",
+  "Education & Social",
+] as const;
+
+// ---------------------------------------------------------------------------
+// Sub-types
+// ---------------------------------------------------------------------------
+
+interface ExperienceEntry {
+  company: string;
+  role: string;
+  startDate: string;
+  endDate: string;
+  description: string;
+}
+
+interface ProjectEntry {
+  name: string;
+  role: string;
+  description: string;
+  url: string;
+}
+
+interface EducationEntry {
+  school: string;
+  degree: string;
+  fieldOfStudy: string;
+  startDate: string;
+  endDate: string;
+  activities: string;
+}
+
+const emptyExperience = (): ExperienceEntry => ({
+  company: "",
+  role: "",
+  startDate: "",
+  endDate: "",
+  description: "",
+});
+
+const emptyProject = (): ProjectEntry => ({
+  name: "",
+  role: "",
+  description: "",
+  url: "",
+});
+
+const emptyEducation = (): EducationEntry => ({
+  school: "",
+  degree: "",
+  fieldOfStudy: "",
+  startDate: "",
+  endDate: "",
+  activities: "",
+});
+
+// ---------------------------------------------------------------------------
+// Small reusable pieces
+// ---------------------------------------------------------------------------
+
+function StepIndicator({ current }: { current: number }) {
+  return (
+    <div className="flex items-center gap-2">
+      {STEP_LABELS.map((label, i) => {
+        const idx = i + 1;
+        const done = idx < current;
+        const active = idx === current;
+        return (
+          <div key={label} className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <div
+                className={[
+                  "w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold transition-colors",
+                  done
+                    ? "bg-blue-600 text-white"
+                    : active
+                    ? "bg-blue-500/20 border border-blue-500/50 text-blue-300"
+                    : "bg-zinc-800 border border-zinc-700 text-zinc-600",
+                ].join(" ")}
+              >
+                {done ? <CheckCircle2 className="w-3.5 h-3.5" /> : idx}
+              </div>
+              <span
+                className={[
+                  "text-xs hidden sm:block",
+                  active ? "text-zinc-300" : "text-zinc-600",
+                ].join(" ")}
+              >
+                {label}
+              </span>
+            </div>
+            {i < STEP_LABELS.length - 1 && (
+              <div
+                className={[
+                  "w-8 h-px",
+                  done ? "bg-blue-600" : "bg-zinc-700",
+                ].join(" ")}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Main component
+// ---------------------------------------------------------------------------
 
 /**
- * ProfileSetupForm collects candidate context used by the AI interviewer.
+ * ProfileSetupForm — a 3-step "Interview Preparation Wizard".
  *
- * Fields:
- *  - targetRole       (text input)
- *  - experienceLevel  (select)
- *  - techStack        (tag input — Enter or comma to add, × to remove)
- *  - bio              (textarea)
- *  - githubUrl        (text input)
- *  - resumeUrl        (visual file drop zone — no S3 upload yet)
+ * Step 1: Core Identity (target role, seniority, tech stack, interview preferences)
+ * Step 2: Experience & Projects (dynamic add/remove rows)
+ * Step 3: Education & Social (education rows, bio, GitHub URL)
  *
- * Submission calls PATCH /users/profile on the Nest.js backend, then
- * navigates to /dashboard. "Skip for now" navigates without saving.
+ * Each step can be skipped individually. The full profile is submitted on the
+ * final step's "Save & Finish" button. Intermediate "Next" buttons do not
+ * hit the network — data accumulates locally until the final submit.
  */
 export function ProfileSetupForm() {
   const router = useRouter();
   const { getToken } = useAuth();
 
-  const [targetRole, setTargetRole] = useState("");
-  const [experienceLevel, setExperienceLevel] = useState("");
-  const [techStack, setTechStack] = useState<string[]>([]);
+  // ── Step state ─────────────────────────────────────────────────────────
+
+  const [step, setStep] = useState(1);
+
+  // ── Step 1 — Core Identity ─────────────────────────────────────────────
+
+  const [targetRole, setTargetRole] = useState("C# / .NET Full-Stack Developer");
+  const [experienceLevel, setExperienceLevel] = useState("Junior");
+  const [techStack, setTechStack] = useState<string[]>(["C#", ".NET 8", "Next.js"]);
   const [tagInput, setTagInput] = useState("");
+  const [interviewType, setInterviewType] = useState("Technical");
+  const [interviewLanguage, setInterviewLanguage] = useState("English");
+  const tagInputRef = useRef<HTMLInputElement>(null);
+
+  // ── Step 2 — Experience & Projects ────────────────────────────────────
+
+  const [experiences, setExperiences] = useState<ExperienceEntry[]>([]);
+  const [projects, setProjects] = useState<ProjectEntry[]>([]);
+
+  // ── Step 3 — Education & Social ────────────────────────────────────────
+
+  const [educationList, setEducationList] = useState<EducationEntry[]>([]);
   const [bio, setBio] = useState("");
   const [githubUrl, setGithubUrl] = useState("");
-  const [isDragging, setIsDragging] = useState(false);
+
+  // ── Submission state ───────────────────────────────────────────────────
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const tagInputRef = useRef<HTMLInputElement>(null);
-
-  // ── Tag input logic ──────────────────────────────────────────────────────
+  // ── Tag input logic ────────────────────────────────────────────────────
 
   const addTag = (raw: string) => {
     const tag = raw.trim();
@@ -76,14 +212,29 @@ export function ProfileSetupForm() {
     }
   };
 
-  const removeTag = (tag: string) => {
-    setTechStack((prev) => prev.filter((t) => t !== tag));
+  // ── Experience helpers ─────────────────────────────────────────────────
+
+  const updateExperience = (idx: number, field: keyof ExperienceEntry, value: string) => {
+    setExperiences((prev) =>
+      prev.map((e, i) => (i === idx ? { ...e, [field]: value } : e)),
+    );
   };
 
-  // ── Submission ───────────────────────────────────────────────────────────
+  const updateProject = (idx: number, field: keyof ProjectEntry, value: string) => {
+    setProjects((prev) =>
+      prev.map((p, i) => (i === idx ? { ...p, [field]: value } : p)),
+    );
+  };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const updateEducation = (idx: number, field: keyof EducationEntry, value: string) => {
+    setEducationList((prev) =>
+      prev.map((e, i) => (i === idx ? { ...e, [field]: value } : e)),
+    );
+  };
+
+  // ── Final submission ───────────────────────────────────────────────────
+
+  const handleSubmit = async () => {
     setIsSubmitting(true);
     setError(null);
 
@@ -91,15 +242,22 @@ export function ProfileSetupForm() {
       const token = await getToken();
       if (!token) throw new Error("Not authenticated");
 
-      const backendUrl =
-        process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
+      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
 
-      const body: Record<string, unknown> = {};
-      if (targetRole.trim()) body.targetRole = targetRole.trim();
-      if (experienceLevel) body.experienceLevel = experienceLevel;
-      if (techStack.length > 0) body.techStack = techStack;
-      if (bio.trim()) body.bio = bio.trim();
-      if (githubUrl.trim()) body.githubUrl = githubUrl.trim();
+      // Build payload — only include non-empty values
+      const payload: Record<string, unknown> = {};
+      if (targetRole.trim())     payload.targetRole      = targetRole.trim();
+      if (experienceLevel)       payload.experienceLevel = experienceLevel;
+      if (techStack.length > 0)  payload.techStack       = techStack;
+      if (interviewType)         payload.interviewType   = interviewType;
+      if (interviewLanguage)     payload.interviewLanguage = interviewLanguage;
+      if (bio.trim())            payload.bio             = bio.trim();
+      if (githubUrl.trim())      payload.githubUrl       = githubUrl.trim();
+
+      // Relational sections — always send (empty array clears the section)
+      payload.education   = educationList.filter((e) => e.school.trim());
+      payload.experiences = experiences.filter((e) => e.company.trim() && e.role.trim());
+      payload.projects    = projects.filter((p) => p.name.trim());
 
       const res = await fetch(`${backendUrl}/users/profile`, {
         method: "PATCH",
@@ -107,7 +265,7 @@ export function ProfileSetupForm() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
@@ -122,211 +280,564 @@ export function ProfileSetupForm() {
     }
   };
 
-  const handleSkip = () => {
-    router.push("/dashboard");
-  };
+  // ── Navigation ─────────────────────────────────────────────────────────
 
-  // ── Render ───────────────────────────────────────────────────────────────
+  const goNext = () => setStep((s) => Math.min(s + 1, TOTAL_STEPS));
+  const goBack = () => setStep((s) => Math.max(s - 1, 1));
+  const handleSkipAll = () => router.push("/dashboard");
+
+  // ── Render ─────────────────────────────────────────────────────────────
 
   return (
     <div className="flex flex-col gap-8">
       {/* Header */}
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <BrainCircuit className="w-5 h-5 text-blue-400" />
           <span className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
-            AI Interview Platform
+            Interview Preparation Wizard
           </span>
         </div>
         <h1 className="text-2xl font-semibold text-white tracking-tight">
-          Set up your candidate profile
+          Build your candidate profile
         </h1>
         <p className="text-zinc-400 text-sm">
-          This helps the AI tailor interview questions to your background.
-          You can update this anytime.
+          The AI uses your profile to tailor interview questions and provide
+          personalised feedback. You can update this anytime.
         </p>
+        <StepIndicator current={step} />
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-        {/* Target Role + Experience row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="targetRole" className="text-zinc-300">
-              Target Role
-            </Label>
-            <Input
-              id="targetRole"
-              placeholder="e.g. Senior Backend Engineer"
-              value={targetRole}
-              onChange={(e) => setTargetRole(e.target.value)}
-              className="bg-zinc-900 border-zinc-700 text-white placeholder:text-zinc-600 focus-visible:ring-blue-500/50"
-            />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="experienceLevel" className="text-zinc-300">
-              Experience Level
-            </Label>
-            <Select value={experienceLevel} onValueChange={setExperienceLevel}>
-              <SelectTrigger
-                id="experienceLevel"
-                className="bg-zinc-900 border-zinc-700 text-white focus:ring-blue-500/50"
-              >
-                <SelectValue placeholder="Select level…" />
-              </SelectTrigger>
-              <SelectContent className="bg-zinc-900 border-zinc-700 text-white">
-                {EXPERIENCE_LEVELS.map((level) => (
-                  <SelectItem
-                    key={level}
-                    value={level}
-                    className="focus:bg-zinc-800 focus:text-white"
-                  >
-                    {level}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        {/* Tech Stack tag input */}
-        <div className="flex flex-col gap-2">
-          <Label className="text-zinc-300">Tech Stack</Label>
-          <div
-            className="min-h-[44px] flex flex-wrap items-center gap-2 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 cursor-text focus-within:ring-2 focus-within:ring-blue-500/50 focus-within:border-blue-500/50 transition-colors"
-            onClick={() => tagInputRef.current?.focus()}
-          >
-            {techStack.map((tag) => (
-              <Badge
-                key={tag}
-                className="gap-1 bg-blue-500/15 border border-blue-500/30 text-blue-300 hover:bg-blue-500/20 pr-1"
-              >
-                {tag}
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); removeTag(tag); }}
-                  className="ml-0.5 rounded-full hover:text-white transition-colors"
-                  aria-label={`Remove ${tag}`}
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </Badge>
-            ))}
-            <input
-              ref={tagInputRef}
-              value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
-              onKeyDown={handleTagKeyDown}
-              onBlur={() => { if (tagInput.trim()) addTag(tagInput); }}
-              placeholder={techStack.length === 0 ? "Type a skill and press Enter…" : ""}
-              className="flex-1 min-w-[120px] bg-transparent text-sm text-white placeholder:text-zinc-600 outline-none"
-            />
-          </div>
-          <p className="text-xs text-zinc-600">Press Enter or comma to add. Backspace to remove last.</p>
-        </div>
-
-        {/* Bio */}
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="bio" className="text-zinc-300">
-            Bio{" "}
-            <span className="text-zinc-600 font-normal">(optional)</span>
-          </Label>
-          <Textarea
-            id="bio"
-            placeholder="Brief professional background — the AI uses this to personalise questions."
-            value={bio}
-            onChange={(e) => setBio(e.target.value)}
-            maxLength={500}
-            rows={3}
-            className="bg-zinc-900 border-zinc-700 text-white placeholder:text-zinc-600 focus-visible:ring-blue-500/50 resize-none"
+      {/* ── Step 1: Core Identity ── */}
+      {step === 1 && (
+        <div className="flex flex-col gap-6">
+          <SectionHeading
+            step={1}
+            title="Core Identity"
+            subtitle="Tell the AI interviewer who you are and what you're going for."
           />
-          <p className="text-xs text-zinc-600 text-right">{bio.length}/500</p>
-        </div>
 
-        {/* GitHub URL */}
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="githubUrl" className="text-zinc-300">
-            GitHub URL{" "}
-            <span className="text-zinc-600 font-normal">(optional)</span>
-          </Label>
-          <div className="relative">
-            <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" />
-            <Input
-              id="githubUrl"
-              type="url"
-              placeholder="https://github.com/username"
-              value={githubUrl}
-              onChange={(e) => setGithubUrl(e.target.value)}
-              className="pl-9 bg-zinc-900 border-zinc-700 text-white placeholder:text-zinc-600 focus-visible:ring-blue-500/50"
-            />
+          {/* Target Role + Experience */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldGroup label="Target Role">
+              <Input
+                placeholder="e.g. Senior .NET Developer"
+                value={targetRole}
+                onChange={(e) => setTargetRole(e.target.value)}
+                className={inputCls}
+              />
+            </FieldGroup>
+
+            <FieldGroup label="Seniority Level">
+              <Select value={experienceLevel} onValueChange={setExperienceLevel}>
+                <SelectTrigger className={selectTriggerCls}>
+                  <SelectValue placeholder="Select level…" />
+                </SelectTrigger>
+                <SelectContent className={selectContentCls}>
+                  {EXPERIENCE_LEVELS.map((l) => (
+                    <SelectItem key={l} value={l} className={selectItemCls}>{l}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldGroup>
+          </div>
+
+          {/* Tech Stack */}
+          <FieldGroup label="Tech Stack">
+            <div
+              className="min-h-[44px] flex flex-wrap items-center gap-2 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 cursor-text focus-within:ring-2 focus-within:ring-blue-500/50 focus-within:border-blue-500/50 transition-colors"
+              onClick={() => tagInputRef.current?.focus()}
+            >
+              {techStack.map((tag) => (
+                <Badge
+                  key={tag}
+                  className="gap-1 bg-blue-500/15 border border-blue-500/30 text-blue-300 hover:bg-blue-500/20 pr-1"
+                >
+                  {tag}
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setTechStack((p) => p.filter((t) => t !== tag)); }}
+                    className="ml-0.5 rounded-full hover:text-white transition-colors"
+                    aria-label={`Remove ${tag}`}
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              ))}
+              <input
+                ref={tagInputRef}
+                value={tagInput}
+                onChange={(e) => setTagInput(e.target.value)}
+                onKeyDown={handleTagKeyDown}
+                onBlur={() => { if (tagInput.trim()) addTag(tagInput); }}
+                placeholder={techStack.length === 0 ? "e.g. C#, .NET 8, Next.js — press Enter" : ""}
+                className="flex-1 min-w-[120px] bg-transparent text-sm text-white placeholder:text-zinc-600 outline-none"
+              />
+            </div>
+            <p className="text-xs text-zinc-600">Enter or comma to add · Backspace to remove last</p>
+          </FieldGroup>
+
+          {/* Interview Preferences */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FieldGroup label="Interview Type">
+              <Select value={interviewType} onValueChange={setInterviewType}>
+                <SelectTrigger className={selectTriggerCls}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className={selectContentCls}>
+                  {INTERVIEW_TYPES.map((t) => (
+                    <SelectItem key={t} value={t} className={selectItemCls}>{t}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldGroup>
+
+            <FieldGroup label="Preferred Language">
+              <Select value={interviewLanguage} onValueChange={setInterviewLanguage}>
+                <SelectTrigger className={selectTriggerCls}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className={selectContentCls}>
+                  {LANGUAGES.map((l) => (
+                    <SelectItem key={l} value={l} className={selectItemCls}>{l}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldGroup>
           </div>
         </div>
+      )}
 
-        {/* Resume upload (visual placeholder) */}
-        <div className="flex flex-col gap-2">
-          <Label className="text-zinc-300">
-            Resume{" "}
-            <span className="text-zinc-600 font-normal">(optional)</span>
-          </Label>
-          <div
-            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => { e.preventDefault(); setIsDragging(false); }}
-            className={[
-              "flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed py-8 transition-colors cursor-pointer",
-              isDragging
-                ? "border-blue-500/60 bg-blue-500/5"
-                : "border-zinc-700 bg-zinc-900/40 hover:border-zinc-600 hover:bg-zinc-900/70",
-            ].join(" ")}
-          >
-            <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-zinc-800 border border-zinc-700">
-              <Upload className="w-5 h-5 text-zinc-400" />
+      {/* ── Step 2: Experience & Projects ── */}
+      {step === 2 && (
+        <div className="flex flex-col gap-8">
+          <SectionHeading
+            step={2}
+            title="Experience & Projects"
+            subtitle="Add your work history and portfolio. The AI uses this to ask relevant questions."
+          />
+
+          {/* Work Experience */}
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-zinc-300">Work Experience</h3>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setExperiences((p) => [...p, emptyExperience()])}
+                className="gap-1.5 text-xs border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Position
+              </Button>
             </div>
-            <div className="text-center">
-              <p className="text-sm text-zinc-300">
-                Drag & drop your resume, or{" "}
-                <span className="text-blue-400 underline underline-offset-2 cursor-pointer">
-                  browse
-                </span>
-              </p>
-              <p className="text-xs text-zinc-600 mt-1">PDF · max 5 MB · Upload coming soon</p>
-            </div>
-          </div>
-        </div>
 
-        {/* Error */}
-        {error && (
-          <p className="text-sm text-red-400 bg-red-950/30 border border-red-900/40 rounded-lg px-4 py-2">
-            {error}
-          </p>
-        )}
-
-        {/* Actions */}
-        <div className="flex items-center justify-between gap-3 pt-2">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={handleSkip}
-            disabled={isSubmitting}
-            className="text-zinc-500 hover:text-zinc-300"
-          >
-            Skip for now
-          </Button>
-
-          <Button
-            type="submit"
-            disabled={isSubmitting}
-            className="gap-2 bg-blue-600 hover:bg-blue-700 text-white min-w-[160px]"
-          >
-            {isSubmitting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <ArrowRight className="w-4 h-4" />
+            {experiences.length === 0 && (
+              <EmptySlot label="No experience added yet — tap Add Position to start." />
             )}
-            {isSubmitting ? "Saving…" : "Save & Continue"}
-          </Button>
+
+            {experiences.map((exp, i) => (
+              <RelationCard
+                key={i}
+                onRemove={() => setExperiences((p) => p.filter((_, j) => j !== i))}
+                label={exp.company || `Position ${i + 1}`}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <FieldGroup label="Company *">
+                    <Input
+                      placeholder="Acme Corp"
+                      value={exp.company}
+                      onChange={(e) => updateExperience(i, "company", e.target.value)}
+                      className={inputCls}
+                    />
+                  </FieldGroup>
+                  <FieldGroup label="Role *">
+                    <Input
+                      placeholder="Software Engineer"
+                      value={exp.role}
+                      onChange={(e) => updateExperience(i, "role", e.target.value)}
+                      className={inputCls}
+                    />
+                  </FieldGroup>
+                  <FieldGroup label="Start">
+                    <Input
+                      placeholder="2022-03"
+                      value={exp.startDate}
+                      onChange={(e) => updateExperience(i, "startDate", e.target.value)}
+                      className={inputCls}
+                    />
+                  </FieldGroup>
+                  <FieldGroup label="End (leave blank if current)">
+                    <Input
+                      placeholder="2024-01"
+                      value={exp.endDate}
+                      onChange={(e) => updateExperience(i, "endDate", e.target.value)}
+                      className={inputCls}
+                    />
+                  </FieldGroup>
+                </div>
+                <FieldGroup label="Description">
+                  <Textarea
+                    placeholder="Key responsibilities and achievements…"
+                    value={exp.description}
+                    onChange={(e) => updateExperience(i, "description", e.target.value)}
+                    rows={2}
+                    className={`${inputCls} resize-none`}
+                  />
+                </FieldGroup>
+              </RelationCard>
+            ))}
+          </div>
+
+          {/* Projects */}
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-zinc-300">Portfolio Projects</h3>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setProjects((p) => [...p, emptyProject()])}
+                className="gap-1.5 text-xs border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Project
+              </Button>
+            </div>
+
+            {projects.length === 0 && (
+              <EmptySlot label="No projects added yet — tap Add Project to start." />
+            )}
+
+            {projects.map((proj, i) => (
+              <RelationCard
+                key={i}
+                onRemove={() => setProjects((p) => p.filter((_, j) => j !== i))}
+                label={proj.name || `Project ${i + 1}`}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <FieldGroup label="Project Name *">
+                    <Input
+                      placeholder="Karworks"
+                      value={proj.name}
+                      onChange={(e) => updateProject(i, "name", e.target.value)}
+                      className={inputCls}
+                    />
+                  </FieldGroup>
+                  <FieldGroup label="Your Role">
+                    <Input
+                      placeholder="Full-stack Developer"
+                      value={proj.role}
+                      onChange={(e) => updateProject(i, "role", e.target.value)}
+                      className={inputCls}
+                    />
+                  </FieldGroup>
+                  <FieldGroup label="URL">
+                    <Input
+                      placeholder="https://github.com/user/project"
+                      value={proj.url}
+                      onChange={(e) => updateProject(i, "url", e.target.value)}
+                      className={inputCls}
+                    />
+                  </FieldGroup>
+                </div>
+                <FieldGroup label="Description">
+                  <Textarea
+                    placeholder="What did you build and with what tech?"
+                    value={proj.description}
+                    onChange={(e) => updateProject(i, "description", e.target.value)}
+                    rows={2}
+                    className={`${inputCls} resize-none`}
+                  />
+                </FieldGroup>
+              </RelationCard>
+            ))}
+          </div>
         </div>
-      </form>
+      )}
+
+      {/* ── Step 3: Education & Social ── */}
+      {step === 3 && (
+        <div className="flex flex-col gap-8">
+          <SectionHeading
+            step={3}
+            title="Education & Social"
+            subtitle="Add your academic background and online presence."
+          />
+
+          {/* Education */}
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-zinc-300">Education</h3>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEducationList((p) => [...p, emptyEducation()])}
+                className="gap-1.5 text-xs border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Education
+              </Button>
+            </div>
+
+            {educationList.length === 0 && (
+              <EmptySlot label="No education added yet — tap Add Education to start." />
+            )}
+
+            {educationList.map((edu, i) => (
+              <RelationCard
+                key={i}
+                onRemove={() => setEducationList((p) => p.filter((_, j) => j !== i))}
+                label={edu.school || `Education ${i + 1}`}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <FieldGroup label="School *">
+                    <Input
+                      placeholder="Kocaeli University"
+                      value={edu.school}
+                      onChange={(e) => updateEducation(i, "school", e.target.value)}
+                      className={inputCls}
+                    />
+                  </FieldGroup>
+                  <FieldGroup label="Field of Study">
+                    <Input
+                      placeholder="Computer Engineering"
+                      value={edu.fieldOfStudy}
+                      onChange={(e) => updateEducation(i, "fieldOfStudy", e.target.value)}
+                      className={inputCls}
+                    />
+                  </FieldGroup>
+                  <FieldGroup label="Degree">
+                    <Input
+                      placeholder="Bachelor's"
+                      value={edu.degree}
+                      onChange={(e) => updateEducation(i, "degree", e.target.value)}
+                      className={inputCls}
+                    />
+                  </FieldGroup>
+                  <FieldGroup label="Start">
+                    <Input
+                      placeholder="2019-09"
+                      value={edu.startDate}
+                      onChange={(e) => updateEducation(i, "startDate", e.target.value)}
+                      className={inputCls}
+                    />
+                  </FieldGroup>
+                  <FieldGroup label="End (blank if current)">
+                    <Input
+                      placeholder="2023-06"
+                      value={edu.endDate}
+                      onChange={(e) => updateEducation(i, "endDate", e.target.value)}
+                      className={inputCls}
+                    />
+                  </FieldGroup>
+                </div>
+                <FieldGroup label="Activities / Clubs / Honours">
+                  <Textarea
+                    placeholder="ACM Student Chapter, graduation project award…"
+                    value={edu.activities}
+                    onChange={(e) => updateEducation(i, "activities", e.target.value)}
+                    rows={2}
+                    className={`${inputCls} resize-none`}
+                  />
+                </FieldGroup>
+              </RelationCard>
+            ))}
+          </div>
+
+          {/* Bio */}
+          <FieldGroup label={<>Bio <span className="text-zinc-600 font-normal">(optional)</span></>}>
+            <Textarea
+              placeholder="Brief professional summary — the AI uses this to personalise questions."
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              maxLength={500}
+              rows={3}
+              className={`${inputCls} resize-none`}
+            />
+            <p className="text-xs text-zinc-600 text-right">{bio.length}/500</p>
+          </FieldGroup>
+
+          {/* GitHub URL */}
+          <FieldGroup label={<>GitHub URL <span className="text-zinc-600 font-normal">(optional)</span></>}>
+            <div className="relative">
+              <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" />
+              <Input
+                type="url"
+                placeholder="https://github.com/username"
+                value={githubUrl}
+                onChange={(e) => setGithubUrl(e.target.value)}
+                className={`pl-9 ${inputCls}`}
+              />
+            </div>
+          </FieldGroup>
+        </div>
+      )}
+
+      {/* Error */}
+      {error && (
+        <p className="text-sm text-red-400 bg-red-950/30 border border-red-900/40 rounded-lg px-4 py-2">
+          {error}
+        </p>
+      )}
+
+      {/* Navigation */}
+      <div className="flex items-center justify-between gap-3 pt-2 border-t border-zinc-800">
+        <div className="flex items-center gap-2">
+          {step > 1 ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={goBack}
+              disabled={isSubmitting}
+              className="gap-2 text-zinc-400 hover:text-zinc-200"
+            >
+              <ArrowLeft className="w-4 h-4" /> Back
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={handleSkipAll}
+              disabled={isSubmitting}
+              className="text-zinc-600 hover:text-zinc-400"
+            >
+              Skip for now
+            </Button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {step < TOTAL_STEPS ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={goNext}
+                disabled={isSubmitting}
+                className="text-zinc-500 hover:text-zinc-300 text-sm"
+              >
+                Skip step
+              </Button>
+              <Button
+                type="button"
+                onClick={goNext}
+                disabled={isSubmitting}
+                className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                Next <ArrowRight className="w-4 h-4" />
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => router.push("/dashboard")}
+                disabled={isSubmitting}
+                className="text-zinc-500 hover:text-zinc-300 text-sm"
+              >
+                Skip step
+              </Button>
+              <Button
+                type="button"
+                onClick={handleSubmit}
+                disabled={isSubmitting}
+                className="gap-2 bg-blue-600 hover:bg-blue-700 text-white min-w-[160px]"
+              >
+                {isSubmitting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4" />
+                )}
+                {isSubmitting ? "Saving…" : "Save & Finish"}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Micro-components (module-private)
+// ---------------------------------------------------------------------------
+
+const inputCls =
+  "bg-zinc-900 border-zinc-700 text-white placeholder:text-zinc-600 focus-visible:ring-blue-500/50";
+const selectTriggerCls =
+  "bg-zinc-900 border-zinc-700 text-white focus:ring-blue-500/50";
+const selectContentCls = "bg-zinc-900 border-zinc-700 text-white";
+const selectItemCls    = "focus:bg-zinc-800 focus:text-white";
+
+function SectionHeading({
+  step,
+  title,
+  subtitle,
+}: {
+  step: number;
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-xs font-semibold text-blue-400 uppercase tracking-widest">
+        Step {step} of {TOTAL_STEPS}
+      </p>
+      <h2 className="text-lg font-semibold text-white">{title}</h2>
+      <p className="text-sm text-zinc-500">{subtitle}</p>
+    </div>
+  );
+}
+
+function FieldGroup({
+  label,
+  children,
+}: {
+  label: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label className="text-zinc-300 text-sm">{label}</Label>
+      {children}
+    </div>
+  );
+}
+
+function RelationCard({
+  label,
+  onRemove,
+  children,
+}: {
+  label: string;
+  onRemove: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 flex flex-col gap-3">
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-sm font-medium text-zinc-300 truncate max-w-[200px]">
+          {label}
+        </span>
+        <button
+          type="button"
+          onClick={onRemove}
+          className="text-zinc-600 hover:text-red-400 transition-colors"
+          aria-label="Remove"
+        >
+          <Trash2 className="w-4 h-4" />
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function EmptySlot({ label }: { label: string }) {
+  return (
+    <div className="rounded-xl border border-dashed border-zinc-800 py-6 flex items-center justify-center">
+      <p className="text-sm text-zinc-600">{label}</p>
     </div>
   );
 }

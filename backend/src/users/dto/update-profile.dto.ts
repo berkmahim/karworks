@@ -1,70 +1,188 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsArray,
   IsOptional,
   IsString,
   IsUrl,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+
+// ---------------------------------------------------------------------------
+// Nested item DTOs
+// ---------------------------------------------------------------------------
+
+export class EducationItemDto {
+  @ApiProperty({ example: 'Kocaeli University' })
+  @IsString()
+  @MaxLength(200)
+  school: string;
+
+  @ApiPropertyOptional({ example: "Bachelor's" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  degree?: string;
+
+  @ApiPropertyOptional({ example: 'Computer Engineering' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  fieldOfStudy?: string;
+
+  @ApiPropertyOptional({ description: 'Start month — YYYY-MM', example: '2019-09' })
+  @IsOptional()
+  @IsString()
+  startDate?: string;
+
+  @ApiPropertyOptional({ description: 'End month — YYYY-MM, omit if still enrolled', example: '2023-06' })
+  @IsOptional()
+  @IsString()
+  endDate?: string;
+
+  @ApiPropertyOptional({ description: 'Clubs, projects, honours', example: 'ACM Student Chapter, graduation project award' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  activities?: string;
+}
+
+export class ExperienceItemDto {
+  @ApiProperty({ example: 'Acme Corp' })
+  @IsString()
+  @MaxLength(200)
+  company: string;
+
+  @ApiProperty({ example: 'Software Engineer' })
+  @IsString()
+  @MaxLength(150)
+  role: string;
+
+  @ApiPropertyOptional({ description: 'Start month — YYYY-MM', example: '2022-03' })
+  @IsOptional()
+  @IsString()
+  startDate?: string;
+
+  @ApiPropertyOptional({ description: 'End month — YYYY-MM, omit if current', example: '2024-01' })
+  @IsOptional()
+  @IsString()
+  endDate?: string;
+
+  @ApiPropertyOptional({ example: 'Built microservices with .NET 8 and deployed on Azure.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  description?: string;
+}
+
+export class ProjectItemDto {
+  @ApiProperty({ example: 'Karworks' })
+  @IsString()
+  @MaxLength(200)
+  name: string;
+
+  @ApiPropertyOptional({ example: 'Full-stack Developer' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  role?: string;
+
+  @ApiPropertyOptional({ example: 'AI-powered interview platform built with Next.js and NestJS.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  description?: string;
+
+  @ApiPropertyOptional({ example: 'https://github.com/user/karworks' })
+  @IsOptional()
+  @IsUrl()
+  url?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Top-level DTO
+// ---------------------------------------------------------------------------
 
 /**
  * DTO for updating a candidate's progressive profile.
- * All fields are optional so the client can perform partial updates.
+ * All fields are optional — the client can submit any subset.
+ * Providing `education`, `experiences`, or `projects` replaces the full
+ * collection for that section (delete-all + re-create pattern).
  * The `id` is sourced from the authenticated JWT — never the request body.
  */
 export class UpdateProfileDto {
-  @ApiPropertyOptional({
-    description: 'Short professional bio',
-    example: 'Full-stack engineer with 4 years of experience in fintech.',
-    maxLength: 500,
-  })
+  // ── Scalar fields ─────────────────────────────────────────────────────────
+
+  @ApiPropertyOptional({ description: 'Short professional bio', maxLength: 500 })
   @IsOptional()
   @IsString()
   @MaxLength(500)
   bio?: string;
 
-  @ApiPropertyOptional({
-    description: 'The role the candidate is actively targeting',
-    example: 'Senior Backend Engineer',
-    maxLength: 100,
-  })
+  @ApiPropertyOptional({ description: 'Target job role', example: 'Senior Backend Engineer' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   targetRole?: string;
 
-  @ApiPropertyOptional({
-    description: 'List of technologies / languages in the candidate\'s stack',
-    example: ['TypeScript', 'Node.js', 'PostgreSQL', 'React'],
-    type: [String],
-  })
+  @ApiPropertyOptional({ type: [String], example: ['C#', '.NET 8', 'Next.js'] })
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
   techStack?: string[];
 
-  @ApiPropertyOptional({
-    description: 'Self-assessed seniority level',
-    example: 'Senior',
-    enum: ['Junior', 'Mid', 'Senior', 'Staff', 'Principal'],
-  })
+  @ApiPropertyOptional({ enum: ['Junior', 'Mid', 'Senior', 'Staff', 'Principal'] })
   @IsOptional()
   @IsString()
   experienceLevel?: string;
 
-  @ApiPropertyOptional({
-    description: 'Public GitHub profile URL',
-    example: 'https://github.com/johndoe',
-  })
+  @ApiPropertyOptional({ example: 'https://github.com/johndoe' })
   @IsOptional()
   @IsUrl()
   githubUrl?: string;
 
-  @ApiPropertyOptional({
-    description: 'URL of the candidate\'s uploaded resume (Cloudflare R2 in production)',
-    example: 'https://cdn.example.com/resumes/johndoe.pdf',
-  })
+  @ApiPropertyOptional({ example: 'https://cdn.example.com/resume.pdf' })
   @IsOptional()
   @IsUrl()
   resumeUrl?: string;
+
+  // ── Interview preferences ─────────────────────────────────────────────────
+
+  @ApiPropertyOptional({ description: 'Preferred interview language', example: 'English' })
+  @IsOptional()
+  @IsString()
+  interviewLanguage?: string;
+
+  @ApiPropertyOptional({
+    description: 'Preferred interview type',
+    example: 'Technical',
+    enum: ['Technical', 'Behavioral', 'System Design', 'Mixed'],
+  })
+  @IsOptional()
+  @IsString()
+  interviewType?: string;
+
+  // ── Relational sections (replace-all when provided) ───────────────────────
+
+  @ApiPropertyOptional({ type: [EducationItemDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => EducationItemDto)
+  education?: EducationItemDto[];
+
+  @ApiPropertyOptional({ type: [ExperienceItemDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ExperienceItemDto)
+  experiences?: ExperienceItemDto[];
+
+  @ApiPropertyOptional({ type: [ProjectItemDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ProjectItemDto)
+  projects?: ProjectItemDto[];
 }

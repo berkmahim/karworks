@@ -47,9 +47,61 @@ model User {
   githubUrl       String?
   resumeUrl       String?
 
-  // Relations
-  interviews   Interview[]    @relation("CandidateInterviews")
-  jobPostings  JobPosting[]   @relation("RecruiterJobPostings")
+  // Interview preferences
+  interviewLanguage String @default("English")
+  interviewType     String @default("Technical") // "Technical" | "Behavioral" | "System Design"
+
+  // Relational profile sections
+  education    Education[]
+  experiences  Experience[]
+  projects     Project[]
+
+  // Existing relations
+  interviews   Interview[]  @relation("CandidateInterviews")
+  jobPostings  JobPosting[] @relation("RecruiterJobPostings")
+}
+
+/// A single education entry on the candidate's profile.
+/// Dates are stored as "YYYY-MM" strings for flexible partial-date entry.
+model Education {
+  id           String   @id @default(uuid())
+  userId       String
+  school       String
+  degree       String?
+  fieldOfStudy String?
+  startDate    String?                           // e.g. "2019-09"
+  endDate      String?                           // null = still enrolled
+  activities   String?  @db.Text                // clubs, projects, extra-curriculars
+  createdAt    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// A work experience entry on the candidate's profile.
+model Experience {
+  id          String   @id @default(uuid())
+  userId      String
+  company     String
+  role        String
+  startDate   String?
+  endDate     String?                            // null = current position
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// A portfolio project entry on the candidate's profile.
+model Project {
+  id          String   @id @default(uuid())
+  userId      String
+  name        String
+  role        String?
+  description String?  @db.Text
+  url         String?
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Job postings created by recruiters. Each posting carries an `aiPrompt`

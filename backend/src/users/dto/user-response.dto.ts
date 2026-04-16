@@ -1,31 +1,56 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 
+// ---------------------------------------------------------------------------
+// Nested response DTOs
+// ---------------------------------------------------------------------------
+
+export class EducationResponseDto {
+  @ApiProperty() id: string;
+  @ApiProperty() school: string;
+  @ApiPropertyOptional() degree?: string | null;
+  @ApiPropertyOptional() fieldOfStudy?: string | null;
+  @ApiPropertyOptional() startDate?: string | null;
+  @ApiPropertyOptional() endDate?: string | null;
+  @ApiPropertyOptional() activities?: string | null;
+}
+
+export class ExperienceResponseDto {
+  @ApiProperty() id: string;
+  @ApiProperty() company: string;
+  @ApiProperty() role: string;
+  @ApiPropertyOptional() startDate?: string | null;
+  @ApiPropertyOptional() endDate?: string | null;
+  @ApiPropertyOptional() description?: string | null;
+}
+
+export class ProjectResponseDto {
+  @ApiProperty() id: string;
+  @ApiProperty() name: string;
+  @ApiPropertyOptional() role?: string | null;
+  @ApiPropertyOptional() description?: string | null;
+  @ApiPropertyOptional() url?: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Top-level response DTO
+// ---------------------------------------------------------------------------
+
 /**
  * DTO for all outbound user responses. Never exposes internal implementation
  * details — acts as the stable API contract for user data.
  */
 export class UserResponseDto {
-  @ApiProperty({
-    description: "Clerk userId (platform primary key)",
-    example: 'user_2abc123xyz',
-  })
+  @ApiProperty({ description: "Clerk userId (platform primary key)", example: 'user_2abc123xyz' })
   id: string;
 
-  @ApiProperty({
-    description: 'Verified email address',
-    example: 'candidate@example.com',
-  })
+  @ApiProperty({ description: 'Verified email address', example: 'candidate@example.com' })
   email: string;
 
-  @ApiProperty({
-    description: 'Platform role',
-    enum: UserRole,
-    example: UserRole.CANDIDATE,
-  })
+  @ApiProperty({ description: 'Platform role', enum: UserRole, example: UserRole.CANDIDATE })
   role: UserRole;
 
-  // ── Candidate profile fields ──────────────────────────────────────────────
+  // ── Scalar profile fields ─────────────────────────────────────────────────
 
   @ApiPropertyOptional({ description: 'Short professional bio' })
   bio?: string | null;
@@ -33,32 +58,39 @@ export class UserResponseDto {
   @ApiPropertyOptional({ description: 'Target job role', example: 'Senior Backend Engineer' })
   targetRole?: string | null;
 
-  @ApiPropertyOptional({ description: 'Tech stack tags', example: ['TypeScript', 'Node.js'] })
+  @ApiPropertyOptional({ type: [String], example: ['C#', '.NET 8', 'Next.js'] })
   techStack?: string[];
 
-  @ApiPropertyOptional({
-    description: 'Self-assessed seniority',
-    enum: ['Junior', 'Mid', 'Senior', 'Staff', 'Principal'],
-  })
+  @ApiPropertyOptional({ enum: ['Junior', 'Mid', 'Senior', 'Staff', 'Principal'] })
   experienceLevel?: string | null;
 
-  @ApiPropertyOptional({ description: 'GitHub profile URL' })
-  githubUrl?: string | null;
+  @ApiPropertyOptional() githubUrl?: string | null;
+  @ApiPropertyOptional() resumeUrl?: string | null;
 
-  @ApiPropertyOptional({ description: 'Resume URL' })
-  resumeUrl?: string | null;
+  // ── Interview preferences ─────────────────────────────────────────────────
+
+  @ApiProperty({ example: 'English' })
+  interviewLanguage: string;
+
+  @ApiProperty({ example: 'Technical' })
+  interviewType: string;
+
+  // ── Relational sections ───────────────────────────────────────────────────
+
+  @ApiProperty({ type: [EducationResponseDto] })
+  education: EducationResponseDto[];
+
+  @ApiProperty({ type: [ExperienceResponseDto] })
+  experiences: ExperienceResponseDto[];
+
+  @ApiProperty({ type: [ProjectResponseDto] })
+  projects: ProjectResponseDto[];
 
   // ── Timestamps ────────────────────────────────────────────────────────────
 
-  @ApiProperty({
-    description: 'ISO timestamp of account creation',
-    example: '2026-04-13T10:00:00.000Z',
-  })
+  @ApiProperty({ example: '2026-04-13T10:00:00.000Z' })
   createdAt: Date;
 
-  @ApiProperty({
-    description: 'ISO timestamp of last update',
-    example: '2026-04-13T10:00:00.000Z',
-  })
+  @ApiProperty({ example: '2026-04-13T10:00:00.000Z' })
   updatedAt: Date;
 }

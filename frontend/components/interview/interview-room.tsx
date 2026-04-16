@@ -10,6 +10,8 @@ import { Mic, MicOff, PhoneOff, Loader2 } from "lucide-react";
 
 interface InterviewRoomProps {
   interviewId: string;
+  /** Candidate context injected into the ElevenLabs agent prompt at session start. */
+  dynamicVariables?: Record<string, string | number | boolean>;
 }
 
 /**
@@ -26,7 +28,7 @@ interface InterviewRoomProps {
  *
  * Must be rendered inside <ConversationProvider> (see page.tsx).
  */
-export function InterviewRoom({ interviewId }: InterviewRoomProps) {
+export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomProps) {
   const router = useRouter();
   const { getToken } = useAuth();
 
@@ -62,7 +64,12 @@ export function InterviewRoom({ interviewId }: InterviewRoomProps) {
       pendingSignedUrlRef.current = null;
       setCountdown(null);
       if (url) {
-        conversation.startSession({ signedUrl: url });
+        // dynamicVariables are injected into the agent prompt at session start
+        // to contextualise the interview with the candidate's profile.
+        conversation.startSession({
+          signedUrl: url,
+          ...(dynamicVariables && Object.keys(dynamicVariables).length > 0 && { dynamicVariables }),
+        });
       }
       return;
     }
@@ -107,7 +114,7 @@ export function InterviewRoom({ interviewId }: InterviewRoomProps) {
       setStartError(err instanceof Error ? err.message : "Failed to start session");
       setIsStarting(false);
     }
-  }, [getToken]);
+  }, [getToken, dynamicVariables]);
 
   // ── Session end ───────────────────────────────────────────────────────────
 
