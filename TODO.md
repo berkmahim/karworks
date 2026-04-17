@@ -217,6 +217,19 @@
 - [x] Backend: 62 tests passing, build verified clean ✓
 - [x] Frontend: build verified clean ✓
 
+### App Shell Architecture — SaaS Dashboard Overhaul ✅
+- [x] Route group `(app)` encapsulating all authenticated candidate routes (dashboard, profile, reports, interviews, billing)
+- [x] `AppShell` client component — `SidebarProvider` context + `AppSidebar` + `TopHeader` + responsive content area
+- [x] `AppSidebar` — collapsible sidebar with nav links (Overview, My Resumes, Interview History, AI Career Coach, Billing), Clerk `<UserButton />` and `<ThemeToggle />` pinned at bottom, collapse/expand toggle
+- [x] `SidebarContext` — shared collapsed state so content area padding animates in sync
+- [x] `TopHeader` — sticky header with dynamic breadcrumbs (pathname-based), premium Credits pill with glow effect
+- [x] Dashboard overhauled as "Command Center" — 4 KPI cards (Interviews, Avg Score, Credits, CV Strength), Quick Actions column (Start Interview, Update Profile, Career Analysis), Recent Activity column (last 3 interviews with inline scores)
+- [x] Interview History page (`/interviews`) — full table view of all past sessions with status badges and score columns
+- [x] Billing placeholder page (`/billing`)
+- [x] Old `TopNav`-based dashboard layout replaced; `TopNav` retained only for public pages and full-screen views (interview room, results)
+- [x] `/interviews` and `/billing` added to protected routes in `proxy.ts`
+- [x] Frontend build verified clean ✓
+
 ### Frontend UI (remaining)
 - [x] Interview room skeleton — `/interview/[id]` with pulsing orb, mic mute, end button
 - [x] Scorecard results page — `/interview/[id]/results` with radial gauges + pros/cons/discrepancies cards
