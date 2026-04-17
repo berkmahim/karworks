@@ -62,8 +62,9 @@ model User {
   projects     Project[]
 
   // Existing relations
-  interviews   Interview[]  @relation("CandidateInterviews")
-  jobPostings  JobPosting[] @relation("RecruiterJobPostings")
+  interviews    Interview[]   @relation("CandidateInterviews")
+  jobPostings   JobPosting[]  @relation("RecruiterJobPostings")
+  globalReport  GlobalReport?
 }
 
 /// A single education entry on the candidate's profile.
@@ -167,6 +168,28 @@ model InterviewEvaluation {
   createdAt         DateTime @default(now())
 
   interview         Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+}
+
+/// Global Candidate Profile — the "career DNA" report that fuses every signal
+/// the platform has collected about a candidate: their CV, declared profile,
+/// and every completed interview evaluation. Produced on-demand once at least
+/// one evaluated interview exists.
+model GlobalReport {
+  id                  String   @id @default(uuid())
+  userId              String   @unique               // one active report per user
+  technicalIdentity   String   @db.Text              // e.g. "Pragmatic .NET Expert focused on System Design"
+  skillMatrix         Json                            // [{ skill, claimedLevel, verifiedLevel, status }]
+  growthGap           Json                            // [{ area, selfAssessment, observed, recommendation }]
+  roadmap             String[] @db.Text               // AI-generated action items
+  executiveSummary    String   @db.Text
+  averageCvScore      Int                             // 0-100  aggregate across evaluations
+  averageInterviewScore Int                           // 0-100
+  averageOverallScore Int                             // 0-100
+  interviewCount      Int
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// AI-generated scorecard produced after an interview is completed.

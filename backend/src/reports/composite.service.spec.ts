@@ -1,0 +1,182 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import {
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
+import { CompositeService } from './composite.service';
+import { PrismaService } from '../prisma/prisma.service';
+
+const mockCreateChatCompletion = jest.fn();
+jest.mock('openai', () => {
+  const ctor = jest.fn().mockImplementation(() => ({
+    chat: { completions: { create: mockCreateChatCompletion } },
+  }));
+  return { __esModule: true, default: ctor };
+});
+
+const MOCK_USER_ID = 'user_abc123';
+
+const mockUser = {
+  id: MOCK_USER_ID,
+  email: 'test@example.com',
+  role: 'CANDIDATE',
+  targetRole: 'Senior .NET Developer',
+  experienceLevel: 'Mid',
+  techStack: ['C#', '.NET 8'],
+  bio: null,
+  githubUrl: null,
+  resumeUrl: null,
+  cvText: 'Experienced C# developer with 5 years...',
+  interviewLanguage: 'English',
+  interviewType: 'Technical',
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  education: [{ school: 'MIT', degree: 'BS', fieldOfStudy: 'CS' }],
+  experiences: [{ company: 'Acme', role: 'SDE', description: 'Built APIs' }],
+  projects: [{ name: 'Karworks', role: 'Lead', description: 'AI platform' }],
+  globalReport: null,
+};
+
+const mockEvaluation = {
+  id: 'eval-1',
+  interviewId: 'int-1',
+  cvScore: 80,
+  interviewScore: 70,
+  overallScore: 74,
+  pros: ['Strong communicator'],
+  cons: ['Weak on caching'],
+  cvDiscrepancies: ['Claimed Redis expert but could not explain eviction'],
+  hiddenStrengths: ['Great at clarifying requirements'],
+  detailedFeedback: 'Overall promising...',
+  createdAt: new Date(),
+};
+
+const SAMPLE_REPORT_JSON = {
+  technicalIdentity: 'Pragmatic .NET Expert with System Design focus',
+  skillMatrix: [
+    { skill: 'C#', claimedLevel: 'Advanced', verifiedLevel: 'Advanced', status: 'VERIFIED' },
+    { skill: 'Redis', claimedLevel: 'Expert', verifiedLevel: 'Beginner', status: 'NOT_VERIFIED' },
+  ],
+  growthGap: [
+    { area: 'Caching', selfAssessment: 'Strong', observed: 'Weak', recommendation: 'Build a Redis-backed cache layer' },
+  ],
+  roadmap: ['Complete Redis University course', 'Build a cache-aside pattern project'],
+  executiveSummary: 'You are a strong .NET developer with gaps in caching...',
+};
+
+const mockPrismaService = {
+  user: { findUnique: jest.fn() },
+  interviewEvaluation: { findMany: jest.fn() },
+  globalReport: { findUnique: jest.fn(), upsert: jest.fn() },
+};
+
+describe('CompositeService', () => {
+  let service: CompositeService;
+  const ORIGINAL_ENV = process.env;
+
+  beforeEach(async () => {
+    process.env = { ...ORIGINAL_ENV, OPENAI_API_KEY: 'test-key' };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        CompositeService,
+        { provide: PrismaService, useValue: mockPrismaService },
+      ],
+    }).compile();
+
+    service = module.get<CompositeService>(CompositeService);
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    process.env = ORIGINAL_ENV;
+  });
+
+  describe('getReport', () => {
+    it('returns null when no report exists', async () => {
+      mockPrismaService.globalReport.findUnique.mockResolvedValue(null);
+      const result = await service.getReport(MOCK_USER_ID);
+      expect(result).toBeNull();
+    });
+
+    it('returns the DTO when a report exists', async () => {
+      const mockReport = {
+        id: 'rpt-1', userId: MOCK_USER_ID,
+        technicalIdentity: 'Expert', skillMatrix: [], growthGap: [],
+        roadmap: ['Step 1'], executiveSummary: 'Summary',
+        averageCvScore: 80, averageInterviewScore: 70, averageOverallScore: 74,
+        interviewCount: 1, createdAt: new Date(), updatedAt: new Date(),
+      };
+      mockPrismaService.globalReport.findUnique.mockResolvedValue(mockReport);
+
+      const result = await service.getReport(MOCK_USER_ID);
+      expect(result?.technicalIdentity).toBe('Expert');
+      expect(result?.interviewCount).toBe(1);
+    });
+  });
+
+  describe('generateGlobalReport', () => {
+    it('generates a report from evaluations and profile', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+      mockPrismaService.interviewEvaluation.findMany.mockResolvedValue([mockEvaluation]);
+      mockCreateChatCompletion.mockResolvedValue({
+        choices: [{ message: { content: JSON.stringify(SAMPLE_REPORT_JSON) } }],
+      });
+      const savedReport = {
+        id: 'rpt-1', userId: MOCK_USER_ID,
+        ...SAMPLE_REPORT_JSON,
+        averageCvScore: 80, averageInterviewScore: 70, averageOverallScore: 74,
+        interviewCount: 1, createdAt: new Date(), updatedAt: new Date(),
+      };
+      mockPrismaService.globalReport.upsert.mockResolvedValue(savedReport);
+
+      const result = await service.generateGlobalReport(MOCK_USER_ID);
+
+      expect(result.technicalIdentity).toBe(SAMPLE_REPORT_JSON.technicalIdentity);
+      expect(result.skillMatrix).toHaveLength(2);
+      expect(result.roadmap).toHaveLength(2);
+      expect(mockPrismaService.globalReport.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: MOCK_USER_ID } }),
+      );
+    });
+
+    it('throws NotFoundException when user does not exist', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue(null);
+
+      await expect(service.generateGlobalReport(MOCK_USER_ID)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('throws NotFoundException when no evaluations exist', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+      mockPrismaService.interviewEvaluation.findMany.mockResolvedValue([]);
+
+      await expect(service.generateGlobalReport(MOCK_USER_ID)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('throws InternalServerErrorException when OPENAI_API_KEY is missing', async () => {
+      delete process.env.OPENAI_API_KEY;
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+      mockPrismaService.interviewEvaluation.findMany.mockResolvedValue([mockEvaluation]);
+
+      await expect(service.generateGlobalReport(MOCK_USER_ID)).rejects.toThrow(
+        InternalServerErrorException,
+      );
+    });
+
+    it('throws InternalServerErrorException when OpenAI returns empty', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+      mockPrismaService.interviewEvaluation.findMany.mockResolvedValue([mockEvaluation]);
+      mockCreateChatCompletion.mockResolvedValue({
+        choices: [{ message: { content: null } }],
+      });
+
+      await expect(service.generateGlobalReport(MOCK_USER_ID)).rejects.toThrow(
+        InternalServerErrorException,
+      );
+    });
+  });
+});

@@ -174,6 +174,72 @@ export async function createInterview(token: string): Promise<string> {
   return data.id;
 }
 
+// ---------------------------------------------------------------------------
+// Global Career Report
+// ---------------------------------------------------------------------------
+
+export interface SkillMatrixEntry {
+  skill: string;
+  claimedLevel: string;
+  verifiedLevel: string;
+  status: "VERIFIED" | "PARTIALLY_VERIFIED" | "NOT_VERIFIED" | "EXCEEDS_CLAIM";
+}
+
+export interface GrowthGapEntry {
+  area: string;
+  selfAssessment: string;
+  observed: string;
+  recommendation: string;
+}
+
+export interface GlobalReport {
+  id: string;
+  userId: string;
+  technicalIdentity: string;
+  skillMatrix: SkillMatrixEntry[];
+  growthGap: GrowthGapEntry[];
+  roadmap: string[];
+  executiveSummary: string;
+  averageCvScore: number;
+  averageInterviewScore: number;
+  averageOverallScore: number;
+  interviewCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function fetchGlobalReport(
+  token: string,
+): Promise<GlobalReport | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/reports/global`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok || res.status === 204) return null;
+    return (await res.json()) as GlobalReport;
+  } catch {
+    return null;
+  }
+}
+
+export async function generateGlobalReport(
+  token: string,
+): Promise<GlobalReport> {
+  const res = await fetch(`${BACKEND_URL}/reports/global/generate`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Report generation failed (${res.status}): ${body}`);
+  }
+  return (await res.json()) as GlobalReport;
+}
+
 /**
  * Builds the ElevenLabs `dynamicVariables` record from a UserProfile.
  * These are injected into the AI agent's prompt at session start.

@@ -28,7 +28,9 @@ import {
   UploadCloud,
   FileText,
   AlertCircle,
+  Mic,
 } from "lucide-react";
+import { createInterview } from "@/lib/api";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -115,10 +117,10 @@ function StepIndicator({ current }: { current: number }) {
                 className={[
                   "w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold transition-colors",
                   done
-                    ? "bg-blue-600 text-white"
+                    ? "bg-primary text-foreground"
                     : active
-                    ? "bg-blue-500/20 border border-blue-500/50 text-blue-300"
-                    : "bg-zinc-800 border border-zinc-700 text-zinc-600",
+                    ? "bg-primary/20 border border-primary/50 text-primary"
+                    : "bg-muted border border-border text-muted-foreground/60",
                 ].join(" ")}
               >
                 {done ? <CheckCircle2 className="w-3.5 h-3.5" /> : idx}
@@ -126,7 +128,7 @@ function StepIndicator({ current }: { current: number }) {
               <span
                 className={[
                   "text-xs hidden sm:block",
-                  active ? "text-zinc-300" : "text-zinc-600",
+                  active ? "text-foreground" : "text-muted-foreground/60",
                 ].join(" ")}
               >
                 {label}
@@ -136,7 +138,7 @@ function StepIndicator({ current }: { current: number }) {
               <div
                 className={[
                   "w-8 h-px",
-                  done ? "bg-blue-600" : "bg-zinc-700",
+                  done ? "bg-primary" : "bg-border",
                 ].join(" ")}
               />
             )}
@@ -364,8 +366,8 @@ export function ProfileSetupForm() {
   if (!isHydrated) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-20">
-        <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
-        <p className="text-sm text-zinc-500">Loading your profile…</p>
+        <Loader2 className="w-8 h-8 text-primary animate-spin" />
+        <p className="text-sm text-muted-foreground">Loading your profile…</p>
       </div>
     );
   }
@@ -375,15 +377,15 @@ export function ProfileSetupForm() {
       {/* Header */}
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
-          <BrainCircuit className="w-5 h-5 text-blue-400" />
-          <span className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
+          <BrainCircuit className="w-5 h-5 text-primary" />
+          <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Interview Preparation Wizard
           </span>
         </div>
-        <h1 className="text-2xl font-semibold text-white tracking-tight">
+        <h1 className="text-2xl font-semibold text-foreground tracking-tight">
           Build your candidate profile
         </h1>
-        <p className="text-zinc-400 text-sm">
+        <p className="text-muted-foreground text-sm">
           The AI uses your profile to tailor interview questions and provide
           personalised feedback. You can update this anytime.
         </p>
@@ -427,19 +429,19 @@ export function ProfileSetupForm() {
           {/* Tech Stack */}
           <FieldGroup label="Tech Stack">
             <div
-              className="min-h-[44px] flex flex-wrap items-center gap-2 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 cursor-text focus-within:ring-2 focus-within:ring-blue-500/50 focus-within:border-blue-500/50 transition-colors"
+              className="min-h-[44px] flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 cursor-text focus-within:ring-2 focus-within:ring-primary/50 focus-within:border-primary/50 transition-colors"
               onClick={() => tagInputRef.current?.focus()}
             >
               {techStack.map((tag) => (
                 <Badge
                   key={tag}
-                  className="gap-1 bg-blue-500/15 border border-blue-500/30 text-blue-300 hover:bg-blue-500/20 pr-1"
+                  className="gap-1 bg-primary/15 border border-primary/30 text-primary hover:bg-primary/20 pr-1"
                 >
                   {tag}
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); setTechStack((p) => p.filter((t) => t !== tag)); }}
-                    className="ml-0.5 rounded-full hover:text-white transition-colors"
+                    className="ml-0.5 rounded-full hover:text-foreground transition-colors"
                     aria-label={`Remove ${tag}`}
                   >
                     <X className="w-3 h-3" />
@@ -453,10 +455,10 @@ export function ProfileSetupForm() {
                 onKeyDown={handleTagKeyDown}
                 onBlur={() => { if (tagInput.trim()) addTag(tagInput); }}
                 placeholder={techStack.length === 0 ? "e.g. C#, .NET 8, Next.js — press Enter" : ""}
-                className="flex-1 min-w-[120px] bg-transparent text-sm text-white placeholder:text-zinc-600 outline-none"
+                className="flex-1 min-w-[120px] bg-transparent text-sm text-foreground placeholder:text-muted-foreground/60 outline-none"
               />
             </div>
-            <p className="text-xs text-zinc-600">Enter or comma to add · Backspace to remove last</p>
+            <p className="text-xs text-muted-foreground/60">Enter or comma to add · Backspace to remove last</p>
           </FieldGroup>
 
           {/* Interview Preferences */}
@@ -502,13 +504,13 @@ export function ProfileSetupForm() {
           {/* Work Experience */}
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium text-zinc-300">Work Experience</h3>
+              <h3 className="text-sm font-medium text-foreground">Work Experience</h3>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => setExperiences((p) => [...p, emptyExperience()])}
-                className="gap-1.5 text-xs border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                className="gap-1.5 text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Position
               </Button>
@@ -574,13 +576,13 @@ export function ProfileSetupForm() {
           {/* Projects */}
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium text-zinc-300">Portfolio Projects</h3>
+              <h3 className="text-sm font-medium text-foreground">Portfolio Projects</h3>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => setProjects((p) => [...p, emptyProject()])}
-                className="gap-1.5 text-xs border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                className="gap-1.5 text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Project
               </Button>
@@ -649,13 +651,13 @@ export function ProfileSetupForm() {
           {/* Education */}
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium text-zinc-300">Education</h3>
+              <h3 className="text-sm font-medium text-foreground">Education</h3>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => setEducationList((p) => [...p, emptyEducation()])}
-                className="gap-1.5 text-xs border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                className="gap-1.5 text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Education
               </Button>
@@ -730,19 +732,19 @@ export function ProfileSetupForm() {
           <FieldGroup
             label={
               <>
-                Resume <span className="text-zinc-600 font-normal">(optional, PDF)</span>
+                Resume <span className="text-muted-foreground/60 font-normal">(optional, PDF)</span>
               </>
             }
           >
             <ResumeUpload getToken={getToken} />
-            <p className="text-xs text-zinc-600">
+            <p className="text-xs text-muted-foreground/60">
               We parse your CV so the AI can cross-reference your claims against
               what you demonstrate in the interview.
             </p>
           </FieldGroup>
 
           {/* Bio */}
-          <FieldGroup label={<>Bio <span className="text-zinc-600 font-normal">(optional)</span></>}>
+          <FieldGroup label={<>Bio <span className="text-muted-foreground/60 font-normal">(optional)</span></>}>
             <Textarea
               placeholder="Brief professional summary — the AI uses this to personalise questions."
               value={bio}
@@ -751,13 +753,13 @@ export function ProfileSetupForm() {
               rows={3}
               className={`${inputCls} resize-none`}
             />
-            <p className="text-xs text-zinc-600 text-right">{bio.length}/500</p>
+            <p className="text-xs text-muted-foreground/60 text-right">{bio.length}/500</p>
           </FieldGroup>
 
           {/* GitHub URL */}
-          <FieldGroup label={<>GitHub URL <span className="text-zinc-600 font-normal">(optional)</span></>}>
+          <FieldGroup label={<>GitHub URL <span className="text-muted-foreground/60 font-normal">(optional)</span></>}>
             <div className="relative">
-              <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-600" />
+              <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/60" />
               <Input
                 type="url"
                 placeholder="https://github.com/username"
@@ -778,7 +780,7 @@ export function ProfileSetupForm() {
       )}
 
       {/* Navigation */}
-      <div className="flex items-center justify-between gap-3 pt-2 border-t border-zinc-800">
+      <div className="flex items-center justify-between gap-3 pt-2 border-t border-border">
         <div className="flex items-center gap-2">
           {step > 1 ? (
             <Button
@@ -786,7 +788,7 @@ export function ProfileSetupForm() {
               variant="ghost"
               onClick={goBack}
               disabled={isSubmitting}
-              className="gap-2 text-zinc-400 hover:text-zinc-200"
+              className="gap-2 text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="w-4 h-4" /> Back
             </Button>
@@ -796,7 +798,7 @@ export function ProfileSetupForm() {
               variant="ghost"
               onClick={handleSkipAll}
               disabled={isSubmitting}
-              className="text-zinc-600 hover:text-zinc-400"
+              className="text-muted-foreground/60 hover:text-muted-foreground"
             >
               Skip for now
             </Button>
@@ -811,7 +813,7 @@ export function ProfileSetupForm() {
                 variant="ghost"
                 onClick={goNext}
                 disabled={isSubmitting}
-                className="text-zinc-500 hover:text-zinc-300 text-sm"
+                className="text-muted-foreground hover:text-foreground text-sm"
               >
                 Skip step
               </Button>
@@ -819,7 +821,7 @@ export function ProfileSetupForm() {
                 type="button"
                 onClick={goNext}
                 disabled={isSubmitting}
-                className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"
+                className="gap-2 bg-primary hover:bg-primary/90 text-foreground"
               >
                 Next <ArrowRight className="w-4 h-4" />
               </Button>
@@ -831,7 +833,7 @@ export function ProfileSetupForm() {
                 variant="ghost"
                 onClick={() => router.push("/dashboard")}
                 disabled={isSubmitting}
-                className="text-zinc-500 hover:text-zinc-300 text-sm"
+                className="text-muted-foreground hover:text-foreground text-sm"
               >
                 Skip step
               </Button>
@@ -839,7 +841,7 @@ export function ProfileSetupForm() {
                 type="button"
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="gap-2 bg-blue-600 hover:bg-blue-700 text-white min-w-[160px]"
+                className="gap-2 bg-primary hover:bg-primary/90 text-foreground min-w-[160px]"
               >
                 {isSubmitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -861,11 +863,11 @@ export function ProfileSetupForm() {
 // ---------------------------------------------------------------------------
 
 const inputCls =
-  "bg-zinc-900 border-zinc-700 text-white placeholder:text-zinc-600 focus-visible:ring-blue-500/50";
+  "bg-muted/50 border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50";
 const selectTriggerCls =
-  "bg-zinc-900 border-zinc-700 text-white focus:ring-blue-500/50";
-const selectContentCls = "bg-zinc-900 border-zinc-700 text-white";
-const selectItemCls    = "focus:bg-zinc-800 focus:text-white";
+  "bg-muted/50 border-border text-foreground focus:ring-primary/50";
+const selectContentCls = "bg-popover border-border text-popover-foreground";
+const selectItemCls    = "focus:bg-accent focus:text-accent-foreground";
 
 function SectionHeading({
   step,
@@ -878,11 +880,11 @@ function SectionHeading({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-xs font-semibold text-blue-400 uppercase tracking-widest">
+      <p className="text-xs font-semibold text-primary uppercase tracking-widest">
         Step {step} of {TOTAL_STEPS}
       </p>
-      <h2 className="text-lg font-semibold text-white">{title}</h2>
-      <p className="text-sm text-zinc-500">{subtitle}</p>
+      <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+      <p className="text-sm text-muted-foreground">{subtitle}</p>
     </div>
   );
 }
@@ -896,7 +898,7 @@ function FieldGroup({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Label className="text-zinc-300 text-sm">{label}</Label>
+      <Label className="text-foreground text-sm">{label}</Label>
       {children}
     </div>
   );
@@ -912,15 +914,15 @@ function RelationCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 flex flex-col gap-3">
+    <div className="rounded-xl border border-border bg-muted/50/50 p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between mb-1">
-        <span className="text-sm font-medium text-zinc-300 truncate max-w-[200px]">
+        <span className="text-sm font-medium text-foreground truncate max-w-[200px]">
           {label}
         </span>
         <button
           type="button"
           onClick={onRemove}
-          className="text-zinc-600 hover:text-red-400 transition-colors"
+          className="text-muted-foreground/60 hover:text-red-400 transition-colors"
           aria-label="Remove"
         >
           <Trash2 className="w-4 h-4" />
@@ -933,8 +935,8 @@ function RelationCard({
 
 function EmptySlot({ label }: { label: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-zinc-800 py-6 flex items-center justify-center">
-      <p className="text-sm text-zinc-600">{label}</p>
+    <div className="rounded-xl border border-dashed border-border py-6 flex items-center justify-center">
+      <p className="text-sm text-muted-foreground/60">{label}</p>
     </div>
   );
 }
@@ -956,9 +958,11 @@ function ResumeUpload({
 }: {
   getToken: () => Promise<string | null>;
 }) {
+  const router = useRouter();
   const [status, setStatus] = useState<UploadStatus>({ kind: "idle" });
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
 
   const uploadFile = async (file: File) => {
     if (file.type !== "application/pdf") {
@@ -1028,12 +1032,12 @@ function ResumeUpload({
       className={[
         "rounded-xl border-2 border-dashed px-5 py-8 flex flex-col items-center gap-3 text-center transition-colors",
         isDragging
-          ? "border-blue-500 bg-blue-500/5"
+          ? "border-primary bg-primary/5"
           : status.kind === "uploaded"
           ? "border-emerald-700/60 bg-emerald-950/20"
           : status.kind === "error"
           ? "border-red-800/60 bg-red-950/20"
-          : "border-zinc-800 bg-zinc-900/40 hover:border-zinc-700",
+          : "border-border bg-muted/50/40 hover:border-border",
       ].join(" ")}
     >
       <input
@@ -1046,27 +1050,49 @@ function ResumeUpload({
 
       {status.kind === "uploading" ? (
         <>
-          <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
-          <p className="text-sm text-zinc-300">
+          <Loader2 className="w-8 h-8 text-primary animate-spin" />
+          <p className="text-sm text-foreground">
             Parsing {status.fileName}…
           </p>
         </>
       ) : status.kind === "uploaded" ? (
         <>
           <CheckCircle2 className="w-8 h-8 text-emerald-400" />
-          <p className="text-sm font-medium text-emerald-200">
+          <p className="text-sm font-medium text-emerald-300 dark:text-emerald-200">
             {status.fileName}
           </p>
-          <p className="text-xs text-emerald-400/80">
+          <p className="text-xs text-emerald-500/80 dark:text-emerald-400/80">
             Parsed and ready for deep evaluation.
           </p>
-          <button
-            type="button"
-            onClick={handlePick}
-            className="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-2"
-          >
-            Replace
-          </button>
+          <div className="flex items-center gap-3 mt-1">
+            <Button
+              type="button"
+              size="sm"
+              onClick={async () => {
+                setIsStarting(true);
+                try {
+                  const token = await getToken();
+                  if (!token) throw new Error("Not authenticated");
+                  const id = await createInterview(token);
+                  router.push(`/interview/${id}`);
+                } catch {
+                  setIsStarting(false);
+                }
+              }}
+              disabled={isStarting}
+              className="gap-2"
+            >
+              {isStarting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mic className="w-3.5 h-3.5" />}
+              {isStarting ? "Starting..." : "Start a relevant interview"}
+            </Button>
+            <button
+              type="button"
+              onClick={handlePick}
+              className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2"
+            >
+              Replace
+            </button>
+          </div>
         </>
       ) : status.kind === "error" ? (
         <>
@@ -1077,25 +1103,25 @@ function ResumeUpload({
             variant="outline"
             size="sm"
             onClick={handlePick}
-            className="gap-2 border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
+            className="gap-2 border-border bg-muted/50 text-foreground hover:bg-muted"
           >
             <FileText className="w-3.5 h-3.5" /> Try another file
           </Button>
         </>
       ) : (
         <>
-          <UploadCloud className="w-8 h-8 text-zinc-500" />
-          <p className="text-sm text-zinc-300">
+          <UploadCloud className="w-8 h-8 text-muted-foreground" />
+          <p className="text-sm text-foreground">
             Drop a PDF here, or{" "}
             <button
               type="button"
               onClick={handlePick}
-              className="text-blue-400 hover:text-blue-300 underline underline-offset-2"
+              className="text-primary hover:text-primary underline underline-offset-2"
             >
               browse
             </button>
           </p>
-          <p className="text-xs text-zinc-600">Max 10 MB · PDF only</p>
+          <p className="text-xs text-muted-foreground/60">Max 10 MB · PDF only</p>
         </>
       )}
     </div>

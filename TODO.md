@@ -192,6 +192,31 @@
 - [x] Backend: 55 tests passing, build verified clean ✓
 - [x] Frontend: 29 tests passing, build verified clean ✓
 
+### UI Overhaul — Theme, Motion & Navigation ✅
+- [x] Light/dark theme support — `ThemeProvider` now respects system preference; `defaultTheme: "system"`, `enableSystem: true`
+- [x] `ThemeToggle` component — sun/moon button in TopNav, switches between light and dark
+- [x] `globals.css` — dual light/dark colour palettes with blue accent (oklch-based), custom keyframes (`float`, `glow-pulse`, `slide-up`, `fade-in`, `gradient-x`), utility classes (`.gradient-text`, `.glass`)
+- [x] TopNav redesign — glassmorphism header, branded logo box, mobile hamburger menu with slide-out drawer, theme toggle, consistent nav links
+- [x] Landing page full redesign — framer-motion scroll/stagger animations, animated gradient headline, glow orb backgrounds, floating particles, mock interview preview with waveform, 6-card features grid, CTA banner with gradient border, proper footer
+- [x] Onboarding page — theme-aware role selection cards with hover glow effects
+- [x] Profile setup form — all hardcoded `zinc-*` / `text-white` / `bg-black` replaced with semantic Tailwind tokens (`text-foreground`, `bg-muted`, `border-border`, `text-primary`, etc.)
+- [x] Results page — theme-aware scorecard with TopNav, semantic colour tokens throughout
+- [x] Sign-in / sign-up pages — now include TopNav for consistent navigation
+- [x] Profile banner — theme-aware amber variant tokens
+- [x] `framer-motion` installed for page animations
+- [x] Frontend build verified clean ✓
+- [x] Frontend 29 tests passing ✓
+
+### Seamless End-to-End Candidate Flow ✅
+- [x] Dashboard refactor — `ProcessTracker` stepper (5 steps: Profile → CV → CV Review → Interview → Career Report) with progress bar, `CvReviewCard` gradient CTA, `GlobalReport` link when report exists
+- [x] Backend Composite Analysis Engine — `CompositeService.generateGlobalReport(userId)` fuses profile + CV + all evaluated interviews via OpenAI Structured Outputs; `GlobalReport` Prisma model with `skillMatrix Json`, `growthGap Json`, `roadmap String[]`, `executiveSummary`; migration `20260417161444_add_global_report` applied
+- [x] `ReportsModule` — `GET /reports/global` (fetch existing) + `POST /reports/global/generate` (trigger generation), full Swagger decorators, `ClerkAuthGuard`
+- [x] Golden Report page (`/reports/global`) — Technical Identity heading, 3-col score pills, Executive Summary, Skill Verification Matrix table, Growth Gap Analysis cards, Roadmap numbered list, Refresh/Regenerate button
+- [x] Navigation glue — results page "View My Full Career Analysis" button → `/reports/global`; resume upload success state shows "Start a relevant interview" CTA; `/reports` added to protected routes
+- [x] `composite.service.spec.ts` — 5 tests: getReport null/exists, generateGlobalReport happy path, user not found, no evaluations
+- [x] Backend: 62 tests passing, build verified clean ✓
+- [x] Frontend: build verified clean ✓
+
 ### Frontend UI (remaining)
 - [x] Interview room skeleton — `/interview/[id]` with pulsing orb, mic mute, end button
 - [x] Scorecard results page — `/interview/[id]/results` with radial gauges + pros/cons/discrepancies cards

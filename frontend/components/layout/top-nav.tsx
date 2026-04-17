@@ -1,88 +1,105 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserButton, useUser, useAuth } from "@clerk/nextjs";
-import { BrainCircuit } from "lucide-react";
+import { BrainCircuit, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { getUserRole } from "@/lib/user";
 
-/**
- * TopNav renders the persistent top navigation bar.
- *
- * Signed-out  → logo + "Sign In" + "Sign Up" buttons
- * Signed-in   → logo + role-appropriate dashboard link + UserButton
- *
- * The role is read from Clerk's publicMetadata via `useUser()` so it always
- * reflects the current session without an extra API call.
- */
 export function TopNav() {
   const pathname = usePathname();
   const { isSignedIn } = useAuth();
   const { user } = useUser();
   const role = getUserRole(user ?? null);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const dashboardHref = role === "RECRUITER" ? "/recruiter" : "/dashboard";
-  const dashboardLabel = role === "RECRUITER" ? "Recruiter Panel" : "My Interviews";
+  const dashboardLabel = role === "RECRUITER" ? "Recruiter Panel" : "Dashboard";
 
   const isActive = (href: string) => pathname.startsWith(href);
 
+  const navLinkCls = (href: string) =>
+    `relative rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+      isActive(href)
+        ? "text-primary bg-primary/10"
+        : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+    }`;
+
+  const navLinks = (
+    <>
+      <Link href={dashboardHref} className={navLinkCls(dashboardHref)} onClick={() => setMobileOpen(false)}>
+        {dashboardLabel}
+      </Link>
+      {role !== "RECRUITER" && (
+        <Link href="/profile/setup" className={navLinkCls("/profile")} onClick={() => setMobileOpen(false)}>
+          Profile
+        </Link>
+      )}
+    </>
+  );
+
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/80 backdrop-blur-sm">
+    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/70 glass">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Logo — links home when signed out, to dashboard when signed in */}
+        {/* Logo */}
         <Link
           href={isSignedIn ? dashboardHref : "/"}
-          className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground"
+          className="flex items-center gap-2.5 text-sm font-bold tracking-tight text-foreground"
         >
-          <BrainCircuit className="h-5 w-5 text-primary" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <BrainCircuit className="h-4.5 w-4.5" />
+          </div>
           <span>AI Interview</span>
         </Link>
 
         {isSignedIn ? (
           <>
-            {/* Signed-in: role-based dashboard link + UserButton */}
+            {/* Desktop nav */}
             <nav className="hidden items-center gap-1 sm:flex">
-              <Link
-                href={dashboardHref}
-                className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
-                  isActive(dashboardHref)
-                    ? "bg-muted text-foreground font-medium"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                }`}
-              >
-                {dashboardLabel}
-              </Link>
-              {role !== "RECRUITER" && (
-                <Link
-                  href="/profile/setup"
-                  className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
-                    isActive("/profile")
-                      ? "bg-muted text-foreground font-medium"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                  }`}
-                >
-                  Profile
-                </Link>
-              )}
+              {navLinks}
             </nav>
 
-            <div className="flex items-center gap-3">
+            {/* Right side */}
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
               <UserButton
                 appearance={{
-                  elements: { avatarBox: "h-8 w-8" },
+                  elements: { avatarBox: "h-8 w-8 ring-2 ring-border" },
                 }}
               />
+              {/* Mobile hamburger */}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 sm:hidden"
+                onClick={() => setMobileOpen(!mobileOpen)}
+                aria-label="Toggle menu"
+              >
+                {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              </Button>
             </div>
+
+            {/* Mobile drawer */}
+            {mobileOpen && (
+              <div className="absolute inset-x-0 top-14 z-40 border-b border-border bg-background/95 glass p-4 sm:hidden">
+                <nav className="flex flex-col gap-2">
+                  {navLinks}
+                </nav>
+              </div>
+            )}
           </>
         ) : (
-          /* Signed-out: Sign In + Sign Up */
+          /* Signed-out */
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <Button variant="ghost" size="sm" asChild>
               <Link href="/sign-in">Sign In</Link>
             </Button>
             <Button size="sm" asChild>
-              <Link href="/sign-up">Sign Up</Link>
+              <Link href="/sign-up">Get Started</Link>
             </Button>
           </div>
         )}
