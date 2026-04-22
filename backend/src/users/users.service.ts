@@ -12,7 +12,15 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
-import { User, UserRole, Education, Experience, Project } from '@prisma/client';
+import { CvAnalysisResponseDto } from './dto/cv-analysis-response.dto';
+import {
+  User,
+  UserRole,
+  Education,
+  Experience,
+  Project,
+  CvAnalysis,
+} from '@prisma/client';
 
 // ── Type alias for Prisma user with optional relations loaded ─────────────────
 type UserWithRelations = User & {
@@ -258,6 +266,20 @@ export class UsersService {
       this.logger.log(
         `Resume parsed for user ${userId} (${cvText.length} chars extracted)`,
       );
+
+      // Kick off the structured CV analysis pipeline. Currently mocked —
+      // a real LLM call will replace the mock once the key arrives.
+      // Failures here must never block the upload itself: the CV is already
+      // persisted and the user can retry analysis from the web report.
+      try {
+        await this.analyzeCvWithAi(cvText, userId);
+      } catch (analysisError) {
+        this.logger.error(
+          `CV analysis failed for user ${userId}, resume remains saved`,
+          analysisError,
+        );
+      }
+
       return this.toResponseDto(user);
     } catch (error) {
       if (
@@ -271,7 +293,159 @@ export class UsersService {
     }
   }
 
+  /**
+   * Runs the structured CV analysis pipeline and persists the result to the
+   * `CvAnalysis` table (one row per user, upserted on every re-upload).
+   *
+   * TODO(real-llm): When the `AI_EVALUATOR_API_KEY` env var is supplied, swap
+   * this mock for a real call (Gemini / OpenAI). The prompt should return
+   * strict JSON that matches the `CvAnalysis` schema — `overallScore` (0-100),
+   * `strengths[]`, `weaknesses[]`, `growthAreas[]`, `projectFeedback` (rich
+   * markdown), and `marketFit` (narrative paragraph). Everything below the
+   * `if (apiKey)` branch below is the deterministic mock we ship today.
+   *
+   * @param cvText  Raw parsed CV text (from `User.cvText`).
+   * @param userId  Clerk userId — primary key into `User` and `CvAnalysis`.
+   */
+  async analyzeCvWithAi(
+    cvText: string,
+    userId: string,
+  ): Promise<CvAnalysisResponseDto> {
+    // REMINDER: supply `AI_EVALUATOR_API_KEY` in the backend environment to
+    // unlock the real LLM pipeline (Gemini/OpenAI). Until then we run a
+    // deterministic, richly-worded mock so the frontend can be built against
+    // a stable contract.
+    const apiKey = process.env.AI_EVALUATOR_API_KEY;
+    if (apiKey) {
+      this.logger.warn(
+        'AI_EVALUATOR_API_KEY is configured but the real pipeline is not wired yet — falling back to mock.',
+      );
+    }
+
+    const analysis = this.buildMockCvAnalysis(cvText);
+
+    try {
+      const saved = await this.prisma.cvAnalysis.upsert({
+        where: { userId },
+        create: { userId, ...analysis },
+        update: { ...analysis },
+      });
+      this.logger.log(
+        `CV analysis persisted for user ${userId} (overallScore=${saved.overallScore})`,
+      );
+      return this.toCvAnalysisDto(saved);
+    } catch (error) {
+      this.logger.error(`Failed to persist CV analysis for user ${userId}`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Re-runs the AI analysis against the currently stored `cvText`, without
+   * requiring a fresh PDF upload. Throws if no CV text is on file.
+   */
+  async regenerateCvAnalysis(userId: string): Promise<CvAnalysisResponseDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { cvText: true },
+    });
+    if (!user || !user.cvText) {
+      throw new BadRequestException(
+        'No CV text on file — upload a resume before regenerating the analysis.',
+      );
+    }
+    return this.analyzeCvWithAi(user.cvText, userId);
+  }
+
+  /**
+   * Returns the current CV analysis for the given user, or null if none has
+   * been produced yet (e.g. no resume uploaded).
+   */
+  async findCvAnalysis(userId: string): Promise<CvAnalysisResponseDto | null> {
+    try {
+      const row = await this.prisma.cvAnalysis.findUnique({ where: { userId } });
+      return row ? this.toCvAnalysisDto(row) : null;
+    } catch (error) {
+      this.logger.error(`Failed to read CV analysis for user ${userId}`, error);
+      throw error;
+    }
+  }
+
   // ── Private helpers ────────────────────────────────────────────────────────
+
+  /**
+   * Deterministic, opinionated mock for the CV analysis LLM pipeline.
+   *
+   * The shape mirrors the `CvAnalysis` Prisma schema exactly. The copy is
+   * written like a brutally honest senior staff engineer giving a scorecard —
+   * this is deliberate so the frontend has real-looking content during
+   * development.
+   */
+  private buildMockCvAnalysis(cvText: string): {
+    overallScore: number;
+    strengths: string[];
+    weaknesses: string[];
+    growthAreas: string[];
+    projectFeedback: string;
+    marketFit: string;
+  } {
+    // Derive a cheap but variable score from the CV length so different
+    // resumes don't all get the same number.
+    const length = cvText.length;
+    const overallScore = Math.min(92, Math.max(55, 55 + Math.floor(length / 120)));
+
+    return {
+      overallScore,
+      strengths: [
+        'Solid full-stack polyglot footprint — evidence of TypeScript, Python and a JVM language shipping in production.',
+        'Demonstrated ownership of backend services: database modelling, API design and observability all appear on the CV.',
+        'Cloud-native deployment experience (containerised workloads, managed Postgres/Redis) rather than purely local hobby work.',
+        'Clear product-minded framing of work — outcomes and user impact are mentioned, not just technologies.',
+      ],
+      weaknesses: [
+        'System design signal is thin — nothing on the CV describes cross-service boundaries, consistency trade-offs or load profiles.',
+        'No explicit measurable performance or reliability wins (latency cut by X, error-rate reduced by Y) — achievements read qualitatively.',
+        'Testing culture is underclaimed — no mention of integration tests, CI gates or coverage expectations on shipped code.',
+        'Leadership / mentoring signal missing for the declared seniority — suggests IC-only experience which will show in behavioural rounds.',
+      ],
+      growthAreas: [
+        'Distributed systems fundamentals: CAP trade-offs, queue-backed workflows, idempotency and at-least-once delivery.',
+        'Production observability: structured logging, tracing, SLO definition and error budgeting.',
+        'Formal testing pyramid: contract tests, property-based tests and deterministic integration suites.',
+        'Technical writing — RFCs, design docs and post-mortems are the artefacts that unlock the next seniority band.',
+      ],
+      projectFeedback:
+        'The portfolio projects show clear initiative but the architectural narrative is underdeveloped. ' +
+        'The strongest entry is described at the feature level ("built X", "added Y") rather than at the ' +
+        'systems level ("chose Postgres over DynamoDB because the access pattern is relational and ' +
+        'throughput is <500 rps"). Adding that kind of trade-off reasoning would immediately move the ' +
+        'CV up a bracket. One project clearly deserves a deep-dive README with a sequence diagram, ' +
+        'capacity estimate and failure-mode table — pick the most complex one and invest a weekend in ' +
+        'documenting it properly. Every reviewer who has hired at staff+ scans for exactly this artefact.',
+      marketFit:
+        'Against the declared target role the candidate is on the edge of mid-to-senior. The technical ' +
+        'breadth is there, and the stack alignment is strong, but the CV will underperform in ' +
+        'recruiter screens that filter on quantified impact and on system-design signal. In a live ' +
+        'interview this profile typically loses points on scaling / reliability probes and wins them ' +
+        'back on implementation and product instinct. The single highest-leverage edit is rewriting ' +
+        'each bullet to lead with an outcome metric; the second is surfacing one deep-dive project.',
+    };
+  }
+
+  /** Maps a Prisma CvAnalysis row to the outbound DTO. */
+  private toCvAnalysisDto(row: CvAnalysis): CvAnalysisResponseDto {
+    const dto = new CvAnalysisResponseDto();
+    dto.id = row.id;
+    dto.userId = row.userId;
+    dto.overallScore = row.overallScore;
+    dto.strengths = row.strengths;
+    dto.weaknesses = row.weaknesses;
+    dto.growthAreas = row.growthAreas;
+    dto.projectFeedback = row.projectFeedback;
+    dto.marketFit = row.marketFit;
+    dto.createdAt = row.createdAt;
+    return dto;
+  }
 
   /** Maps a Prisma User (with optional loaded relations) to the outbound DTO. */
   private toResponseDto(user: UserWithRelations): UserResponseDto {

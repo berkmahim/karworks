@@ -5,7 +5,13 @@ import { useParams, useRouter } from "next/navigation";
 import { useUser, useAuth } from "@clerk/nextjs";
 import { ConversationProvider } from "@elevenlabs/react";
 import { getUserRole } from "@/lib/user";
-import { fetchUserProfile, buildDynamicVariables, type UserProfile } from "@/lib/api";
+import {
+  fetchUserProfile,
+  fetchCvAnalysis,
+  buildDynamicVariables,
+  type UserProfile,
+  type CvAnalysis,
+} from "@/lib/api";
 import { InterviewRoom } from "@/components/interview/interview-room";
 
 /**
@@ -26,6 +32,7 @@ export default function InterviewRoomPage() {
   const interviewId = Array.isArray(params.id) ? params.id[0] : (params.id as string);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [cvAnalysis, setCvAnalysis] = useState<CvAnalysis | null>(null);
 
   // RBAC — only CANDIDATEs may enter the interview room
   useEffect(() => {
@@ -33,7 +40,9 @@ export default function InterviewRoomPage() {
     if (getUserRole(user) === "RECRUITER") router.replace("/recruiter");
   }, [isLoaded, user, router]);
 
-  // Fetch candidate profile to build dynamic variables for ElevenLabs
+  // Fetch candidate profile + CV analysis to build dynamic variables for ElevenLabs.
+  // Both calls run in parallel — the CV analysis is injected so the AI can
+  // ruthlessly target declared weaknesses in the live conversation.
   useEffect(() => {
     if (!isLoaded || !user) return;
     let cancelled = false;
@@ -41,14 +50,20 @@ export default function InterviewRoomPage() {
     (async () => {
       const token = await getToken();
       if (!token || cancelled) return;
-      const p = await fetchUserProfile(user.id, token);
-      if (!cancelled) setProfile(p);
+      const [p, cv] = await Promise.all([
+        fetchUserProfile(user.id, token),
+        fetchCvAnalysis(token),
+      ]);
+      if (!cancelled) {
+        setProfile(p);
+        setCvAnalysis(cv);
+      }
     })();
 
     return () => { cancelled = true; };
   }, [isLoaded, user, getToken]);
 
-  const dynamicVariables = buildDynamicVariables(profile);
+  const dynamicVariables = buildDynamicVariables(profile, cvAnalysis);
 
   return (
     <ConversationProvider>

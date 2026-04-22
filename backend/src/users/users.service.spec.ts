@@ -104,6 +104,10 @@ const mockPrismaService = {
     deleteMany: jest.fn(),
     createMany: jest.fn(),
   },
+  cvAnalysis: {
+    findUnique: jest.fn(),
+    upsert: jest.fn(),
+  },
   $transaction: mockTransaction,
 };
 
@@ -414,6 +418,17 @@ describe('UsersService', () => {
       mockGetText.mockReset();
       mockDestroy.mockReset();
       mockDestroy.mockResolvedValue(undefined);
+      mockPrismaService.cvAnalysis.upsert.mockResolvedValue({
+        id: 'ana_1',
+        userId: 'user_abc123',
+        overallScore: 72,
+        strengths: ['s1'],
+        weaknesses: ['w1'],
+        growthAreas: ['g1'],
+        projectFeedback: 'pf',
+        marketFit: 'mf',
+        createdAt: new Date('2026-04-23T00:00:00Z'),
+      });
     });
 
     it('parses the PDF and persists the extracted text to cvText', async () => {
@@ -463,6 +478,47 @@ describe('UsersService', () => {
       expect(mockGetText).not.toHaveBeenCalled();
     });
 
+    it('also runs the CV analysis pipeline and upserts a CvAnalysis row', async () => {
+      mockGetText.mockResolvedValue({ text: 'Senior engineer building distributed systems' });
+      mockPrismaService.user.update.mockResolvedValue({
+        ...mockUser,
+        cvText: 'Senior engineer building distributed systems',
+        education: [],
+        experiences: [],
+        projects: [],
+      });
+
+      await service.uploadResume('user_abc123', FAKE_PDF_BUFFER);
+
+      expect(mockPrismaService.cvAnalysis.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: 'user_abc123' },
+          create: expect.objectContaining({
+            userId: 'user_abc123',
+            overallScore: expect.any(Number),
+            strengths: expect.any(Array),
+            weaknesses: expect.any(Array),
+          }),
+        }),
+      );
+    });
+
+    it('does NOT fail the upload if CV analysis throws', async () => {
+      mockGetText.mockResolvedValue({ text: 'Valid CV text' });
+      mockPrismaService.user.update.mockResolvedValue({
+        ...mockUser,
+        cvText: 'Valid CV text',
+        education: [],
+        experiences: [],
+        projects: [],
+      });
+      mockPrismaService.cvAnalysis.upsert.mockRejectedValueOnce(new Error('boom'));
+
+      await expect(
+        service.uploadResume('user_abc123', FAKE_PDF_BUFFER),
+      ).resolves.toBeDefined();
+    });
+
     it('throws NotFoundException when Prisma reports the user does not exist', async () => {
       mockGetText.mockResolvedValue({ text: 'Some CV text' });
       const prismaError = Object.assign(new Error('Record to update not found'), {
@@ -480,6 +536,116 @@ describe('UsersService', () => {
       await expect(
         service.uploadResume('user_missing', FAKE_PDF_BUFFER),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  // ── analyzeCvWithAi ──────────────────────────────────────────────────────
+
+  describe('analyzeCvWithAi', () => {
+    const storedRow = {
+      id: 'ana_1',
+      userId: 'user_abc123',
+      overallScore: 80,
+      strengths: ['s1'],
+      weaknesses: ['w1'],
+      growthAreas: ['g1'],
+      projectFeedback: 'pf',
+      marketFit: 'mf',
+      createdAt: new Date('2026-04-23T00:00:00Z'),
+    };
+
+    it('produces a mock analysis shaped like the CvAnalysis schema and upserts it', async () => {
+      mockPrismaService.cvAnalysis.upsert.mockResolvedValue(storedRow);
+
+      const result = await service.analyzeCvWithAi(
+        'Candidate with strong full-stack background',
+        'user_abc123',
+      );
+
+      expect(mockPrismaService.cvAnalysis.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: 'user_abc123' },
+          create: expect.objectContaining({
+            userId: 'user_abc123',
+            overallScore: expect.any(Number),
+            strengths: expect.any(Array),
+            weaknesses: expect.any(Array),
+            growthAreas: expect.any(Array),
+            projectFeedback: expect.any(String),
+            marketFit: expect.any(String),
+          }),
+        }),
+      );
+      expect(result.overallScore).toBe(80);
+      expect(result.strengths).toEqual(['s1']);
+    });
+
+    it('propagates persistence errors so callers can decide how to react', async () => {
+      mockPrismaService.cvAnalysis.upsert.mockRejectedValue(new Error('db down'));
+
+      await expect(
+        service.analyzeCvWithAi('any text', 'user_abc123'),
+      ).rejects.toThrow('db down');
+    });
+  });
+
+  // ── findCvAnalysis ───────────────────────────────────────────────────────
+
+  describe('findCvAnalysis', () => {
+    it('returns the stored analysis when found', async () => {
+      const row = {
+        id: 'ana_1',
+        userId: 'user_abc123',
+        overallScore: 70,
+        strengths: ['a'],
+        weaknesses: ['b'],
+        growthAreas: ['c'],
+        projectFeedback: 'pf',
+        marketFit: 'mf',
+        createdAt: new Date('2026-04-23T00:00:00Z'),
+      };
+      mockPrismaService.cvAnalysis.findUnique.mockResolvedValue(row);
+
+      const result = await service.findCvAnalysis('user_abc123');
+      expect(result?.overallScore).toBe(70);
+      expect(result?.strengths).toEqual(['a']);
+    });
+
+    it('returns null when no analysis exists yet', async () => {
+      mockPrismaService.cvAnalysis.findUnique.mockResolvedValue(null);
+      const result = await service.findCvAnalysis('user_missing');
+      expect(result).toBeNull();
+    });
+  });
+
+  // ── regenerateCvAnalysis ─────────────────────────────────────────────────
+
+  describe('regenerateCvAnalysis', () => {
+    it('throws BadRequestException when no cvText is on file', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({ cvText: null });
+
+      await expect(service.regenerateCvAnalysis('user_abc123')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('runs the analysis pipeline against the stored cvText', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({ cvText: 'stored cv text' });
+      mockPrismaService.cvAnalysis.upsert.mockResolvedValue({
+        id: 'ana_1',
+        userId: 'user_abc123',
+        overallScore: 75,
+        strengths: ['x'],
+        weaknesses: ['y'],
+        growthAreas: ['z'],
+        projectFeedback: 'pf',
+        marketFit: 'mf',
+        createdAt: new Date('2026-04-23T00:00:00Z'),
+      });
+
+      const result = await service.regenerateCvAnalysis('user_abc123');
+      expect(result.overallScore).toBe(75);
+      expect(mockPrismaService.cvAnalysis.upsert).toHaveBeenCalled();
     });
   });
 });

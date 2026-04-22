@@ -19,6 +19,7 @@ const isProtectedRoute = createRouteMatcher([
   "/reports(.*)",
   "/interviews(.*)",
   "/billing(.*)",
+  "/resume-analysis(.*)",
 ]);
 
 export const proxy = clerkMiddleware(async (auth, request) => {

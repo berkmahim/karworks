@@ -11,6 +11,7 @@ import {
   CreditCard,
   ChevronLeft,
   ChevronRight,
+  FileSearch,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -35,6 +36,12 @@ const NAV_ITEMS: NavItem[] = [
     href: "/profile/setup",
     icon: <FileText className="h-[18px] w-[18px]" />,
     matchPrefix: "/profile",
+  },
+  {
+    label: "View CV Analysis",
+    href: "/resume-analysis",
+    icon: <FileSearch className="h-[18px] w-[18px]" />,
+    matchPrefix: "/resume-analysis",
   },
   {
     label: "Interview History",

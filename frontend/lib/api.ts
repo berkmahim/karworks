@@ -240,14 +240,80 @@ export async function generateGlobalReport(
   return (await res.json()) as GlobalReport;
 }
 
+// ---------------------------------------------------------------------------
+// CV Analysis (interactive web report)
+// ---------------------------------------------------------------------------
+
+export interface CvAnalysis {
+  id: string;
+  userId: string;
+  overallScore: number;
+  strengths: string[];
+  weaknesses: string[];
+  growthAreas: string[];
+  projectFeedback: string;
+  marketFit: string;
+  createdAt: string;
+}
+
 /**
- * Builds the ElevenLabs `dynamicVariables` record from a UserProfile.
+ * Fetches the authenticated user's CV analysis. Returns null when no analysis
+ * has been produced yet (404 — user hasn't uploaded a CV).
+ */
+export async function fetchCvAnalysis(
+  token: string,
+): Promise<CvAnalysis | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/users/me/cv-analysis`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as CvAnalysis;
+  } catch {
+    return null;
+  }
+}
+
+/** Re-runs the analysis pipeline against the stored CV text. */
+export async function regenerateCvAnalysis(
+  token: string,
+): Promise<CvAnalysis> {
+  const res = await fetch(`${BACKEND_URL}/users/me/cv-analysis/regenerate`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not regenerate CV analysis (${res.status}): ${body}`);
+  }
+  return (await res.json()) as CvAnalysis;
+}
+
+/**
+ * Builds the ElevenLabs `dynamicVariables` record from a UserProfile and
+ * (optionally) a CV analysis. The CV analysis fields are summarised into a
+ * single string so the ElevenLabs interviewer can ruthlessly target the
+ * candidate's declared weaknesses.
+ *
  * These are injected into the AI agent's prompt at session start.
  */
 export function buildDynamicVariables(
   profile: UserProfile | null,
+  cvAnalysis: CvAnalysis | null = null,
 ): Record<string, string | number | boolean> {
   if (!profile) return {};
+
+  const cvSummary = cvAnalysis
+    ? [
+        `Overall CV score: ${cvAnalysis.overallScore}/100.`,
+        `Strengths: ${cvAnalysis.strengths.slice(0, 3).join("; ") || "none listed"}.`,
+        `Weaknesses to probe: ${cvAnalysis.weaknesses.slice(0, 3).join("; ") || "none listed"}.`,
+        `Growth areas: ${cvAnalysis.growthAreas.slice(0, 3).join("; ") || "none listed"}.`,
+        `Market fit: ${cvAnalysis.marketFit.slice(0, 280)}`,
+      ].join(" ")
+    : "No CV analysis on file — focus on declared experience and drill hard on claims.";
+
   return {
     candidate_target_role:    profile.targetRole      ?? "Software Developer",
     candidate_seniority:      profile.experienceLevel ?? "Mid",
@@ -260,5 +326,6 @@ export function buildDynamicVariables(
       .join("; ") || "No experience listed",
     candidate_education:      profile.education[0]?.school ?? "Not specified",
     candidate_projects_count: profile.projects.length,
+    candidate_cv_analysis:    cvSummary,
   };
 }

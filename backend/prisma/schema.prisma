@@ -65,6 +65,7 @@ model User {
   interviews    Interview[]   @relation("CandidateInterviews")
   jobPostings   JobPosting[]  @relation("RecruiterJobPostings")
   globalReport  GlobalReport?
+  cvAnalysis    CvAnalysis?
 }
 
 /// A single education entry on the candidate's profile.
@@ -190,6 +191,26 @@ model GlobalReport {
   updatedAt           DateTime @updatedAt
 
   user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Deep, standalone analysis of a candidate's CV — produced once whenever a
+/// resume is (re-)uploaded. This is the dataset that backs the interactive
+/// "/resume-analysis" web report and is also injected as a summary into the
+/// ElevenLabs interviewer so the AI can ruthlessly target declared weaknesses.
+///
+/// One analysis per user. Re-uploading a resume overwrites this row.
+model CvAnalysis {
+  id              String   @id @default(uuid())
+  userId          String   @unique              // one active analysis per user
+  overallScore    Int                             // 0-100 market-fit score
+  strengths       String[]                        // technical strengths identified in the CV
+  weaknesses      String[]                        // brutal, honest weaknesses the AI spotted
+  growthAreas     String[]                        // concrete skills to develop
+  projectFeedback String   @db.Text               // deep architectural review of listed projects
+  marketFit       String   @db.Text              // narrative about how well the CV matches the target role
+  createdAt       DateTime @default(now())
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// AI-generated scorecard produced after an interview is completed.

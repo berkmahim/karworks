@@ -217,6 +217,21 @@
 - [x] Backend: 62 tests passing, build verified clean ✓
 - [x] Frontend: build verified clean ✓
 
+### Interactive Deep CV Analysis Report ✅
+- [x] Onboarding black-screen fix — `app/onboarding/loading.tsx` fallback + `ThemeProvider` mounted-gate guards against hydration mismatch after Clerk `afterSignUpUrl` redirect
+- [x] Prisma: `CvAnalysis` model (overallScore, strengths[], weaknesses[], growthAreas[], projectFeedback, marketFit); one-to-one with `User`, cascade delete; migration `20260422220037_add_cv_analysis_model` applied
+- [x] `UsersService.analyzeCvWithAi(cvText, userId)` — structured mock pipeline upserted on every resume upload; TODO to wire real LLM behind `AI_EVALUATOR_API_KEY`
+- [x] `UsersService.findCvAnalysis` + `regenerateCvAnalysis` + `GET /users/me/cv-analysis` + `POST /users/me/cv-analysis/regenerate` (full Swagger)
+- [x] Resume upload — analysis runs non-blocking so upload never fails on LLM errors
+- [x] `CvAnalysisResponseDto` — full `@ApiProperty` coverage
+- [x] `/resume-analysis` web report — animated SVG radial gauge for Market Fit, Strengths / Critical Weaknesses side-by-side, Project Architecture Review, Suggested Interview Strategy playbook, re-run/regenerate, empty state
+- [x] Sidebar "View CV Analysis" link added; `/resume-analysis` added to `proxy.ts` protected routes
+- [x] Dashboard Quick Actions — "View CV Analysis" tile shown once a CV is on file
+- [x] `buildDynamicVariables(profile, cvAnalysis)` — injects `candidate_cv_analysis` summary into ElevenLabs `dynamicVariables`
+- [x] Interview room page fetches profile + CV analysis in parallel before session start
+- [x] Backend: 70 tests passing (6 new for CV analysis), build verified clean ✓
+- [x] Frontend: 36 tests passing (7 new), build verified clean ✓
+
 ### App Shell Architecture — SaaS Dashboard Overhaul ✅
 - [x] Route group `(app)` encapsulating all authenticated candidate routes (dashboard, profile, reports, interviews, billing)
 - [x] `AppShell` client component — `SidebarProvider` context + `AppSidebar` + `TopHeader` + responsive content area

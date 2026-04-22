@@ -126,6 +126,22 @@ export default async function CandidateDashboardPage() {
             <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
           </Link>
 
+          {hasResume && (
+            <Link
+              href="/resume-analysis"
+              className="group flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 transition-colors hover:border-primary/40"
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <FileText className="h-5 w-5" />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-medium text-foreground">View CV Analysis</p>
+                <p className="text-xs text-muted-foreground">Deep insight report &middot; strengths, weaknesses, strategy</p>
+              </div>
+              <ArrowRight className="h-4 w-4 text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
+            </Link>
+          )}
+
           {globalReport ? (
             <Link
               href="/reports/global"
@@ -141,20 +157,6 @@ export default async function CandidateDashboardPage() {
                 </p>
               </div>
               <ArrowRight className="h-4 w-4 text-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity" />
-            </Link>
-          ) : hasResume ? (
-            <Link
-              href="/reports/global"
-              className="group flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 transition-colors hover:border-primary/40"
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <FileText className="h-5 w-5" />
-              </div>
-              <div className="flex-1">
-                <p className="text-sm font-medium text-foreground">Generate CV Report</p>
-                <p className="text-xs text-muted-foreground">Analyse your resume with AI</p>
-              </div>
-              <ArrowRight className="h-4 w-4 text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
             </Link>
           ) : null}
         </div>

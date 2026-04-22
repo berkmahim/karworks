@@ -29,6 +29,8 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UserResponseDto } from './dto/user-response.dto';
+import { CvAnalysisResponseDto } from './dto/cv-analysis-response.dto';
+import { NotFoundException } from '@nestjs/common';
 
 // 10 MB cap — generous for a resume, tight enough to prevent abuse
 const RESUME_MAX_BYTES = 10 * 1024 * 1024;
@@ -118,6 +120,44 @@ export class UsersController {
       throw new BadRequestException('Only PDF resumes are supported.');
     }
     return this.usersService.uploadResume(req.auth.sub, file.buffer);
+  }
+
+  @Get('me/cv-analysis')
+  @ApiOperation({
+    summary: 'Fetch the authenticated user\'s CV analysis',
+    description:
+      'Returns the stored structured CV analysis (strengths, weaknesses, ' +
+      'growth areas, project feedback, market fit). 404 if no resume has ' +
+      'been uploaded yet or analysis has not been produced.',
+  })
+  @ApiResponse({ status: 200, description: 'CV analysis found', type: CvAnalysisResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 404, description: 'No CV analysis available' })
+  async getMyCvAnalysis(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<CvAnalysisResponseDto> {
+    const analysis = await this.usersService.findCvAnalysis(req.auth.sub);
+    if (!analysis) {
+      throw new NotFoundException('No CV analysis is available — upload a resume first.');
+    }
+    return analysis;
+  }
+
+  @Post('me/cv-analysis/regenerate')
+  @ApiOperation({
+    summary: "Regenerate the authenticated user's CV analysis",
+    description:
+      'Re-runs the structured AI analysis against the stored `cvText` and ' +
+      'upserts the `CvAnalysis` row. Useful when the user wants a fresh take ' +
+      'without re-uploading the PDF.',
+  })
+  @ApiResponse({ status: 201, description: 'CV analysis regenerated', type: CvAnalysisResponseDto })
+  @ApiResponse({ status: 400, description: 'No CV text on file' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  async regenerateMyCvAnalysis(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<CvAnalysisResponseDto> {
+    return this.usersService.regenerateCvAnalysis(req.auth.sub);
   }
 
   @Patch('profile')

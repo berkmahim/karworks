@@ -1,5 +1,9 @@
-import { fetchUserProfile } from '@/lib/api';
-import type { UserProfile } from '@/lib/api';
+import {
+  fetchUserProfile,
+  fetchCvAnalysis,
+  buildDynamicVariables,
+} from '@/lib/api';
+import type { UserProfile, CvAnalysis } from '@/lib/api';
 
 // ---------------------------------------------------------------------------
 // Mock the global fetch
@@ -100,5 +104,94 @@ describe('fetchUserProfile', () => {
 
     const calledUrl: string = mockFetch.mock.calls[0][0] as string;
     expect(calledUrl).toMatch(/\/users\/user_xyz987$/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// fetchCvAnalysis
+// ---------------------------------------------------------------------------
+
+function makeMockCvAnalysis(overrides: Partial<CvAnalysis> = {}): CvAnalysis {
+  return {
+    id: 'ana_1',
+    userId: 'user_abc123',
+    overallScore: 78,
+    strengths: ['Strong backend footprint'],
+    weaknesses: ['Thin system-design signal'],
+    growthAreas: ['Distributed systems'],
+    projectFeedback: 'Solid initiative, shallow architectural narrative.',
+    marketFit: 'Edge of mid-to-senior for declared target.',
+    createdAt: '2026-04-23T00:00:00Z',
+    ...overrides,
+  };
+}
+
+describe('fetchCvAnalysis', () => {
+  it('returns the CvAnalysis payload on 200', async () => {
+    const analysis = makeMockCvAnalysis();
+    mockFetch.mockResolvedValue({ ok: true, json: async () => analysis });
+
+    const result = await fetchCvAnalysis('mock-token');
+
+    expect(result).toEqual(analysis);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/users/me/cv-analysis'),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer mock-token' },
+      }),
+    );
+  });
+
+  it('returns null on a 404 (no analysis produced yet)', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 404 });
+
+    const result = await fetchCvAnalysis('mock-token');
+    expect(result).toBeNull();
+  });
+
+  it('returns null when fetch throws', async () => {
+    mockFetch.mockRejectedValue(new Error('Network down'));
+
+    const result = await fetchCvAnalysis('mock-token');
+    expect(result).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// buildDynamicVariables
+// ---------------------------------------------------------------------------
+
+describe('buildDynamicVariables', () => {
+  it('returns an empty object when no profile is supplied', () => {
+    expect(buildDynamicVariables(null)).toEqual({});
+  });
+
+  it('falls back to sensible defaults when fields are missing', () => {
+    const vars = buildDynamicVariables(makeMockProfile());
+
+    expect(vars.candidate_target_role).toBe('Software Developer');
+    expect(vars.candidate_seniority).toBe('Mid');
+    expect(vars.candidate_tech_stack).toBe('Not specified');
+    expect(vars.candidate_experience_summary).toBe('No experience listed');
+  });
+
+  it('injects the fallback CV summary when no analysis is supplied', () => {
+    const vars = buildDynamicVariables(makeMockProfile());
+    expect(vars.candidate_cv_analysis).toContain('No CV analysis on file');
+  });
+
+  it('summarises the CV analysis into candidate_cv_analysis when supplied', () => {
+    const vars = buildDynamicVariables(
+      makeMockProfile({ targetRole: 'Staff Engineer', experienceLevel: 'Senior' }),
+      makeMockCvAnalysis(),
+    );
+
+    const summary = vars.candidate_cv_analysis as string;
+    expect(summary).toContain('Overall CV score: 78/100');
+    expect(summary).toContain('Strong backend footprint');
+    expect(summary).toContain('Thin system-design signal');
+    expect(summary).toContain('Distributed systems');
+    expect(vars.candidate_target_role).toBe('Staff Engineer');
+    expect(vars.candidate_seniority).toBe('Senior');
   });
 });
