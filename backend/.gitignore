@@ -4,3 +4,6 @@ node_modules
 
 dist/
 
+# Local file storage — LocalStorageProvider writes uploads here. Never commit.
+uploads/
+

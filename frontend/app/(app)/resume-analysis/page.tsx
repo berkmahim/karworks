@@ -55,6 +55,15 @@ export default function ResumeAnalysisPage() {
     void load();
   }, [isLoaded, load]);
 
+  // Refetch whenever the tab regains focus so a fresh upload in another
+  // tab (or on the profile page) surfaces here without a manual reload.
+  useEffect(() => {
+    if (!isLoaded) return;
+    const onFocus = () => void load();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [isLoaded, load]);
+
   const handleRegenerate = async () => {
     setRegenerating(true);
     setError(null);
@@ -70,12 +79,14 @@ export default function ResumeAnalysisPage() {
     }
   };
 
-  if (loading) {
+  if (loading || regenerating) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 pt-24">
         <Loader2 className="h-8 w-8 text-primary animate-spin" />
         <p className="text-sm text-muted-foreground">
-          Loading your deep CV insight...
+          {regenerating
+            ? "Gemini is analysing your potential..."
+            : "Loading your deep CV insight..."}
         </p>
       </div>
     );
@@ -154,7 +165,7 @@ function Header({
         <RefreshCw
           className={`h-3.5 w-3.5 ${regenerating ? "animate-spin" : ""}`}
         />
-        {regenerating ? "Re-analysing..." : "Re-run analysis"}
+        {regenerating ? "Gemini analysing..." : "Re-run analysis"}
       </Button>
     </div>
   );

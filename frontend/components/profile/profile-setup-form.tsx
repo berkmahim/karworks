@@ -1054,6 +1054,9 @@ function ResumeUpload({
           <p className="text-sm text-foreground">
             Parsing {status.fileName}…
           </p>
+          <p className="text-xs text-muted-foreground">
+            Gemini is analysing your potential — this can take a few seconds.
+          </p>
         </>
       ) : status.kind === "uploaded" ? (
         <>

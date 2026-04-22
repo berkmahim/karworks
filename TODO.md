@@ -232,6 +232,17 @@
 - [x] Backend: 70 tests passing (6 new for CV analysis), build verified clean ✓
 - [x] Frontend: 36 tests passing (7 new), build verified clean ✓
 
+### SOLID Storage + Real Google Gemini CV Analysis Engine ✅
+- [x] `GOOGLE_GEMINI_API_KEY` stored in `backend/.env`; `.env` and `uploads/` in `.gitignore`; `.env.example` updated with Gemini/storage placeholders
+- [x] `backend/src/storage/` — `IStorageProvider` interface + `STORAGE_PROVIDER` DI symbol, `LocalStorageProvider` (UUID filenames, path-traversal guard, `openStream` for local-only use), `FilesController` serving `GET /files/:name`, `@Global()` `StorageModule` registered in `AppModule`
+- [x] Cloud-swap ready: binding is a one-line `useExisting: LocalStorageProvider` — replacing with S3/GCS needs zero consumer changes
+- [x] `@google/generative-ai` installed; `GeminiAnalysisService` encapsulates the SDK, forces structured JSON via `responseMimeType` + `responseSchema`, never logs the API key, reads only from `process.env`
+- [x] `UsersService.analyzeCvWithAi` — Gemini primary, deterministic mock fallback on missing key or Gemini error; pulls `targetRole` / `experienceLevel` / `techStack` into the prompt so Gemini can surface hidden strengths aligned with the target role
+- [x] `/resume-analysis` page — "Gemini is analysing your potential..." state during regenerate; window-focus listener refetches when the tab regains focus after a fresh upload
+- [x] Profile setup upload — "Gemini is analysing your potential..." subtext during parse so the wait time is explained
+- [x] Backend: 81 tests passing (9 new Gemini + 2 new analyze path tests), build verified clean ✓
+- [x] Frontend: 36 tests passing, build verified clean ✓
+
 ### App Shell Architecture — SaaS Dashboard Overhaul ✅
 - [x] Route group `(app)` encapsulating all authenticated candidate routes (dashboard, profile, reports, interviews, billing)
 - [x] `AppShell` client component — `SidebarProvider` context + `AppSidebar` + `TopHeader` + responsive content area

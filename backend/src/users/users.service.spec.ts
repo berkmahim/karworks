@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { GeminiAnalysisService } from './gemini-analysis.service';
 import { UserRole } from '@prisma/client';
 import type { User, Education, Experience, Project } from '@prisma/client';
 
@@ -112,6 +113,17 @@ const mockPrismaService = {
 };
 
 // ---------------------------------------------------------------------------
+// GeminiAnalysisService mock — the default posture is "not configured" so
+// UsersService falls through to the deterministic mock branch. Individual
+// tests can flip `isConfigured` + `analyze` to exercise the real-API path.
+// ---------------------------------------------------------------------------
+
+const mockGemini = {
+  isConfigured: jest.fn().mockReturnValue(false),
+  analyze: jest.fn(),
+};
+
+// ---------------------------------------------------------------------------
 // Test suite
 // ---------------------------------------------------------------------------
 
@@ -123,11 +135,13 @@ describe('UsersService', () => {
       providers: [
         UsersService,
         { provide: PrismaService, useValue: mockPrismaService },
+        { provide: GeminiAnalysisService, useValue: mockGemini },
       ],
     }).compile();
 
     service = module.get<UsersService>(UsersService);
     jest.clearAllMocks();
+    mockGemini.isConfigured.mockReturnValue(false);
   });
 
   // ── create ──────────────────────────────────────────────────────────────
@@ -586,6 +600,52 @@ describe('UsersService', () => {
       await expect(
         service.analyzeCvWithAi('any text', 'user_abc123'),
       ).rejects.toThrow('db down');
+    });
+
+    it('delegates to Gemini when the provider is configured, passing profile context', async () => {
+      mockGemini.isConfigured.mockReturnValue(true);
+      mockGemini.analyze.mockResolvedValue({
+        overallScore: 88,
+        strengths: ['Gemini strength'],
+        weaknesses: ['Gemini weakness'],
+        growthAreas: ['Gemini growth'],
+        projectFeedback: 'Gemini PF',
+        marketFit: 'Gemini MF',
+      });
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        targetRole: 'Staff Engineer',
+        experienceLevel: 'Senior',
+        techStack: ['TypeScript', 'Go'],
+      });
+      mockPrismaService.cvAnalysis.upsert.mockResolvedValue({
+        ...storedRow,
+        overallScore: 88,
+      });
+
+      const result = await service.analyzeCvWithAi('real CV text', 'user_abc123');
+
+      expect(mockGemini.analyze).toHaveBeenCalledWith(
+        'real CV text',
+        expect.objectContaining({
+          targetRole: 'Staff Engineer',
+          experienceLevel: 'Senior',
+          techStack: ['TypeScript', 'Go'],
+        }),
+      );
+      expect(result.overallScore).toBe(88);
+    });
+
+    it('falls back to the mock when Gemini throws', async () => {
+      mockGemini.isConfigured.mockReturnValue(true);
+      mockGemini.analyze.mockRejectedValue(new Error('Gemini 503'));
+      mockPrismaService.user.findUnique.mockResolvedValue(null);
+      mockPrismaService.cvAnalysis.upsert.mockResolvedValue(storedRow);
+
+      const result = await service.analyzeCvWithAi('cv text', 'user_abc123');
+
+      expect(mockGemini.analyze).toHaveBeenCalled();
+      expect(mockPrismaService.cvAnalysis.upsert).toHaveBeenCalled();
+      expect(result.overallScore).toBe(80);
     });
   });
 

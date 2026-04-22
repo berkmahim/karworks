@@ -6,9 +6,17 @@ import { UsersModule } from './users/users.module';
 import { InterviewsModule } from './interviews/interviews.module';
 import { ElevenlabsModule } from './elevenlabs/elevenlabs.module';
 import { ReportsModule } from './reports/reports.module';
+import { StorageModule } from './storage/storage.module';
 
 @Module({
-  imports: [PrismaModule, UsersModule, InterviewsModule, ElevenlabsModule, ReportsModule],
+  imports: [
+    PrismaModule,
+    StorageModule,
+    UsersModule,
+    InterviewsModule,
+    ElevenlabsModule,
+    ReportsModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })

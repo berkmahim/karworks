@@ -14,6 +14,11 @@ import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { CvAnalysisResponseDto } from './dto/cv-analysis-response.dto';
 import {
+  GeminiAnalysisService,
+  type CandidateContext,
+  type StructuredCvAnalysis,
+} from './gemini-analysis.service';
+import {
   User,
   UserRole,
   Education,
@@ -44,7 +49,10 @@ const PROFILE_INCLUDE = {
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly gemini: GeminiAnalysisService,
+  ) {}
 
   /**
    * Creates a new user record after successful Clerk authentication.
@@ -297,12 +305,12 @@ export class UsersService {
    * Runs the structured CV analysis pipeline and persists the result to the
    * `CvAnalysis` table (one row per user, upserted on every re-upload).
    *
-   * TODO(real-llm): When the `AI_EVALUATOR_API_KEY` env var is supplied, swap
-   * this mock for a real call (Gemini / OpenAI). The prompt should return
-   * strict JSON that matches the `CvAnalysis` schema — `overallScore` (0-100),
-   * `strengths[]`, `weaknesses[]`, `growthAreas[]`, `projectFeedback` (rich
-   * markdown), and `marketFit` (narrative paragraph). Everything below the
-   * `if (apiKey)` branch below is the deterministic mock we ship today.
+   * Primary engine is Google Gemini (`GeminiAnalysisService`) operating in
+   * structured-JSON mode. When the API key is absent or Gemini returns an
+   * unusable response we fall back to a deterministic mock so the product
+   * keeps working in local dev and during outages. The source is tracked
+   * through the logger (never the response) so we can tell at a glance
+   * whether the analysis is real or mocked.
    *
    * @param cvText  Raw parsed CV text (from `User.cvText`).
    * @param userId  Clerk userId — primary key into `User` and `CvAnalysis`.
@@ -311,18 +319,26 @@ export class UsersService {
     cvText: string,
     userId: string,
   ): Promise<CvAnalysisResponseDto> {
-    // REMINDER: supply `AI_EVALUATOR_API_KEY` in the backend environment to
-    // unlock the real LLM pipeline (Gemini/OpenAI). Until then we run a
-    // deterministic, richly-worded mock so the frontend can be built against
-    // a stable contract.
-    const apiKey = process.env.AI_EVALUATOR_API_KEY;
-    if (apiKey) {
-      this.logger.warn(
-        'AI_EVALUATOR_API_KEY is configured but the real pipeline is not wired yet — falling back to mock.',
-      );
-    }
+    const context = await this.loadCandidateContext(userId);
 
-    const analysis = this.buildMockCvAnalysis(cvText);
+    let analysis: StructuredCvAnalysis;
+    let source: 'gemini' | 'mock';
+    if (this.gemini.isConfigured()) {
+      try {
+        analysis = await this.gemini.analyze(cvText, context);
+        source = 'gemini';
+      } catch (error) {
+        this.logger.error(
+          `Gemini CV analysis failed for user ${userId}, falling back to mock`,
+          error,
+        );
+        analysis = this.buildMockCvAnalysis(cvText);
+        source = 'mock';
+      }
+    } else {
+      analysis = this.buildMockCvAnalysis(cvText);
+      source = 'mock';
+    }
 
     try {
       const saved = await this.prisma.cvAnalysis.upsert({
@@ -331,12 +347,37 @@ export class UsersService {
         update: { ...analysis },
       });
       this.logger.log(
-        `CV analysis persisted for user ${userId} (overallScore=${saved.overallScore})`,
+        `CV analysis persisted for user ${userId} (source=${source}, overallScore=${saved.overallScore})`,
       );
       return this.toCvAnalysisDto(saved);
     } catch (error) {
       this.logger.error(`Failed to persist CV analysis for user ${userId}`, error);
       throw error;
+    }
+  }
+
+  /**
+   * Loads the minimal profile slice that sharpens the Gemini prompt. Returns
+   * an empty context (not an error) when the user row is missing — the
+   * candidate may still be mid-onboarding when the CV is uploaded.
+   */
+  private async loadCandidateContext(userId: string): Promise<CandidateContext> {
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { targetRole: true, experienceLevel: true, techStack: true },
+      });
+      if (!user) return {};
+      return {
+        targetRole: user.targetRole,
+        experienceLevel: user.experienceLevel,
+        techStack: user.techStack,
+      };
+    } catch (error) {
+      this.logger.warn(
+        `Could not load candidate context for ${userId}, proceeding without it`,
+      );
+      return {};
     }
   }
 
