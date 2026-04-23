@@ -124,13 +124,14 @@ export class UsersController {
 
   @Get('me/cv-analysis')
   @ApiOperation({
-    summary: 'Fetch the authenticated user\'s CV analysis',
+    summary: "Fetch the authenticated user's LATEST CV analysis",
     description:
-      'Returns the stored structured CV analysis (strengths, weaknesses, ' +
+      'Returns the most recent structured CV analysis (strengths, weaknesses, ' +
       'growth areas, project feedback, market fit). 404 if no resume has ' +
-      'been uploaded yet or analysis has not been produced.',
+      'been uploaded yet or analysis has not been produced. ' +
+      'Consumed by the dashboard snapshot + ElevenLabs prompt injection.',
   })
-  @ApiResponse({ status: 200, description: 'CV analysis found', type: CvAnalysisResponseDto })
+  @ApiResponse({ status: 200, description: 'Latest CV analysis', type: CvAnalysisResponseDto })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   @ApiResponse({ status: 404, description: 'No CV analysis available' })
   async getMyCvAnalysis(
@@ -141,6 +142,45 @@ export class UsersController {
       throw new NotFoundException('No CV analysis is available — upload a resume first.');
     }
     return analysis;
+  }
+
+  @Get('me/cv-analyses')
+  @ApiOperation({
+    summary: "List every CV analysis for the authenticated user",
+    description:
+      'Returns the full history of analyses, newest first. Powers the ' +
+      '`/resume-analysis` list page. Empty array if none exist yet.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of CV analyses (may be empty)',
+    type: CvAnalysisResponseDto,
+    isArray: true,
+  })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  listMyCvAnalyses(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<CvAnalysisResponseDto[]> {
+    return this.usersService.listCvAnalyses(req.auth.sub);
+  }
+
+  @Get('me/cv-analyses/:id')
+  @ApiOperation({
+    summary: 'Fetch a specific CV analysis by id (scoped to the user)',
+    description:
+      'Returns one stored analysis. The `id` must belong to the authenticated ' +
+      'user — a mismatch returns 404 rather than leaking existence across ' +
+      'accounts. Powers the `/resume-analysis/[id]` detail page.',
+  })
+  @ApiParam({ name: 'id', description: 'CvAnalysis uuid', example: '8b1c3ef0-1e4f-4e09-9b5b-0e7c0b2b6d2a' })
+  @ApiResponse({ status: 200, description: 'CV analysis found', type: CvAnalysisResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 404, description: 'Not found or not owned by this user' })
+  getMyCvAnalysisById(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+  ): Promise<CvAnalysisResponseDto> {
+    return this.usersService.findCvAnalysisById(req.auth.sub, id);
   }
 
   @Post('me/cv-analysis/regenerate')

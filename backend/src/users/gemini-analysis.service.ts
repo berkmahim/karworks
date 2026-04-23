@@ -162,39 +162,41 @@ export class GeminiAnalysisService {
 
   /**
    * Builds the system+user prompt. Kept separate from `analyze()` so it can
-   * be unit-tested without touching the network. Deliberately uses plain
-   * prose — Gemini does better with clear narrative than with rigid
-   * template scaffolding.
+   * be unit-tested without touching the network. Context fields are
+   * interpolated directly with template literals and gracefully fall back
+   * to sensible defaults when the candidate has not filled them in.
    */
   private buildPrompt(cvText: string, context: CandidateContext): string {
-    const targetRole = context.targetRole?.trim() || 'a senior software engineering role';
+    const targetRole =
+      context.targetRole?.trim() || 'a senior software engineering role';
     const experienceLevel = context.experienceLevel?.trim() || 'unspecified';
     const techStack =
       context.techStack && context.techStack.length > 0
         ? context.techStack.join(', ')
         : 'unspecified';
 
-    return [
-      'You are a brutally honest, senior staff-level engineering hiring manager.',
-      'You are reviewing a candidate CV and must produce a deep, structured evaluation.',
-      '',
-      `Target role: ${targetRole}`,
-      `Declared experience level: ${experienceLevel}`,
-      `Declared tech stack: ${techStack}`,
-      '',
-      'Instructions:',
-      '- Score the CV from 0 to 100 on market fit for the target role. Be calibrated, not generous.',
-      '- Identify 3-6 concrete technical strengths visible on the CV.',
-      '- Identify 3-6 brutally honest weaknesses or gaps. Be specific (system design, testing culture, measurable impact, leadership signal, etc.).',
-      '- List 3-5 growth areas the candidate should invest in next.',
-      '- Write a deep architectural review of the listed projects. Call out missing trade-off narratives, capacity reasoning, failure-mode analysis. Surface HIDDEN STRENGTHS that align with the target role but may be underplayed.',
-      '- Write a narrative market-fit paragraph evaluating the candidate against the target role.',
-      '- Return ONLY the JSON object matching the declared response schema. Do not wrap it in markdown. Do not add commentary.',
-      '',
-      '--- CV TEXT BEGINS ---',
-      cvText,
-      '--- CV TEXT ENDS ---',
-    ].join('\n');
+    return `You are a Senior HR Expert and Principal Software Engineer. Analyze the provided candidate's resume (CV) deeply, ruthlessly, and honestly.
+Target Role: ${targetRole}
+Experience Level: ${experienceLevel}
+Tech Stack: ${techStack}
+
+Return your analysis strictly in structured JSON format and completely fill out the following fields based on the schema:
+
+    "overallScore": The candidate's market-fit and role-fit score (an integer between 0 and 100).
+
+    "strengths": Concrete technical strengths clearly visible on the CV.
+
+    "weaknesses": Brutally honest gaps and weaknesses revealed by the CV.
+
+    "growthAreas": Specific skills or topics the candidate needs to invest in and learn next.
+
+    "projectFeedback": A deep architectural review of decisions in past projects and hidden strengths for the target role.
+
+    "marketFit": A narrative paragraph summarizing their fit against the declared target role in the market.
+
+--- CV TEXT BEGINS ---
+${cvText}
+--- CV TEXT ENDS ---`;
   }
 
   /**

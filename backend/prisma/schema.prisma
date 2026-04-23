@@ -65,7 +65,7 @@ model User {
   interviews    Interview[]   @relation("CandidateInterviews")
   jobPostings   JobPosting[]  @relation("RecruiterJobPostings")
   globalReport  GlobalReport?
-  cvAnalysis    CvAnalysis?
+  cvAnalyses    CvAnalysis[]
 }
 
 /// A single education entry on the candidate's profile.
@@ -193,15 +193,16 @@ model GlobalReport {
   user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-/// Deep, standalone analysis of a candidate's CV — produced once whenever a
-/// resume is (re-)uploaded. This is the dataset that backs the interactive
-/// "/resume-analysis" web report and is also injected as a summary into the
-/// ElevenLabs interviewer so the AI can ruthlessly target declared weaknesses.
+/// Deep, standalone analysis of a candidate's CV — produced every time a
+/// resume is (re-)uploaded or the analysis is manually re-run. Each run
+/// is its own row so the candidate can browse history, compare scores
+/// over time, and open a dedicated detail page per analysis.
 ///
-/// One analysis per user. Re-uploading a resume overwrites this row.
+/// The ElevenLabs interviewer always consumes the MOST RECENT row for a
+/// given user (ordered by createdAt desc).
 model CvAnalysis {
   id              String   @id @default(uuid())
-  userId          String   @unique              // one active analysis per user
+  userId          String                          // foreign key to User; NOT unique — many per user
   overallScore    Int                             // 0-100 market-fit score
   strengths       String[]                        // technical strengths identified in the CV
   weaknesses      String[]                        // brutal, honest weaknesses the AI spotted
@@ -211,6 +212,9 @@ model CvAnalysis {
   createdAt       DateTime @default(now())
 
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Composite index powers the "latest per user" and "history list" queries.
+  @@index([userId, createdAt])
 }
 
 /// AI-generated scorecard produced after an interview is completed.

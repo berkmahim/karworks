@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { createClerkClient, type ClerkClient } from '@clerk/backend';
 import { PDFParse } from 'pdf-parse';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -48,6 +49,9 @@ const PROFILE_INCLUDE = {
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
+  private readonly clerk: ClerkClient = createClerkClient({
+    secretKey: process.env.CLERK_SECRET_KEY,
+  });
 
   constructor(
     private readonly prisma: PrismaService,
@@ -243,6 +247,11 @@ export class UsersService {
       throw new BadRequestException('Resume file is empty');
     }
 
+    // Self-heal: if the caller is a valid Clerk user who never made it through
+    // the onboarding flow (or whose row was wiped), provision the DB row on
+    // the fly rather than failing with a 404.
+    await this.ensureUserExists(userId);
+
     let cvText: string;
     try {
       const parser = new PDFParse({ data: new Uint8Array(buffer) });
@@ -341,13 +350,14 @@ export class UsersService {
     }
 
     try {
-      const saved = await this.prisma.cvAnalysis.upsert({
-        where: { userId },
-        create: { userId, ...analysis },
-        update: { ...analysis },
+      // Every run produces a new row so the candidate keeps a full history.
+      // The `(userId, createdAt)` composite index keeps "latest per user"
+      // queries O(1) and the detail page lookups O(log n).
+      const saved = await this.prisma.cvAnalysis.create({
+        data: { userId, ...analysis },
       });
       this.logger.log(
-        `CV analysis persisted for user ${userId} (source=${source}, overallScore=${saved.overallScore})`,
+        `CV analysis persisted for user ${userId} (source=${source}, overallScore=${saved.overallScore}, id=${saved.id})`,
       );
       return this.toCvAnalysisDto(saved);
     } catch (error) {
@@ -399,20 +409,181 @@ export class UsersService {
   }
 
   /**
-   * Returns the current CV analysis for the given user, or null if none has
-   * been produced yet (e.g. no resume uploaded).
+   * Returns the MOST RECENT CV analysis for the given user, or null if none
+   * has been produced yet. This is what ElevenLabs and the dashboard consume
+   * when they need "the current picture" of the candidate.
    */
   async findCvAnalysis(userId: string): Promise<CvAnalysisResponseDto | null> {
     try {
-      const row = await this.prisma.cvAnalysis.findUnique({ where: { userId } });
+      const row = await this.prisma.cvAnalysis.findFirst({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+      });
       return row ? this.toCvAnalysisDto(row) : null;
     } catch (error) {
-      this.logger.error(`Failed to read CV analysis for user ${userId}`, error);
+      this.logger.error(`Failed to read latest CV analysis for user ${userId}`, error);
       throw error;
     }
   }
 
+  /**
+   * Returns every CV analysis ever produced for a user, newest first. Powers
+   * the `/resume-analysis` history list.
+   */
+  async listCvAnalyses(userId: string): Promise<CvAnalysisResponseDto[]> {
+    try {
+      const rows = await this.prisma.cvAnalysis.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+      });
+      return rows.map((row) => this.toCvAnalysisDto(row));
+    } catch (error) {
+      this.logger.error(`Failed to list CV analyses for user ${userId}`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Returns one specific CV analysis by id, scoped to the authenticated user.
+   * Throws NotFoundException if no row with that id belongs to them — this
+   * doubles as an ownership check so the detail endpoint can't leak another
+   * candidate's analysis.
+   */
+  async findCvAnalysisById(
+    userId: string,
+    analysisId: string,
+  ): Promise<CvAnalysisResponseDto> {
+    const row = await this.prisma.cvAnalysis.findFirst({
+      where: { id: analysisId, userId },
+    });
+    if (!row) {
+      throw new NotFoundException(
+        `CV analysis ${analysisId} not found for this user`,
+      );
+    }
+    return this.toCvAnalysisDto(row);
+  }
+
   // ── Private helpers ────────────────────────────────────────────────────────
+
+  /**
+   * Guarantees a `User` row exists for the given Clerk userId. If one is
+   * missing we fetch the user from Clerk (the source of truth for auth) and
+   * create a minimal platform record. Role defaults to CANDIDATE, overridden
+   * by `publicMetadata.role` if the user already picked a role in Clerk.
+   *
+   * This keeps any authenticated endpoint (resume upload, profile update…)
+   * self-healing against users who skipped onboarding.
+   */
+  private async ensureUserExists(userId: string): Promise<void> {
+    const existing = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (existing) return;
+
+    let email: string | undefined;
+    let role: UserRole = UserRole.CANDIDATE;
+    try {
+      const clerkUser = await this.clerk.users.getUser(userId);
+      email = clerkUser.emailAddresses[0]?.emailAddress;
+      const metaRole = clerkUser.publicMetadata?.role;
+      if (metaRole === UserRole.RECRUITER || metaRole === UserRole.CANDIDATE) {
+        role = metaRole;
+      }
+    } catch (error) {
+      this.logger.error(`Failed to fetch Clerk user ${userId} for auto-provisioning`, error);
+      throw new NotFoundException(
+        `User with id ${userId} not found in Clerk — please sign in again.`,
+      );
+    }
+
+    if (!email) {
+      throw new BadRequestException(
+        'Clerk account has no primary email — cannot provision platform user.',
+      );
+    }
+
+    try {
+      await this.prisma.user.create({ data: { id: userId, email, role } });
+      this.logger.log(`Auto-provisioned missing user row for ${userId}`);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const target = Array.isArray(error.meta?.target)
+          ? (error.meta?.target as string[])
+          : [];
+
+        // Collision on the primary key `id` means a concurrent request created
+        // the row first — exactly the outcome we want, so we're done.
+        if (target.includes('id')) return;
+
+        // Collision on the unique `email` means a *different* userId in the
+        // DB already claims this email. In dev this is usually a stale row
+        // left over from a deleted Clerk account; we only auto-adopt if the
+        // stale id no longer resolves in Clerk, otherwise we surface a real
+        // 409 rather than letting the caller 404 with a misleading message.
+        if (target.includes('email')) {
+          await this.adoptOrRejectEmailCollision(userId, email, role);
+          return;
+        }
+      }
+      throw error;
+    }
+
+    // Defence in depth: after any of the branches above we expect a row with
+    // `id = userId` to exist. If it doesn't, fail loudly with a precise error
+    // so the caller never blindly falls through to a P2025 404.
+    const confirmed = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!confirmed) {
+      throw new NotFoundException(
+        `Could not provision platform user for Clerk id ${userId} — please contact support.`,
+      );
+    }
+  }
+
+  /**
+   * Resolves a P2002-on-email collision during auto-provisioning. If the
+   * existing row is orphaned (its `id` no longer resolves in Clerk), we
+   * delete it and retry the create so the current Clerk user adopts the
+   * email. If the row is still owned by a live Clerk account we surface a
+   * 409 instead — the caller must sign in with that account.
+   */
+  private async adoptOrRejectEmailCollision(
+    userId: string,
+    email: string,
+    role: UserRole,
+  ): Promise<void> {
+    const stale = await this.prisma.user.findUnique({ where: { email } });
+    if (!stale) {
+      // Race: the row disappeared between the P2002 and the lookup. Just retry.
+      await this.prisma.user.create({ data: { id: userId, email, role } });
+      return;
+    }
+
+    let staleLive = false;
+    try {
+      await this.clerk.users.getUser(stale.id);
+      staleLive = true;
+    } catch {
+      staleLive = false;
+    }
+
+    if (staleLive) {
+      this.logger.warn(
+        `Email ${email} is bound to active Clerk user ${stale.id}; refusing to adopt for ${userId}`,
+      );
+      throw new ConflictException(
+        `Email ${email} is already linked to a different account — please sign in with that account.`,
+      );
+    }
+
+    this.logger.warn(
+      `Email ${email} was orphaned on stale user ${stale.id}; reassigning to ${userId}`,
+    );
+    await this.prisma.user.delete({ where: { id: stale.id } });
+    await this.prisma.user.create({ data: { id: userId, email, role } });
+  }
+
 
   /**
    * Deterministic, opinionated mock for the CV analysis LLM pipeline.

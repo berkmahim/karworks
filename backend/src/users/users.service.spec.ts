@@ -106,8 +106,9 @@ const mockPrismaService = {
     createMany: jest.fn(),
   },
   cvAnalysis: {
-    findUnique: jest.fn(),
-    upsert: jest.fn(),
+    findFirst: jest.fn(),
+    findMany: jest.fn(),
+    create: jest.fn(),
   },
   $transaction: mockTransaction,
 };
@@ -432,7 +433,10 @@ describe('UsersService', () => {
       mockGetText.mockReset();
       mockDestroy.mockReset();
       mockDestroy.mockResolvedValue(undefined);
-      mockPrismaService.cvAnalysis.upsert.mockResolvedValue({
+      // Default: the User row already exists so ensureUserExists is a no-op.
+      // Individual tests can override to exercise the auto-provision path.
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+      mockPrismaService.cvAnalysis.create.mockResolvedValue({
         id: 'ana_1',
         userId: 'user_abc123',
         overallScore: 72,
@@ -492,7 +496,7 @@ describe('UsersService', () => {
       expect(mockGetText).not.toHaveBeenCalled();
     });
 
-    it('also runs the CV analysis pipeline and upserts a CvAnalysis row', async () => {
+    it('also runs the CV analysis pipeline and creates a CvAnalysis row', async () => {
       mockGetText.mockResolvedValue({ text: 'Senior engineer building distributed systems' });
       mockPrismaService.user.update.mockResolvedValue({
         ...mockUser,
@@ -504,10 +508,9 @@ describe('UsersService', () => {
 
       await service.uploadResume('user_abc123', FAKE_PDF_BUFFER);
 
-      expect(mockPrismaService.cvAnalysis.upsert).toHaveBeenCalledWith(
+      expect(mockPrismaService.cvAnalysis.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { userId: 'user_abc123' },
-          create: expect.objectContaining({
+          data: expect.objectContaining({
             userId: 'user_abc123',
             overallScore: expect.any(Number),
             strengths: expect.any(Array),
@@ -526,7 +529,7 @@ describe('UsersService', () => {
         experiences: [],
         projects: [],
       });
-      mockPrismaService.cvAnalysis.upsert.mockRejectedValueOnce(new Error('boom'));
+      mockPrismaService.cvAnalysis.create.mockRejectedValueOnce(new Error('boom'));
 
       await expect(
         service.uploadResume('user_abc123', FAKE_PDF_BUFFER),
@@ -568,18 +571,17 @@ describe('UsersService', () => {
       createdAt: new Date('2026-04-23T00:00:00Z'),
     };
 
-    it('produces a mock analysis shaped like the CvAnalysis schema and upserts it', async () => {
-      mockPrismaService.cvAnalysis.upsert.mockResolvedValue(storedRow);
+    it('produces a mock analysis shaped like the CvAnalysis schema and creates a new row', async () => {
+      mockPrismaService.cvAnalysis.create.mockResolvedValue(storedRow);
 
       const result = await service.analyzeCvWithAi(
         'Candidate with strong full-stack background',
         'user_abc123',
       );
 
-      expect(mockPrismaService.cvAnalysis.upsert).toHaveBeenCalledWith(
+      expect(mockPrismaService.cvAnalysis.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { userId: 'user_abc123' },
-          create: expect.objectContaining({
+          data: expect.objectContaining({
             userId: 'user_abc123',
             overallScore: expect.any(Number),
             strengths: expect.any(Array),
@@ -595,7 +597,7 @@ describe('UsersService', () => {
     });
 
     it('propagates persistence errors so callers can decide how to react', async () => {
-      mockPrismaService.cvAnalysis.upsert.mockRejectedValue(new Error('db down'));
+      mockPrismaService.cvAnalysis.create.mockRejectedValue(new Error('db down'));
 
       await expect(
         service.analyzeCvWithAi('any text', 'user_abc123'),
@@ -617,7 +619,7 @@ describe('UsersService', () => {
         experienceLevel: 'Senior',
         techStack: ['TypeScript', 'Go'],
       });
-      mockPrismaService.cvAnalysis.upsert.mockResolvedValue({
+      mockPrismaService.cvAnalysis.create.mockResolvedValue({
         ...storedRow,
         overallScore: 88,
       });
@@ -639,12 +641,12 @@ describe('UsersService', () => {
       mockGemini.isConfigured.mockReturnValue(true);
       mockGemini.analyze.mockRejectedValue(new Error('Gemini 503'));
       mockPrismaService.user.findUnique.mockResolvedValue(null);
-      mockPrismaService.cvAnalysis.upsert.mockResolvedValue(storedRow);
+      mockPrismaService.cvAnalysis.create.mockResolvedValue(storedRow);
 
       const result = await service.analyzeCvWithAi('cv text', 'user_abc123');
 
       expect(mockGemini.analyze).toHaveBeenCalled();
-      expect(mockPrismaService.cvAnalysis.upsert).toHaveBeenCalled();
+      expect(mockPrismaService.cvAnalysis.create).toHaveBeenCalled();
       expect(result.overallScore).toBe(80);
     });
   });
@@ -652,7 +654,7 @@ describe('UsersService', () => {
   // ── findCvAnalysis ───────────────────────────────────────────────────────
 
   describe('findCvAnalysis', () => {
-    it('returns the stored analysis when found', async () => {
+    it('returns the MOST RECENT analysis when found', async () => {
       const row = {
         id: 'ana_1',
         userId: 'user_abc123',
@@ -664,17 +666,117 @@ describe('UsersService', () => {
         marketFit: 'mf',
         createdAt: new Date('2026-04-23T00:00:00Z'),
       };
-      mockPrismaService.cvAnalysis.findUnique.mockResolvedValue(row);
+      mockPrismaService.cvAnalysis.findFirst.mockResolvedValue(row);
 
       const result = await service.findCvAnalysis('user_abc123');
+      expect(mockPrismaService.cvAnalysis.findFirst).toHaveBeenCalledWith({
+        where: { userId: 'user_abc123' },
+        orderBy: { createdAt: 'desc' },
+      });
       expect(result?.overallScore).toBe(70);
       expect(result?.strengths).toEqual(['a']);
     });
 
     it('returns null when no analysis exists yet', async () => {
-      mockPrismaService.cvAnalysis.findUnique.mockResolvedValue(null);
+      mockPrismaService.cvAnalysis.findFirst.mockResolvedValue(null);
       const result = await service.findCvAnalysis('user_missing');
       expect(result).toBeNull();
+    });
+  });
+
+  // ── listCvAnalyses ───────────────────────────────────────────────────────
+
+  describe('listCvAnalyses', () => {
+    it('returns every analysis newest first', async () => {
+      const rows = [
+        {
+          id: 'ana_2',
+          userId: 'user_abc123',
+          overallScore: 80,
+          strengths: ['a'],
+          weaknesses: ['b'],
+          growthAreas: ['c'],
+          projectFeedback: 'pf2',
+          marketFit: 'mf2',
+          createdAt: new Date('2026-04-23T12:00:00Z'),
+        },
+        {
+          id: 'ana_1',
+          userId: 'user_abc123',
+          overallScore: 60,
+          strengths: ['a0'],
+          weaknesses: ['b0'],
+          growthAreas: ['c0'],
+          projectFeedback: 'pf1',
+          marketFit: 'mf1',
+          createdAt: new Date('2026-04-20T12:00:00Z'),
+        },
+      ];
+      mockPrismaService.cvAnalysis.findMany.mockResolvedValue(rows);
+
+      const result = await service.listCvAnalyses('user_abc123');
+
+      expect(mockPrismaService.cvAnalysis.findMany).toHaveBeenCalledWith({
+        where: { userId: 'user_abc123' },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(result).toHaveLength(2);
+      expect(result[0].id).toBe('ana_2');
+      expect(result[0].overallScore).toBe(80);
+      expect(result[1].id).toBe('ana_1');
+    });
+
+    it('returns an empty array when the user has no analyses yet', async () => {
+      mockPrismaService.cvAnalysis.findMany.mockResolvedValue([]);
+      const result = await service.listCvAnalyses('user_missing');
+      expect(result).toEqual([]);
+    });
+  });
+
+  // ── findCvAnalysisById ──────────────────────────────────────────────────
+
+  describe('findCvAnalysisById', () => {
+    const row = {
+      id: 'ana_1',
+      userId: 'user_abc123',
+      overallScore: 70,
+      strengths: ['a'],
+      weaknesses: ['b'],
+      growthAreas: ['c'],
+      projectFeedback: 'pf',
+      marketFit: 'mf',
+      createdAt: new Date('2026-04-23T00:00:00Z'),
+    };
+
+    it('returns the analysis when it belongs to the user', async () => {
+      mockPrismaService.cvAnalysis.findFirst.mockResolvedValue(row);
+
+      const result = await service.findCvAnalysisById('user_abc123', 'ana_1');
+
+      expect(mockPrismaService.cvAnalysis.findFirst).toHaveBeenCalledWith({
+        where: { id: 'ana_1', userId: 'user_abc123' },
+      });
+      expect(result.id).toBe('ana_1');
+      expect(result.overallScore).toBe(70);
+    });
+
+    it('throws NotFoundException when no row matches the id', async () => {
+      mockPrismaService.cvAnalysis.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.findCvAnalysisById('user_abc123', 'ana_missing'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws NotFoundException when the id exists but belongs to another user', async () => {
+      // Prisma returns null because the composite (id, userId) predicate does
+      // not match — we assert the service surfaces that as 404, not 403, so
+      // existence cannot be probed across accounts.
+      mockPrismaService.cvAnalysis.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.findCvAnalysisById('user_other', 'ana_1'),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -691,7 +793,7 @@ describe('UsersService', () => {
 
     it('runs the analysis pipeline against the stored cvText', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue({ cvText: 'stored cv text' });
-      mockPrismaService.cvAnalysis.upsert.mockResolvedValue({
+      mockPrismaService.cvAnalysis.create.mockResolvedValue({
         id: 'ana_1',
         userId: 'user_abc123',
         overallScore: 75,
@@ -705,7 +807,7 @@ describe('UsersService', () => {
 
       const result = await service.regenerateCvAnalysis('user_abc123');
       expect(result.overallScore).toBe(75);
-      expect(mockPrismaService.cvAnalysis.upsert).toHaveBeenCalled();
+      expect(mockPrismaService.cvAnalysis.create).toHaveBeenCalled();
     });
   });
 });

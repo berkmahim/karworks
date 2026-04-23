@@ -257,14 +257,59 @@ export interface CvAnalysis {
 }
 
 /**
- * Fetches the authenticated user's CV analysis. Returns null when no analysis
- * has been produced yet (404 — user hasn't uploaded a CV).
+ * Fetches the authenticated user's LATEST CV analysis. Returns null when no
+ * analysis has been produced yet (404 — user hasn't uploaded a CV).
+ *
+ * Consumed by the dashboard snapshot + ElevenLabs dynamic-variable builder,
+ * which only ever care about the current picture.
  */
 export async function fetchCvAnalysis(
   token: string,
 ): Promise<CvAnalysis | null> {
   try {
     const res = await fetch(`${BACKEND_URL}/users/me/cv-analysis`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as CvAnalysis;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetches the full history of CV analyses for the authenticated user, newest
+ * first. Returns an empty array when nothing has been produced yet. Powers
+ * the `/resume-analysis` history list page.
+ */
+export async function fetchCvAnalyses(
+  token: string,
+): Promise<CvAnalysis[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/users/me/cv-analyses`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as CvAnalysis[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Fetches one specific CV analysis by id (scoped to the caller). Returns null
+ * when the id does not belong to the authenticated user — the backend returns
+ * 404 rather than leaking existence across accounts. Powers the
+ * `/resume-analysis/[id]` detail page.
+ */
+export async function fetchCvAnalysisById(
+  id: string,
+  token: string,
+): Promise<CvAnalysis | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/users/me/cv-analyses/${id}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
