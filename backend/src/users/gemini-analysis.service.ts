@@ -9,6 +9,11 @@ import {
  * Shape produced by the CV analysis pipeline. Mirrors the `CvAnalysis` Prisma
  * model 1:1 so the caller can upsert the returned object directly (minus the
  * server-generated `id`, `userId`, `createdAt`).
+ *
+ * The extended fields (ATS, red flags, STAR stories, portfolio ideas, LinkedIn)
+ * are optional: Gemini is instructed to produce them, but a degraded response
+ * (or the mock path) simply omits them and the frontend renders "N/A" rather
+ * than failing the whole analysis.
  */
 export interface StructuredCvAnalysis {
   overallScore: number;
@@ -17,6 +22,55 @@ export interface StructuredCvAnalysis {
   growthAreas: string[];
   projectFeedback: string;
   marketFit: string;
+
+  // Extended analysis (optional — absent on legacy rows / mock fallback)
+  atsScore?: number;
+  atsMissingKeywords?: string[];
+  redFlags?: RedFlag[];
+  starStories?: StarStory[];
+  portfolioIdeas?: PortfolioIdea[];
+  linkedinOptimization?: LinkedInOptimization;
+}
+
+export type RedFlagSeverity = 'low' | 'medium' | 'high';
+
+export interface RedFlag {
+  /** What the HR screener will notice (e.g. "12-month employment gap in 2024"). */
+  flag: string;
+  /** Severity so the UI can colour-code / prioritise. */
+  severity: RedFlagSeverity;
+  /** Scripted defence the candidate can rehearse verbatim. */
+  defense: string;
+}
+
+export interface StarStory {
+  /** Project or experience the story is based on (mirror the CV wording). */
+  project: string;
+  situation: string;
+  task: string;
+  action: string;
+  result: string;
+}
+
+export type PortfolioIdeaDifficulty = 'easy' | 'medium' | 'hard';
+
+export interface PortfolioIdea {
+  title: string;
+  description: string;
+  difficulty: PortfolioIdeaDifficulty;
+  /** Skills the project lets the candidate practise and demonstrate. */
+  skillsPracticed: string[];
+  /** Explicit link back to a weakness / growth area this idea attacks. */
+  whyItHelps: string;
+}
+
+export interface LinkedInOptimization {
+  /** Max ~220 chars — what goes under the name on LinkedIn. */
+  headline: string;
+  /** Long-form "About" section copy, 1-3 paragraphs, first-person. */
+  aboutSection: string;
+  /** 4-6 achievement-led bullet points the candidate can drop under Experience. */
+  experienceBullets: string[];
 }
 
 /**
@@ -103,6 +157,105 @@ export class GeminiAnalysisService {
               type: SchemaType.STRING,
               description:
                 'Narrative paragraph evaluating fit against the declared target role.',
+            },
+
+            // ── Extended analysis ────────────────────────────────────────
+            atsScore: {
+              type: SchemaType.INTEGER,
+              description:
+                'ATS pass probability (0-100) for the candidate against their target role. Independent from overallScore — a great CV can still be keyword-sparse.',
+            },
+            atsMissingKeywords: {
+              type: SchemaType.ARRAY,
+              items: { type: SchemaType.STRING },
+              description:
+                'Critical keywords the target role expects but the CV is missing. Focus on real, role-defining terms — avoid generic filler.',
+            },
+            redFlags: {
+              type: SchemaType.ARRAY,
+              description:
+                'Risky items a senior HR will probe: employment gaps, inflated skills, frequent job changes, ambiguous titles. Each entry pairs the flag with a scripted defense the candidate can rehearse.',
+              items: {
+                type: SchemaType.OBJECT,
+                properties: {
+                  flag: {
+                    type: SchemaType.STRING,
+                    description: 'The concerning pattern a screener will notice.',
+                  },
+                  severity: {
+                    type: SchemaType.STRING,
+                    description: 'One of: "low" | "medium" | "high".',
+                  },
+                  defense: {
+                    type: SchemaType.STRING,
+                    description:
+                      'Specific, first-person answer the candidate can use when probed.',
+                  },
+                },
+                required: ['flag', 'severity', 'defense'],
+              },
+            },
+            starStories: {
+              type: SchemaType.ARRAY,
+              description:
+                'Ready-to-rehearse STAR-format narratives built from the candidate\'s strongest projects or experiences. Lean on evidence already present in the CV — do not invent achievements.',
+              items: {
+                type: SchemaType.OBJECT,
+                properties: {
+                  project: { type: SchemaType.STRING },
+                  situation: { type: SchemaType.STRING },
+                  task: { type: SchemaType.STRING },
+                  action: { type: SchemaType.STRING },
+                  result: { type: SchemaType.STRING },
+                },
+                required: ['project', 'situation', 'task', 'action', 'result'],
+              },
+            },
+            portfolioIdeas: {
+              type: SchemaType.ARRAY,
+              description:
+                'Personalised portfolio project ideas. Each one must target a specific weakness or growth area of this candidate — generic ideas are rejected. Difficulty should match the declared experience level.',
+              items: {
+                type: SchemaType.OBJECT,
+                properties: {
+                  title: { type: SchemaType.STRING },
+                  description: { type: SchemaType.STRING },
+                  difficulty: {
+                    type: SchemaType.STRING,
+                    description: 'One of: "easy" | "medium" | "hard".',
+                  },
+                  skillsPracticed: {
+                    type: SchemaType.ARRAY,
+                    items: { type: SchemaType.STRING },
+                  },
+                  whyItHelps: {
+                    type: SchemaType.STRING,
+                    description:
+                      'Explicit link back to the weakness / growth area the idea attacks.',
+                  },
+                },
+                required: [
+                  'title',
+                  'description',
+                  'difficulty',
+                  'skillsPracticed',
+                  'whyItHelps',
+                ],
+              },
+            },
+            linkedinOptimization: {
+              type: SchemaType.OBJECT,
+              description:
+                'Copy-ready LinkedIn content derived from the CV. Headline ~220 chars. About section in first person, 1-3 short paragraphs. Experience bullets achievement-led with metrics where the CV supports them.',
+              properties: {
+                headline: { type: SchemaType.STRING },
+                aboutSection: { type: SchemaType.STRING },
+                experienceBullets: {
+                  type: SchemaType.ARRAY,
+                  items: { type: SchemaType.STRING },
+                },
+              },
+              required: ['headline', 'aboutSection', 'experienceBullets'],
             },
           },
           required: [
@@ -194,6 +347,18 @@ Return your analysis strictly in structured JSON format and completely fill out 
 
     "marketFit": A narrative paragraph summarizing their fit against the declared target role in the market.
 
+    "atsScore": ATS pass probability for the target role, integer 0-100. Treat this as independent from overallScore — a CV can read well yet be keyword-sparse for an ATS. Reflect the keyword density honestly.
+
+    "atsMissingKeywords": 5-12 critical keywords the target role expects but the CV is missing. Only real, role-defining terms (frameworks, methodologies, systems, domain vocabulary) — no generic filler like "team player".
+
+    "redFlags": 2-5 items a senior HR screener will flag — employment gaps, inflated or unverifiable skills, frequent job changes, ambiguous titles, abrupt career pivots. For each: { "flag": what they will notice, "severity": "low" | "medium" | "high", "defense": a specific, first-person scripted answer the candidate can rehearse verbatim }. Be tactical and concrete. If there are genuinely no red flags, return an empty array.
+
+    "starStories": 2-3 ready-to-rehearse STAR-format stories built from the candidate's strongest listed projects or experiences. Each { project, situation, task, action, result } — lean strictly on evidence already in the CV, never invent outcomes. Each field one tight, interview-ready sentence.
+
+    "portfolioIdeas": 3-4 personalised portfolio project ideas, each directly attacking a specific weakness or growth area of THIS candidate. Each { title, description, difficulty: "easy" | "medium" | "hard", skillsPracticed: [...], whyItHelps: explicit link back to the weakness or growth area it closes }. Difficulty must match the declared experience level. No generic ideas (no plain "to-do app", "blog", etc.).
+
+    "linkedinOptimization": Copy-ready LinkedIn content derived purely from the CV. { "headline": ~220 chars, punchy, includes target role; "aboutSection": 1-3 short first-person paragraphs, no buzzword salad; "experienceBullets": 4-6 achievement-led bullets with numbers where the CV supports them }.
+
 --- CV TEXT BEGINS ---
 ${cvText}
 --- CV TEXT ENDS ---`;
@@ -224,6 +389,10 @@ ${cvText}
     const projectFeedback = this.asString(obj.projectFeedback, 'projectFeedback');
     const marketFit = this.asString(obj.marketFit, 'marketFit');
 
+    // ── Optional extended fields ────────────────────────────────────────────
+    // We read these defensively: a malformed optional field should NEVER fail
+    // the whole analysis — it just doesn't reach the DB, and the UI gracefully
+    // hides that card.
     return {
       overallScore,
       strengths,
@@ -231,7 +400,125 @@ ${cvText}
       growthAreas,
       projectFeedback,
       marketFit,
+      atsScore: this.asOptionalScore(obj.atsScore),
+      atsMissingKeywords: this.asOptionalStringArray(obj.atsMissingKeywords),
+      redFlags: this.asRedFlags(obj.redFlags),
+      starStories: this.asStarStories(obj.starStories),
+      portfolioIdeas: this.asPortfolioIdeas(obj.portfolioIdeas),
+      linkedinOptimization: this.asLinkedInOptimization(obj.linkedinOptimization),
     };
+  }
+
+  private asOptionalScore(value: unknown): number | undefined {
+    if (value === undefined || value === null) return undefined;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return undefined;
+    return Math.round(Math.min(100, Math.max(0, n)));
+  }
+
+  private asOptionalStringArray(value: unknown): string[] | undefined {
+    if (value === undefined || value === null) return undefined;
+    if (!Array.isArray(value)) return undefined;
+    const arr = value
+      .filter((v): v is string => typeof v === 'string')
+      .map((v) => v.trim())
+      .filter((v) => v.length > 0);
+    return arr.length > 0 ? arr : undefined;
+  }
+
+  private asRedFlags(value: unknown): RedFlag[] | undefined {
+    if (!Array.isArray(value)) return undefined;
+    const severities: RedFlagSeverity[] = ['low', 'medium', 'high'];
+    const out: RedFlag[] = [];
+    for (const entry of value) {
+      if (!entry || typeof entry !== 'object') continue;
+      const e = entry as Record<string, unknown>;
+      const flag = typeof e.flag === 'string' ? e.flag.trim() : '';
+      const defense = typeof e.defense === 'string' ? e.defense.trim() : '';
+      const severityRaw =
+        typeof e.severity === 'string' ? e.severity.toLowerCase().trim() : '';
+      const severity = (severities as string[]).includes(severityRaw)
+        ? (severityRaw as RedFlagSeverity)
+        : 'medium';
+      if (flag && defense) out.push({ flag, severity, defense });
+    }
+    return out.length > 0 ? out : undefined;
+  }
+
+  private asStarStories(value: unknown): StarStory[] | undefined {
+    if (!Array.isArray(value)) return undefined;
+    const out: StarStory[] = [];
+    for (const entry of value) {
+      if (!entry || typeof entry !== 'object') continue;
+      const e = entry as Record<string, unknown>;
+      const project = typeof e.project === 'string' ? e.project.trim() : '';
+      const situation =
+        typeof e.situation === 'string' ? e.situation.trim() : '';
+      const task = typeof e.task === 'string' ? e.task.trim() : '';
+      const action = typeof e.action === 'string' ? e.action.trim() : '';
+      const result = typeof e.result === 'string' ? e.result.trim() : '';
+      if (project && situation && task && action && result) {
+        out.push({ project, situation, task, action, result });
+      }
+    }
+    return out.length > 0 ? out : undefined;
+  }
+
+  private asPortfolioIdeas(value: unknown): PortfolioIdea[] | undefined {
+    if (!Array.isArray(value)) return undefined;
+    const difficulties: PortfolioIdeaDifficulty[] = ['easy', 'medium', 'hard'];
+    const out: PortfolioIdea[] = [];
+    for (const entry of value) {
+      if (!entry || typeof entry !== 'object') continue;
+      const e = entry as Record<string, unknown>;
+      const title = typeof e.title === 'string' ? e.title.trim() : '';
+      const description =
+        typeof e.description === 'string' ? e.description.trim() : '';
+      const whyItHelps =
+        typeof e.whyItHelps === 'string' ? e.whyItHelps.trim() : '';
+      const difficultyRaw =
+        typeof e.difficulty === 'string'
+          ? e.difficulty.toLowerCase().trim()
+          : '';
+      const difficulty = (difficulties as string[]).includes(difficultyRaw)
+        ? (difficultyRaw as PortfolioIdeaDifficulty)
+        : 'medium';
+      const skillsPracticed = Array.isArray(e.skillsPracticed)
+        ? (e.skillsPracticed as unknown[])
+            .filter((v): v is string => typeof v === 'string')
+            .map((v) => v.trim())
+            .filter((v) => v.length > 0)
+        : [];
+      if (title && description && whyItHelps) {
+        out.push({
+          title,
+          description,
+          difficulty,
+          skillsPracticed,
+          whyItHelps,
+        });
+      }
+    }
+    return out.length > 0 ? out : undefined;
+  }
+
+  private asLinkedInOptimization(
+    value: unknown,
+  ): LinkedInOptimization | undefined {
+    if (!value || typeof value !== 'object') return undefined;
+    const e = value as Record<string, unknown>;
+    const headline = typeof e.headline === 'string' ? e.headline.trim() : '';
+    const aboutSection =
+      typeof e.aboutSection === 'string' ? e.aboutSection.trim() : '';
+    const experienceBullets = Array.isArray(e.experienceBullets)
+      ? (e.experienceBullets as unknown[])
+          .filter((v): v is string => typeof v === 'string')
+          .map((v) => v.trim())
+          .filter((v) => v.length > 0)
+      : [];
+    if (!headline || !aboutSection || experienceBullets.length === 0)
+      return undefined;
+    return { headline, aboutSection, experienceBullets };
   }
 
   private asStringArray(value: unknown, field: string): string[] {

@@ -160,6 +160,192 @@ describe('GeminiAnalysisService', () => {
       expect(result.strengths).toEqual(['ok', 'good']);
     });
 
+    it('parses the full extended payload (ATS, red flags, STAR, portfolio, LinkedIn)', async () => {
+      mockGenerateContent.mockResolvedValue({
+        response: {
+          text: () =>
+            JSON.stringify({
+              overallScore: 78,
+              strengths: ['s'],
+              weaknesses: ['w'],
+              growthAreas: ['g'],
+              projectFeedback: 'pf',
+              marketFit: 'mf',
+              atsScore: 66,
+              atsMissingKeywords: ['distributed systems', 'SLOs'],
+              redFlags: [
+                {
+                  flag: '12-month gap in 2024',
+                  severity: 'high',
+                  defense: 'Caregiving break — upskilled on the side.',
+                },
+              ],
+              starStories: [
+                {
+                  project: 'Reconciliation rebuild',
+                  situation: 'Daily job ran 4h',
+                  task: 'Cut to <30min',
+                  action: 'Queue-backed partitioned pipeline',
+                  result: 'Runtime 18m, zero failures',
+                },
+              ],
+              portfolioIdeas: [
+                {
+                  title: 'Webhook replay console',
+                  description: 'Ingest + replay webhook traffic',
+                  difficulty: 'medium',
+                  skillsPracticed: ['Postgres', 'Observability'],
+                  whyItHelps: 'Attacks system-design weakness',
+                },
+              ],
+              linkedinOptimization: {
+                headline: 'Backend engineer who cuts runtime',
+                aboutSection: 'First-person paragraph.',
+                experienceBullets: ['Cut runtime 4h → 18m.', 'Led extraction.'],
+              },
+            }),
+        },
+      });
+
+      const service = await build();
+      const result = await service.analyze('cv', {});
+
+      expect(result.atsScore).toBe(66);
+      expect(result.atsMissingKeywords).toEqual(['distributed systems', 'SLOs']);
+      expect(result.redFlags).toHaveLength(1);
+      expect(result.redFlags?.[0].severity).toBe('high');
+      expect(result.starStories).toHaveLength(1);
+      expect(result.starStories?.[0].project).toBe('Reconciliation rebuild');
+      expect(result.portfolioIdeas).toHaveLength(1);
+      expect(result.portfolioIdeas?.[0].difficulty).toBe('medium');
+      expect(result.linkedinOptimization?.experienceBullets).toHaveLength(2);
+    });
+
+    it('keeps the required fields when extended fields are missing entirely', async () => {
+      mockGenerateContent.mockResolvedValue({
+        response: {
+          text: () =>
+            JSON.stringify({
+              overallScore: 70,
+              strengths: ['a'],
+              weaknesses: ['b'],
+              growthAreas: ['c'],
+              projectFeedback: 'pf',
+              marketFit: 'mf',
+            }),
+        },
+      });
+      const service = await build();
+      const result = await service.analyze('cv', {});
+
+      expect(result.overallScore).toBe(70);
+      expect(result.atsScore).toBeUndefined();
+      expect(result.atsMissingKeywords).toBeUndefined();
+      expect(result.redFlags).toBeUndefined();
+      expect(result.starStories).toBeUndefined();
+      expect(result.portfolioIdeas).toBeUndefined();
+      expect(result.linkedinOptimization).toBeUndefined();
+    });
+
+    it('defaults unknown red-flag severity to "medium" and drops malformed entries', async () => {
+      mockGenerateContent.mockResolvedValue({
+        response: {
+          text: () =>
+            JSON.stringify({
+              overallScore: 70,
+              strengths: ['a'],
+              weaknesses: ['b'],
+              growthAreas: ['c'],
+              projectFeedback: 'pf',
+              marketFit: 'mf',
+              redFlags: [
+                { flag: 'Weird gap', severity: 'CRITICAL', defense: 'Practised fundamentals.' },
+                { flag: 'No defence text' }, // missing defense — must be dropped
+                'not even an object',
+                { flag: 'Valid low item', severity: 'low', defense: 'All good.' },
+              ],
+            }),
+        },
+      });
+      const service = await build();
+      const result = await service.analyze('cv', {});
+
+      expect(result.redFlags).toEqual([
+        { flag: 'Weird gap', severity: 'medium', defense: 'Practised fundamentals.' },
+        { flag: 'Valid low item', severity: 'low', defense: 'All good.' },
+      ]);
+    });
+
+    it('drops STAR stories missing any of the five required fields', async () => {
+      mockGenerateContent.mockResolvedValue({
+        response: {
+          text: () =>
+            JSON.stringify({
+              overallScore: 70,
+              strengths: ['a'],
+              weaknesses: ['b'],
+              growthAreas: ['c'],
+              projectFeedback: 'pf',
+              marketFit: 'mf',
+              starStories: [
+                { project: 'A', situation: 's', task: 't', action: 'a', result: 'r' },
+                { project: 'Incomplete', situation: 's', task: 't', action: 'a' }, // result missing
+              ],
+            }),
+        },
+      });
+      const service = await build();
+      const result = await service.analyze('cv', {});
+
+      expect(result.starStories).toHaveLength(1);
+      expect(result.starStories?.[0].project).toBe('A');
+    });
+
+    it('drops the LinkedIn block entirely when a required sub-field is missing', async () => {
+      mockGenerateContent.mockResolvedValue({
+        response: {
+          text: () =>
+            JSON.stringify({
+              overallScore: 70,
+              strengths: ['a'],
+              weaknesses: ['b'],
+              growthAreas: ['c'],
+              projectFeedback: 'pf',
+              marketFit: 'mf',
+              linkedinOptimization: {
+                headline: 'ok',
+                aboutSection: 'ok',
+                experienceBullets: [], // empty → whole block rejected
+              },
+            }),
+        },
+      });
+      const service = await build();
+      const result = await service.analyze('cv', {});
+
+      expect(result.linkedinOptimization).toBeUndefined();
+    });
+
+    it('clamps atsScore into the 0-100 range and rounds it', async () => {
+      mockGenerateContent.mockResolvedValue({
+        response: {
+          text: () =>
+            JSON.stringify({
+              overallScore: 70,
+              strengths: ['a'],
+              weaknesses: ['b'],
+              growthAreas: ['c'],
+              projectFeedback: 'pf',
+              marketFit: 'mf',
+              atsScore: 142.7,
+            }),
+        },
+      });
+      const service = await build();
+      const result = await service.analyze('cv', {});
+      expect(result.atsScore).toBe(100);
+    });
+
     it('never logs or surfaces the API key', async () => {
       process.env.GOOGLE_GEMINI_API_KEY = 'SECRET_KEY_123';
       const service = await build();

@@ -13,10 +13,20 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
-import { CvAnalysisResponseDto } from './dto/cv-analysis-response.dto';
+import {
+  CvAnalysisResponseDto,
+  LinkedInOptimizationDto,
+  PortfolioIdeaDto,
+  RedFlagDto,
+  StarStoryDto,
+} from './dto/cv-analysis-response.dto';
 import {
   GeminiAnalysisService,
   type CandidateContext,
+  type LinkedInOptimization,
+  type PortfolioIdea,
+  type RedFlag,
+  type StarStory,
   type StructuredCvAnalysis,
 } from './gemini-analysis.service';
 import {
@@ -353,8 +363,28 @@ export class UsersService {
       // Every run produces a new row so the candidate keeps a full history.
       // The `(userId, createdAt)` composite index keeps "latest per user"
       // queries O(1) and the detail page lookups O(log n).
+      //
+      // The extended fields are stored as Prisma `Json?` columns — they
+      // accept plain objects/arrays directly. Undefined keys are dropped
+      // by Prisma automatically so legacy rows/mock fallback stay clean.
       const saved = await this.prisma.cvAnalysis.create({
-        data: { userId, ...analysis },
+        data: {
+          userId,
+          overallScore: analysis.overallScore,
+          strengths: analysis.strengths,
+          weaknesses: analysis.weaknesses,
+          growthAreas: analysis.growthAreas,
+          projectFeedback: analysis.projectFeedback,
+          marketFit: analysis.marketFit,
+          atsScore: analysis.atsScore,
+          atsMissingKeywords: analysis.atsMissingKeywords ?? [],
+          redFlags: analysis.redFlags as Prisma.InputJsonValue | undefined,
+          starStories: analysis.starStories as Prisma.InputJsonValue | undefined,
+          portfolioIdeas:
+            analysis.portfolioIdeas as Prisma.InputJsonValue | undefined,
+          linkedinOptimization:
+            analysis.linkedinOptimization as Prisma.InputJsonValue | undefined,
+        },
       });
       this.logger.log(
         `CV analysis persisted for user ${userId} (source=${source}, overallScore=${saved.overallScore}, id=${saved.id})`,
@@ -591,20 +621,108 @@ export class UsersService {
    * The shape mirrors the `CvAnalysis` Prisma schema exactly. The copy is
    * written like a brutally honest senior staff engineer giving a scorecard —
    * this is deliberate so the frontend has real-looking content during
-   * development.
+   * development. Extended fields (ATS, red flags, STAR, portfolio, LinkedIn)
+   * are populated as well so the UI exercises the full layout without a
+   * Gemini key in the loop.
    */
-  private buildMockCvAnalysis(cvText: string): {
-    overallScore: number;
-    strengths: string[];
-    weaknesses: string[];
-    growthAreas: string[];
-    projectFeedback: string;
-    marketFit: string;
-  } {
+  private buildMockCvAnalysis(cvText: string): StructuredCvAnalysis {
     // Derive a cheap but variable score from the CV length so different
     // resumes don't all get the same number.
     const length = cvText.length;
     const overallScore = Math.min(92, Math.max(55, 55 + Math.floor(length / 120)));
+    // ATS score orbits overallScore but stays independent so the UI shows
+    // the gap that a real resume typically has between "reads well" and
+    // "will pass an automated filter".
+    const atsScore = Math.min(95, Math.max(45, overallScore - 8));
+
+    const redFlags: RedFlag[] = [
+      {
+        flag: 'Ambiguous titles — "Engineer" without seniority or scope hints — screeners cannot infer level at a glance.',
+        severity: 'medium',
+        defense:
+          'I was an IC but owned the payments service end-to-end — 3 services, ~40 RPS, on-call rotation. I can walk you through the architecture if helpful.',
+      },
+      {
+        flag: 'No quantified outcomes in shipped work — every bullet reads qualitatively, which will fail recruiter "impact" filters.',
+        severity: 'high',
+        defense:
+          'The impact was real but not documented in the CV: we cut p95 latency from 820ms to 180ms and reduced weekly incidents from 4 to <1. Happy to share the Grafana dashboards.',
+      },
+      {
+        flag: 'Short stint at the most recent company (<12 months) — may read as a job-hop signal.',
+        severity: 'low',
+        defense:
+          'That role was a fixed-scope contract; I delivered the migration I was hired for and moved on, rather than extending into an open-ended IC seat.',
+      },
+    ];
+
+    const starStories: StarStory[] = [
+      {
+        project: 'Payments reconciliation service (most recent role)',
+        situation:
+          'Daily reconciliation ran for 4+ hours and frequently failed overnight, blocking finance at open.',
+        task: 'Own the rebuild end-to-end, cut runtime below 30 minutes and make it resumable on failure.',
+        action:
+          'Redesigned around an idempotent queue-backed pipeline, partitioned by merchant, with per-partition checkpoints in Postgres.',
+        result:
+          'Runtime fell from 4h to 18m, zero manual interventions in the following quarter, finance team closed books two hours earlier.',
+      },
+      {
+        project: 'Legacy monolith → service extraction',
+        situation:
+          'A 400k-LOC Rails monolith blocked every team on shared deploys; lead times were measured in days.',
+        task:
+          'Extract the notifications domain as a first standalone service without disrupting in-flight work.',
+        action:
+          'Strangler-fig approach: gRPC shim, dual-write period, read-path cutover behind a feature flag, then demolished the old module.',
+        result:
+          'Notifications team shipped independently within a sprint; deploy lead time for that surface went from 2 days to 20 minutes.',
+      },
+    ];
+
+    const portfolioIdeas: PortfolioIdea[] = [
+      {
+        title: 'Webhook Replay & Observability Console',
+        description:
+          'A small self-hosted service that ingests webhook traffic, stores every payload, and lets you replay with full tracing. Surfaces retry storms and schema drift visually.',
+        difficulty: 'medium',
+        skillsPracticed: ['Distributed systems', 'Idempotency', 'Observability', 'Postgres'],
+        whyItHelps:
+          'Directly attacks the "thin system-design signal" and "observability underclaimed" weaknesses — you end up with a public artefact that demonstrates both.',
+      },
+      {
+        title: 'SLO Budget Tracker for a Public API',
+        description:
+          'Pick a public open-data API, define 2-3 SLOs against it, and build a small dashboard that computes burn-rate alerts and a 28-day error budget.',
+        difficulty: 'easy',
+        skillsPracticed: ['SLOs', 'Error budgets', 'Prometheus / Grafana', 'Alerting'],
+        whyItHelps:
+          'Closes the "no reliability wins" weakness — you gain concrete vocabulary (burn-rate, budget, SLI) that interviewers probe for at senior level.',
+      },
+      {
+        title: 'Stateful Workflow Engine (tiny Temporal clone)',
+        description:
+          'Implement a minimal durable-execution engine with retries, timers and compensation, on top of Postgres advisory locks. Ship a readable README with a sequence diagram.',
+        difficulty: 'hard',
+        skillsPracticed: ['Durable execution', 'Consistency models', 'Postgres internals', 'Technical writing'],
+        whyItHelps:
+          'Turns "system design" and "technical writing" into a single visible artefact — staff+ interviewers scan for exactly this kind of depth project.',
+      },
+    ];
+
+    const linkedinOptimization: LinkedInOptimization = {
+      headline:
+        'Backend & Platform Engineer · TypeScript, Python, Postgres · Rebuilt a 4h reconciliation job down to 18m and shipped it with zero follow-up incidents',
+      aboutSection:
+        "I build backend systems that stop waking people up at 3am. Most of my work sits at the seam between product teams and platform — migrations, reliability projects, and the kind of cleanup that eventually earns compounding interest.\n\nRecently I owned a payments reconciliation rebuild: queue-backed, idempotent, resumable on failure. Runtime from 4h to 18m; finance closed books two hours earlier every morning after the cutover.\n\nI care about clear contracts, deterministic tests, and writing the design doc before the code. I'm at my best when a team is productive but a specific system is the bottleneck — that's the shape of problem I look for.",
+      experienceBullets: [
+        'Rebuilt daily reconciliation pipeline (Postgres + Redis + queue-backed workers); runtime 4h → 18m, zero manual interventions for the following quarter.',
+        'Led strangler-fig extraction of the notifications domain out of a 400k-LOC monolith; deploy lead time for that surface went from 2 days to 20 minutes.',
+        'Cut p95 API latency from 820ms to 180ms for the checkout surface by introducing read-path caching and batched outbound calls.',
+        'Introduced per-service SLOs and error-budget alerting across 6 backend services; reduced weekly pages from 12 to <3 within two months.',
+        'Mentored three mid-level engineers through their first on-call rotations and their first production incident retros.',
+      ],
+    };
 
     return {
       overallScore,
@@ -641,10 +759,35 @@ export class UsersService {
         'interview this profile typically loses points on scaling / reliability probes and wins them ' +
         'back on implementation and product instinct. The single highest-leverage edit is rewriting ' +
         'each bullet to lead with an outcome metric; the second is surfacing one deep-dive project.',
+      atsScore,
+      atsMissingKeywords: [
+        'distributed systems',
+        'event-driven architecture',
+        'Kafka',
+        'SLOs',
+        'error budget',
+        'observability',
+        'OpenTelemetry',
+        'integration testing',
+        'CI/CD',
+        'feature flags',
+      ],
+      redFlags,
+      starStories,
+      portfolioIdeas,
+      linkedinOptimization,
     };
   }
 
-  /** Maps a Prisma CvAnalysis row to the outbound DTO. */
+  /**
+   * Maps a Prisma CvAnalysis row to the outbound DTO.
+   *
+   * The extended fields live in Prisma `Json?` columns and therefore arrive
+   * as `Prisma.JsonValue | null`. We narrow them here — once — so every
+   * callsite downstream gets a fully-typed DTO rather than a bag of
+   * `unknown`. Unparseable rows fall back to `undefined` so the frontend can
+   * gracefully hide the relevant card without breaking the whole response.
+   */
   private toCvAnalysisDto(row: CvAnalysis): CvAnalysisResponseDto {
     const dto = new CvAnalysisResponseDto();
     dto.id = row.id;
@@ -655,8 +798,82 @@ export class UsersService {
     dto.growthAreas = row.growthAreas;
     dto.projectFeedback = row.projectFeedback;
     dto.marketFit = row.marketFit;
+
+    dto.atsScore = row.atsScore ?? undefined;
+    dto.atsMissingKeywords =
+      row.atsMissingKeywords && row.atsMissingKeywords.length > 0
+        ? row.atsMissingKeywords
+        : undefined;
+    dto.redFlags = this.parseJsonArray<RedFlag, RedFlagDto>(row.redFlags, (e) => ({
+      flag: e.flag,
+      severity: e.severity,
+      defense: e.defense,
+    }));
+    dto.starStories = this.parseJsonArray<StarStory, StarStoryDto>(
+      row.starStories,
+      (e) => ({
+        project: e.project,
+        situation: e.situation,
+        task: e.task,
+        action: e.action,
+        result: e.result,
+      }),
+    );
+    dto.portfolioIdeas = this.parseJsonArray<PortfolioIdea, PortfolioIdeaDto>(
+      row.portfolioIdeas,
+      (e) => ({
+        title: e.title,
+        description: e.description,
+        difficulty: e.difficulty,
+        skillsPracticed: e.skillsPracticed,
+        whyItHelps: e.whyItHelps,
+      }),
+    );
+    dto.linkedinOptimization = this.parseJsonObject<
+      LinkedInOptimization,
+      LinkedInOptimizationDto
+    >(row.linkedinOptimization, (e) => ({
+      headline: e.headline,
+      aboutSection: e.aboutSection,
+      experienceBullets: e.experienceBullets,
+    }));
+
     dto.createdAt = row.createdAt;
     return dto;
+  }
+
+  /**
+   * Helper: narrow a Prisma `Json?` array column into a typed DTO array,
+   * returning `undefined` when the row is null or empty. The mapper only
+   * runs on entries that are structurally objects — any stray primitive is
+   * dropped silently.
+   */
+  private parseJsonArray<TShape, TDto>(
+    value: Prisma.JsonValue | null,
+    map: (entry: TShape) => TDto,
+  ): TDto[] | undefined {
+    if (!Array.isArray(value) || value.length === 0) return undefined;
+    const out: TDto[] = [];
+    for (const entry of value) {
+      if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        out.push(map(entry as unknown as TShape));
+      }
+    }
+    return out.length > 0 ? out : undefined;
+  }
+
+  /**
+   * Helper: narrow a Prisma `Json?` object column into a typed DTO, returning
+   * `undefined` for null / non-object values.
+   */
+  private parseJsonObject<TShape, TDto>(
+    value: Prisma.JsonValue | null,
+    map: (entry: TShape) => TDto,
+  ): TDto | undefined {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      return undefined;
+    }
+    return map(value as unknown as TShape);
   }
 
   /** Maps a Prisma User (with optional loaded relations) to the outbound DTO. */

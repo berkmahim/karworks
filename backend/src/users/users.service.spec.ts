@@ -596,6 +596,108 @@ describe('UsersService', () => {
       expect(result.strengths).toEqual(['s1']);
     });
 
+    it('mock path writes all extended fields into the create payload', async () => {
+      // Capture whatever the service passes to Prisma's create so we can
+      // assert the mock fallback covers the full extended schema — this is
+      // what guarantees the UI exercises every card without a Gemini key.
+      mockPrismaService.cvAnalysis.create.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => ({
+          id: 'ana_ext',
+          userId: 'user_abc123',
+          createdAt: new Date('2026-04-23T00:00:00Z'),
+          ...data,
+        }),
+      );
+
+      await service.analyzeCvWithAi('some CV text', 'user_abc123');
+
+      const call = mockPrismaService.cvAnalysis.create.mock.calls[0][0] as {
+        data: Record<string, unknown>;
+      };
+      expect(call.data.atsScore).toEqual(expect.any(Number));
+      expect(Array.isArray(call.data.atsMissingKeywords)).toBe(true);
+      expect(Array.isArray(call.data.redFlags)).toBe(true);
+      expect(Array.isArray(call.data.starStories)).toBe(true);
+      expect(Array.isArray(call.data.portfolioIdeas)).toBe(true);
+      expect(call.data.linkedinOptimization).toEqual(
+        expect.objectContaining({
+          headline: expect.any(String),
+          aboutSection: expect.any(String),
+          experienceBullets: expect.any(Array),
+        }),
+      );
+    });
+
+    it('surfaces persisted extended fields through the DTO', async () => {
+      const extendedRow = {
+        ...storedRow,
+        atsScore: 64,
+        atsMissingKeywords: ['Kafka', 'SLOs'],
+        redFlags: [
+          { flag: 'Gap', severity: 'medium', defense: 'Upskilled.' },
+        ],
+        starStories: [
+          {
+            project: 'Rebuild',
+            situation: 's',
+            task: 't',
+            action: 'a',
+            result: 'r',
+          },
+        ],
+        portfolioIdeas: [
+          {
+            title: 'Webhook console',
+            description: 'Ingest + replay',
+            difficulty: 'medium',
+            skillsPracticed: ['Postgres'],
+            whyItHelps: 'Covers system-design weakness',
+          },
+        ],
+        linkedinOptimization: {
+          headline: 'Engineer who cuts runtime',
+          aboutSection: 'Bio.',
+          experienceBullets: ['Cut 4h → 18m.'],
+        },
+      };
+      mockPrismaService.cvAnalysis.create.mockResolvedValue(extendedRow);
+
+      const result = await service.analyzeCvWithAi('cv', 'user_abc123');
+
+      expect(result.atsScore).toBe(64);
+      expect(result.atsMissingKeywords).toEqual(['Kafka', 'SLOs']);
+      expect(result.redFlags).toHaveLength(1);
+      expect(result.redFlags?.[0].severity).toBe('medium');
+      expect(result.starStories?.[0].project).toBe('Rebuild');
+      expect(result.portfolioIdeas?.[0].skillsPracticed).toEqual(['Postgres']);
+      expect(result.linkedinOptimization?.experienceBullets).toEqual([
+        'Cut 4h → 18m.',
+      ]);
+    });
+
+    it('returns undefined for legacy rows that predate the extended fields', async () => {
+      // Row shape mirrors what Prisma returns for an old row that was created
+      // before the migration — the new columns come back as null.
+      mockPrismaService.cvAnalysis.create.mockResolvedValue({
+        ...storedRow,
+        atsScore: null,
+        atsMissingKeywords: [],
+        redFlags: null,
+        starStories: null,
+        portfolioIdeas: null,
+        linkedinOptimization: null,
+      });
+
+      const result = await service.analyzeCvWithAi('cv', 'user_abc123');
+
+      expect(result.atsScore).toBeUndefined();
+      expect(result.atsMissingKeywords).toBeUndefined();
+      expect(result.redFlags).toBeUndefined();
+      expect(result.starStories).toBeUndefined();
+      expect(result.portfolioIdeas).toBeUndefined();
+      expect(result.linkedinOptimization).toBeUndefined();
+    });
+
     it('propagates persistence errors so callers can decide how to react', async () => {
       mockPrismaService.cvAnalysis.create.mockRejectedValue(new Error('db down'));
 

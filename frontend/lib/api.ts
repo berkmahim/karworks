@@ -244,6 +244,38 @@ export async function generateGlobalReport(
 // CV Analysis (interactive web report)
 // ---------------------------------------------------------------------------
 
+export type RedFlagSeverity = "low" | "medium" | "high";
+
+export interface CvRedFlag {
+  flag: string;
+  severity: RedFlagSeverity;
+  defense: string;
+}
+
+export interface CvStarStory {
+  project: string;
+  situation: string;
+  task: string;
+  action: string;
+  result: string;
+}
+
+export type PortfolioIdeaDifficulty = "easy" | "medium" | "hard";
+
+export interface CvPortfolioIdea {
+  title: string;
+  description: string;
+  difficulty: PortfolioIdeaDifficulty;
+  skillsPracticed: string[];
+  whyItHelps: string;
+}
+
+export interface CvLinkedInOptimization {
+  headline: string;
+  aboutSection: string;
+  experienceBullets: string[];
+}
+
 export interface CvAnalysis {
   id: string;
   userId: string;
@@ -253,6 +285,17 @@ export interface CvAnalysis {
   growthAreas: string[];
   projectFeedback: string;
   marketFit: string;
+
+  // Extended "action & value" fields — every one is optional so historical
+  // rows without them still render, and a malformed Gemini response that
+  // dropped a section gracefully hides that card.
+  atsScore?: number;
+  atsMissingKeywords?: string[];
+  redFlags?: CvRedFlag[];
+  starStories?: CvStarStory[];
+  portfolioIdeas?: CvPortfolioIdea[];
+  linkedinOptimization?: CvLinkedInOptimization;
+
   createdAt: string;
 }
 

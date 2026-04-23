@@ -209,6 +209,37 @@ model CvAnalysis {
   growthAreas     String[]                        // concrete skills to develop
   projectFeedback String   @db.Text               // deep architectural review of listed projects
   marketFit       String   @db.Text              // narrative about how well the CV matches the target role
+
+  // ── Extended analysis (phase-2 "action & value" features) ──────────────────
+  // All nullable / defaulted so historical rows keep working without backfill.
+
+  /// ATS pass probability for the target role, 0-100. Treat as orthogonal to
+  /// overallScore — a CV can be well-written (high overallScore) yet keyword-
+  /// sparse for an ATS filter (low atsScore) and vice versa.
+  atsScore             Int?
+
+  /// Critical keywords the role expects but the CV is missing, surfaced so the
+  /// candidate can re-work the résumé before submitting.
+  atsMissingKeywords   String[] @default([])
+
+  /// Array of `{ flag, severity: 'low'|'medium'|'high', defense }` — items the
+  /// interviewer is likely to probe (gaps, inflated claims, job hopping) paired
+  /// with a scripted defensive answer. Stored as Json so the shape can evolve.
+  redFlags             Json?
+
+  /// Array of `{ project, situation, task, action, result }` — ready-to-rehearse
+  /// STAR-format narratives derived from the candidate's strongest experiences.
+  starStories          Json?
+
+  /// Array of `{ title, description, difficulty, skillsPracticed[], whyItHelps }`
+  /// — tailored portfolio project ideas that attack declared growth areas.
+  portfolioIdeas       Json?
+
+  /// `{ headline, aboutSection, experienceBullets[] }` — copy-ready LinkedIn
+  /// content generated from the CV so the candidate can upgrade their profile
+  /// in one click.
+  linkedinOptimization Json?
+
   createdAt       DateTime @default(now())
 
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
