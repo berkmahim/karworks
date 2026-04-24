@@ -105,7 +105,11 @@ export interface CandidateContext {
 export class GeminiAnalysisService {
   private readonly logger = new Logger(GeminiAnalysisService.name);
   private readonly model: GenerativeModel | null;
-  private readonly modelName = process.env.GEMINI_MODEL ?? 'gemini-1.5-flash';
+  // gemini-flash-latest is the current fast tier. `gemini-1.5-flash` was retired
+  // and now 404s, which previously caused every analysis to throw and fall
+  // back silently to the deterministic mock. Override with GEMINI_MODEL when
+  // a different tier (e.g. `gemini-2.5-pro`) is wanted.
+  private readonly modelName = process.env.GEMINI_MODEL ?? 'gemini-flash-latest';
 
   constructor() {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;

@@ -267,7 +267,8 @@ export class UsersService {
       const parser = new PDFParse({ data: new Uint8Array(buffer) });
       try {
         const result = await parser.getText();
-        cvText = result.text.trim();
+        // Remove null bytes (0x00) which are invalid in PostgreSQL text fields
+        cvText = result.text.replace(/\0/g, '').trim();
       } finally {
         await parser.destroy();
       }
