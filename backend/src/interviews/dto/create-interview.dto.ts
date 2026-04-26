@@ -1,5 +1,14 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { InterviewDifficulty, InterviewTopic } from '@prisma/client';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsEnum,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 
 /**
  * DTO for creating a new interview session.
@@ -11,10 +20,77 @@ import { IsOptional, IsUUID } from 'class-validator';
  */
 export class CreateInterviewDto {
   @ApiPropertyOptional({
-    description: 'UUID of the JobPosting to interview for. Omit for a generic practice session.',
+    description:
+      'UUID of the JobPosting to interview for. Omit for a generic practice session.',
     example: '550e8400-e29b-41d4-a716-446655440000',
   })
   @IsOptional()
   @IsUUID()
   jobId?: string;
+
+  @ApiProperty({
+    enum: InterviewTopic,
+    description:
+      'Subject area the AI interviewer will focus on. Drives both the agent prompt and the post-interview scorecard framing.',
+    example: InterviewTopic.BACKEND,
+  })
+  @IsEnum(InterviewTopic)
+  topic: InterviewTopic;
+
+  @ApiProperty({
+    enum: InterviewDifficulty,
+    description:
+      'Difficulty tier. Calibrates question depth and tolerance for vague answers.',
+    example: InterviewDifficulty.INTERMEDIATE,
+  })
+  @IsEnum(InterviewDifficulty)
+  difficulty: InterviewDifficulty;
+
+  // ── Per-interview overrides ─────────────────────────────────────────────
+  // Pre-filled from the candidate's profile on the picker UI but the
+  // candidate may adjust them just for this run. When omitted, the dynamic-
+  // variable builder falls back to the profile value.
+
+  @ApiPropertyOptional({
+    description:
+      'Override the candidate role the AI calibrates against (e.g. "Senior Backend Engineer"). Falls back to the profile value when omitted.',
+    example: 'Senior Backend Engineer',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  targetRoleOverride?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Override the seniority the AI assumes (e.g. "Senior", "Staff"). Falls back to the profile value when omitted.',
+    example: 'Senior',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  seniorityOverride?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Override the tech stack the AI focuses on for this run. Falls back to the profile value when omitted or empty.',
+    type: [String],
+    example: ['TypeScript', 'NestJS', 'PostgreSQL'],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  techStackOverride?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Override the spoken language for this single session (e.g. "Turkish"). Falls back to the profile value when omitted.',
+    example: 'Turkish',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  languageOverride?: string;
 }

@@ -31,17 +31,26 @@ export class EducationItemDto {
   @MaxLength(150)
   fieldOfStudy?: string;
 
-  @ApiPropertyOptional({ description: 'Start month — YYYY-MM', example: '2019-09' })
+  @ApiPropertyOptional({
+    description: 'Start month — YYYY-MM',
+    example: '2019-09',
+  })
   @IsOptional()
   @IsString()
   startDate?: string;
 
-  @ApiPropertyOptional({ description: 'End month — YYYY-MM, omit if still enrolled', example: '2023-06' })
+  @ApiPropertyOptional({
+    description: 'End month — YYYY-MM, omit if still enrolled',
+    example: '2023-06',
+  })
   @IsOptional()
   @IsString()
   endDate?: string;
 
-  @ApiPropertyOptional({ description: 'Clubs, projects, honours', example: 'ACM Student Chapter, graduation project award' })
+  @ApiPropertyOptional({
+    description: 'Clubs, projects, honours',
+    example: 'ACM Student Chapter, graduation project award',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
@@ -59,17 +68,25 @@ export class ExperienceItemDto {
   @MaxLength(150)
   role: string;
 
-  @ApiPropertyOptional({ description: 'Start month — YYYY-MM', example: '2022-03' })
+  @ApiPropertyOptional({
+    description: 'Start month — YYYY-MM',
+    example: '2022-03',
+  })
   @IsOptional()
   @IsString()
   startDate?: string;
 
-  @ApiPropertyOptional({ description: 'End month — YYYY-MM, omit if current', example: '2024-01' })
+  @ApiPropertyOptional({
+    description: 'End month — YYYY-MM, omit if current',
+    example: '2024-01',
+  })
   @IsOptional()
   @IsString()
   endDate?: string;
 
-  @ApiPropertyOptional({ example: 'Built microservices with .NET 8 and deployed on Azure.' })
+  @ApiPropertyOptional({
+    example: 'Built microservices with .NET 8 and deployed on Azure.',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
@@ -88,7 +105,9 @@ export class ProjectItemDto {
   @MaxLength(150)
   role?: string;
 
-  @ApiPropertyOptional({ example: 'AI-powered interview platform built with Next.js and NestJS.' })
+  @ApiPropertyOptional({
+    example: 'AI-powered interview platform built with Next.js and NestJS.',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
@@ -114,13 +133,19 @@ export class ProjectItemDto {
 export class UpdateProfileDto {
   // ── Scalar fields ─────────────────────────────────────────────────────────
 
-  @ApiPropertyOptional({ description: 'Short professional bio', maxLength: 500 })
+  @ApiPropertyOptional({
+    description: 'Short professional bio',
+    maxLength: 500,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(500)
   bio?: string;
 
-  @ApiPropertyOptional({ description: 'Target job role', example: 'Senior Backend Engineer' })
+  @ApiPropertyOptional({
+    description: 'Target job role',
+    example: 'Senior Backend Engineer',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -132,7 +157,9 @@ export class UpdateProfileDto {
   @IsString({ each: true })
   techStack?: string[];
 
-  @ApiPropertyOptional({ enum: ['Junior', 'Mid', 'Senior', 'Staff', 'Principal'] })
+  @ApiPropertyOptional({
+    enum: ['Junior', 'Mid', 'Senior', 'Staff', 'Principal'],
+  })
   @IsOptional()
   @IsString()
   experienceLevel?: string;
@@ -149,7 +176,10 @@ export class UpdateProfileDto {
 
   // ── Interview preferences ─────────────────────────────────────────────────
 
-  @ApiPropertyOptional({ description: 'Preferred interview language', example: 'English' })
+  @ApiPropertyOptional({
+    description: 'Preferred interview language',
+    example: 'English',
+  })
   @IsOptional()
   @IsString()
   interviewLanguage?: string;

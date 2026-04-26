@@ -11,7 +11,12 @@ import {
   InterviewStatus,
   Prisma,
 } from '@prisma/client';
-import OpenAI from 'openai';
+import {
+  GoogleGenerativeAI,
+  SchemaType,
+  type GenerativeModel,
+  type Schema,
+} from '@google/generative-ai';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   ElevenlabsService,
@@ -21,6 +26,7 @@ import { CreateInterviewDto } from './dto/create-interview.dto';
 import { InterviewResponseDto } from './dto/interview-response.dto';
 import { EvaluationResponseDto } from './dto/evaluation-response.dto';
 import { InterviewListItemDto } from './dto/interview-list-item.dto';
+import { PublicInterviewDto } from './dto/public-interview.dto';
 
 // ── Prisma include spec for profile + CV fields used by the evaluator ─────────
 const EVALUATOR_PROFILE_INCLUDE = {
@@ -44,34 +50,39 @@ interface EvaluatorResult {
   detailedFeedback: string;
 }
 
-const EVALUATION_JSON_SCHEMA = {
-  name: 'DeepEvaluation',
-  strict: true,
-  schema: {
-    type: 'object',
-    additionalProperties: false,
-    properties: {
-      cvScore: { type: 'integer', minimum: 0, maximum: 100 },
-      interviewScore: { type: 'integer', minimum: 0, maximum: 100 },
-      overallScore: { type: 'integer', minimum: 0, maximum: 100 },
-      pros: { type: 'array', items: { type: 'string' } },
-      cons: { type: 'array', items: { type: 'string' } },
-      cvDiscrepancies: { type: 'array', items: { type: 'string' } },
-      hiddenStrengths: { type: 'array', items: { type: 'string' } },
-      detailedFeedback: { type: 'string' },
+/**
+ * Gemini structured-output schema for the Deep Evaluation. Matches
+ * `EvaluatorResult` 1:1 so the parsed JSON is safe to persist directly.
+ */
+const EVALUATION_RESPONSE_SCHEMA: Schema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    cvScore: { type: SchemaType.INTEGER },
+    interviewScore: { type: SchemaType.INTEGER },
+    overallScore: { type: SchemaType.INTEGER },
+    pros: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
+    cons: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
+    cvDiscrepancies: {
+      type: SchemaType.ARRAY,
+      items: { type: SchemaType.STRING },
     },
-    required: [
-      'cvScore',
-      'interviewScore',
-      'overallScore',
-      'pros',
-      'cons',
-      'cvDiscrepancies',
-      'hiddenStrengths',
-      'detailedFeedback',
-    ],
+    hiddenStrengths: {
+      type: SchemaType.ARRAY,
+      items: { type: SchemaType.STRING },
+    },
+    detailedFeedback: { type: SchemaType.STRING },
   },
-} as const;
+  required: [
+    'cvScore',
+    'interviewScore',
+    'overallScore',
+    'pros',
+    'cons',
+    'cvDiscrepancies',
+    'hiddenStrengths',
+    'detailedFeedback',
+  ],
+};
 
 /**
  * InterviewsService handles all business logic for interview session lifecycle,
@@ -81,11 +92,34 @@ const EVALUATION_JSON_SCHEMA = {
 @Injectable()
 export class InterviewsService {
   private readonly logger = new Logger(InterviewsService.name);
+  private readonly evaluatorModel: GenerativeModel | null;
+  private readonly evaluatorModelName =
+    process.env.GEMINI_MODEL ?? 'gemini-flash-latest';
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly elevenlabs: ElevenlabsService,
-  ) {}
+  ) {
+    const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
+    if (!apiKey) {
+      this.logger.warn(
+        'GOOGLE_GEMINI_API_KEY not set — interview evaluation will fail until it is configured.',
+      );
+      this.evaluatorModel = null;
+    } else {
+      const client = new GoogleGenerativeAI(apiKey);
+      this.evaluatorModel = client.getGenerativeModel({
+        model: this.evaluatorModelName,
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: EVALUATION_RESPONSE_SCHEMA,
+        },
+      });
+      this.logger.log(
+        `Gemini interview evaluator ready (model=${this.evaluatorModelName})`,
+      );
+    }
+  }
 
   /**
    * Creates a new interview session record for the authenticated candidate.
@@ -103,11 +137,17 @@ export class InterviewsService {
           candidateId,
           jobId: dto.jobId ?? null,
           status: InterviewStatus.PENDING,
+          topic: dto.topic,
+          difficulty: dto.difficulty,
+          targetRoleOverride: dto.targetRoleOverride ?? null,
+          seniorityOverride: dto.seniorityOverride ?? null,
+          techStackOverride: dto.techStackOverride ?? [],
+          languageOverride: dto.languageOverride ?? null,
         },
       });
 
       this.logger.log(
-        `Interview created (id=${interview.id}, candidateId=${candidateId})`,
+        `Interview created (id=${interview.id}, candidateId=${candidateId}, topic=${interview.topic}, difficulty=${interview.difficulty})`,
       );
 
       return this.toResponseDto(interview);
@@ -118,6 +158,27 @@ export class InterviewsService {
       );
       throw error;
     }
+  }
+
+  /**
+   * Returns a single interview owned by the caller. Used by the live-session
+   * page to read topic/difficulty so it can pass them to the ElevenLabs SDK
+   * as `dynamic_variables`.
+   */
+  async findOne(
+    interviewId: string,
+    candidateId: string,
+  ): Promise<InterviewResponseDto> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+    });
+    if (!interview) {
+      throw new NotFoundException(`Interview ${interviewId} not found`);
+    }
+    if (interview.candidateId !== candidateId) {
+      throw new ForbiddenException('You may only view your own interviews');
+    }
+    return this.toResponseDto(interview);
   }
 
   /**
@@ -140,6 +201,8 @@ export class InterviewsService {
       overallScore: i.evaluation?.overallScore ?? null,
       cvScore: i.evaluation?.cvScore ?? null,
       interviewScore: i.evaluation?.interviewScore ?? null,
+      topic: i.topic,
+      difficulty: i.difficulty,
     }));
   }
 
@@ -182,9 +245,8 @@ export class InterviewsService {
     }
 
     // ── 3. Fetch transcript ────────────────────────────────────────────────
-    const conversation = await this.elevenlabs.getConversationTranscript(
-      conversationId,
-    );
+    const conversation =
+      await this.elevenlabs.getConversationTranscript(conversationId);
 
     // ── 4. Load candidate profile + CV ─────────────────────────────────────
     const candidate = await this.prisma.user.findUnique({
@@ -196,7 +258,10 @@ export class InterviewsService {
     }
 
     // ── 5. Call OpenAI ─────────────────────────────────────────────────────
-    const result = await this.runEvaluator(candidate, conversation);
+    const result = await this.runEvaluator(candidate, conversation, {
+      topic: interview.topic,
+      difficulty: interview.difficulty,
+    });
 
     // ── 6. Persist ─────────────────────────────────────────────────────────
     try {
@@ -236,7 +301,10 @@ export class InterviewsService {
         });
         if (existing) return this.toEvaluationDto(existing);
       }
-      this.logger.error(`Failed to persist evaluation for interview ${interviewId}`, error);
+      this.logger.error(
+        `Failed to persist evaluation for interview ${interviewId}`,
+        error,
+      );
       throw error;
     }
   }
@@ -267,27 +335,65 @@ export class InterviewsService {
     return this.toEvaluationDto(interview.evaluation);
   }
 
+  /**
+   * Returns the strict whitelist of public-shareable evaluation data for a
+   * given interview. **No authentication is required** — the share URL is
+   * publicly accessible by design (the candidate posts it on LinkedIn).
+   *
+   * Only ever exposes scores + topic + difficulty — never CV text, weaknesses,
+   * red flags, transcripts, or any candidate identifier.
+   */
+  async findPublic(interviewId: string): Promise<PublicInterviewDto> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+      include: { evaluation: true },
+    });
+    if (!interview || !interview.evaluation) {
+      throw new NotFoundException(
+        `No published evaluation for interview ${interviewId}`,
+      );
+    }
+
+    const dto = new PublicInterviewDto();
+    dto.id = interview.id;
+    dto.overallScore = interview.evaluation.overallScore;
+    dto.cvScore = interview.evaluation.cvScore;
+    dto.interviewScore = interview.evaluation.interviewScore;
+    dto.topic = interview.topic;
+    dto.difficulty = interview.difficulty;
+    dto.evaluatedAt = interview.evaluation.createdAt;
+    return dto;
+  }
+
   // ── Private helpers ────────────────────────────────────────────────────────
 
   /**
-   * Calls OpenAI with the candidate context + transcript and returns a parsed
-   * evaluator result. Uses JSON-schema structured outputs for deterministic
-   * shape — no ad-hoc parsing.
+   * Calls Gemini with the candidate context + transcript and returns a parsed
+   * evaluator result. Uses Gemini structured-output (`responseSchema`) for
+   * deterministic shape — no ad-hoc parsing.
    */
   private async runEvaluator(
-    candidate: Prisma.UserGetPayload<{ include: typeof EVALUATOR_PROFILE_INCLUDE }>,
+    candidate: Prisma.UserGetPayload<{
+      include: typeof EVALUATOR_PROFILE_INCLUDE;
+    }>,
     conversation: ConversationSummary,
+    sessionContext: {
+      topic: Interview['topic'];
+      difficulty: Interview['difficulty'];
+    },
   ): Promise<EvaluatorResult> {
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      throw new InternalServerErrorException('OPENAI_API_KEY is not configured');
+    if (!this.evaluatorModel) {
+      throw new InternalServerErrorException(
+        'GOOGLE_GEMINI_API_KEY is not configured',
+      );
     }
-
-    const openai = new OpenAI({ apiKey });
 
     const transcriptText = (conversation.transcript ?? [])
       .filter((m) => m.message && m.message.trim().length > 0)
-      .map((m) => `${m.role === 'agent' ? 'INTERVIEWER' : 'CANDIDATE'}: ${m.message}`)
+      .map(
+        (m) =>
+          `${m.role === 'agent' ? 'INTERVIEWER' : 'CANDIDATE'}: ${m.message}`,
+      )
       .join('\n');
 
     const profileSummary = JSON.stringify(
@@ -321,7 +427,11 @@ export class InterviewsService {
       2,
     );
 
-    const systemPrompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.
+    const sessionFraming = sessionContext.topic
+      ? `\nThe candidate sat a ${sessionContext.topic.replace('_', ' ').toLowerCase()} interview at the ${sessionContext.difficulty?.toLowerCase() ?? 'unspecified'} level — calibrate every score and piece of feedback against that bar (e.g. an ADVANCED candidate should be expected to reason about trade-offs, not just recall facts).`
+      : '';
+
+    const prompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.${sessionFraming}
 Your job is to synthesize three independent signals into a single scorecard:
   1. The candidate's declared PROFILE (self-reported: target role, tech stack, experience)
   2. The candidate's parsed CV TEXT (what they put on paper)
@@ -337,9 +447,9 @@ Scoring guidance (0-100):
   - overallScore: weighted blend; penalise hard for major CV discrepancies
 
 Feedback must be concrete, cite specific moments, and be written directly to the candidate (second person).
-Return only the JSON object defined by the schema.`;
+Return only the JSON object defined by the response schema.
 
-    const userPrompt = `== CANDIDATE PROFILE (declared) ==
+== CANDIDATE PROFILE (declared) ==
 ${profileSummary}
 
 == CV TEXT (parsed from uploaded resume) ==
@@ -349,27 +459,17 @@ ${candidate.cvText ?? '(No CV on file — base cvScore on the declared profile o
 ${transcriptText || '(Transcript was empty — note this in feedback and score interviewScore low.)'}`;
 
     try {
-      const completion = await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
-        temperature: 0.3,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-        response_format: {
-          type: 'json_schema',
-          json_schema: EVALUATION_JSON_SCHEMA,
-        },
-      });
-
-      const raw = completion.choices[0]?.message?.content;
+      const response = await this.evaluatorModel.generateContent(prompt);
+      const raw = response.response.text();
       if (!raw) {
-        throw new InternalServerErrorException('OpenAI returned an empty response');
+        throw new InternalServerErrorException(
+          'Gemini returned an empty response',
+        );
       }
       return JSON.parse(raw) as EvaluatorResult;
     } catch (error) {
       if (error instanceof InternalServerErrorException) throw error;
-      this.logger.error('OpenAI evaluation call failed', error);
+      this.logger.error('Gemini evaluation call failed', error);
       throw new InternalServerErrorException('Evaluation engine failure');
     }
   }
@@ -381,6 +481,12 @@ ${transcriptText || '(Transcript was empty — note this in feedback and score i
     dto.candidateId = interview.candidateId;
     dto.jobId = interview.jobId;
     dto.status = interview.status;
+    dto.topic = interview.topic;
+    dto.difficulty = interview.difficulty;
+    dto.targetRoleOverride = interview.targetRoleOverride;
+    dto.seniorityOverride = interview.seniorityOverride;
+    dto.techStackOverride = interview.techStackOverride;
+    dto.languageOverride = interview.languageOverride;
     dto.createdAt = interview.createdAt;
     return dto;
   }

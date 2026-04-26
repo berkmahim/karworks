@@ -1,64 +1,23 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { useAuth } from "@clerk/nextjs";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { BrainCircuit, Loader2 } from "lucide-react";
-import { createInterview } from "@/lib/api";
+import { BrainCircuit } from "lucide-react";
 
 /**
- * StartInterviewButton handles the "Start AI Interview" CTA on the candidate
- * dashboard. It is a client component because it needs useRouter and useAuth.
- *
- * On click:
- *  1. Acquires a fresh Clerk session token
- *  2. POSTs to /interviews on the Nest.js backend
- *  3. Navigates to /interview/[id] with the returned UUID
+ * Dashboard CTA that routes the candidate to the pre-interview picker at
+ * `/interview/new`, where they choose topic + difficulty before the session
+ * is actually created.
  */
 export function StartInterviewButton() {
-  const router = useRouter();
-  const { getToken } = useAuth();
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleClick = async () => {
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const token = await getToken();
-      if (!token) throw new Error("Not authenticated");
-
-      const interviewId = await createInterview(token);
-      router.push(`/interview/${interviewId}`);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Something went wrong";
-      setError(message);
-      setIsLoading(false);
-    }
-    // Note: we intentionally don't set isLoading=false on success because the
-    // router.push will unmount this component, avoiding a state-after-unmount warning.
-  };
-
   return (
     <div className="flex flex-col items-start gap-2 self-start sm:self-auto">
-      <Button
-        size="lg"
-        className="gap-2"
-        onClick={handleClick}
-        disabled={isLoading}
-      >
-        {isLoading ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
+      <Button asChild size="lg" className="gap-2">
+        <Link href="/interview/new">
           <BrainCircuit className="h-4 w-4" />
-        )}
-        {isLoading ? "Starting…" : "Start AI Interview"}
+          Start AI Interview
+        </Link>
       </Button>
-      {error && (
-        <p className="text-xs text-red-400">{error}</p>
-      )}
     </div>
   );
 }

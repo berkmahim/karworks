@@ -27,7 +27,9 @@ export class ReportsController {
   @ApiResponse({ status: 200, type: GlobalReportResponseDto })
   @ApiResponse({ status: 204, description: 'No report generated yet' })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
-  async getReport(@Req() req: AuthenticatedRequest): Promise<GlobalReportResponseDto | void> {
+  async getReport(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<GlobalReportResponseDto | void> {
     const report = await this.compositeService.getReport(req.auth.sub);
     if (!report) return undefined;
     return report;
@@ -43,7 +45,10 @@ export class ReportsController {
   })
   @ApiResponse({ status: 201, type: GlobalReportResponseDto })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
-  @ApiResponse({ status: 404, description: 'User not found or no evaluations exist' })
+  @ApiResponse({
+    status: 404,
+    description: 'User not found or no evaluations exist',
+  })
   generate(@Req() req: AuthenticatedRequest): Promise<GlobalReportResponseDto> {
     return this.compositeService.generateGlobalReport(req.auth.sub);
   }

@@ -17,16 +17,25 @@ export class EvaluationResponseDto {
   @ApiProperty({ description: 'CV strength score (0-100)', example: 82 })
   cvScore: number;
 
-  @ApiProperty({ description: 'In-interview performance score (0-100)', example: 74 })
+  @ApiProperty({
+    description: 'In-interview performance score (0-100)',
+    example: 74,
+  })
   interviewScore: number;
 
   @ApiProperty({ description: 'Weighted overall score (0-100)', example: 77 })
   overallScore: number;
 
-  @ApiProperty({ type: [String], example: ['Strong systems thinking', 'Clear communication'] })
+  @ApiProperty({
+    type: [String],
+    example: ['Strong systems thinking', 'Clear communication'],
+  })
   pros: string[];
 
-  @ApiProperty({ type: [String], example: ['Limited production debugging stories'] })
+  @ApiProperty({
+    type: [String],
+    example: ['Limited production debugging stories'],
+  })
   cons: string[];
 
   @ApiProperty({

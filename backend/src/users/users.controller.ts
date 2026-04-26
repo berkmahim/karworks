@@ -13,6 +13,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -59,7 +60,11 @@ export class UsersController {
       'Atomically creates or updates the platform user record. ' +
       'Called once after the user selects their role on the onboarding page.',
   })
-  @ApiResponse({ status: 201, description: 'User synced successfully', type: UserResponseDto })
+  @ApiResponse({
+    status: 201,
+    description: 'User synced successfully',
+    type: UserResponseDto,
+  })
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   sync(@Body() dto: CreateUserDto): Promise<UserResponseDto> {
@@ -73,7 +78,11 @@ export class UsersController {
       'Called once after a user completes Clerk sign-up. Persists the Clerk ' +
       'userId alongside email and role in the platform database.',
   })
-  @ApiResponse({ status: 201, description: 'User created successfully', type: UserResponseDto })
+  @ApiResponse({
+    status: 201,
+    description: 'User created successfully',
+    type: UserResponseDto,
+  })
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   @ApiResponse({ status: 409, description: 'User already exists' })
@@ -82,6 +91,9 @@ export class UsersController {
   }
 
   @Post('resume')
+  // Each upload runs PDF parsing + a Gemini call. Cap at 5/min per IP to
+  // bound both compute cost and our Gemini bill against accidental abuse.
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @UseInterceptors(FileInterceptor('file'))
   @ApiOperation({
     summary: "Upload and parse the authenticated user's resume",
@@ -95,12 +107,20 @@ export class UsersController {
     schema: {
       type: 'object',
       properties: {
-        file: { type: 'string', format: 'binary', description: 'Resume PDF (max 10 MB)' },
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'Resume PDF (max 10 MB)',
+        },
       },
       required: ['file'],
     },
   })
-  @ApiResponse({ status: 201, description: 'Resume parsed and saved', type: UserResponseDto })
+  @ApiResponse({
+    status: 201,
+    description: 'Resume parsed and saved',
+    type: UserResponseDto,
+  })
   @ApiResponse({ status: 400, description: 'Invalid file or unreadable PDF' })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   @ApiResponse({ status: 404, description: 'User not found' })
@@ -131,7 +151,11 @@ export class UsersController {
       'been uploaded yet or analysis has not been produced. ' +
       'Consumed by the dashboard snapshot + ElevenLabs prompt injection.',
   })
-  @ApiResponse({ status: 200, description: 'Latest CV analysis', type: CvAnalysisResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Latest CV analysis',
+    type: CvAnalysisResponseDto,
+  })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   @ApiResponse({ status: 404, description: 'No CV analysis available' })
   async getMyCvAnalysis(
@@ -139,14 +163,16 @@ export class UsersController {
   ): Promise<CvAnalysisResponseDto> {
     const analysis = await this.usersService.findCvAnalysis(req.auth.sub);
     if (!analysis) {
-      throw new NotFoundException('No CV analysis is available — upload a resume first.');
+      throw new NotFoundException(
+        'No CV analysis is available — upload a resume first.',
+      );
     }
     return analysis;
   }
 
   @Get('me/cv-analyses')
   @ApiOperation({
-    summary: "List every CV analysis for the authenticated user",
+    summary: 'List every CV analysis for the authenticated user',
     description:
       'Returns the full history of analyses, newest first. Powers the ' +
       '`/resume-analysis` list page. Empty array if none exist yet.',
@@ -172,10 +198,21 @@ export class UsersController {
       'user — a mismatch returns 404 rather than leaking existence across ' +
       'accounts. Powers the `/resume-analysis/[id]` detail page.',
   })
-  @ApiParam({ name: 'id', description: 'CvAnalysis uuid', example: '8b1c3ef0-1e4f-4e09-9b5b-0e7c0b2b6d2a' })
-  @ApiResponse({ status: 200, description: 'CV analysis found', type: CvAnalysisResponseDto })
+  @ApiParam({
+    name: 'id',
+    description: 'CvAnalysis uuid',
+    example: '8b1c3ef0-1e4f-4e09-9b5b-0e7c0b2b6d2a',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'CV analysis found',
+    type: CvAnalysisResponseDto,
+  })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
-  @ApiResponse({ status: 404, description: 'Not found or not owned by this user' })
+  @ApiResponse({
+    status: 404,
+    description: 'Not found or not owned by this user',
+  })
   getMyCvAnalysisById(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
@@ -184,6 +221,9 @@ export class UsersController {
   }
 
   @Post('me/cv-analysis/regenerate')
+  // Regenerate hits Gemini directly. 5/min per IP is plenty for a human
+  // re-running an analysis and stops scripted refresh loops cold.
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({
     summary: "Regenerate the authenticated user's CV analysis",
     description:
@@ -191,7 +231,11 @@ export class UsersController {
       'upserts the `CvAnalysis` row. Useful when the user wants a fresh take ' +
       'without re-uploading the PDF.',
   })
-  @ApiResponse({ status: 201, description: 'CV analysis regenerated', type: CvAnalysisResponseDto })
+  @ApiResponse({
+    status: 201,
+    description: 'CV analysis regenerated',
+    type: CvAnalysisResponseDto,
+  })
   @ApiResponse({ status: 400, description: 'No CV text on file' })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   async regenerateMyCvAnalysis(
@@ -202,12 +246,16 @@ export class UsersController {
 
   @Patch('profile')
   @ApiOperation({
-    summary: 'Update the authenticated user\'s candidate profile',
+    summary: "Update the authenticated user's candidate profile",
     description:
       'Partial update — only fields present in the request body are written. ' +
       'The userId is sourced from the Clerk JWT, never the body.',
   })
-  @ApiResponse({ status: 200, description: 'Profile updated', type: UserResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Profile updated',
+    type: UserResponseDto,
+  })
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   @ApiResponse({ status: 404, description: 'User not found' })
@@ -223,8 +271,16 @@ export class UsersController {
     summary: 'Get a user by Clerk userId',
     description: 'Returns the full user profile for the given Clerk userId.',
   })
-  @ApiParam({ name: 'id', description: 'Clerk userId', example: 'user_2abc123xyz' })
-  @ApiResponse({ status: 200, description: 'User found', type: UserResponseDto })
+  @ApiParam({
+    name: 'id',
+    description: 'Clerk userId',
+    example: 'user_2abc123xyz',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'User found',
+    type: UserResponseDto,
+  })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   @ApiResponse({ status: 404, description: 'User not found' })
   findOne(@Param('id') id: string): Promise<UserResponseDto> {
@@ -233,13 +289,21 @@ export class UsersController {
 
   @Patch(':id/role')
   @ApiOperation({
-    summary: 'Update a user\'s platform role',
+    summary: "Update a user's platform role",
     description:
       'Called during onboarding after Clerk publicMetadata has been updated. ' +
       'Updates the role in the platform database to stay in sync.',
   })
-  @ApiParam({ name: 'id', description: 'Clerk userId', example: 'user_2abc123xyz' })
-  @ApiResponse({ status: 200, description: 'Role updated', type: UserResponseDto })
+  @ApiParam({
+    name: 'id',
+    description: 'Clerk userId',
+    example: 'user_2abc123xyz',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Role updated',
+    type: UserResponseDto,
+  })
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   @ApiResponse({ status: 404, description: 'User not found' })

@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
@@ -10,6 +12,10 @@ import { StorageModule } from './storage/storage.module';
 
 @Module({
   imports: [
+    // Default policy: 60 req/min per IP across the whole API. Tighter
+    // per-route caps live next to the routes themselves (see UsersController
+    // resume upload + analysis regenerate).
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
     PrismaModule,
     StorageModule,
     UsersModule,
@@ -18,6 +24,9 @@ import { StorageModule } from './storage/storage.module';
     ReportsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}

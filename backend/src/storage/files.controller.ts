@@ -1,11 +1,4 @@
-import {
-  Controller,
-  Get,
-  Inject,
-  Optional,
-  Param,
-  Res,
-} from '@nestjs/common';
+import { Controller, Get, Inject, Optional, Param, Res } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { LocalStorageProvider } from './local-storage.provider';
@@ -20,9 +13,7 @@ import { LocalStorageProvider } from './local-storage.provider';
 @ApiTags('files')
 @Controller('files')
 export class FilesController {
-  constructor(
-    @Optional() private readonly local?: LocalStorageProvider,
-  ) {}
+  constructor(@Optional() private readonly local?: LocalStorageProvider) {}
 
   @Get(':name')
   @ApiOperation({
@@ -31,13 +22,13 @@ export class FilesController {
       'Serves files persisted by the local storage provider. Path traversal ' +
       'is blocked by the provider itself; this endpoint is a thin passthrough.',
   })
-  @ApiParam({ name: 'name', description: 'Opaque storage path returned by uploadFile' })
+  @ApiParam({
+    name: 'name',
+    description: 'Opaque storage path returned by uploadFile',
+  })
   @ApiResponse({ status: 200, description: 'File stream' })
   @ApiResponse({ status: 404, description: 'File not found or invalid path' })
-  streamFile(
-    @Param('name') name: string,
-    @Res() res: Response,
-  ): void {
+  streamFile(@Param('name') name: string, @Res() res: Response): void {
     if (!this.local) {
       res.status(404).end();
       return;

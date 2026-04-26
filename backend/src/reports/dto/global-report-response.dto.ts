@@ -10,7 +10,9 @@ export class SkillMatrixEntry {
   @ApiProperty({ example: 'Intermediate' })
   verifiedLevel: string;
 
-  @ApiProperty({ enum: ['VERIFIED', 'PARTIALLY_VERIFIED', 'NOT_VERIFIED', 'EXCEEDS_CLAIM'] })
+  @ApiProperty({
+    enum: ['VERIFIED', 'PARTIALLY_VERIFIED', 'NOT_VERIFIED', 'EXCEEDS_CLAIM'],
+  })
   status: string;
 }
 
@@ -35,7 +37,10 @@ export class GlobalReportResponseDto {
   @ApiProperty()
   userId: string;
 
-  @ApiProperty({ description: 'AI-generated technical identity label', example: 'Pragmatic .NET Expert with a focus on System Design' })
+  @ApiProperty({
+    description: 'AI-generated technical identity label',
+    example: 'Pragmatic .NET Expert with a focus on System Design',
+  })
   technicalIdentity: string;
 
   @ApiProperty({ type: [SkillMatrixEntry] })
@@ -44,7 +49,10 @@ export class GlobalReportResponseDto {
   @ApiProperty({ type: [GrowthGapEntry] })
   growthGap: GrowthGapEntry[];
 
-  @ApiProperty({ type: [String], description: 'AI-generated action items for career growth' })
+  @ApiProperty({
+    type: [String],
+    description: 'AI-generated action items for career growth',
+  })
   roadmap: string[];
 
   @ApiProperty({ description: 'Narrative executive summary' })

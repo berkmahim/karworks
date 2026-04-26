@@ -8,9 +8,11 @@ import { getUserRole } from "@/lib/user";
 import {
   fetchUserProfile,
   fetchCvAnalysis,
+  fetchInterviewById,
   buildDynamicVariables,
   type UserProfile,
   type CvAnalysis,
+  type InterviewSession,
 } from "@/lib/api";
 import { InterviewRoom } from "@/components/interview/interview-room";
 
@@ -33,6 +35,7 @@ export default function InterviewRoomPage() {
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [cvAnalysis, setCvAnalysis] = useState<CvAnalysis | null>(null);
+  const [session, setSession] = useState<InterviewSession | null>(null);
 
   // RBAC — only CANDIDATEs may enter the interview room
   useEffect(() => {
@@ -50,20 +53,22 @@ export default function InterviewRoomPage() {
     (async () => {
       const token = await getToken();
       if (!token || cancelled) return;
-      const [p, cv] = await Promise.all([
+      const [p, cv, s] = await Promise.all([
         fetchUserProfile(user.id, token),
         fetchCvAnalysis(token),
+        fetchInterviewById(interviewId, token),
       ]);
       if (!cancelled) {
         setProfile(p);
         setCvAnalysis(cv);
+        setSession(s);
       }
     })();
 
     return () => { cancelled = true; };
-  }, [isLoaded, user, getToken]);
+  }, [isLoaded, user, getToken, interviewId]);
 
-  const dynamicVariables = buildDynamicVariables(profile, cvAnalysis);
+  const dynamicVariables = buildDynamicVariables(profile, cvAnalysis, session);
 
   return (
     <ConversationProvider>

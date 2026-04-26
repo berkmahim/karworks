@@ -6,12 +6,17 @@ import {
 import { CompositeService } from './composite.service';
 import { PrismaService } from '../prisma/prisma.service';
 
-const mockCreateChatCompletion = jest.fn();
-jest.mock('openai', () => {
-  const ctor = jest.fn().mockImplementation(() => ({
-    chat: { completions: { create: mockCreateChatCompletion } },
-  }));
-  return { __esModule: true, default: ctor };
+const mockGenerateContent = jest.fn();
+jest.mock('@google/generative-ai', () => {
+  const actual = jest.requireActual('@google/generative-ai');
+  return {
+    ...actual,
+    GoogleGenerativeAI: jest.fn().mockImplementation(() => ({
+      getGenerativeModel: jest.fn().mockReturnValue({
+        generateContent: mockGenerateContent,
+      }),
+    })),
+  };
 });
 
 const MOCK_USER_ID = 'user_abc123';
@@ -54,13 +59,31 @@ const mockEvaluation = {
 const SAMPLE_REPORT_JSON = {
   technicalIdentity: 'Pragmatic .NET Expert with System Design focus',
   skillMatrix: [
-    { skill: 'C#', claimedLevel: 'Advanced', verifiedLevel: 'Advanced', status: 'VERIFIED' },
-    { skill: 'Redis', claimedLevel: 'Expert', verifiedLevel: 'Beginner', status: 'NOT_VERIFIED' },
+    {
+      skill: 'C#',
+      claimedLevel: 'Advanced',
+      verifiedLevel: 'Advanced',
+      status: 'VERIFIED',
+    },
+    {
+      skill: 'Redis',
+      claimedLevel: 'Expert',
+      verifiedLevel: 'Beginner',
+      status: 'NOT_VERIFIED',
+    },
   ],
   growthGap: [
-    { area: 'Caching', selfAssessment: 'Strong', observed: 'Weak', recommendation: 'Build a Redis-backed cache layer' },
+    {
+      area: 'Caching',
+      selfAssessment: 'Strong',
+      observed: 'Weak',
+      recommendation: 'Build a Redis-backed cache layer',
+    },
   ],
-  roadmap: ['Complete Redis University course', 'Build a cache-aside pattern project'],
+  roadmap: [
+    'Complete Redis University course',
+    'Build a cache-aside pattern project',
+  ],
   executiveSummary: 'You are a strong .NET developer with gaps in caching...',
 };
 
@@ -75,7 +98,7 @@ describe('CompositeService', () => {
   const ORIGINAL_ENV = process.env;
 
   beforeEach(async () => {
-    process.env = { ...ORIGINAL_ENV, OPENAI_API_KEY: 'test-key' };
+    process.env = { ...ORIGINAL_ENV, GOOGLE_GEMINI_API_KEY: 'test-gemini-key' };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -101,11 +124,19 @@ describe('CompositeService', () => {
 
     it('returns the DTO when a report exists', async () => {
       const mockReport = {
-        id: 'rpt-1', userId: MOCK_USER_ID,
-        technicalIdentity: 'Expert', skillMatrix: [], growthGap: [],
-        roadmap: ['Step 1'], executiveSummary: 'Summary',
-        averageCvScore: 80, averageInterviewScore: 70, averageOverallScore: 74,
-        interviewCount: 1, createdAt: new Date(), updatedAt: new Date(),
+        id: 'rpt-1',
+        userId: MOCK_USER_ID,
+        technicalIdentity: 'Expert',
+        skillMatrix: [],
+        growthGap: [],
+        roadmap: ['Step 1'],
+        executiveSummary: 'Summary',
+        averageCvScore: 80,
+        averageInterviewScore: 70,
+        averageOverallScore: 74,
+        interviewCount: 1,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       };
       mockPrismaService.globalReport.findUnique.mockResolvedValue(mockReport);
 
@@ -118,21 +149,30 @@ describe('CompositeService', () => {
   describe('generateGlobalReport', () => {
     it('generates a report from evaluations and profile', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      mockPrismaService.interviewEvaluation.findMany.mockResolvedValue([mockEvaluation]);
-      mockCreateChatCompletion.mockResolvedValue({
-        choices: [{ message: { content: JSON.stringify(SAMPLE_REPORT_JSON) } }],
+      mockPrismaService.interviewEvaluation.findMany.mockResolvedValue([
+        mockEvaluation,
+      ]);
+      mockGenerateContent.mockResolvedValue({
+        response: { text: () => JSON.stringify(SAMPLE_REPORT_JSON) },
       });
       const savedReport = {
-        id: 'rpt-1', userId: MOCK_USER_ID,
+        id: 'rpt-1',
+        userId: MOCK_USER_ID,
         ...SAMPLE_REPORT_JSON,
-        averageCvScore: 80, averageInterviewScore: 70, averageOverallScore: 74,
-        interviewCount: 1, createdAt: new Date(), updatedAt: new Date(),
+        averageCvScore: 80,
+        averageInterviewScore: 70,
+        averageOverallScore: 74,
+        interviewCount: 1,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       };
       mockPrismaService.globalReport.upsert.mockResolvedValue(savedReport);
 
       const result = await service.generateGlobalReport(MOCK_USER_ID);
 
-      expect(result.technicalIdentity).toBe(SAMPLE_REPORT_JSON.technicalIdentity);
+      expect(result.technicalIdentity).toBe(
+        SAMPLE_REPORT_JSON.technicalIdentity,
+      );
       expect(result.skillMatrix).toHaveLength(2);
       expect(result.roadmap).toHaveLength(2);
       expect(mockPrismaService.globalReport.upsert).toHaveBeenCalledWith(
@@ -157,21 +197,35 @@ describe('CompositeService', () => {
       );
     });
 
-    it('throws InternalServerErrorException when OPENAI_API_KEY is missing', async () => {
-      delete process.env.OPENAI_API_KEY;
-      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      mockPrismaService.interviewEvaluation.findMany.mockResolvedValue([mockEvaluation]);
+    it('throws InternalServerErrorException when GOOGLE_GEMINI_API_KEY is missing', async () => {
+      // Rebuild WITHOUT a key so the constructor leaves reportModel = null.
+      delete process.env.GOOGLE_GEMINI_API_KEY;
+      const module: TestingModule = await Test.createTestingModule({
+        providers: [
+          CompositeService,
+          { provide: PrismaService, useValue: mockPrismaService },
+        ],
+      }).compile();
+      const unconfiguredService =
+        module.get<CompositeService>(CompositeService);
 
-      await expect(service.generateGlobalReport(MOCK_USER_ID)).rejects.toThrow(
-        InternalServerErrorException,
-      );
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+      mockPrismaService.interviewEvaluation.findMany.mockResolvedValue([
+        mockEvaluation,
+      ]);
+
+      await expect(
+        unconfiguredService.generateGlobalReport(MOCK_USER_ID),
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
-    it('throws InternalServerErrorException when OpenAI returns empty', async () => {
+    it('throws InternalServerErrorException when Gemini returns empty', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      mockPrismaService.interviewEvaluation.findMany.mockResolvedValue([mockEvaluation]);
-      mockCreateChatCompletion.mockResolvedValue({
-        choices: [{ message: { content: null } }],
+      mockPrismaService.interviewEvaluation.findMany.mockResolvedValue([
+        mockEvaluation,
+      ]);
+      mockGenerateContent.mockResolvedValue({
+        response: { text: () => '' },
       });
 
       await expect(service.generateGlobalReport(MOCK_USER_ID)).rejects.toThrow(

@@ -50,13 +50,43 @@ export class InterviewsController {
     description: 'Interview session created — returns the session UUID',
     type: InterviewResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Validation error (invalid jobId format)' })
+  @ApiResponse({
+    status: 400,
+    description: 'Validation error (invalid jobId format)',
+  })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   create(
     @Req() req: AuthenticatedRequest,
     @Body() dto: CreateInterviewDto,
   ): Promise<InterviewResponseDto> {
     return this.interviewsService.create(req.auth.sub, dto);
+  }
+
+  @Get(':id')
+  @ApiOperation({
+    summary: 'Fetch a single interview owned by the caller',
+    description:
+      'Returns the interview record including the topic + difficulty chosen ' +
+      'at session start. The live-interview UI uses these to pass ' +
+      '`dynamic_variables` to the ElevenLabs agent.',
+  })
+  @ApiParam({ name: 'id', description: 'Interview UUID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Interview found',
+    type: InterviewResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({
+    status: 403,
+    description: 'Interview does not belong to the caller',
+  })
+  @ApiResponse({ status: 404, description: 'Interview not found' })
+  findOne(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<InterviewResponseDto> {
+    return this.interviewsService.findOne(id, req.auth.sub);
   }
 
   @Get()
@@ -67,7 +97,11 @@ export class InterviewsController {
       'Each row includes a lightweight evaluation summary (overall score and ' +
       'hasEvaluation flag) so the dashboard can render without follow-up calls.',
   })
-  @ApiResponse({ status: 200, description: 'Interview list', type: [InterviewListItemDto] })
+  @ApiResponse({
+    status: 200,
+    description: 'Interview list',
+    type: [InterviewListItemDto],
+  })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   list(@Req() req: AuthenticatedRequest): Promise<InterviewListItemDto[]> {
     return this.interviewsService.listByCandidate(req.auth.sub);
@@ -82,17 +116,35 @@ export class InterviewsController {
       'structured scorecard. Idempotent — returns the existing scorecard if ' +
       'evaluation has already been run for this interview.',
   })
-  @ApiParam({ name: 'id', description: 'Interview UUID', example: '550e8400-e29b-41d4-a716-446655440000' })
-  @ApiResponse({ status: 201, description: 'Evaluation produced', type: EvaluationResponseDto })
+  @ApiParam({
+    name: 'id',
+    description: 'Interview UUID',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Evaluation produced',
+    type: EvaluationResponseDto,
+  })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
-  @ApiResponse({ status: 403, description: 'Interview does not belong to the caller' })
-  @ApiResponse({ status: 404, description: 'Interview or conversation not found' })
+  @ApiResponse({
+    status: 403,
+    description: 'Interview does not belong to the caller',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Interview or conversation not found',
+  })
   evaluate(
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: EvaluateInterviewDto,
   ): Promise<EvaluationResponseDto> {
-    return this.interviewsService.evaluate(id, dto.conversationId, req.auth.sub);
+    return this.interviewsService.evaluate(
+      id,
+      dto.conversationId,
+      req.auth.sub,
+    );
   }
 
   @Get(':id/evaluation')
@@ -103,10 +155,20 @@ export class InterviewsController {
       'results page to render the scorecard without re-running the evaluator.',
   })
   @ApiParam({ name: 'id', description: 'Interview UUID' })
-  @ApiResponse({ status: 200, description: 'Evaluation found', type: EvaluationResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Evaluation found',
+    type: EvaluationResponseDto,
+  })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
-  @ApiResponse({ status: 403, description: 'Interview does not belong to the caller' })
-  @ApiResponse({ status: 404, description: 'Interview or evaluation not found' })
+  @ApiResponse({
+    status: 403,
+    description: 'Interview does not belong to the caller',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Interview or evaluation not found',
+  })
   getEvaluation(
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,

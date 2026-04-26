@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { InterviewStatus } from '@prisma/client';
+import {
+  InterviewDifficulty,
+  InterviewStatus,
+  InterviewTopic,
+} from '@prisma/client';
 
 /**
  * DTO for all outbound interview responses.
@@ -7,7 +11,8 @@ import { InterviewStatus } from '@prisma/client';
  */
 export class InterviewResponseDto {
   @ApiProperty({
-    description: 'UUID of the interview session (used as the room ID for WebSocket streaming)',
+    description:
+      'UUID of the interview session (used as the room ID for WebSocket streaming)',
     example: '550e8400-e29b-41d4-a716-446655440000',
   })
   id: string;
@@ -30,6 +35,45 @@ export class InterviewResponseDto {
     example: InterviewStatus.PENDING,
   })
   status: InterviewStatus;
+
+  @ApiPropertyOptional({
+    enum: InterviewTopic,
+    description:
+      'Subject area chosen at session start. Null for legacy sessions.',
+  })
+  topic?: InterviewTopic | null;
+
+  @ApiPropertyOptional({
+    enum: InterviewDifficulty,
+    description: 'Difficulty tier chosen at session start.',
+  })
+  difficulty?: InterviewDifficulty | null;
+
+  // ── Per-interview overrides ─────────────────────────────────────────────
+
+  @ApiPropertyOptional({
+    description:
+      'Per-interview override for the target role. Null when the candidate did not adjust their profile value.',
+  })
+  targetRoleOverride?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Per-interview override for the candidate seniority.',
+  })
+  seniorityOverride?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Per-interview override for the focused tech stack. Empty array when no override was set.',
+    type: [String],
+  })
+  techStackOverride?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Per-interview override for the spoken language (e.g. "Turkish"). Null when not overridden.',
+  })
+  languageOverride?: string | null;
 
   @ApiProperty({
     description: 'ISO timestamp of session creation',

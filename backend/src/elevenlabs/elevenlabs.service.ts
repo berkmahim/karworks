@@ -57,7 +57,9 @@ export class ElevenlabsService {
   async getSignedUrl(agentId: string): Promise<string> {
     const apiKey = process.env.ELEVENLABS_API_KEY;
     if (!apiKey) {
-      throw new InternalServerErrorException('ELEVENLABS_API_KEY is not configured');
+      throw new InternalServerErrorException(
+        'ELEVENLABS_API_KEY is not configured',
+      );
     }
 
     const url = `${this.SIGNED_URL_ENDPOINT}?agent_id=${encodeURIComponent(agentId)}`;
@@ -105,7 +107,9 @@ export class ElevenlabsService {
   ): Promise<ConversationSummary> {
     const apiKey = process.env.ELEVENLABS_API_KEY;
     if (!apiKey) {
-      throw new InternalServerErrorException('ELEVENLABS_API_KEY is not configured');
+      throw new InternalServerErrorException(
+        'ELEVENLABS_API_KEY is not configured',
+      );
     }
 
     const url = `${this.CONVERSATION_ENDPOINT}/${encodeURIComponent(conversationId)}`;
@@ -144,7 +148,10 @@ export class ElevenlabsService {
       ) {
         throw error;
       }
-      this.logger.error('Unexpected error calling ElevenLabs conversations API', error);
+      this.logger.error(
+        'Unexpected error calling ElevenLabs conversations API',
+        error,
+      );
       throw new InternalServerErrorException('Failed to reach ElevenLabs API');
     }
   }

@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { UsersService } from './users.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeminiAnalysisService } from './gemini-analysis.service';
@@ -159,7 +163,11 @@ describe('UsersService', () => {
       });
 
       expect(mockPrismaService.user.create).toHaveBeenCalledWith({
-        data: { id: 'user_abc123', email: 'test@example.com', role: UserRole.CANDIDATE },
+        data: {
+          id: 'user_abc123',
+          email: 'test@example.com',
+          role: UserRole.CANDIDATE,
+        },
       });
       expect(result.id).toBe('user_abc123');
       expect(result.interviewLanguage).toBe('English');
@@ -170,7 +178,11 @@ describe('UsersService', () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
 
       await expect(
-        service.create({ id: 'user_abc123', email: 'test@example.com', role: UserRole.CANDIDATE }),
+        service.create({
+          id: 'user_abc123',
+          email: 'test@example.com',
+          role: UserRole.CANDIDATE,
+        }),
       ).rejects.toThrow(ConflictException);
 
       expect(mockPrismaService.user.create).not.toHaveBeenCalled();
@@ -181,7 +193,9 @@ describe('UsersService', () => {
 
   describe('findOne', () => {
     it('returns the user with relational sections when found', async () => {
-      mockPrismaService.user.findUnique.mockResolvedValue(mockUserWithRelations);
+      mockPrismaService.user.findUnique.mockResolvedValue(
+        mockUserWithRelations,
+      );
 
       const result = await service.findOne('user_abc123');
 
@@ -197,7 +211,9 @@ describe('UsersService', () => {
     it('throws NotFoundException when user does not exist', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(null);
 
-      await expect(service.findOne('user_missing')).rejects.toThrow(NotFoundException);
+      await expect(service.findOne('user_missing')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
@@ -209,7 +225,9 @@ describe('UsersService', () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
       mockPrismaService.user.update.mockResolvedValue(updated);
 
-      const result = await service.updateRole('user_abc123', { role: UserRole.RECRUITER });
+      const result = await service.updateRole('user_abc123', {
+        role: UserRole.RECRUITER,
+      });
 
       expect(result.role).toBe(UserRole.RECRUITER);
     });
@@ -217,9 +235,9 @@ describe('UsersService', () => {
     it('throws NotFoundException when user does not exist', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(null);
 
-      await expect(service.updateRole('user_missing', { role: UserRole.RECRUITER })).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.updateRole('user_missing', { role: UserRole.RECRUITER }),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -237,7 +255,11 @@ describe('UsersService', () => {
 
       expect(mockPrismaService.user.upsert).toHaveBeenCalledWith({
         where: { id: 'user_abc123' },
-        create: { id: 'user_abc123', email: 'test@example.com', role: UserRole.CANDIDATE },
+        create: {
+          id: 'user_abc123',
+          email: 'test@example.com',
+          role: UserRole.CANDIDATE,
+        },
         update: { role: UserRole.CANDIDATE },
       });
       expect(result.id).toBe('user_abc123');
@@ -256,16 +278,25 @@ describe('UsersService', () => {
         project: { deleteMany: jest.fn(), createMany: jest.fn() },
         user: { update: jest.fn().mockResolvedValue(userResult) },
       };
-      mockTransaction.mockImplementation((cb: (tx: typeof txClient) => Promise<unknown>) =>
-        cb(txClient),
+      mockTransaction.mockImplementation(
+        (cb: (tx: typeof txClient) => Promise<unknown>) => cb(txClient),
       );
       return txClient;
     };
 
     it('updates scalar fields and returns the updated user', async () => {
-      const updated = { ...mockUser, targetRole: 'Staff Engineer', experienceLevel: 'Senior' };
+      const updated = {
+        ...mockUser,
+        targetRole: 'Staff Engineer',
+        experienceLevel: 'Senior',
+      };
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      const tx = setupTransaction({ ...updated, education: [], experiences: [], projects: [] });
+      const tx = setupTransaction({
+        ...updated,
+        education: [],
+        experiences: [],
+        projects: [],
+      });
 
       const result = await service.updateProfile('user_abc123', {
         targetRole: 'Staff Engineer',
@@ -287,8 +318,17 @@ describe('UsersService', () => {
 
     it('updates interview preferences (language and type)', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      const updatedUser = { ...mockUser, interviewLanguage: 'Turkish', interviewType: 'Behavioral' };
-      const tx = setupTransaction({ ...updatedUser, education: [], experiences: [], projects: [] });
+      const updatedUser = {
+        ...mockUser,
+        interviewLanguage: 'Turkish',
+        interviewType: 'Behavioral',
+      };
+      const tx = setupTransaction({
+        ...updatedUser,
+        education: [],
+        experiences: [],
+        projects: [],
+      });
 
       const result = await service.updateProfile('user_abc123', {
         interviewLanguage: 'Turkish',
@@ -309,7 +349,12 @@ describe('UsersService', () => {
 
     it('replaces education when the section is provided', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      const tx = setupTransaction({ ...mockUser, education: [mockEducation], experiences: [], projects: [] });
+      const tx = setupTransaction({
+        ...mockUser,
+        education: [mockEducation],
+        experiences: [],
+        projects: [],
+      });
 
       await service.updateProfile('user_abc123', {
         education: [
@@ -324,27 +369,44 @@ describe('UsersService', () => {
         ],
       });
 
-      expect(tx.education.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user_abc123' } });
+      expect(tx.education.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'user_abc123' },
+      });
       expect(tx.education.createMany).toHaveBeenCalledWith({
         data: expect.arrayContaining([
-          expect.objectContaining({ school: 'Kocaeli University', userId: 'user_abc123' }),
+          expect.objectContaining({
+            school: 'Kocaeli University',
+            userId: 'user_abc123',
+          }),
         ]),
       });
     });
 
     it('clears education when an empty array is provided', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      const tx = setupTransaction({ ...mockUser, education: [], experiences: [], projects: [] });
+      const tx = setupTransaction({
+        ...mockUser,
+        education: [],
+        experiences: [],
+        projects: [],
+      });
 
       await service.updateProfile('user_abc123', { education: [] });
 
-      expect(tx.education.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user_abc123' } });
+      expect(tx.education.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'user_abc123' },
+      });
       expect(tx.education.createMany).not.toHaveBeenCalled();
     });
 
     it('does NOT touch education when the key is absent from the DTO', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      const tx = setupTransaction({ ...mockUser, education: [], experiences: [], projects: [] });
+      const tx = setupTransaction({
+        ...mockUser,
+        education: [],
+        experiences: [],
+        projects: [],
+      });
 
       await service.updateProfile('user_abc123', { targetRole: 'Engineer' });
 
@@ -354,29 +416,58 @@ describe('UsersService', () => {
 
     it('replaces experiences when the section is provided', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      const tx = setupTransaction({ ...mockUser, education: [], experiences: [mockExperience], projects: [] });
-
-      await service.updateProfile('user_abc123', {
-        experiences: [{ company: 'Acme Corp', role: 'Software Engineer', startDate: '2023-08' }],
+      const tx = setupTransaction({
+        ...mockUser,
+        education: [],
+        experiences: [mockExperience],
+        projects: [],
       });
 
-      expect(tx.experience.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user_abc123' } });
+      await service.updateProfile('user_abc123', {
+        experiences: [
+          {
+            company: 'Acme Corp',
+            role: 'Software Engineer',
+            startDate: '2023-08',
+          },
+        ],
+      });
+
+      expect(tx.experience.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'user_abc123' },
+      });
       expect(tx.experience.createMany).toHaveBeenCalledWith({
         data: expect.arrayContaining([
-          expect.objectContaining({ company: 'Acme Corp', userId: 'user_abc123' }),
+          expect.objectContaining({
+            company: 'Acme Corp',
+            userId: 'user_abc123',
+          }),
         ]),
       });
     });
 
     it('replaces projects when the section is provided', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      const tx = setupTransaction({ ...mockUser, education: [], experiences: [], projects: [mockProject] });
-
-      await service.updateProfile('user_abc123', {
-        projects: [{ name: 'Karworks', role: 'Full-stack Developer', url: 'https://github.com/user/karworks' }],
+      const tx = setupTransaction({
+        ...mockUser,
+        education: [],
+        experiences: [],
+        projects: [mockProject],
       });
 
-      expect(tx.project.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user_abc123' } });
+      await service.updateProfile('user_abc123', {
+        projects: [
+          {
+            name: 'Karworks',
+            role: 'Full-stack Developer',
+            url: 'https://github.com/user/karworks',
+          },
+        ],
+      });
+
+      expect(tx.project.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'user_abc123' },
+      });
       expect(tx.project.createMany).toHaveBeenCalledWith({
         data: expect.arrayContaining([
           expect.objectContaining({ name: 'Karworks', userId: 'user_abc123' }),
@@ -497,7 +588,9 @@ describe('UsersService', () => {
     });
 
     it('also runs the CV analysis pipeline and creates a CvAnalysis row', async () => {
-      mockGetText.mockResolvedValue({ text: 'Senior engineer building distributed systems' });
+      mockGetText.mockResolvedValue({
+        text: 'Senior engineer building distributed systems',
+      });
       mockPrismaService.user.update.mockResolvedValue({
         ...mockUser,
         cvText: 'Senior engineer building distributed systems',
@@ -529,7 +622,9 @@ describe('UsersService', () => {
         experiences: [],
         projects: [],
       });
-      mockPrismaService.cvAnalysis.create.mockRejectedValueOnce(new Error('boom'));
+      mockPrismaService.cvAnalysis.create.mockRejectedValueOnce(
+        new Error('boom'),
+      );
 
       await expect(
         service.uploadResume('user_abc123', FAKE_PDF_BUFFER),
@@ -538,15 +633,17 @@ describe('UsersService', () => {
 
     it('throws NotFoundException when Prisma reports the user does not exist', async () => {
       mockGetText.mockResolvedValue({ text: 'Some CV text' });
-      const prismaError = Object.assign(new Error('Record to update not found'), {
-        code: 'P2025',
-      });
+      const prismaError = Object.assign(
+        new Error('Record to update not found'),
+        {
+          code: 'P2025',
+        },
+      );
       // Simulate PrismaClientKnownRequestError shape
       Object.setPrototypeOf(
         prismaError,
-        (
-          jest.requireActual('@prisma/client') as typeof import('@prisma/client')
-        ).Prisma.PrismaClientKnownRequestError.prototype,
+        jest.requireActual('@prisma/client').Prisma
+          .PrismaClientKnownRequestError.prototype,
       );
       mockPrismaService.user.update.mockRejectedValue(prismaError);
 
@@ -633,9 +730,7 @@ describe('UsersService', () => {
         ...storedRow,
         atsScore: 64,
         atsMissingKeywords: ['Kafka', 'SLOs'],
-        redFlags: [
-          { flag: 'Gap', severity: 'medium', defense: 'Upskilled.' },
-        ],
+        redFlags: [{ flag: 'Gap', severity: 'medium', defense: 'Upskilled.' }],
         starStories: [
           {
             project: 'Rebuild',
@@ -699,7 +794,9 @@ describe('UsersService', () => {
     });
 
     it('propagates persistence errors so callers can decide how to react', async () => {
-      mockPrismaService.cvAnalysis.create.mockRejectedValue(new Error('db down'));
+      mockPrismaService.cvAnalysis.create.mockRejectedValue(
+        new Error('db down'),
+      );
 
       await expect(
         service.analyzeCvWithAi('any text', 'user_abc123'),
@@ -726,7 +823,10 @@ describe('UsersService', () => {
         overallScore: 88,
       });
 
-      const result = await service.analyzeCvWithAi('real CV text', 'user_abc123');
+      const result = await service.analyzeCvWithAi(
+        'real CV text',
+        'user_abc123',
+      );
 
       expect(mockGemini.analyze).toHaveBeenCalledWith(
         'real CV text',
@@ -894,7 +994,9 @@ describe('UsersService', () => {
     });
 
     it('runs the analysis pipeline against the stored cvText', async () => {
-      mockPrismaService.user.findUnique.mockResolvedValue({ cvText: 'stored cv text' });
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        cvText: 'stored cv text',
+      });
       mockPrismaService.cvAnalysis.create.mockResolvedValue({
         id: 'ana_1',
         userId: 'user_abc123',

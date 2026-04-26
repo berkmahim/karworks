@@ -256,6 +256,22 @@
 - [x] `/interviews` and `/billing` added to protected routes in `proxy.ts`
 - [x] Frontend build verified clean ✓
 
+### Topic + Difficulty + Progress Tracking + LinkedIn Share ✅
+- [x] Prisma schema: `InterviewTopic` and `InterviewDifficulty` enums (REACT, JAVASCRIPT, FRONTEND, BACKEND, ARCHITECTURE, JAVA_BACKEND × BEGINNER, INTERMEDIATE, ADVANCED) added to `Interview` model
+- [x] Migration `20260424225526_add_interview_topic_difficulty` applied ✓
+- [x] DTOs updated: `CreateInterviewDto` (required), `InterviewResponseDto`, `InterviewListItemDto`, `PublicInterviewDto`
+- [x] `InterviewsService.findOne(id, candidateId)` and topic-aware `runEvaluator` system prompt
+- [x] `GET /interviews/:id` (auth) and `GET /public/interviews/:id` (no auth, throttled 30/min) endpoints
+- [x] Pre-interview picker at `/interview/new` — 6-topic grid + 3-difficulty grid + confirm CTA
+- [x] Live-session page now fetches `InterviewSession` and passes `interview_topic` + `interview_difficulty` to ElevenLabs as `dynamic_variables`
+- [x] Dashboard `ProgressChart` (Recharts LineChart of overallScore over time, with delta-vs-first-session trend label)
+- [x] Dashboard `InterviewHistoryTable` (date, topic, level, status, CV/Int/Overall scores, link to scorecard)
+- [x] Public share page at `/share/interview/[id]` (no auth, strict whitelist DTO)
+- [x] Dynamic OG image at `/share/interview/[id]/opengraph-image` with topic-coloured gradient
+- [x] `LinkedInShareButton` on results page header — opens LinkedIn share dialog with the share URL
+- [x] Backend: 106/106 tests passing (4 new `findPublic` whitelist tests), build clean ✓
+- [x] Frontend: typecheck + production build clean ✓
+
 ### Frontend UI (remaining)
 - [x] Interview room skeleton — `/interview/[id]` with pulsing orb, mic mute, end button
 - [x] Scorecard results page — `/interview/[id]/results` with radial gauges + pros/cons/discrepancies cards

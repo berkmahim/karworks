@@ -74,7 +74,9 @@ export class UsersService {
    */
   async create(dto: CreateUserDto): Promise<UserResponseDto> {
     try {
-      const existing = await this.prisma.user.findUnique({ where: { id: dto.id } });
+      const existing = await this.prisma.user.findUnique({
+        where: { id: dto.id },
+      });
       if (existing) {
         throw new ConflictException(`User with id ${dto.id} already exists`);
       }
@@ -91,8 +93,13 @@ export class UsersService {
     } catch (error) {
       if (error instanceof ConflictException) throw error;
       // P2002 = unique constraint (e.g. email collision with a different Clerk ID)
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictException(`User with this email or id already exists`);
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          `User with this email or id already exists`,
+        );
       }
       this.logger.error('Failed to create user', error);
       throw error;
@@ -148,7 +155,10 @@ export class UsersService {
    * Updates only the role of an existing user.
    * Throws NotFoundException if no record exists.
    */
-  async updateRole(id: string, dto: UpdateUserRoleDto): Promise<UserResponseDto> {
+  async updateRole(
+    id: string,
+    dto: UpdateUserRoleDto,
+  ): Promise<UserResponseDto> {
     try {
       const existing = await this.prisma.user.findUnique({ where: { id } });
       if (!existing) {
@@ -181,7 +191,10 @@ export class UsersService {
    * @param id   Clerk userId from request.auth.sub
    * @param dto  Partial profile fields to update
    */
-  async updateProfile(id: string, dto: UpdateProfileDto): Promise<UserResponseDto> {
+  async updateProfile(
+    id: string,
+    dto: UpdateProfileDto,
+  ): Promise<UserResponseDto> {
     try {
       const existing = await this.prisma.user.findUnique({ where: { id } });
       if (!existing) {
@@ -380,11 +393,15 @@ export class UsersService {
           atsScore: analysis.atsScore,
           atsMissingKeywords: analysis.atsMissingKeywords ?? [],
           redFlags: analysis.redFlags as Prisma.InputJsonValue | undefined,
-          starStories: analysis.starStories as Prisma.InputJsonValue | undefined,
-          portfolioIdeas:
-            analysis.portfolioIdeas as Prisma.InputJsonValue | undefined,
-          linkedinOptimization:
-            analysis.linkedinOptimization as Prisma.InputJsonValue | undefined,
+          starStories: analysis.starStories as
+            | Prisma.InputJsonValue
+            | undefined,
+          portfolioIdeas: analysis.portfolioIdeas as
+            | Prisma.InputJsonValue
+            | undefined,
+          linkedinOptimization: analysis.linkedinOptimization as
+            | Prisma.InputJsonValue
+            | undefined,
         },
       });
       this.logger.log(
@@ -392,7 +409,10 @@ export class UsersService {
       );
       return this.toCvAnalysisDto(saved);
     } catch (error) {
-      this.logger.error(`Failed to persist CV analysis for user ${userId}`, error);
+      this.logger.error(
+        `Failed to persist CV analysis for user ${userId}`,
+        error,
+      );
       throw error;
     }
   }
@@ -402,7 +422,9 @@ export class UsersService {
    * an empty context (not an error) when the user row is missing — the
    * candidate may still be mid-onboarding when the CV is uploaded.
    */
-  private async loadCandidateContext(userId: string): Promise<CandidateContext> {
+  private async loadCandidateContext(
+    userId: string,
+  ): Promise<CandidateContext> {
     try {
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
@@ -452,7 +474,10 @@ export class UsersService {
       });
       return row ? this.toCvAnalysisDto(row) : null;
     } catch (error) {
-      this.logger.error(`Failed to read latest CV analysis for user ${userId}`, error);
+      this.logger.error(
+        `Failed to read latest CV analysis for user ${userId}`,
+        error,
+      );
       throw error;
     }
   }
@@ -507,7 +532,9 @@ export class UsersService {
    * self-healing against users who skipped onboarding.
    */
   private async ensureUserExists(userId: string): Promise<void> {
-    const existing = await this.prisma.user.findUnique({ where: { id: userId } });
+    const existing = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
     if (existing) return;
 
     let email: string | undefined;
@@ -520,7 +547,10 @@ export class UsersService {
         role = metaRole;
       }
     } catch (error) {
-      this.logger.error(`Failed to fetch Clerk user ${userId} for auto-provisioning`, error);
+      this.logger.error(
+        `Failed to fetch Clerk user ${userId} for auto-provisioning`,
+        error,
+      );
       throw new NotFoundException(
         `User with id ${userId} not found in Clerk — please sign in again.`,
       );
@@ -564,7 +594,9 @@ export class UsersService {
     // Defence in depth: after any of the branches above we expect a row with
     // `id = userId` to exist. If it doesn't, fail loudly with a precise error
     // so the caller never blindly falls through to a P2025 404.
-    const confirmed = await this.prisma.user.findUnique({ where: { id: userId } });
+    const confirmed = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
     if (!confirmed) {
       throw new NotFoundException(
         `Could not provision platform user for Clerk id ${userId} — please contact support.`,
@@ -615,7 +647,6 @@ export class UsersService {
     await this.prisma.user.create({ data: { id: userId, email, role } });
   }
 
-
   /**
    * Deterministic, opinionated mock for the CV analysis LLM pipeline.
    *
@@ -630,7 +661,10 @@ export class UsersService {
     // Derive a cheap but variable score from the CV length so different
     // resumes don't all get the same number.
     const length = cvText.length;
-    const overallScore = Math.min(92, Math.max(55, 55 + Math.floor(length / 120)));
+    const overallScore = Math.min(
+      92,
+      Math.max(55, 55 + Math.floor(length / 120)),
+    );
     // ATS score orbits overallScore but stays independent so the UI shows
     // the gap that a real resume typically has between "reads well" and
     // "will pass an automated filter".
@@ -672,8 +706,7 @@ export class UsersService {
         project: 'Legacy monolith → service extraction',
         situation:
           'A 400k-LOC Rails monolith blocked every team on shared deploys; lead times were measured in days.',
-        task:
-          'Extract the notifications domain as a first standalone service without disrupting in-flight work.',
+        task: 'Extract the notifications domain as a first standalone service without disrupting in-flight work.',
         action:
           'Strangler-fig approach: gRPC shim, dual-write period, read-path cutover behind a feature flag, then demolished the old module.',
         result:
@@ -687,7 +720,12 @@ export class UsersService {
         description:
           'A small self-hosted service that ingests webhook traffic, stores every payload, and lets you replay with full tracing. Surfaces retry storms and schema drift visually.',
         difficulty: 'medium',
-        skillsPracticed: ['Distributed systems', 'Idempotency', 'Observability', 'Postgres'],
+        skillsPracticed: [
+          'Distributed systems',
+          'Idempotency',
+          'Observability',
+          'Postgres',
+        ],
         whyItHelps:
           'Directly attacks the "thin system-design signal" and "observability underclaimed" weaknesses — you end up with a public artefact that demonstrates both.',
       },
@@ -696,7 +734,12 @@ export class UsersService {
         description:
           'Pick a public open-data API, define 2-3 SLOs against it, and build a small dashboard that computes burn-rate alerts and a 28-day error budget.',
         difficulty: 'easy',
-        skillsPracticed: ['SLOs', 'Error budgets', 'Prometheus / Grafana', 'Alerting'],
+        skillsPracticed: [
+          'SLOs',
+          'Error budgets',
+          'Prometheus / Grafana',
+          'Alerting',
+        ],
         whyItHelps:
           'Closes the "no reliability wins" weakness — you gain concrete vocabulary (burn-rate, budget, SLI) that interviewers probe for at senior level.',
       },
@@ -705,7 +748,12 @@ export class UsersService {
         description:
           'Implement a minimal durable-execution engine with retries, timers and compensation, on top of Postgres advisory locks. Ship a readable README with a sequence diagram.',
         difficulty: 'hard',
-        skillsPracticed: ['Durable execution', 'Consistency models', 'Postgres internals', 'Technical writing'],
+        skillsPracticed: [
+          'Durable execution',
+          'Consistency models',
+          'Postgres internals',
+          'Technical writing',
+        ],
         whyItHelps:
           'Turns "system design" and "technical writing" into a single visible artefact — staff+ interviewers scan for exactly this kind of depth project.',
       },
@@ -805,11 +853,14 @@ export class UsersService {
       row.atsMissingKeywords && row.atsMissingKeywords.length > 0
         ? row.atsMissingKeywords
         : undefined;
-    dto.redFlags = this.parseJsonArray<RedFlag, RedFlagDto>(row.redFlags, (e) => ({
-      flag: e.flag,
-      severity: e.severity,
-      defense: e.defense,
-    }));
+    dto.redFlags = this.parseJsonArray<RedFlag, RedFlagDto>(
+      row.redFlags,
+      (e) => ({
+        flag: e.flag,
+        severity: e.severity,
+        defense: e.defense,
+      }),
+    );
     dto.starStories = this.parseJsonArray<StarStory, StarStoryDto>(
       row.starStories,
       (e) => ({

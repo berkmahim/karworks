@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { InterviewStatus } from '@prisma/client';
+import {
+  InterviewDifficulty,
+  InterviewStatus,
+  InterviewTopic,
+} from '@prisma/client';
 
 /**
  * Dashboard row item for a candidate's past interview.
@@ -16,15 +20,38 @@ export class InterviewListItemDto {
   @ApiProperty({ example: '2026-04-16T12:00:00.000Z' })
   createdAt: Date;
 
-  @ApiProperty({ description: 'True when an evaluation scorecard exists for this interview' })
+  @ApiProperty({
+    description: 'True when an evaluation scorecard exists for this interview',
+  })
   hasEvaluation: boolean;
 
-  @ApiPropertyOptional({ description: 'Weighted overall score (0-100) if evaluated', example: 77 })
+  @ApiPropertyOptional({
+    description: 'Weighted overall score (0-100) if evaluated',
+    example: 77,
+  })
   overallScore?: number | null;
 
-  @ApiPropertyOptional({ description: 'CV score (0-100) if evaluated', example: 82 })
+  @ApiPropertyOptional({
+    description: 'CV score (0-100) if evaluated',
+    example: 82,
+  })
   cvScore?: number | null;
 
-  @ApiPropertyOptional({ description: 'Interview score (0-100) if evaluated', example: 74 })
+  @ApiPropertyOptional({
+    description: 'Interview score (0-100) if evaluated',
+    example: 74,
+  })
   interviewScore?: number | null;
+
+  @ApiPropertyOptional({
+    enum: InterviewTopic,
+    description: 'Topic chosen at session start. Null for legacy sessions.',
+  })
+  topic?: InterviewTopic | null;
+
+  @ApiPropertyOptional({
+    enum: InterviewDifficulty,
+    description: 'Difficulty tier chosen at session start.',
+  })
+  difficulty?: InterviewDifficulty | null;
 }

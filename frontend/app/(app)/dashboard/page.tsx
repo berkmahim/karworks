@@ -2,7 +2,6 @@ import Link from "next/link";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getDisplayName, getUserRole } from "@/lib/user";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   Mic,
   TrendingUp,
@@ -11,12 +10,11 @@ import {
   Zap,
   ArrowRight,
   BarChart3,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
 } from "lucide-react";
 import { StartInterviewButton } from "@/components/dashboard/start-interview-button";
 import { ProfileBanner } from "@/components/dashboard/profile-banner";
+import { ProgressChart } from "@/components/dashboard/progress-chart";
+import { InterviewHistoryTable } from "@/components/dashboard/interview-history-table";
 import {
   fetchUserProfile,
   fetchInterviews,
@@ -54,7 +52,6 @@ export default async function CandidateDashboardPage() {
 
   const hasResume = !!profile?.hasResume;
   const cvStrength = globalReport?.averageCvScore ?? null;
-  const recentInterviews = interviews.slice(0, 3);
 
   return (
     <div className="flex flex-col gap-6">
@@ -161,38 +158,21 @@ export default async function CandidateDashboardPage() {
           ) : null}
         </div>
 
-        {/* Recent Activity */}
+        {/* Progress chart */}
         <div className="lg:col-span-3 flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              Recent Activity
-            </h2>
-            {interviews.length > 3 && (
-              <Link href="/interviews" className="text-xs font-medium text-primary hover:underline">
-                View all
-              </Link>
-            )}
-          </div>
-
-          {recentInterviews.length === 0 ? (
-            <Card className="bg-card border-border">
-              <CardContent className="pt-8 pb-8 flex flex-col items-center gap-2 text-center">
-                <Mic className="h-6 w-6 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">
-                  No interviews yet. Start one to see your activity here.
-                </p>
-              </CardContent>
-            </Card>
-          ) : (
-            <Card className="bg-card border-border overflow-hidden">
-              <div className="divide-y divide-border">
-                {recentInterviews.map((interview) => (
-                  <RecentInterviewRow key={interview.id} interview={interview} />
-                ))}
-              </div>
-            </Card>
-          )}
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            Progress
+          </h2>
+          <ProgressChart interviews={interviews} />
         </div>
+      </section>
+
+      {/* Full interview history */}
+      <section className="flex flex-col gap-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          Interview History
+        </h2>
+        <InterviewHistoryTable interviews={interviews} />
       </section>
     </div>
   );
@@ -231,85 +211,3 @@ function KpiCard({
   );
 }
 
-function RecentInterviewRow({ interview }: { interview: InterviewListItem }) {
-  const date = new Date(interview.createdAt).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
-
-  const statusBadge = interview.hasEvaluation ? (
-    <Badge className="gap-1 text-[10px] border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-      <CheckCircle2 className="h-3 w-3" /> Evaluated
-    </Badge>
-  ) : interview.status === "PENDING" || interview.status === "IN_PROGRESS" ? (
-    <Badge className="gap-1 text-[10px] border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">
-      <Clock className="h-3 w-3" /> In progress
-    </Badge>
-  ) : (
-    <Badge className="gap-1 text-[10px] border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400">
-      <AlertCircle className="h-3 w-3" /> {interview.status}
-    </Badge>
-  );
-
-  const content = (
-    <div className={`flex items-center gap-4 px-5 py-3.5 ${interview.hasEvaluation ? "hover:bg-muted/50 cursor-pointer" : ""} transition-colors`}>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium text-foreground">Interview</span>
-          {statusBadge}
-        </div>
-        <span className="text-xs text-muted-foreground">{date}</span>
-      </div>
-
-      {interview.hasEvaluation ? (
-        <div className="flex items-center gap-4 text-sm tabular-nums">
-          <ScorePill label="CV" value={interview.cvScore} />
-          <ScorePill label="Int" value={interview.interviewScore} />
-          <ScorePill label="All" value={interview.overallScore} bold />
-          <ArrowRight className="h-4 w-4 text-muted-foreground" />
-        </div>
-      ) : (
-        <span className="text-xs text-muted-foreground">No scores</span>
-      )}
-    </div>
-  );
-
-  if (interview.hasEvaluation) {
-    return (
-      <Link href={`/interview/${interview.id}/results`} className="block">
-        {content}
-      </Link>
-    );
-  }
-  return content;
-}
-
-function ScorePill({
-  label,
-  value,
-  bold = false,
-}: {
-  label: string;
-  value?: number | null;
-  bold?: boolean;
-}) {
-  const color =
-    value == null
-      ? "text-muted-foreground"
-      : value >= 80
-      ? "text-emerald-600 dark:text-emerald-400"
-      : value >= 60
-      ? "text-blue-600 dark:text-blue-400"
-      : value >= 40
-      ? "text-amber-600 dark:text-amber-400"
-      : "text-red-600 dark:text-red-400";
-
-  return (
-    <div className="flex flex-col items-center gap-0.5">
-      <span className={`${bold ? "font-bold" : "font-semibold"} ${color}`}>
-        {value ?? "—"}
-      </span>
-      <span className="text-[9px] uppercase tracking-wider text-muted-foreground">{label}</span>
-    </div>
-  );
-}

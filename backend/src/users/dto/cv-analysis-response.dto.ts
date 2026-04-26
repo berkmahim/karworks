@@ -56,7 +56,8 @@ export class PortfolioIdeaDto {
   skillsPracticed: string[];
 
   @ApiProperty({
-    description: 'Explicit link back to the weakness or growth area this idea attacks.',
+    description:
+      'Explicit link back to the weakness or growth area this idea attacks.',
   })
   whyItHelps: string;
 }
@@ -68,13 +69,15 @@ export class LinkedInOptimizationDto {
   headline: string;
 
   @ApiProperty({
-    description: 'Copy-ready LinkedIn About section, 1-3 first-person paragraphs.',
+    description:
+      'Copy-ready LinkedIn About section, 1-3 first-person paragraphs.',
   })
   aboutSection: string;
 
   @ApiProperty({
     type: [String],
-    description: 'Copy-ready achievement-led bullets for the Experience section.',
+    description:
+      'Copy-ready achievement-led bullets for the Experience section.',
   })
   experienceBullets: string[];
 }
@@ -89,7 +92,10 @@ export class LinkedInOptimizationDto {
  * LinkedIn) are all optional so historical rows without them keep rendering.
  */
 export class CvAnalysisResponseDto {
-  @ApiProperty({ description: 'UUID of the analysis row', example: 'ana_2abc…' })
+  @ApiProperty({
+    description: 'UUID of the analysis row',
+    example: 'ana_2abc…',
+  })
   id: string;
 
   @ApiProperty({ description: 'Clerk userId the analysis belongs to' })
@@ -101,7 +107,10 @@ export class CvAnalysisResponseDto {
   @ApiProperty({
     type: [String],
     description: 'Technical strengths spotted in the CV',
-    example: ['Full-stack polyglot footprint', 'Cloud-native deployment experience'],
+    example: [
+      'Full-stack polyglot footprint',
+      'Cloud-native deployment experience',
+    ],
   })
   strengths: string[];
 
@@ -125,7 +134,8 @@ export class CvAnalysisResponseDto {
   projectFeedback: string;
 
   @ApiProperty({
-    description: 'Narrative describing how well the CV matches the declared target role',
+    description:
+      'Narrative describing how well the CV matches the declared target role',
   })
   marketFit: string;
 
@@ -138,7 +148,8 @@ export class CvAnalysisResponseDto {
 
   @ApiPropertyOptional({
     type: [String],
-    description: 'Critical keywords expected by the target role but missing from the CV.',
+    description:
+      'Critical keywords expected by the target role but missing from the CV.',
   })
   atsMissingKeywords?: string[];
 
@@ -156,7 +167,8 @@ export class CvAnalysisResponseDto {
 
   @ApiPropertyOptional({
     type: [PortfolioIdeaDto],
-    description: 'Personalised portfolio project ideas targeting the candidate\'s growth areas.',
+    description:
+      "Personalised portfolio project ideas targeting the candidate's growth areas.",
   })
   portfolioIdeas?: PortfolioIdeaDto[];
 

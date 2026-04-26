@@ -30,8 +30,6 @@ import {
   AlertCircle,
   Mic,
 } from "lucide-react";
-import { createInterview } from "@/lib/api";
-
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -962,7 +960,6 @@ function ResumeUpload({
   const [status, setStatus] = useState<UploadStatus>({ kind: "idle" });
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [isStarting, setIsStarting] = useState(false);
 
   const uploadFile = async (file: File) => {
     if (file.type !== "application/pdf") {
@@ -1071,22 +1068,11 @@ function ResumeUpload({
             <Button
               type="button"
               size="sm"
-              onClick={async () => {
-                setIsStarting(true);
-                try {
-                  const token = await getToken();
-                  if (!token) throw new Error("Not authenticated");
-                  const id = await createInterview(token);
-                  router.push(`/interview/${id}`);
-                } catch {
-                  setIsStarting(false);
-                }
-              }}
-              disabled={isStarting}
+              onClick={() => router.push("/interview/new")}
               className="gap-2"
             >
-              {isStarting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mic className="w-3.5 h-3.5" />}
-              {isStarting ? "Starting..." : "Start a relevant interview"}
+              <Mic className="w-3.5 h-3.5" />
+              Start a relevant interview
             </Button>
             <button
               type="button"

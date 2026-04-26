@@ -21,7 +21,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   fetchGlobalReport,
   generateGlobalReport,
-  createInterview,
   type GlobalReport,
   type SkillMatrixEntry,
 } from "@/lib/api";
@@ -58,7 +57,6 @@ export default function GlobalReportPage() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [startingInterview, setStartingInterview] = useState(false);
 
   const loadReport = useCallback(async () => {
     const token = await getToken();
@@ -88,16 +86,8 @@ export default function GlobalReportPage() {
     }
   };
 
-  const handleStartInterview = async () => {
-    setStartingInterview(true);
-    try {
-      const token = await getToken();
-      if (!token) throw new Error("Not authenticated");
-      const id = await createInterview(token);
-      router.push(`/interview/${id}`);
-    } catch {
-      setStartingInterview(false);
-    }
+  const handleStartInterview = () => {
+    router.push("/interview/new");
   };
 
   if (loading) {
@@ -270,9 +260,9 @@ export default function GlobalReportPage() {
         <p className="text-xs text-muted-foreground">
           Generated {new Date(report.updatedAt).toLocaleString()}
         </p>
-        <Button onClick={handleStartInterview} disabled={startingInterview} className="gap-2">
-          {startingInterview ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-          {startingInterview ? "Starting..." : "Take another interview"}
+        <Button onClick={handleStartInterview} className="gap-2">
+          <ArrowRight className="h-4 w-4" />
+          Take another interview
         </Button>
       </div>
     </div>

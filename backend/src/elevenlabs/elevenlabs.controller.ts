@@ -48,7 +48,10 @@ export class ElevenlabsController {
     type: SignedUrlResponseDto,
   })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
-  @ApiResponse({ status: 500, description: 'ElevenLabs API error or missing config' })
+  @ApiResponse({
+    status: 500,
+    description: 'ElevenLabs API error or missing config',
+  })
   async getToken(
     @Query('agentId') agentId: string,
   ): Promise<SignedUrlResponseDto> {

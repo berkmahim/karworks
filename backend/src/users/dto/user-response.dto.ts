@@ -41,13 +41,23 @@ export class ProjectResponseDto {
  * details — acts as the stable API contract for user data.
  */
 export class UserResponseDto {
-  @ApiProperty({ description: "Clerk userId (platform primary key)", example: 'user_2abc123xyz' })
+  @ApiProperty({
+    description: 'Clerk userId (platform primary key)',
+    example: 'user_2abc123xyz',
+  })
   id: string;
 
-  @ApiProperty({ description: 'Verified email address', example: 'candidate@example.com' })
+  @ApiProperty({
+    description: 'Verified email address',
+    example: 'candidate@example.com',
+  })
   email: string;
 
-  @ApiProperty({ description: 'Platform role', enum: UserRole, example: UserRole.CANDIDATE })
+  @ApiProperty({
+    description: 'Platform role',
+    enum: UserRole,
+    example: UserRole.CANDIDATE,
+  })
   role: UserRole;
 
   // ── Scalar profile fields ─────────────────────────────────────────────────
@@ -55,19 +65,27 @@ export class UserResponseDto {
   @ApiPropertyOptional({ description: 'Short professional bio' })
   bio?: string | null;
 
-  @ApiPropertyOptional({ description: 'Target job role', example: 'Senior Backend Engineer' })
+  @ApiPropertyOptional({
+    description: 'Target job role',
+    example: 'Senior Backend Engineer',
+  })
   targetRole?: string | null;
 
   @ApiPropertyOptional({ type: [String], example: ['C#', '.NET 8', 'Next.js'] })
   techStack?: string[];
 
-  @ApiPropertyOptional({ enum: ['Junior', 'Mid', 'Senior', 'Staff', 'Principal'] })
+  @ApiPropertyOptional({
+    enum: ['Junior', 'Mid', 'Senior', 'Staff', 'Principal'],
+  })
   experienceLevel?: string | null;
 
   @ApiPropertyOptional() githubUrl?: string | null;
   @ApiPropertyOptional() resumeUrl?: string | null;
 
-  @ApiProperty({ description: 'Whether a parsed resume is on file (drives UI status)', example: true })
+  @ApiProperty({
+    description: 'Whether a parsed resume is on file (drives UI status)',
+    example: true,
+  })
   hasResume: boolean;
 
   // ── Interview preferences ─────────────────────────────────────────────────

@@ -36,7 +36,9 @@ export class LocalStorageProvider implements IStorageProvider {
 
   async uploadFile(file: Express.Multer.File): Promise<string> {
     if (!file || !file.buffer || file.buffer.length === 0) {
-      throw new InternalServerErrorException('Empty file buffer supplied to storage provider');
+      throw new InternalServerErrorException(
+        'Empty file buffer supplied to storage provider',
+      );
     }
 
     await this.ensureRoot();
@@ -49,7 +51,9 @@ export class LocalStorageProvider implements IStorageProvider {
 
     try {
       await writeFile(fullPath, file.buffer);
-      this.logger.log(`Stored file ${safeId} (${file.size ?? file.buffer.length} bytes)`);
+      this.logger.log(
+        `Stored file ${safeId} (${file.size ?? file.buffer.length} bytes)`,
+      );
       return safeId;
     } catch (error) {
       this.logger.error(`Failed to write file ${safeId}`, error);
@@ -91,7 +95,13 @@ export class LocalStorageProvider implements IStorageProvider {
    * separator, starts with a dot, or escapes the root when resolved.
    */
   private isSafePath(path: string): boolean {
-    if (!path || path.includes('/') || path.includes('\\') || path.includes(sep) || path.startsWith('.')) {
+    if (
+      !path ||
+      path.includes('/') ||
+      path.includes('\\') ||
+      path.includes(sep) ||
+      path.startsWith('.')
+    ) {
       return false;
     }
     const fullPath = resolve(this.rootDir, path);

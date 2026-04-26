@@ -26,6 +26,25 @@ enum InterviewStatus {
   CANCELLED
 }
 
+/// Subject area the AI interviewer focuses on. Mapped 1:1 to a section of the
+/// agent system prompt — never store free-text topics here.
+enum InterviewTopic {
+  REACT
+  JAVASCRIPT
+  FRONTEND
+  BACKEND
+  ARCHITECTURE
+  JAVA_BACKEND
+}
+
+/// Calibrates question depth + tolerance. Beginner = warm-up patterns;
+/// advanced = staff-level system design and trade-off probes.
+enum InterviewDifficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
 // ---------------------------------------------------------------------------
 // Models
 // ---------------------------------------------------------------------------
@@ -136,6 +155,22 @@ model Interview {
   transcript  String?         @db.Text
   videoUrl    String?
   createdAt   DateTime        @default(now())
+
+  // Pre-interview configuration. Optional so legacy rows keep loading; new
+  // sessions set them on /interviews POST and the agent + evaluator both
+  // respect them.
+  topic       InterviewTopic?
+  difficulty  InterviewDifficulty?
+
+  // Per-interview overrides. Pre-filled from the candidate's profile on the
+  // /interview/new picker but the candidate can adjust them for this run
+  // (e.g. practise a Turkish interview without changing their global
+  // language preference). Nullable means "fall back to the profile value at
+  // dynamic-variable build time".
+  targetRoleOverride String?
+  seniorityOverride  String?
+  techStackOverride  String[]              @default([])
+  languageOverride   String?
 
   // Relations
   candidate   User        @relation("CandidateInterviews", fields: [candidateId], references: [id])

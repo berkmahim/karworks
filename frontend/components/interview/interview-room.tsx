@@ -32,8 +32,6 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
   const router = useRouter();
   const { getToken } = useAuth();
 
-  const conversation = useConversation();
-
   const [isStarting, setIsStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const [isEvaluating, setIsEvaluating] = useState(false);
@@ -45,6 +43,27 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
   // Holds the signed URL while the countdown is ticking so we can pass it to
   // startSession() when the counter reaches zero.
   const pendingSignedUrlRef = useRef<string | null>(null);
+
+  // Captured at onConnect; used by both manual end and the SDK's onDisconnect
+  // callback (the agent calls the `end_call` tool when the interview wraps).
+  const conversationIdRef = useRef<string | null>(null);
+
+  // Idempotency guard so a manual click + the resulting onDisconnect don't
+  // both POST to /evaluate and don't double-redirect.
+  const evaluationStartedRef = useRef(false);
+
+  // Stable handler for the SDK's onDisconnect — captured by ref so the
+  // hook always invokes the latest closure.
+  const handleAutoEndRef = useRef<() => void>(() => {});
+
+  const conversation = useConversation({
+    onConnect: ({ conversationId }: { conversationId: string }) => {
+      conversationIdRef.current = conversationId;
+    },
+    onDisconnect: () => {
+      handleAutoEndRef.current();
+    },
+  });
 
   const status = conversation.status;
   const isSpeaking = conversation.isSpeaking;
@@ -120,68 +139,90 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
 
   // ── Session end ───────────────────────────────────────────────────────────
 
+  // Single evaluation pipeline used by both manual ("End Interview") and the
+  // SDK's onDisconnect callback (fired when the agent invokes the `end_call`
+  // tool after its closing line). Idempotent via evaluationStartedRef so
+  // overlapping triggers don't double-POST.
+  const runEvaluation = useCallback(
+    async (conversationId: string | null) => {
+      if (evaluationStartedRef.current) return;
+      evaluationStartedRef.current = true;
+
+      if (!conversationId) {
+        setEvaluateError(
+          "Could not capture the conversation ID. Your session may not have connected.",
+        );
+        router.push("/dashboard");
+        return;
+      }
+
+      setIsEvaluating(true);
+      setEvaluateError(null);
+
+      try {
+        const token = await getToken();
+        if (!token) throw new Error("Not authenticated — please sign in again.");
+
+        const backendUrl =
+          process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
+
+        const res = await fetch(
+          `${backendUrl}/interviews/${interviewId}/evaluate`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ conversationId }),
+          },
+        );
+
+        if (!res.ok) {
+          const body = await res.text();
+          throw new Error(`Evaluation failed (${res.status}): ${body}`);
+        }
+
+        router.push(`/interview/${interviewId}/results`);
+      } catch (err) {
+        // Allow a retry on transient failure.
+        evaluationStartedRef.current = false;
+        setEvaluateError(
+          err instanceof Error ? err.message : "Failed to run evaluation",
+        );
+        setIsEvaluating(false);
+      }
+    },
+    [getToken, interviewId, router],
+  );
+
+  // Re-bind the auto-end handler whenever runEvaluation's identity changes so
+  // the SDK callback (registered once per render) always sees the latest
+  // closure and the freshest cached conversationId.
+  useEffect(() => {
+    handleAutoEndRef.current = () => {
+      runEvaluation(conversationIdRef.current);
+    };
+  }, [runEvaluation]);
+
   const handleEnd = useCallback(async () => {
-    // Also cancel a pending countdown (before any session is live)
+    // Cancel a pending countdown (before any session is live)
     if (countdown !== null) {
       pendingSignedUrlRef.current = null;
       setCountdown(null);
       return;
     }
 
-    // Capture the ElevenLabs conversation ID BEFORE tearing the session down —
-    // the SDK clears it once endSession() is called.
-    const conversationId = conversation.getId();
-
+    // Tear the session down. onDisconnect fires from the SDK and runs
+    // evaluation through the shared path — no need to call runEvaluation
+    // directly here.
     try {
       await conversation.endSession();
     } catch {
-      // best-effort — even if the SDK teardown errors, still try to evaluate
+      // best-effort — if SDK teardown errors, still try to evaluate
+      runEvaluation(conversationIdRef.current);
     }
-
-    if (!conversationId) {
-      // No transcript to evaluate — bail to dashboard with an error banner
-      setEvaluateError(
-        "Could not capture the conversation ID. Your session may not have connected.",
-      );
-      router.push("/dashboard");
-      return;
-    }
-
-    setIsEvaluating(true);
-    setEvaluateError(null);
-
-    try {
-      const token = await getToken();
-      if (!token) throw new Error("Not authenticated — please sign in again.");
-
-      const backendUrl =
-        process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
-
-      const res = await fetch(
-        `${backendUrl}/interviews/${interviewId}/evaluate`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ conversationId }),
-        },
-      );
-
-      if (!res.ok) {
-        const body = await res.text();
-        throw new Error(`Evaluation failed (${res.status}): ${body}`);
-      }
-
-      router.push(`/interview/${interviewId}/results`);
-    } catch (err) {
-      setEvaluateError(
-        err instanceof Error ? err.message : "Failed to run evaluation",
-      );
-      setIsEvaluating(false);
-    }
-  }, [conversation, router, countdown, getToken, interviewId]);
+  }, [conversation, countdown, runEvaluation]);
 
   // ── Derived UI labels ─────────────────────────────────────────────────────
 

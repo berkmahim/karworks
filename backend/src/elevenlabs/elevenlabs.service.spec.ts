@@ -1,5 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { ElevenlabsService } from './elevenlabs.service';
 
 // ---------------------------------------------------------------------------
@@ -74,7 +77,9 @@ describe('ElevenlabsService', () => {
 
       await service.getSignedUrl('agent_xyz');
 
-      const calledUrl: string = (mockFetch.mock.calls[0] as [string, RequestInit])[0];
+      const calledUrl: string = (
+        mockFetch.mock.calls[0] as [string, RequestInit]
+      )[0];
       expect(calledUrl).toContain('get_signed_url');
       expect(calledUrl).toContain('agent_id=agent_xyz');
     });
@@ -87,7 +92,9 @@ describe('ElevenlabsService', () => {
       await service.getSignedUrl('agent_test');
 
       const init = (mockFetch.mock.calls[0] as [string, RequestInit])[1];
-      expect((init.headers as Record<string, string>)['xi-api-key']).toBe('test-xi-key');
+      expect((init.headers as Record<string, string>)['xi-api-key']).toBe(
+        'test-xi-key',
+      );
     });
 
     it('URL-encodes special characters in agentId', async () => {
@@ -97,7 +104,9 @@ describe('ElevenlabsService', () => {
 
       await service.getSignedUrl('agent with spaces');
 
-      const calledUrl: string = (mockFetch.mock.calls[0] as [string, RequestInit])[0];
+      const calledUrl: string = (
+        mockFetch.mock.calls[0] as [string, RequestInit]
+      )[0];
       expect(calledUrl).toContain('agent_id=agent%20with%20spaces');
     });
 
@@ -146,7 +155,11 @@ describe('ElevenlabsService', () => {
       status: 'ended',
       transcript: [
         { role: 'agent', message: 'Hello there', time_in_call_secs: 0 },
-        { role: 'user', message: 'Hi, thanks for having me', time_in_call_secs: 2 },
+        {
+          role: 'user',
+          message: 'Hi, thanks for having me',
+          time_in_call_secs: 2,
+        },
       ],
     };
 
@@ -164,7 +177,9 @@ describe('ElevenlabsService', () => {
 
       await service.getConversationTranscript('id/with/slashes');
 
-      const calledUrl: string = (mockFetch.mock.calls[0] as [string, RequestInit])[0];
+      const calledUrl: string = (
+        mockFetch.mock.calls[0] as [string, RequestInit]
+      )[0];
       expect(calledUrl).toContain('/conversations/');
       expect(calledUrl).toContain('id%2Fwith%2Fslashes');
     });
@@ -175,15 +190,17 @@ describe('ElevenlabsService', () => {
       await service.getConversationTranscript(CONVERSATION_ID);
 
       const init = (mockFetch.mock.calls[0] as [string, RequestInit])[1];
-      expect((init.headers as Record<string, string>)['xi-api-key']).toBe('test-xi-key');
+      expect((init.headers as Record<string, string>)['xi-api-key']).toBe(
+        'test-xi-key',
+      );
     });
 
     it('throws NotFoundException when the conversation does not exist (404)', async () => {
       mockFetch.mockResolvedValue(mockError(404, 'Not Found'));
 
-      await expect(service.getConversationTranscript('conv_missing')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.getConversationTranscript('conv_missing'),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('throws InternalServerErrorException on 500', async () => {

@@ -11,7 +11,8 @@ import { IsNotEmpty, IsString } from 'class-validator';
  */
 export class EvaluateInterviewDto {
   @ApiProperty({
-    description: 'ElevenLabs conversation ID returned by `conversation.getId()`',
+    description:
+      'ElevenLabs conversation ID returned by `conversation.getId()`',
     example: 'conv_01h8z0mfw6ekpv1q4p7q8xg3k9',
   })
   @IsString()

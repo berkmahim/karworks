@@ -4,16 +4,41 @@ import { ValidationPipe, Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 
+/**
+ * Variables the app cannot start without in production. In development we
+ * still allow the dev defaults so a fresh clone keeps booting; in prod we
+ * fail fast with an explicit list rather than serving traffic with broken
+ * auth, a missing DB, or a wide-open CORS origin.
+ */
+const REQUIRED_PROD_ENV = [
+  'DATABASE_URL',
+  'CLERK_SECRET_KEY',
+  'FRONTEND_URL',
+] as const;
+
+function assertProductionEnv(logger: Logger): void {
+  if (process.env.NODE_ENV !== 'production') return;
+  const missing = REQUIRED_PROD_ENV.filter((key) => !process.env[key]?.trim());
+  if (missing.length === 0) return;
+  logger.error(
+    `Refusing to boot in production: missing required env vars: ${missing.join(', ')}`,
+  );
+  throw new Error(
+    `Missing required production env vars: ${missing.join(', ')}`,
+  );
+}
+
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
+  assertProductionEnv(logger);
   const app = await NestFactory.create(AppModule);
 
   // Global validation pipe — enforces class-validator decorators on all DTOs
   app.useGlobalPipes(
     new ValidationPipe({
-      whitelist: true,       // strip properties not in DTO
+      whitelist: true, // strip properties not in DTO
       forbidNonWhitelisted: true,
-      transform: true,       // auto-transform payloads to DTO class instances
+      transform: true, // auto-transform payloads to DTO class instances
       transformOptions: {
         enableImplicitConversion: true,
       },
@@ -31,7 +56,7 @@ async function bootstrap() {
     .setTitle('AI Interview API')
     .setDescription(
       'REST & WebSocket API for the AI-Powered Video Interview Platform. ' +
-      'Supports candidate flows (B2C) and recruiter/company flows (B2B).',
+        'Supports candidate flows (B2C) and recruiter/company flows (B2B).',
     )
     .setVersion('1.0')
     .addBearerAuth(
@@ -57,4 +82,11 @@ async function bootstrap() {
   logger.log(`Application running on http://localhost:${port}`);
   logger.log(`Swagger docs available at http://localhost:${port}/api/docs`);
 }
-bootstrap();
+
+bootstrap().catch((err) => {
+  // Surface the failure clearly and exit non-zero so process supervisors
+  // (Docker, systemd, PaaS) restart or page on a real boot failure.
+  // eslint-disable-next-line no-console
+  console.error('[Bootstrap] fatal startup error', err);
+  process.exit(1);
+});

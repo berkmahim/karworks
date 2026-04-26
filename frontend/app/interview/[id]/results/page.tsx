@@ -19,10 +19,11 @@ import {
   ThumbsUp,
   TrendingUp,
 } from "lucide-react";
-import { fetchEvaluation, createInterview, type InterviewEvaluation } from "@/lib/api";
+import { fetchEvaluation, type InterviewEvaluation } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { TopNav } from "@/components/layout/top-nav";
+import { LinkedInShareButton } from "@/components/interview/linkedin-share-button";
 
 function scoreColor(score: number): string {
   if (score >= 80) return "text-emerald-500 dark:text-emerald-400";
@@ -48,7 +49,6 @@ export default function InterviewResultsPage() {
   const [evaluation, setEvaluation] = useState<InterviewEvaluation | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isStarting, setIsStarting] = useState(false);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -132,14 +132,17 @@ export default function InterviewResultsPage() {
               Generated from your CV, your declared profile and the live conversation transcript.
             </p>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/dashboard")}
-            className="gap-2"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> Dashboard
-          </Button>
+          <div className="flex items-center gap-2">
+            <LinkedInShareButton interviewId={interviewId} />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/dashboard")}
+              className="gap-2"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Dashboard
+            </Button>
+          </div>
         </div>
 
         {/* ── Scores row ── */}
@@ -215,22 +218,10 @@ export default function InterviewResultsPage() {
               <TrendingUp className="w-4 h-4" /> View My Full Career Analysis
             </Button>
             <Button
-              onClick={async () => {
-                setIsStarting(true);
-                try {
-                  const token = await getToken();
-                  if (!token) throw new Error("Not authenticated");
-                  const newId = await createInterview(token);
-                  router.push(`/interview/${newId}`);
-                } catch {
-                  setIsStarting(false);
-                }
-              }}
-              disabled={isStarting}
+              onClick={() => router.push("/interview/new")}
               className="gap-2"
             >
-              {isStarting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              {isStarting ? "Starting..." : "Practise again"}
+              Practise again
             </Button>
           </div>
         </div>

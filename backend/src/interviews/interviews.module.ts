@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { InterviewsController } from './interviews.controller';
+import { PublicInterviewsController } from './public-interviews.controller';
 import { InterviewsService } from './interviews.service';
 import { ElevenlabsModule } from '../elevenlabs/elevenlabs.module';
 
@@ -12,7 +13,7 @@ import { ElevenlabsModule } from '../elevenlabs/elevenlabs.module';
  */
 @Module({
   imports: [ElevenlabsModule],
-  controllers: [InterviewsController],
+  controllers: [InterviewsController, PublicInterviewsController],
   providers: [InterviewsService],
   exports: [InterviewsService],
 })
