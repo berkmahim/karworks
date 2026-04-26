@@ -126,28 +126,170 @@ export type InterviewStatus =
   | "COMPLETED"
   | "FAILED";
 
-export type InterviewTopic =
-  | "REACT"
-  | "JAVASCRIPT"
+/**
+ * High-level interview area. Step 1 of the picker. Mirrors the Prisma
+ * `Discipline` enum exactly.
+ */
+export type Discipline =
   | "FRONTEND"
   | "BACKEND"
-  | "ARCHITECTURE"
-  | "JAVA_BACKEND";
+  | "FULLSTACK"
+  | "MOBILE"
+  | "DEVOPS"
+  | "DATA"
+  | "SYSTEM_DESIGN";
+
+/**
+ * Specific tech / area inside a discipline. Step 2 of the picker. Mirrors the
+ * Prisma `Specialization` enum exactly.
+ */
+export type Specialization =
+  // Frontend
+  | "GENERAL_FRONTEND"
+  | "REACT"
+  | "VUE"
+  | "ANGULAR"
+  | "NEXTJS"
+  | "JAVASCRIPT"
+  | "TYPESCRIPT"
+  // Backend
+  | "GENERAL_BACKEND"
+  | "NODEJS"
+  | "JAVA_SPRING"
+  | "PYTHON_DJANGO"
+  | "PYTHON_FASTAPI"
+  | "GO_BACKEND"
+  | "DOTNET"
+  // Fullstack
+  | "GENERAL_FULLSTACK"
+  | "MERN_STACK"
+  | "NEXT_FULLSTACK"
+  // Mobile
+  | "GENERAL_MOBILE"
+  | "IOS_SWIFT"
+  | "ANDROID_KOTLIN"
+  | "REACT_NATIVE"
+  | "FLUTTER"
+  // DevOps
+  | "GENERAL_DEVOPS"
+  | "KUBERNETES"
+  | "AWS_CLOUD"
+  | "CI_CD"
+  // Data
+  | "GENERAL_DATA"
+  | "SQL_DATABASES"
+  | "DATA_ENGINEERING"
+  | "MACHINE_LEARNING"
+  // System Design
+  | "GENERAL_SYSTEM_DESIGN";
 
 export type InterviewDifficulty = "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
 
 /**
- * Single source of truth for the user-facing labels of every topic. Reused by
- * the picker, the dashboard table, the LinkedIn share copy, and the OG image
- * so renaming a topic only touches one place.
+ * Single source of truth for the user-facing labels of every discipline.
+ * Reused by the picker, dashboard table, LinkedIn share copy, and OG image so
+ * renaming touches one place.
  */
-export const INTERVIEW_TOPIC_LABELS: Record<InterviewTopic, string> = {
-  REACT: "React",
-  JAVASCRIPT: "JavaScript",
+export const DISCIPLINE_LABELS: Record<Discipline, string> = {
   FRONTEND: "Frontend",
   BACKEND: "Backend",
-  ARCHITECTURE: "Architecture",
-  JAVA_BACKEND: "Java Backend",
+  FULLSTACK: "Fullstack",
+  MOBILE: "Mobile",
+  DEVOPS: "DevOps & Cloud",
+  DATA: "Data & ML",
+  SYSTEM_DESIGN: "System Design",
+};
+
+/**
+ * User-facing label for every specialization. The "General" rows give the
+ * "I just want a generic backend interview" entry point inside each
+ * discipline.
+ */
+export const SPECIALIZATION_LABELS: Record<Specialization, string> = {
+  // Frontend
+  GENERAL_FRONTEND: "General Frontend",
+  REACT: "React",
+  VUE: "Vue",
+  ANGULAR: "Angular",
+  NEXTJS: "Next.js",
+  JAVASCRIPT: "JavaScript (language)",
+  TYPESCRIPT: "TypeScript",
+  // Backend
+  GENERAL_BACKEND: "General Backend",
+  NODEJS: "Node.js",
+  JAVA_SPRING: "Java / Spring",
+  PYTHON_DJANGO: "Python / Django",
+  PYTHON_FASTAPI: "Python / FastAPI",
+  GO_BACKEND: "Go",
+  DOTNET: ".NET / C#",
+  // Fullstack
+  GENERAL_FULLSTACK: "General Fullstack",
+  MERN_STACK: "MERN Stack",
+  NEXT_FULLSTACK: "Next.js Fullstack",
+  // Mobile
+  GENERAL_MOBILE: "General Mobile",
+  IOS_SWIFT: "iOS / Swift",
+  ANDROID_KOTLIN: "Android / Kotlin",
+  REACT_NATIVE: "React Native",
+  FLUTTER: "Flutter",
+  // DevOps
+  GENERAL_DEVOPS: "General DevOps",
+  KUBERNETES: "Kubernetes",
+  AWS_CLOUD: "AWS / Cloud",
+  CI_CD: "CI/CD",
+  // Data
+  GENERAL_DATA: "General Data",
+  SQL_DATABASES: "SQL & Databases",
+  DATA_ENGINEERING: "Data Engineering",
+  MACHINE_LEARNING: "Machine Learning",
+  // System Design
+  GENERAL_SYSTEM_DESIGN: "System Design",
+};
+
+/**
+ * The catalog the picker iterates over: which specializations belong to each
+ * discipline, in display order. Order matters — the "GENERAL_*" entry always
+ * comes first so users can pick "I just want a generic backend interview"
+ * without scanning through the specifics.
+ */
+export const SPECIALIZATIONS_BY_DISCIPLINE: Record<
+  Discipline,
+  Specialization[]
+> = {
+  FRONTEND: [
+    "GENERAL_FRONTEND",
+    "REACT",
+    "VUE",
+    "ANGULAR",
+    "NEXTJS",
+    "JAVASCRIPT",
+    "TYPESCRIPT",
+  ],
+  BACKEND: [
+    "GENERAL_BACKEND",
+    "NODEJS",
+    "JAVA_SPRING",
+    "PYTHON_DJANGO",
+    "PYTHON_FASTAPI",
+    "GO_BACKEND",
+    "DOTNET",
+  ],
+  FULLSTACK: ["GENERAL_FULLSTACK", "MERN_STACK", "NEXT_FULLSTACK"],
+  MOBILE: [
+    "GENERAL_MOBILE",
+    "IOS_SWIFT",
+    "ANDROID_KOTLIN",
+    "REACT_NATIVE",
+    "FLUTTER",
+  ],
+  DEVOPS: ["GENERAL_DEVOPS", "KUBERNETES", "AWS_CLOUD", "CI_CD"],
+  DATA: [
+    "GENERAL_DATA",
+    "SQL_DATABASES",
+    "DATA_ENGINEERING",
+    "MACHINE_LEARNING",
+  ],
+  SYSTEM_DESIGN: ["GENERAL_SYSTEM_DESIGN"],
 };
 
 export const INTERVIEW_DIFFICULTY_LABELS: Record<InterviewDifficulty, string> =
@@ -165,7 +307,8 @@ export interface InterviewListItem {
   overallScore?: number | null;
   cvScore?: number | null;
   interviewScore?: number | null;
-  topic?: InterviewTopic | null;
+  discipline?: Discipline | null;
+  specialization?: Specialization | null;
   difficulty?: InterviewDifficulty | null;
 }
 
@@ -174,7 +317,8 @@ export interface InterviewSession {
   candidateId: string;
   jobId?: string | null;
   status: InterviewStatus;
-  topic?: InterviewTopic | null;
+  discipline?: Discipline | null;
+  specialization?: Specialization | null;
   difficulty?: InterviewDifficulty | null;
   // Per-interview overrides set on the picker. When null/empty, the
   // dynamic-variable builder falls back to the candidate's profile.
@@ -207,8 +351,8 @@ export async function fetchInterviews(
 /**
  * Configuration the candidate picks before their interview starts.
  *
- * `topic` and `difficulty` are required — the picker UI enforces this and
- * the backend validates against the matching Prisma enums.
+ * `discipline`, `specialization` and `difficulty` are required — the picker
+ * enforces this and the backend validates against the matching Prisma enums.
  *
  * The four override fields are optional; the picker pre-fills them from the
  * candidate's profile and only sends them to the backend when the candidate
@@ -217,7 +361,8 @@ export async function fetchInterviews(
  * vs. a profile-derived default.
  */
 export interface NewInterviewConfig {
-  topic: InterviewTopic;
+  discipline: Discipline;
+  specialization: Specialization;
   difficulty: InterviewDifficulty;
   targetRoleOverride?: string;
   seniorityOverride?: string;
@@ -280,7 +425,8 @@ export interface PublicInterview {
   overallScore: number;
   cvScore: number;
   interviewScore: number;
-  topic?: InterviewTopic | null;
+  discipline?: Discipline | null;
+  specialization?: Specialization | null;
   difficulty?: InterviewDifficulty | null;
   evaluatedAt: string;
 }
@@ -535,14 +681,31 @@ export function buildDynamicVariables(
       ].join(" ")
     : "No CV analysis on file — focus on declared experience and drill hard on claims.";
 
-  const topicLabel = session?.topic
-    ? INTERVIEW_TOPIC_LABELS[session.topic]
-    : "General software engineering";
+  // Compose a "Specialization (Discipline)" label that's specific enough to
+  // anchor the agent. For "GENERAL_*" specializations we collapse to the
+  // discipline alone since "General Backend (Backend)" reads weirdly.
+  const disciplineLabel = session?.discipline
+    ? DISCIPLINE_LABELS[session.discipline]
+    : "Software Engineering";
+  const specializationLabel = session?.specialization
+    ? SPECIALIZATION_LABELS[session.specialization]
+    : disciplineLabel;
+  const isGeneralSpec =
+    session?.specialization?.startsWith("GENERAL_") ?? false;
+  const topicLabel =
+    !session?.specialization || isGeneralSpec
+      ? disciplineLabel
+      : `${specializationLabel} (${disciplineLabel})`;
+
   const difficultyLabel = session?.difficulty
     ? INTERVIEW_DIFFICULTY_LABELS[session.difficulty]
     : "Intermediate";
 
-  const plan = getInterviewPlan(session?.topic, session?.difficulty);
+  const plan = getInterviewPlan(
+    session?.discipline,
+    session?.specialization,
+    session?.difficulty,
+  );
   const interviewPlan = formatPlanForPrompt(plan);
 
   // Per-interview overrides win over profile values, which win over the

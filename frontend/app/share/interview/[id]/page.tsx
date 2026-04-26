@@ -5,17 +5,28 @@ import { ArrowRight, BrainCircuit, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   fetchPublicInterview,
+  DISCIPLINE_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
-  INTERVIEW_TOPIC_LABELS,
+  SPECIALIZATION_LABELS,
   type PublicInterview,
 } from "@/lib/api";
+
+/**
+ * Render the most specific label we can — specialization beats discipline,
+ * but if neither was captured we still want a sensible default ("software").
+ */
+function topicLabelFor(p: Pick<PublicInterview, "specialization" | "discipline">) {
+  if (p.specialization) return SPECIALIZATION_LABELS[p.specialization];
+  if (p.discipline) return DISCIPLINE_LABELS[p.discipline];
+  return null;
+}
 
 interface PageProps {
   params: Promise<{ id: string }>;
 }
 
 function summary(p: PublicInterview): string {
-  const topic = p.topic ? INTERVIEW_TOPIC_LABELS[p.topic] : "software";
+  const topic = topicLabelFor(p) ?? "software";
   const difficulty = p.difficulty
     ? INTERVIEW_DIFFICULTY_LABELS[p.difficulty]
     : "Intermediate";
@@ -56,9 +67,7 @@ export default async function ShareInterviewPage({ params }: PageProps) {
   const data = await fetchPublicInterview(id);
   if (!data) notFound();
 
-  const topicLabel = data.topic
-    ? INTERVIEW_TOPIC_LABELS[data.topic]
-    : "Software Engineering";
+  const topicLabel = topicLabelFor(data) ?? "Software Engineering";
   const difficultyLabel = data.difficulty
     ? INTERVIEW_DIFFICULTY_LABELS[data.difficulty]
     : "Intermediate";

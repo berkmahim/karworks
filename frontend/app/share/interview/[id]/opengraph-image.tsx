@@ -1,9 +1,11 @@
 import { ImageResponse } from "next/og";
 import {
   fetchPublicInterview,
+  DISCIPLINE_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
-  INTERVIEW_TOPIC_LABELS,
-  type InterviewTopic,
+  SPECIALIZATION_LABELS,
+  type Discipline,
+  type PublicInterview,
 } from "@/lib/api";
 
 export const alt = "AI-Tech-Lead interview scorecard";
@@ -11,17 +13,22 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 /**
- * Topic-specific gradient accent. Picked at render time so each shared link
- * reads as its own thing in a LinkedIn feed instead of every share looking
- * identical.
+ * Discipline-specific gradient accent. Picked at render time so each shared
+ * link reads as its own thing in a LinkedIn feed instead of every share
+ * looking identical.
+ *
+ * Keyed by `Discipline` (7 values) rather than `Specialization` (~30) on
+ * purpose — color recognition at the discipline level is enough; we'd run
+ * out of distinct hues otherwise.
  */
-const TOPIC_TINT: Record<InterviewTopic, [string, string]> = {
-  REACT: ["#0ea5e9", "#06b6d4"],
-  JAVASCRIPT: ["#f59e0b", "#eab308"],
+const DISCIPLINE_TINT: Record<Discipline, [string, string]> = {
   FRONTEND: ["#d946ef", "#ec4899"],
   BACKEND: ["#10b981", "#22c55e"],
-  ARCHITECTURE: ["#8b5cf6", "#6366f1"],
-  JAVA_BACKEND: ["#f97316", "#ef4444"],
+  FULLSTACK: ["#0ea5e9", "#06b6d4"],
+  MOBILE: ["#f59e0b", "#eab308"],
+  DEVOPS: ["#6366f1", "#3b82f6"],
+  DATA: ["#14b8a6", "#06b6d4"],
+  SYSTEM_DESIGN: ["#8b5cf6", "#6366f1"],
 };
 
 const DEFAULT_TINT: [string, string] = ["#3b82f6", "#6366f1"];
@@ -31,6 +38,14 @@ function scoreColor(score: number): string {
   if (score >= 60) return "#60a5fa";
   if (score >= 40) return "#fbbf24";
   return "#f87171";
+}
+
+function topicLabelFor(
+  p: Pick<PublicInterview, "specialization" | "discipline">,
+): string | null {
+  if (p.specialization) return SPECIALIZATION_LABELS[p.specialization];
+  if (p.discipline) return DISCIPLINE_LABELS[p.discipline];
+  return null;
 }
 
 export default async function Image({
@@ -66,12 +81,10 @@ export default async function Image({
     );
   }
 
-  const [tintFrom, tintTo] = data.topic
-    ? TOPIC_TINT[data.topic]
+  const [tintFrom, tintTo] = data.discipline
+    ? DISCIPLINE_TINT[data.discipline]
     : DEFAULT_TINT;
-  const topicLabel = data.topic
-    ? INTERVIEW_TOPIC_LABELS[data.topic]
-    : "Software Engineering";
+  const topicLabel = topicLabelFor(data) ?? "Software Engineering";
   const difficultyLabel = data.difficulty
     ? INTERVIEW_DIFFICULTY_LABELS[data.difficulty]
     : "Intermediate";

@@ -13,8 +13,9 @@ import {
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import {
+  DISCIPLINE_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
-  INTERVIEW_TOPIC_LABELS,
+  SPECIALIZATION_LABELS,
   type InterviewListItem,
 } from "@/lib/api";
 
@@ -56,7 +57,11 @@ export function ProgressChart({
         overall: i.overallScore as number,
         cv: i.cvScore ?? null,
         interview: i.interviewScore ?? null,
-        topic: i.topic ? INTERVIEW_TOPIC_LABELS[i.topic] : "—",
+        topic: i.specialization
+          ? SPECIALIZATION_LABELS[i.specialization]
+          : i.discipline
+            ? DISCIPLINE_LABELS[i.discipline]
+            : "—",
         difficulty: i.difficulty
           ? INTERVIEW_DIFFICULTY_LABELS[i.difficulty]
           : "—",

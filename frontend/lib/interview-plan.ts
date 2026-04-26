@@ -1,14 +1,19 @@
-import type { InterviewDifficulty, InterviewTopic } from "./api";
+import type {
+  Discipline,
+  InterviewDifficulty,
+  Specialization,
+} from "./api";
 
 /**
- * Deterministic interview plans, keyed by (topic, difficulty).
+ * Deterministic interview plans, keyed by (specialization, difficulty), with
+ * a per-discipline fallback when a specialization doesn't have its own
+ * outline yet.
  *
  * The ElevenLabs agent's system prompt references these via the
  * `{{interview_plan}}`, `{{interview_subareas_count}}`,
  * `{{max_followups_per_subarea}}`, `{{closing_instruction}}` and
  * `{{pivot_instruction}}` dynamic variables, which are produced by
- * `buildDynamicVariables()` from a `getInterviewPlan(topic, difficulty)`
- * result.
+ * `buildDynamicVariables()` from a `getInterviewPlan(...)` result.
  *
  * The plan is the only thing standing between the agent and the
  * "drill into one thing forever" failure mode we observed in the very
@@ -33,6 +38,10 @@ export interface InterviewPlan {
    */
   maxFollowupsPerSubarea: number;
 }
+
+// ───────────────────────────────────────────────────────────────────────────
+// Specialization-specific outlines
+// ───────────────────────────────────────────────────────────────────────────
 
 const REACT_SUBAREAS: SubArea[] = [
   {
@@ -62,6 +71,90 @@ const REACT_SUBAREAS: SubArea[] = [
   },
 ];
 
+const NEXTJS_SUBAREAS: SubArea[] = [
+  {
+    title: "App Router & routing model",
+    focus:
+      "File-based routing, layouts, route groups, parallel/intercepting routes, when to colocate vs share.",
+  },
+  {
+    title: "Rendering modes",
+    focus:
+      "Server vs client components, streaming, ISR, SSG, when each is appropriate, hydration boundaries.",
+  },
+  {
+    title: "Data fetching",
+    focus:
+      "Server actions, fetch caching/revalidation, request memoization, tags vs paths revalidation, mutations.",
+  },
+  {
+    title: "Performance and Core Web Vitals",
+    focus:
+      "Bundle size, code-splitting, RSC payload size, image and font optimization, edge vs node runtimes.",
+  },
+  {
+    title: "Production concerns",
+    focus:
+      "Auth on server vs client, middleware, env handling, observability, deployment trade-offs (Vercel vs self-host).",
+  },
+];
+
+const VUE_SUBAREAS: SubArea[] = [
+  {
+    title: "Reactivity model",
+    focus:
+      "ref vs reactive, computed, watch vs watchEffect, common reactivity traps, reactivity transforms.",
+  },
+  {
+    title: "Component composition",
+    focus:
+      "Composition API vs Options API, props/emits contracts, slots and scoped slots, provide/inject.",
+  },
+  {
+    title: "State management",
+    focus:
+      "Pinia stores, when to lift state vs go global, derived state, persistence and SSR-safe stores.",
+  },
+  {
+    title: "Performance",
+    focus:
+      "Render optimization, v-memo, async components, suspense, large list virtualization.",
+  },
+  {
+    title: "Tooling and ecosystem",
+    focus:
+      "Vue Router data loading, Nuxt rendering modes, Vite plugins, testing strategy with Vue Test Utils.",
+  },
+];
+
+const ANGULAR_SUBAREAS: SubArea[] = [
+  {
+    title: "Modules and standalone components",
+    focus:
+      "NgModule vs standalone, dependency injection scoping, lazy modules, tree-shakable providers.",
+  },
+  {
+    title: "Change detection",
+    focus:
+      "Zone.js, OnPush, signals, when to detach detectors, common performance traps.",
+  },
+  {
+    title: "RxJS and async data",
+    focus:
+      "Hot vs cold observables, switchMap vs concatMap vs mergeMap, error handling, leakage from forgotten subscriptions.",
+  },
+  {
+    title: "Forms",
+    focus:
+      "Reactive vs template-driven, custom validators, ControlValueAccessor, dynamic forms.",
+  },
+  {
+    title: "Architecture",
+    focus:
+      "Routing strategies, NgRx vs services, micro-frontend patterns, module federation, testing strategy.",
+  },
+];
+
 const JAVASCRIPT_SUBAREAS: SubArea[] = [
   {
     title: "Types, coercion and equality",
@@ -87,6 +180,34 @@ const JAVASCRIPT_SUBAREAS: SubArea[] = [
     title: "Modern language features",
     focus:
       "Destructuring, spread/rest, modules (ESM vs CJS), iterators/generators, optional chaining and nullish coalescing.",
+  },
+];
+
+const TYPESCRIPT_SUBAREAS: SubArea[] = [
+  {
+    title: "Structural typing fundamentals",
+    focus:
+      "Type vs interface, structural compatibility, narrowing, discriminated unions.",
+  },
+  {
+    title: "Generics",
+    focus:
+      "Reusable generic functions, constraints, default type parameters, when generics hurt readability.",
+  },
+  {
+    title: "Advanced types",
+    focus:
+      "Conditional types, mapped types, template literal types, infer, recursion limits.",
+  },
+  {
+    title: "Type-safe runtime boundaries",
+    focus:
+      "Validating untrusted input (zod/io-ts), branded types, exhaustive checks with never.",
+  },
+  {
+    title: "Tooling and configuration",
+    focus:
+      "tsconfig flags worth turning on, declaration files, project references, common build pitfalls.",
   },
 ];
 
@@ -146,35 +267,35 @@ const BACKEND_SUBAREAS: SubArea[] = [
   },
 ];
 
-const ARCHITECTURE_SUBAREAS: SubArea[] = [
+const NODEJS_SUBAREAS: SubArea[] = [
   {
-    title: "Domain modeling",
+    title: "Runtime fundamentals",
     focus:
-      "Bounded contexts, aggregates, ubiquitous language, when to split a service vs keep it together.",
+      "Event loop phases, microtasks, libuv, blocking vs non-blocking, worker threads vs cluster.",
   },
   {
-    title: "Synchronous vs event-driven communication",
+    title: "Streams and backpressure",
     focus:
-      "REST/gRPC vs message queues vs event streams, when to choose each, idempotency and exactly-once semantics.",
+      "Readable/writable/transform streams, pipeline, when streams beat buffering, common backpressure bugs.",
   },
   {
-    title: "Consistency and data partitioning",
+    title: "Frameworks and middleware",
     focus:
-      "CAP, strong vs eventual consistency, sharding strategies, multi-region replication, the saga pattern.",
+      "Express/Nest/Fastify trade-offs, middleware pipeline, error handling boundaries, request scoping.",
   },
   {
-    title: "Scalability",
+    title: "Persistence",
     focus:
-      "Horizontal scaling, caching layers (CDN, Redis, application), read replicas, backpressure.",
+      "Connection pooling, ORM vs raw SQL, transaction boundaries, N+1, migration strategy.",
   },
   {
-    title: "Operational concerns",
+    title: "Production concerns",
     focus:
-      "Deployment strategies (blue/green, canary), feature flags, configuration, secrets, observability and incident response.",
+      "Graceful shutdown, structured logging, tracing, memory leaks, packaging (Docker), zero-downtime deploys.",
   },
 ];
 
-const JAVA_BACKEND_SUBAREAS: SubArea[] = [
+const JAVA_SPRING_SUBAREAS: SubArea[] = [
   {
     title: "Java and JVM fundamentals",
     focus:
@@ -202,13 +323,523 @@ const JAVA_BACKEND_SUBAREAS: SubArea[] = [
   },
 ];
 
-const SUBAREAS_BY_TOPIC: Record<InterviewTopic, SubArea[]> = {
+const PYTHON_DJANGO_SUBAREAS: SubArea[] = [
+  {
+    title: "Django ORM",
+    focus:
+      "QuerySet laziness, select_related vs prefetch_related, N+1, transactions and atomic blocks.",
+  },
+  {
+    title: "Models and migrations",
+    focus:
+      "Schema design, custom managers, migration safety on large tables, data vs schema migrations.",
+  },
+  {
+    title: "Views and DRF",
+    focus:
+      "Function vs class-based views, DRF serializers, permissions, pagination, throttling.",
+  },
+  {
+    title: "Async and background work",
+    focus:
+      "ASGI vs WSGI, async views, Celery task design, idempotency and retry strategies.",
+  },
+  {
+    title: "Production concerns",
+    focus:
+      "Settings layout per env, caching, security middlewares, observability, deployment topology.",
+  },
+];
+
+const PYTHON_FASTAPI_SUBAREAS: SubArea[] = [
+  {
+    title: "Async Python fundamentals",
+    focus:
+      "asyncio event loop, coroutines, common blocking-call traps, sync code in async endpoints.",
+  },
+  {
+    title: "FastAPI routing and DI",
+    focus:
+      "Dependencies, sub-dependencies, lifecycle events, request scoping, background tasks.",
+  },
+  {
+    title: "Validation and schemas",
+    focus:
+      "Pydantic v2 models, custom validators, response models, error contracts.",
+  },
+  {
+    title: "Persistence",
+    focus:
+      "SQLAlchemy 2.0 async session, transaction boundaries, migration strategy with Alembic.",
+  },
+  {
+    title: "Production concerns",
+    focus:
+      "Uvicorn/Gunicorn worker model, structured logging, tracing, packaging, performance tuning.",
+  },
+];
+
+const GO_BACKEND_SUBAREAS: SubArea[] = [
+  {
+    title: "Concurrency primitives",
+    focus:
+      "Goroutines, channels, select, sync.WaitGroup vs errgroup, common deadlock and leak patterns.",
+  },
+  {
+    title: "Memory and performance",
+    focus:
+      "Escape analysis, allocations vs stack, profiling with pprof, GC tuning, slice/map gotchas.",
+  },
+  {
+    title: "API design in Go",
+    focus:
+      "net/http patterns, idiomatic error handling, context propagation, middleware composition.",
+  },
+  {
+    title: "Persistence and integration",
+    focus:
+      "database/sql + sqlx vs ORMs, transaction patterns, gRPC vs REST, generated clients.",
+  },
+  {
+    title: "Production concerns",
+    focus:
+      "Graceful shutdown, structured logging, observability, container packaging, zero-downtime deploys.",
+  },
+];
+
+const DOTNET_SUBAREAS: SubArea[] = [
+  {
+    title: "C# language and CLR",
+    focus:
+      "Value vs reference types, async/await state machine, span/memory, GC generations.",
+  },
+  {
+    title: "ASP.NET Core",
+    focus:
+      "Dependency injection, middleware pipeline, minimal APIs vs MVC, model binding and validation.",
+  },
+  {
+    title: "Persistence with EF Core",
+    focus:
+      "Change tracking, lazy vs eager loading, N+1, migrations, performance tuning.",
+  },
+  {
+    title: "Concurrency",
+    focus:
+      "Tasks, Parallel, threadpool exhaustion, sync over async traps, IAsyncEnumerable.",
+  },
+  {
+    title: "Testing and operations",
+    focus:
+      "xUnit, integration tests with WebApplicationFactory, structured logging, OpenTelemetry, deployment.",
+  },
+];
+
+const FULLSTACK_SUBAREAS: SubArea[] = [
+  {
+    title: "End-to-end data flow",
+    focus:
+      "Where state lives across server/client, derived data, when to push to URL vs body, cache layers.",
+  },
+  {
+    title: "Auth across the stack",
+    focus:
+      "Session vs token, server vs client validation, RBAC, secure cookies, common XSS/CSRF pitfalls.",
+  },
+  {
+    title: "API and contract design",
+    focus:
+      "REST vs RPC vs server actions, schema sharing, versioning, error contracts, idempotency.",
+  },
+  {
+    title: "Performance",
+    focus:
+      "Server vs client work, hydration cost, payload sizes, caching strategy, edge vs node trade-offs.",
+  },
+  {
+    title: "Reliability and observability",
+    focus:
+      "Logging across server/client, tracing requests end-to-end, error monitoring, deployment topology.",
+  },
+];
+
+const MOBILE_SUBAREAS: SubArea[] = [
+  {
+    title: "Architecture",
+    focus:
+      "MVVM/MVI/Redux variants, navigation patterns, screen-to-business-logic boundaries.",
+  },
+  {
+    title: "State and lifecycle",
+    focus:
+      "Process death, configuration changes, view lifecycle, persisting and restoring state.",
+  },
+  {
+    title: "Async and concurrency",
+    focus:
+      "Coroutines/async-await, structured concurrency, cancellation, threading and main-thread pitfalls.",
+  },
+  {
+    title: "Performance",
+    focus:
+      "Render passes, list virtualization, image loading, jank profiling, memory pressure.",
+  },
+  {
+    title: "Production concerns",
+    focus:
+      "Offline support, push notifications, crash reporting, release cycles, A/B testing.",
+  },
+];
+
+const REACT_NATIVE_SUBAREAS: SubArea[] = [
+  {
+    title: "Architecture and bridge",
+    focus:
+      "Old bridge vs new architecture (TurboModules, Fabric), JSI, threading model.",
+  },
+  {
+    title: "Navigation and state",
+    focus:
+      "React Navigation patterns, deep links, persisted state, server state with React Query.",
+  },
+  {
+    title: "Native interop",
+    focus:
+      "Writing native modules, expo prebuild vs bare workflow, when to drop to native.",
+  },
+  {
+    title: "Performance",
+    focus:
+      "List virtualization, re-render cost, animations on UI thread, image and asset strategy.",
+  },
+  {
+    title: "Release and OTA updates",
+    focus:
+      "EAS Build/Submit, Code Push / EAS Update, staged rollouts, crash reporting.",
+  },
+];
+
+const FLUTTER_SUBAREAS: SubArea[] = [
+  {
+    title: "Widgets and rendering",
+    focus:
+      "Stateless vs stateful, the three trees (widget/element/render), keys, build cost.",
+  },
+  {
+    title: "State management",
+    focus:
+      "Provider/Riverpod/Bloc trade-offs, ephemeral vs app state, async state with FutureBuilder/StreamBuilder.",
+  },
+  {
+    title: "Async and isolates",
+    focus:
+      "Future/Stream, async generators, isolates for CPU-bound work, error propagation.",
+  },
+  {
+    title: "Performance",
+    focus:
+      "Rebuild scope, const constructors, list virtualization, image and asset caching, profiling tools.",
+  },
+  {
+    title: "Production concerns",
+    focus:
+      "Platform channels, native interop, app size, deferred components, release pipelines.",
+  },
+];
+
+const DEVOPS_SUBAREAS: SubArea[] = [
+  {
+    title: "Containers",
+    focus:
+      "Image layering, multi-stage builds, image size optimisation, runtime security defaults.",
+  },
+  {
+    title: "Orchestration",
+    focus:
+      "Kubernetes core objects, scheduling, scaling, pod disruption budgets, networking.",
+  },
+  {
+    title: "CI/CD",
+    focus:
+      "Pipeline design, artifact promotion, environment parity, secret management, rollback strategy.",
+  },
+  {
+    title: "Observability",
+    focus:
+      "Metrics, structured logs, distributed tracing, SLO/SLI design, alert fatigue.",
+  },
+  {
+    title: "Reliability",
+    focus:
+      "Blue/green vs canary, feature flags, chaos testing, capacity planning, incident response.",
+  },
+];
+
+const KUBERNETES_SUBAREAS: SubArea[] = [
+  {
+    title: "Core objects",
+    focus:
+      "Pods, Deployments, StatefulSets, DaemonSets, Jobs/CronJobs — when to reach for each.",
+  },
+  {
+    title: "Networking",
+    focus:
+      "Services, Ingress, NetworkPolicies, service mesh basics, DNS and discovery.",
+  },
+  {
+    title: "Scheduling and scaling",
+    focus:
+      "Resource requests/limits, HPA/VPA, taints/tolerations, affinity, pod disruption budgets.",
+  },
+  {
+    title: "Stateful workloads",
+    focus:
+      "PV/PVC, StorageClass, StatefulSet semantics, backup and restore patterns.",
+  },
+  {
+    title: "Security and governance",
+    focus:
+      "RBAC, ServiceAccounts, secret management, admission controllers, multi-tenant isolation.",
+  },
+];
+
+const AWS_CLOUD_SUBAREAS: SubArea[] = [
+  {
+    title: "Compute model selection",
+    focus:
+      "EC2 vs ECS/EKS vs Lambda, cold-start trade-offs, when each is wrong.",
+  },
+  {
+    title: "Networking",
+    focus:
+      "VPC design, subnets, security groups vs NACLs, transit gateway, private endpoints.",
+  },
+  {
+    title: "Storage and data",
+    focus:
+      "S3 patterns, RDS vs DynamoDB, when each fits, backup/DR, data tiering.",
+  },
+  {
+    title: "Identity and security",
+    focus:
+      "IAM least-privilege, roles vs users, KMS, secrets management, audit logging.",
+  },
+  {
+    title: "Operations",
+    focus:
+      "CloudWatch, X-Ray, IaC (Terraform/CDK), cost optimisation, multi-AZ vs multi-region.",
+  },
+];
+
+const CI_CD_SUBAREAS: SubArea[] = [
+  {
+    title: "Pipeline design",
+    focus:
+      "Stages, parallelism, fan-in/fan-out, caching, build matrix strategies.",
+  },
+  {
+    title: "Test automation",
+    focus:
+      "Test pyramid, flaky-test handling, deterministic environments, contract tests.",
+  },
+  {
+    title: "Artifact and release management",
+    focus:
+      "Versioning, artifact registries, promotion across envs, rollback strategy.",
+  },
+  {
+    title: "Secrets and supply chain",
+    focus:
+      "Secret injection, OIDC to cloud, dependency scanning, SBOM, signed builds.",
+  },
+  {
+    title: "Deployment patterns",
+    focus:
+      "Blue/green, canary, feature flags, progressive delivery, observability on rollout.",
+  },
+];
+
+const DATA_SUBAREAS: SubArea[] = [
+  {
+    title: "Schema and modelling",
+    focus:
+      "OLTP vs OLAP, normalization vs denormalization, dimensional modelling, late vs eager binding.",
+  },
+  {
+    title: "Pipelines",
+    focus:
+      "Batch vs streaming, idempotency, exactly-once vs at-least-once, backfills, late data.",
+  },
+  {
+    title: "Storage",
+    focus:
+      "Row vs columnar, partitioning, file formats (Parquet/ORC), data lake vs warehouse.",
+  },
+  {
+    title: "Quality and governance",
+    focus:
+      "Data contracts, schema evolution, monitoring freshness/volume/distribution, lineage.",
+  },
+  {
+    title: "Operations",
+    focus:
+      "Cost control, query performance, orchestration tools (Airflow/Dagster), incident response.",
+  },
+];
+
+const SQL_DATABASES_SUBAREAS: SubArea[] = [
+  {
+    title: "Query design",
+    focus:
+      "Joins vs subqueries, window functions, set operations, common antipatterns.",
+  },
+  {
+    title: "Indexing",
+    focus:
+      "B-tree vs hash vs GIN, covering indexes, when indexes hurt, EXPLAIN reading.",
+  },
+  {
+    title: "Transactions and isolation",
+    focus:
+      "ACID, isolation levels, common anomalies, deadlocks, optimistic vs pessimistic locking.",
+  },
+  {
+    title: "Schema evolution",
+    focus:
+      "Migrations on large tables, online DDL, NOT NULL backfills, zero-downtime patterns.",
+  },
+  {
+    title: "Operations",
+    focus:
+      "Replication topologies, backup/restore, point-in-time recovery, performance monitoring.",
+  },
+];
+
+const DATA_ENGINEERING_SUBAREAS: SubArea[] = [
+  {
+    title: "Ingestion",
+    focus:
+      "CDC, batch loaders, streaming sources (Kafka), schema enforcement at the boundary.",
+  },
+  {
+    title: "Transformation",
+    focus:
+      "ELT vs ETL, dbt-style modelling, idempotent transformations, slowly-changing dimensions.",
+  },
+  {
+    title: "Storage and serving",
+    focus:
+      "Warehouse vs lakehouse, partitioning, clustering, materialised views, query cost.",
+  },
+  {
+    title: "Reliability",
+    focus:
+      "Idempotency, replays, late data, schema evolution, data quality alerts.",
+  },
+  {
+    title: "Observability and lineage",
+    focus:
+      "Freshness/volume monitoring, column-level lineage, alerting strategy.",
+  },
+];
+
+const MACHINE_LEARNING_SUBAREAS: SubArea[] = [
+  {
+    title: "Problem framing",
+    focus:
+      "Supervised vs unsupervised, classification vs regression, when ML is the wrong tool.",
+  },
+  {
+    title: "Feature engineering and data",
+    focus:
+      "Leakage, train/val/test splits, class imbalance, categorical encoding, time-aware splits.",
+  },
+  {
+    title: "Modelling",
+    focus:
+      "Bias-variance, regularization, cross-validation, common model families, baselines first.",
+  },
+  {
+    title: "Evaluation",
+    focus:
+      "Right metric for the problem, calibration, A/B testing pitfalls, fairness checks.",
+  },
+  {
+    title: "Productionising",
+    focus:
+      "Training/serving skew, monitoring, retraining cadence, feature stores, MLOps pipelines.",
+  },
+];
+
+const SYSTEM_DESIGN_SUBAREAS: SubArea[] = [
+  {
+    title: "Domain modeling",
+    focus:
+      "Bounded contexts, aggregates, ubiquitous language, when to split a service vs keep it together.",
+  },
+  {
+    title: "Synchronous vs event-driven communication",
+    focus:
+      "REST/gRPC vs message queues vs event streams, when to choose each, idempotency and exactly-once semantics.",
+  },
+  {
+    title: "Consistency and data partitioning",
+    focus:
+      "CAP, strong vs eventual consistency, sharding strategies, multi-region replication, the saga pattern.",
+  },
+  {
+    title: "Scalability",
+    focus:
+      "Horizontal scaling, caching layers (CDN, Redis, application), read replicas, backpressure.",
+  },
+  {
+    title: "Operational concerns",
+    focus:
+      "Deployment strategies (blue/green, canary), feature flags, configuration, secrets, observability and incident response.",
+  },
+];
+
+// ───────────────────────────────────────────────────────────────────────────
+// Lookup tables
+// ───────────────────────────────────────────────────────────────────────────
+
+/**
+ * The "I picked X specifically" outline. Anything not listed here falls back
+ * to its discipline outline below — that's how every specialization gets a
+ * sensible plan even before we hand-author one.
+ */
+const SUBAREAS_BY_SPECIALIZATION: Partial<Record<Specialization, SubArea[]>> = {
   REACT: REACT_SUBAREAS,
+  NEXTJS: NEXTJS_SUBAREAS,
+  VUE: VUE_SUBAREAS,
+  ANGULAR: ANGULAR_SUBAREAS,
   JAVASCRIPT: JAVASCRIPT_SUBAREAS,
+  TYPESCRIPT: TYPESCRIPT_SUBAREAS,
+  NODEJS: NODEJS_SUBAREAS,
+  JAVA_SPRING: JAVA_SPRING_SUBAREAS,
+  PYTHON_DJANGO: PYTHON_DJANGO_SUBAREAS,
+  PYTHON_FASTAPI: PYTHON_FASTAPI_SUBAREAS,
+  GO_BACKEND: GO_BACKEND_SUBAREAS,
+  DOTNET: DOTNET_SUBAREAS,
+  REACT_NATIVE: REACT_NATIVE_SUBAREAS,
+  FLUTTER: FLUTTER_SUBAREAS,
+  KUBERNETES: KUBERNETES_SUBAREAS,
+  AWS_CLOUD: AWS_CLOUD_SUBAREAS,
+  CI_CD: CI_CD_SUBAREAS,
+  SQL_DATABASES: SQL_DATABASES_SUBAREAS,
+  DATA_ENGINEERING: DATA_ENGINEERING_SUBAREAS,
+  MACHINE_LEARNING: MACHINE_LEARNING_SUBAREAS,
+};
+
+/** Fallback for any specialization without a hand-authored outline. */
+const SUBAREAS_BY_DISCIPLINE: Record<Discipline, SubArea[]> = {
   FRONTEND: FRONTEND_SUBAREAS,
   BACKEND: BACKEND_SUBAREAS,
-  ARCHITECTURE: ARCHITECTURE_SUBAREAS,
-  JAVA_BACKEND: JAVA_BACKEND_SUBAREAS,
+  FULLSTACK: FULLSTACK_SUBAREAS,
+  MOBILE: MOBILE_SUBAREAS,
+  DEVOPS: DEVOPS_SUBAREAS,
+  DATA: DATA_SUBAREAS,
+  SYSTEM_DESIGN: SYSTEM_DESIGN_SUBAREAS,
 };
 
 /**
@@ -228,24 +859,30 @@ const DIFFICULTY_KNOBS: Record<
 };
 
 /**
- * Returns the deterministic interview plan for a (topic, difficulty) pair.
- * Falls back to a Backend / Intermediate plan when either is missing — the
- * UI never lets a candidate start without picking both, but the dynamic-
- * variables builder is defensive on null inputs.
+ * Returns the deterministic interview plan for a (discipline, specialization,
+ * difficulty) trio. Resolution order:
+ *   1. Specialization-specific outline (e.g. REACT → REACT_SUBAREAS)
+ *   2. Discipline outline (e.g. FRONTEND → FRONTEND_SUBAREAS)
+ *   3. Backend / Intermediate fallback when both are missing
+ *
+ * The UI never lets a candidate start without picking all three, but the
+ * dynamic-variables builder is defensive on null inputs.
  */
 export function getInterviewPlan(
-  topic: InterviewTopic | null | undefined,
+  discipline: Discipline | null | undefined,
+  specialization: Specialization | null | undefined,
   difficulty: InterviewDifficulty | null | undefined,
 ): InterviewPlan {
-  const resolvedTopic: InterviewTopic = topic ?? "BACKEND";
   const resolvedDifficulty: InterviewDifficulty = difficulty ?? "INTERMEDIATE";
   const knobs = DIFFICULTY_KNOBS[resolvedDifficulty];
-  const subareas = SUBAREAS_BY_TOPIC[resolvedTopic].slice(
-    0,
-    knobs.subareasCovered,
-  );
+
+  const subareas =
+    (specialization && SUBAREAS_BY_SPECIALIZATION[specialization]) ??
+    (discipline && SUBAREAS_BY_DISCIPLINE[discipline]) ??
+    BACKEND_SUBAREAS;
+
   return {
-    subareas,
+    subareas: subareas.slice(0, knobs.subareasCovered),
     maxFollowupsPerSubarea: knobs.maxFollowupsPerSubarea,
   };
 }

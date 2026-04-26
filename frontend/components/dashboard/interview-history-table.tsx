@@ -3,11 +3,28 @@ import { ArrowRight, CheckCircle2, Clock, AlertCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
+  DISCIPLINE_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
-  INTERVIEW_TOPIC_LABELS,
+  SPECIALIZATION_LABELS,
   type InterviewListItem,
   type InterviewStatus,
 } from "@/lib/api";
+
+/**
+ * The dashboard cell shows the most specific label available — specialization
+ * if set, else the discipline, else "—". A bare "Frontend" still reads as
+ * "Frontend" because GENERAL_FRONTEND's label collapses to "General Frontend"
+ * which is fine in a tiny cell.
+ */
+function topicCellLabel(interview: InterviewListItem): string {
+  if (interview.specialization) {
+    return SPECIALIZATION_LABELS[interview.specialization];
+  }
+  if (interview.discipline) {
+    return DISCIPLINE_LABELS[interview.discipline];
+  }
+  return "—";
+}
 
 /**
  * Full history table for the dashboard. Sorted newest-first by the backend.
@@ -67,9 +84,7 @@ function Row({ interview }: { interview: InterviewListItem }) {
       }
     >
       <Td className="text-muted-foreground">{created}</Td>
-      <Td>
-        {interview.topic ? INTERVIEW_TOPIC_LABELS[interview.topic] : "—"}
-      </Td>
+      <Td>{topicCellLabel(interview)}</Td>
       <Td>
         {interview.difficulty
           ? INTERVIEW_DIFFICULTY_LABELS[interview.difficulty]

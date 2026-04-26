@@ -8,9 +8,10 @@ import { InterviewsService } from './interviews.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import {
+  Discipline,
   InterviewDifficulty,
   InterviewStatus,
-  InterviewTopic,
+  Specialization,
 } from '@prisma/client';
 import type { Interview, InterviewEvaluation } from '@prisma/client';
 
@@ -50,7 +51,8 @@ function makeMockInterview(overrides: Partial<Interview> = {}): Interview {
     transcript: null,
     videoUrl: null,
     createdAt: new Date('2026-04-15T10:00:00Z'),
-    topic: InterviewTopic.BACKEND,
+    discipline: Discipline.BACKEND,
+    specialization: Specialization.GENERAL_BACKEND,
     difficulty: InterviewDifficulty.INTERMEDIATE,
     targetRoleOverride: null,
     seniorityOverride: null,
@@ -61,7 +63,8 @@ function makeMockInterview(overrides: Partial<Interview> = {}): Interview {
 }
 
 const BASE_CREATE_DTO = {
-  topic: InterviewTopic.BACKEND,
+  discipline: Discipline.BACKEND,
+  specialization: Specialization.GENERAL_BACKEND,
   difficulty: InterviewDifficulty.INTERMEDIATE,
 } as const;
 
@@ -175,7 +178,8 @@ describe('InterviewsService', () => {
           candidateId: MOCK_CANDIDATE_ID,
           jobId: null,
           status: InterviewStatus.PENDING,
-          topic: InterviewTopic.BACKEND,
+          discipline: Discipline.BACKEND,
+          specialization: Specialization.GENERAL_BACKEND,
           difficulty: InterviewDifficulty.INTERMEDIATE,
           targetRoleOverride: null,
           seniorityOverride: null,
@@ -185,26 +189,30 @@ describe('InterviewsService', () => {
       });
     });
 
-    it('persists topic and difficulty exactly as supplied', async () => {
+    it('persists discipline, specialization and difficulty exactly as supplied', async () => {
       mockPrismaService.interview.create.mockResolvedValue(
         makeMockInterview({
-          topic: InterviewTopic.JAVA_BACKEND,
+          discipline: Discipline.BACKEND,
+          specialization: Specialization.JAVA_SPRING,
           difficulty: InterviewDifficulty.ADVANCED,
         }),
       );
 
       const result = await service.create(MOCK_CANDIDATE_ID, {
-        topic: InterviewTopic.JAVA_BACKEND,
+        discipline: Discipline.BACKEND,
+        specialization: Specialization.JAVA_SPRING,
         difficulty: InterviewDifficulty.ADVANCED,
       });
 
       expect(mockPrismaService.interview.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
-          topic: InterviewTopic.JAVA_BACKEND,
+          discipline: Discipline.BACKEND,
+          specialization: Specialization.JAVA_SPRING,
           difficulty: InterviewDifficulty.ADVANCED,
         }),
       });
-      expect(result.topic).toBe(InterviewTopic.JAVA_BACKEND);
+      expect(result.discipline).toBe(Discipline.BACKEND);
+      expect(result.specialization).toBe(Specialization.JAVA_SPRING);
       expect(result.difficulty).toBe(InterviewDifficulty.ADVANCED);
     });
 
@@ -223,7 +231,8 @@ describe('InterviewsService', () => {
           candidateId: MOCK_CANDIDATE_ID,
           jobId: MOCK_JOB_ID,
           status: InterviewStatus.PENDING,
-          topic: InterviewTopic.BACKEND,
+          discipline: Discipline.BACKEND,
+          specialization: Specialization.GENERAL_BACKEND,
           difficulty: InterviewDifficulty.INTERMEDIATE,
           targetRoleOverride: null,
           seniorityOverride: null,
@@ -301,10 +310,11 @@ describe('InterviewsService', () => {
   // ── findOne ─────────────────────────────────────────────────────────────
 
   describe('findOne', () => {
-    it('returns the interview with topic + difficulty when owned by the caller', async () => {
+    it('returns the interview with discipline + specialization + difficulty when owned by the caller', async () => {
       mockPrismaService.interview.findUnique.mockResolvedValue(
         makeMockInterview({
-          topic: InterviewTopic.REACT,
+          discipline: Discipline.FRONTEND,
+          specialization: Specialization.REACT,
           difficulty: InterviewDifficulty.ADVANCED,
         }),
       );
@@ -315,7 +325,8 @@ describe('InterviewsService', () => {
       );
 
       expect(result.id).toBe(MOCK_INTERVIEW_ID);
-      expect(result.topic).toBe(InterviewTopic.REACT);
+      expect(result.discipline).toBe(Discipline.FRONTEND);
+      expect(result.specialization).toBe(Specialization.REACT);
       expect(result.difficulty).toBe(InterviewDifficulty.ADVANCED);
     });
 
@@ -378,7 +389,8 @@ describe('InterviewsService', () => {
         overallScore: 77,
         cvScore: 82,
         interviewScore: 74,
-        topic: InterviewTopic.BACKEND,
+        discipline: Discipline.BACKEND,
+        specialization: Specialization.GENERAL_BACKEND,
         difficulty: InterviewDifficulty.INTERMEDIATE,
       });
       expect(result[1].hasEvaluation).toBe(false);
@@ -639,7 +651,8 @@ describe('InterviewsService', () => {
         overallScore: 74,
         cvScore: 80,
         interviewScore: 70,
-        topic: InterviewTopic.BACKEND,
+        discipline: Discipline.BACKEND,
+        specialization: Specialization.GENERAL_BACKEND,
         difficulty: InterviewDifficulty.INTERMEDIATE,
         evaluatedAt: new Date('2026-04-16T12:00:00Z'),
       });

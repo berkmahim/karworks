@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { InterviewDifficulty, InterviewTopic } from '@prisma/client';
+import {
+  Discipline,
+  InterviewDifficulty,
+  Specialization,
+} from '@prisma/client';
 
 /**
  * Outbound DTO for the public-share endpoint. Strict whitelist — exposes
@@ -32,10 +36,16 @@ export class PublicInterviewDto {
   interviewScore: number;
 
   @ApiPropertyOptional({
-    enum: InterviewTopic,
-    description: 'Subject area chosen at session start.',
+    enum: Discipline,
+    description: 'Broad discipline chosen at session start.',
   })
-  topic?: InterviewTopic | null;
+  discipline?: Discipline | null;
+
+  @ApiPropertyOptional({
+    enum: Specialization,
+    description: 'Specific specialization chosen at session start.',
+  })
+  specialization?: Specialization | null;
 
   @ApiPropertyOptional({
     enum: InterviewDifficulty,

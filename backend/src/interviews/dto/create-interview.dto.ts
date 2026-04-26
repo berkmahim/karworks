@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { InterviewDifficulty, InterviewTopic } from '@prisma/client';
+import {
+  Discipline,
+  InterviewDifficulty,
+  Specialization,
+} from '@prisma/client';
 import {
   ArrayMaxSize,
   IsArray,
@@ -29,13 +33,22 @@ export class CreateInterviewDto {
   jobId?: string;
 
   @ApiProperty({
-    enum: InterviewTopic,
+    enum: Discipline,
     description:
-      'Subject area the AI interviewer will focus on. Drives both the agent prompt and the post-interview scorecard framing.',
-    example: InterviewTopic.BACKEND,
+      'Broad area the AI interviewer focuses on (Frontend, Backend, …). Step 1 of the picker.',
+    example: Discipline.BACKEND,
   })
-  @IsEnum(InterviewTopic)
-  topic: InterviewTopic;
+  @IsEnum(Discipline)
+  discipline: Discipline;
+
+  @ApiProperty({
+    enum: Specialization,
+    description:
+      'Specific tech / area inside the chosen discipline (React, Java/Spring, …). Step 2 of the picker.',
+    example: Specialization.JAVA_SPRING,
+  })
+  @IsEnum(Specialization)
+  specialization: Specialization;
 
   @ApiProperty({
     enum: InterviewDifficulty,

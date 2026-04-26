@@ -26,15 +26,72 @@ enum InterviewStatus {
   CANCELLED
 }
 
-/// Subject area the AI interviewer focuses on. Mapped 1:1 to a section of the
-/// agent system prompt — never store free-text topics here.
-enum InterviewTopic {
-  REACT
-  JAVASCRIPT
+/// High-level discipline the candidate is interviewing in. Drives the picker's
+/// first step and the catalog of specializations a candidate can pick from in
+/// step two. Each discipline has its own "GENERAL_*" specialization for the
+/// catch-all "I just want a generic frontend interview" case.
+enum Discipline {
   FRONTEND
   BACKEND
-  ARCHITECTURE
-  JAVA_BACKEND
+  FULLSTACK
+  MOBILE
+  DEVOPS
+  DATA
+  SYSTEM_DESIGN
+}
+
+/// Specific technology / area inside a discipline. Mapped 1:1 to a sub-area
+/// outline in `frontend/lib/interview-plan.ts` and threaded into the agent's
+/// system prompt — never store free-text specializations here.
+///
+/// Values are namespaced by discipline so the picker can render them in
+/// hierarchy without parsing the name. Every discipline has a `GENERAL_*` row
+/// for the "no specific tech" case.
+enum Specialization {
+  // ── Frontend ─────────────────────────────────────────────────────────
+  GENERAL_FRONTEND
+  REACT
+  VUE
+  ANGULAR
+  NEXTJS
+  JAVASCRIPT
+  TYPESCRIPT
+
+  // ── Backend ──────────────────────────────────────────────────────────
+  GENERAL_BACKEND
+  NODEJS
+  JAVA_SPRING
+  PYTHON_DJANGO
+  PYTHON_FASTAPI
+  GO_BACKEND
+  DOTNET
+
+  // ── Fullstack ────────────────────────────────────────────────────────
+  GENERAL_FULLSTACK
+  MERN_STACK
+  NEXT_FULLSTACK
+
+  // ── Mobile ───────────────────────────────────────────────────────────
+  GENERAL_MOBILE
+  IOS_SWIFT
+  ANDROID_KOTLIN
+  REACT_NATIVE
+  FLUTTER
+
+  // ── DevOps / Cloud ───────────────────────────────────────────────────
+  GENERAL_DEVOPS
+  KUBERNETES
+  AWS_CLOUD
+  CI_CD
+
+  // ── Data ─────────────────────────────────────────────────────────────
+  GENERAL_DATA
+  SQL_DATABASES
+  DATA_ENGINEERING
+  MACHINE_LEARNING
+
+  // ── System Design ────────────────────────────────────────────────────
+  GENERAL_SYSTEM_DESIGN
 }
 
 /// Calibrates question depth + tolerance. Beginner = warm-up patterns;
@@ -158,9 +215,11 @@ model Interview {
 
   // Pre-interview configuration. Optional so legacy rows keep loading; new
   // sessions set them on /interviews POST and the agent + evaluator both
-  // respect them.
-  topic       InterviewTopic?
-  difficulty  InterviewDifficulty?
+  // respect them. `discipline` is the broad area (Frontend, Backend, …);
+  // `specialization` is the specific tech inside it (React, Java/Spring, …).
+  discipline      Discipline?
+  specialization  Specialization?
+  difficulty      InterviewDifficulty?
 
   // Per-interview overrides. Pre-filled from the candidate's profile on the
   // /interview/new picker but the candidate can adjust them for this run

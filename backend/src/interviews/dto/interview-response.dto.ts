@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  Discipline,
   InterviewDifficulty,
   InterviewStatus,
-  InterviewTopic,
+  Specialization,
 } from '@prisma/client';
 
 /**
@@ -37,11 +38,18 @@ export class InterviewResponseDto {
   status: InterviewStatus;
 
   @ApiPropertyOptional({
-    enum: InterviewTopic,
+    enum: Discipline,
     description:
-      'Subject area chosen at session start. Null for legacy sessions.',
+      'Broad discipline chosen at session start (Frontend, Backend, …). Null for legacy sessions.',
   })
-  topic?: InterviewTopic | null;
+  discipline?: Discipline | null;
+
+  @ApiPropertyOptional({
+    enum: Specialization,
+    description:
+      'Specific specialization chosen at session start (React, Java/Spring, …). Null for legacy sessions.',
+  })
+  specialization?: Specialization | null;
 
   @ApiPropertyOptional({
     enum: InterviewDifficulty,

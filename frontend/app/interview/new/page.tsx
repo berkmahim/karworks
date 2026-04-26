@@ -10,12 +10,13 @@ import {
   BrainCircuit,
   Briefcase,
   Building2,
-  Code2,
-  Coffee,
-  Cpu,
+  Cloud,
+  Database,
   Layers,
   Loader2,
+  Network,
   Server,
+  Smartphone,
   SlidersHorizontal,
   Sparkles,
   Target,
@@ -37,10 +38,13 @@ import { getUserRole } from "@/lib/user";
 import {
   createInterview,
   fetchUserProfile,
+  DISCIPLINE_LABELS,
+  SPECIALIZATIONS_BY_DISCIPLINE,
+  SPECIALIZATION_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
-  INTERVIEW_TOPIC_LABELS,
+  type Discipline,
   type InterviewDifficulty,
-  type InterviewTopic,
+  type Specialization,
   type UserProfile,
 } from "@/lib/api";
 
@@ -60,55 +64,74 @@ const LANGUAGE_OPTIONS = [
   "Spanish",
 ] as const;
 
-interface TopicOption {
-  topic: InterviewTopic;
+interface DisciplineCard {
+  discipline: Discipline;
   blurb: string;
-  Icon: typeof Code2;
+  Icon: typeof Layers;
   accent: string;
 }
 
-const TOPIC_OPTIONS: TopicOption[] = [
+/**
+ * Step 1 of the picker. Each card is one broad area; clicking it expands
+ * step 2 with the specializations that belong to it. The order here is the
+ * order shown on the page.
+ */
+const DISCIPLINE_CARDS: DisciplineCard[] = [
   {
-    topic: "REACT",
-    blurb: "Hooks, hydration, RSC, performance — modern React under pressure.",
-    Icon: Sparkles,
-    accent:
-      "from-sky-500/20 to-cyan-500/10 border-sky-500/40 text-sky-300",
-  },
-  {
-    topic: "JAVASCRIPT",
-    blurb: "The language itself. Closures, event loop, prototypes, edge cases.",
-    Icon: Code2,
-    accent:
-      "from-amber-500/20 to-yellow-500/10 border-amber-500/40 text-amber-300",
-  },
-  {
-    topic: "FRONTEND",
-    blurb: "Architecture, accessibility, performance, build tooling, UX.",
+    discipline: "FRONTEND",
+    blurb:
+      "UI engineering — frameworks, performance, accessibility, the browser.",
     Icon: Layers,
     accent:
       "from-fuchsia-500/20 to-pink-500/10 border-fuchsia-500/40 text-fuchsia-300",
   },
   {
-    topic: "BACKEND",
-    blurb: "APIs, databases, caching, queues, reliability — server-side depth.",
+    discipline: "BACKEND",
+    blurb:
+      "Server-side depth — APIs, databases, reliability, language-specific runtimes.",
     Icon: Server,
     accent:
       "from-emerald-500/20 to-green-500/10 border-emerald-500/40 text-emerald-300",
   },
   {
-    topic: "ARCHITECTURE",
-    blurb: "System design at staff level. Trade-offs, scaling, failure modes.",
-    Icon: Cpu,
+    discipline: "FULLSTACK",
+    blurb:
+      "End-to-end product engineering — data flow, auth, performance across the stack.",
+    Icon: Sparkles,
     accent:
-      "from-violet-500/20 to-indigo-500/10 border-violet-500/40 text-violet-300",
+      "from-sky-500/20 to-cyan-500/10 border-sky-500/40 text-sky-300",
   },
   {
-    topic: "JAVA_BACKEND",
-    blurb: "JVM, Spring, concurrency, garbage collection, JPA pitfalls.",
-    Icon: Coffee,
+    discipline: "MOBILE",
+    blurb:
+      "Native and cross-platform mobile — lifecycle, performance, release cycles.",
+    Icon: Smartphone,
     accent:
-      "from-orange-500/20 to-red-500/10 border-orange-500/40 text-orange-300",
+      "from-amber-500/20 to-yellow-500/10 border-amber-500/40 text-amber-300",
+  },
+  {
+    discipline: "DEVOPS",
+    blurb:
+      "Infrastructure, orchestration, CI/CD, observability and reliability.",
+    Icon: Cloud,
+    accent:
+      "from-indigo-500/20 to-blue-500/10 border-indigo-500/40 text-indigo-300",
+  },
+  {
+    discipline: "DATA",
+    blurb:
+      "Databases, pipelines, warehouses and applied ML — moving and modelling data.",
+    Icon: Database,
+    accent:
+      "from-teal-500/20 to-cyan-500/10 border-teal-500/40 text-teal-300",
+  },
+  {
+    discipline: "SYSTEM_DESIGN",
+    blurb:
+      "Staff-level architecture and trade-offs — scaling, consistency, failure modes.",
+    Icon: Network,
+    accent:
+      "from-violet-500/20 to-indigo-500/10 border-violet-500/40 text-violet-300",
   },
 ];
 
@@ -146,16 +169,19 @@ const DIFFICULTY_OPTIONS: DifficultyOption[] = [
 /**
  * Pre-interview configuration picker.
  *
- * The candidate picks a topic + difficulty, the page POSTs to /interviews,
- * and forwards them to /interview/[id] where the live ElevenLabs session
- * picks up `topic` and `difficulty` as dynamic variables.
+ * Step 1 picks the discipline (broad area). Step 2 pops a card with the
+ * specializations that belong to that discipline. Step 3 picks the difficulty.
+ * Step 4 customises per-interview overrides.
  */
 export default function NewInterviewPage() {
   const router = useRouter();
   const { user, isLoaded } = useUser();
   const { getToken } = useAuth();
 
-  const [topic, setTopic] = useState<InterviewTopic | null>(null);
+  const [discipline, setDiscipline] = useState<Discipline | null>(null);
+  const [specialization, setSpecialization] = useState<Specialization | null>(
+    null,
+  );
   const [difficulty, setDifficulty] = useState<InterviewDifficulty | null>(
     null,
   );
@@ -200,8 +226,7 @@ export default function NewInterviewPage() {
   }, [isLoaded, user, getToken]);
 
   // Parse the comma-separated input into the array shape the backend expects,
-  // trimming and dropping empties. Memoised so the diff against the profile
-  // baseline is cheap and consistent across handleStart + the preview line.
+  // trimming and dropping empties.
   const techStack = useMemo(
     () =>
       techStackInput
@@ -211,10 +236,14 @@ export default function NewInterviewPage() {
     [techStackInput],
   );
 
-  const canSubmit = topic !== null && difficulty !== null && !submitting;
+  const canSubmit =
+    discipline !== null &&
+    specialization !== null &&
+    difficulty !== null &&
+    !submitting;
 
   const handleStart = async () => {
-    if (!topic || !difficulty) return;
+    if (!discipline || !specialization || !difficulty) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -222,9 +251,7 @@ export default function NewInterviewPage() {
       if (!token) throw new Error("Not authenticated");
 
       // Diff the form values against the profile baseline. Only fields the
-      // candidate actually edited become per-interview overrides — fields
-      // that match the profile stay null in the DB and continue to fall
-      // through to the profile at runtime.
+      // candidate actually edited become per-interview overrides.
       const profileTechStack = (profile?.techStack ?? []).join(", ").trim();
       const enteredTechStack = techStack.join(", ").trim();
 
@@ -234,7 +261,10 @@ export default function NewInterviewPage() {
         techStackOverride?: string[];
         languageOverride?: string;
       } = {};
-      if (targetRole.trim() && targetRole.trim() !== (profile?.targetRole ?? "").trim()) {
+      if (
+        targetRole.trim() &&
+        targetRole.trim() !== (profile?.targetRole ?? "").trim()
+      ) {
         overrides.targetRoleOverride = targetRole.trim();
       }
       if (
@@ -254,7 +284,8 @@ export default function NewInterviewPage() {
       }
 
       const id = await createInterview(token, {
-        topic,
+        discipline,
+        specialization,
         difficulty,
         ...overrides,
       });
@@ -265,6 +296,10 @@ export default function NewInterviewPage() {
       setSubmitting(false);
     }
   };
+
+  const specializationsForDiscipline = discipline
+    ? SPECIALIZATIONS_BY_DISCIPLINE[discipline]
+    : [];
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 px-4 py-10 text-slate-100">
@@ -286,31 +321,36 @@ export default function NewInterviewPage() {
             Pick your battleground.
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-400 sm:text-base">
-            The AI will tailor every question to the topic and difficulty
-            you choose, cross-referenced against your CV.
+            Choose a discipline, then drill down to the specific tech you want
+            to be grilled on.
           </p>
         </div>
 
-        {/* ── Topic ─────────────────────────────────────────────────────── */}
+        {/* ── Step 1 — Discipline ──────────────────────────────────────────── */}
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="text-lg font-medium text-slate-200">
-              1. Choose a topic
+              1. Choose a discipline
             </h2>
-            {topic && (
+            {discipline && (
               <span className="text-xs text-slate-500">
-                Selected: {INTERVIEW_TOPIC_LABELS[topic]}
+                Selected: {DISCIPLINE_LABELS[discipline]}
               </span>
             )}
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {TOPIC_OPTIONS.map(({ topic: t, blurb, Icon, accent }) => {
-              const selected = topic === t;
+            {DISCIPLINE_CARDS.map(({ discipline: d, blurb, Icon, accent }) => {
+              const selected = discipline === d;
               return (
                 <button
-                  key={t}
+                  key={d}
                   type="button"
-                  onClick={() => setTopic(t)}
+                  onClick={() => {
+                    setDiscipline(d);
+                    // Reset the step-2 selection if the discipline changes,
+                    // so users can't end up with React under "Backend".
+                    if (d !== discipline) setSpecialization(null);
+                  }}
                   className={cn(
                     "group relative overflow-hidden rounded-xl border bg-gradient-to-br p-4 text-left transition",
                     "border-slate-800 from-slate-900 to-slate-900 hover:border-slate-700",
@@ -332,7 +372,7 @@ export default function NewInterviewPage() {
                     <Icon className="h-4 w-4" />
                   </div>
                   <div className="text-base font-semibold text-slate-100">
-                    {INTERVIEW_TOPIC_LABELS[t]}
+                    {DISCIPLINE_LABELS[d]}
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-slate-400">
                     {blurb}
@@ -343,11 +383,58 @@ export default function NewInterviewPage() {
           </div>
         </section>
 
-        {/* ── Difficulty ────────────────────────────────────────────────── */}
+        {/* ── Step 2 — Specialization ─────────────────────────────────────── */}
+        {discipline && (
+          <section className="mb-10">
+            <div className="mb-4 flex items-baseline justify-between">
+              <h2 className="text-lg font-medium text-slate-200">
+                2. Pick a specialization
+              </h2>
+              {specialization && (
+                <span className="text-xs text-slate-500">
+                  Selected: {SPECIALIZATION_LABELS[specialization]}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {specializationsForDiscipline.map((spec) => {
+                const selected = specialization === spec;
+                const isGeneral = spec.startsWith("GENERAL_");
+                return (
+                  <button
+                    key={spec}
+                    type="button"
+                    onClick={() => setSpecialization(spec)}
+                    className={cn(
+                      "rounded-lg border bg-slate-900 p-3 text-left transition",
+                      "border-slate-800 hover:border-slate-700",
+                      selected &&
+                        "border-primary/60 bg-primary/10 ring-1 ring-primary/40",
+                      isGeneral && !selected && "border-dashed",
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-sm font-medium text-slate-100">
+                        {SPECIALIZATION_LABELS[spec]}
+                      </span>
+                      {isGeneral && (
+                        <span className="text-[10px] uppercase tracking-wider text-slate-500">
+                          generic
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* ── Step 3 — Difficulty ─────────────────────────────────────────── */}
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="text-lg font-medium text-slate-200">
-              2. Pick a difficulty
+              3. Pick a difficulty
             </h2>
             {difficulty && (
               <span className="text-xs text-slate-500">
@@ -395,11 +482,11 @@ export default function NewInterviewPage() {
           </div>
         </section>
 
-        {/* ── Customize ─────────────────────────────────────────────────── */}
+        {/* ── Step 4 — Customize ──────────────────────────────────────────── */}
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="text-lg font-medium text-slate-200">
-              3. Customize for this interview
+              4. Customize for this interview
             </h2>
             <span className="text-xs text-slate-500">
               <SlidersHorizontal className="mr-1 inline h-3 w-3" />
@@ -488,7 +575,16 @@ export default function NewInterviewPage() {
                 You&apos;re about to start
               </p>
               <p className="mt-1 text-lg font-semibold text-slate-100">
-                {topic ? INTERVIEW_TOPIC_LABELS[topic] : "—"} ·{" "}
+                {discipline ? DISCIPLINE_LABELS[discipline] : "—"}
+                {specialization ? (
+                  <>
+                    {" · "}
+                    <span className="text-slate-300">
+                      {SPECIALIZATION_LABELS[specialization]}
+                    </span>
+                  </>
+                ) : null}
+                {" · "}
                 {difficulty
                   ? INTERVIEW_DIFFICULTY_LABELS[difficulty]
                   : "—"}

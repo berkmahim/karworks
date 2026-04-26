@@ -36,6 +36,27 @@ const EVALUATOR_PROFILE_INCLUDE = {
 } as const;
 
 /**
+ * Renders a (discipline, specialization) pair as a human-readable phrase the
+ * evaluator prompt can drop inline ("React frontend", "Java/Spring backend",
+ * "general system design"). The "GENERAL_*" specializations collapse to just
+ * the discipline label since they're the no-specific-tech cases.
+ */
+function formatTaxonomyForPrompt(
+  discipline: Interview['discipline'],
+  specialization: Interview['specialization'],
+): string {
+  if (!discipline && !specialization) return 'software engineering';
+  const disciplineLabel = (discipline ?? '').toLowerCase().replace(/_/g, ' ');
+  if (!specialization || specialization.startsWith('GENERAL_')) {
+    return disciplineLabel || 'software engineering';
+  }
+  const specLabel = specialization.toLowerCase().replace(/_/g, ' ');
+  return disciplineLabel
+    ? `${specLabel} (${disciplineLabel})`
+    : specLabel;
+}
+
+/**
  * Shape of the JSON the OpenAI evaluator returns. Enforced via Structured
  * Outputs (`response_format: { type: 'json_schema', strict: true }`).
  */
@@ -137,7 +158,8 @@ export class InterviewsService {
           candidateId,
           jobId: dto.jobId ?? null,
           status: InterviewStatus.PENDING,
-          topic: dto.topic,
+          discipline: dto.discipline,
+          specialization: dto.specialization,
           difficulty: dto.difficulty,
           targetRoleOverride: dto.targetRoleOverride ?? null,
           seniorityOverride: dto.seniorityOverride ?? null,
@@ -147,7 +169,7 @@ export class InterviewsService {
       });
 
       this.logger.log(
-        `Interview created (id=${interview.id}, candidateId=${candidateId}, topic=${interview.topic}, difficulty=${interview.difficulty})`,
+        `Interview created (id=${interview.id}, candidateId=${candidateId}, discipline=${interview.discipline}, specialization=${interview.specialization}, difficulty=${interview.difficulty})`,
       );
 
       return this.toResponseDto(interview);
@@ -201,7 +223,8 @@ export class InterviewsService {
       overallScore: i.evaluation?.overallScore ?? null,
       cvScore: i.evaluation?.cvScore ?? null,
       interviewScore: i.evaluation?.interviewScore ?? null,
-      topic: i.topic,
+      discipline: i.discipline,
+      specialization: i.specialization,
       difficulty: i.difficulty,
     }));
   }
@@ -259,7 +282,8 @@ export class InterviewsService {
 
     // ── 5. Call OpenAI ─────────────────────────────────────────────────────
     const result = await this.runEvaluator(candidate, conversation, {
-      topic: interview.topic,
+      discipline: interview.discipline,
+      specialization: interview.specialization,
       difficulty: interview.difficulty,
     });
 
@@ -359,7 +383,8 @@ export class InterviewsService {
     dto.overallScore = interview.evaluation.overallScore;
     dto.cvScore = interview.evaluation.cvScore;
     dto.interviewScore = interview.evaluation.interviewScore;
-    dto.topic = interview.topic;
+    dto.discipline = interview.discipline;
+    dto.specialization = interview.specialization;
     dto.difficulty = interview.difficulty;
     dto.evaluatedAt = interview.evaluation.createdAt;
     return dto;
@@ -378,7 +403,8 @@ export class InterviewsService {
     }>,
     conversation: ConversationSummary,
     sessionContext: {
-      topic: Interview['topic'];
+      discipline: Interview['discipline'];
+      specialization: Interview['specialization'];
       difficulty: Interview['difficulty'];
     },
   ): Promise<EvaluatorResult> {
@@ -427,9 +453,10 @@ export class InterviewsService {
       2,
     );
 
-    const sessionFraming = sessionContext.topic
-      ? `\nThe candidate sat a ${sessionContext.topic.replace('_', ' ').toLowerCase()} interview at the ${sessionContext.difficulty?.toLowerCase() ?? 'unspecified'} level — calibrate every score and piece of feedback against that bar (e.g. an ADVANCED candidate should be expected to reason about trade-offs, not just recall facts).`
-      : '';
+    const sessionFraming =
+      sessionContext.discipline || sessionContext.specialization
+        ? `\nThe candidate sat a ${formatTaxonomyForPrompt(sessionContext.discipline, sessionContext.specialization)} interview at the ${sessionContext.difficulty?.toLowerCase() ?? 'unspecified'} level — calibrate every score and piece of feedback against that bar (e.g. an ADVANCED candidate should be expected to reason about trade-offs, not just recall facts).`
+        : '';
 
     const prompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.${sessionFraming}
 Your job is to synthesize three independent signals into a single scorecard:
@@ -481,7 +508,8 @@ ${transcriptText || '(Transcript was empty — note this in feedback and score i
     dto.candidateId = interview.candidateId;
     dto.jobId = interview.jobId;
     dto.status = interview.status;
-    dto.topic = interview.topic;
+    dto.discipline = interview.discipline;
+    dto.specialization = interview.specialization;
     dto.difficulty = interview.difficulty;
     dto.targetRoleOverride = interview.targetRoleOverride;
     dto.seniorityOverride = interview.seniorityOverride;
