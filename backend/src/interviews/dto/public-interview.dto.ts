@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   Discipline,
+  InterviewCategory,
   InterviewDifficulty,
   Specialization,
 } from '@prisma/client';
@@ -35,9 +36,19 @@ export class PublicInterviewDto {
   })
   interviewScore: number;
 
+  @ApiProperty({
+    enum: InterviewCategory,
+    description:
+      'Top-level interview kind (Technical, Live Coding, HR). Drives the ' +
+      'label and accent shown on the public share card.',
+  })
+  category: InterviewCategory;
+
   @ApiPropertyOptional({
     enum: Discipline,
-    description: 'Broad discipline chosen at session start.',
+    description:
+      'Broad discipline chosen at session start. Null when category is not ' +
+      'TECHNICAL.',
   })
   discipline?: Discipline | null;
 

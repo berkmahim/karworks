@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   Interview,
+  InterviewCategory,
   InterviewEvaluation,
   InterviewStatus,
   Prisma,
@@ -36,15 +37,22 @@ const EVALUATOR_PROFILE_INCLUDE = {
 } as const;
 
 /**
- * Renders a (discipline, specialization) pair as a human-readable phrase the
- * evaluator prompt can drop inline ("React frontend", "Java/Spring backend",
- * "general system design"). The "GENERAL_*" specializations collapse to just
- * the discipline label since they're the no-specific-tech cases.
+ * Renders a (category, discipline, specialization) triple as a human-readable
+ * phrase the evaluator prompt can drop inline ("React frontend", "Java/Spring
+ * backend", "live coding session", "HR / behavioural interview"). The
+ * "GENERAL_*" specializations collapse to just the discipline label since
+ * they're the no-specific-tech cases.
  */
 function formatTaxonomyForPrompt(
+  category: Interview['category'],
   discipline: Interview['discipline'],
   specialization: Interview['specialization'],
 ): string {
+  if (category === InterviewCategory.LIVE_CODING) return 'live coding session';
+  if (category === InterviewCategory.HR) {
+    return 'HR / behavioural interview';
+  }
+  // TECHNICAL (or legacy null) — fall through to the discipline/spec wording.
   if (!discipline && !specialization) return 'software engineering';
   const disciplineLabel = (discipline ?? '').toLowerCase().replace(/_/g, ' ');
   if (!specialization || specialization.startsWith('GENERAL_')) {
@@ -57,8 +65,34 @@ function formatTaxonomyForPrompt(
 }
 
 /**
- * Shape of the JSON the OpenAI evaluator returns. Enforced via Structured
- * Outputs (`response_format: { type: 'json_schema', strict: true }`).
+ * Per-question coaching feedback. One entry per substantive interviewer
+ * question. The `suggestedAnswer` and `exampleToStandOut` fields are what
+ * make the scorecard actionable — instead of "you struggled with X", the
+ * candidate sees "you said Y, a stronger answer would have been Z, and
+ * mentioning concrete project A would have made you stand out".
+ */
+export interface QuestionFeedback {
+  /** The interviewer's question, paraphrased if the original was rambling. */
+  question: string;
+  /** Faithful 1-2 sentence summary of what the candidate actually said. */
+  candidateAnswer: string;
+  /** What was strong, weak, missing, or muddled about the answer. */
+  feedback: string;
+  /** A model "would-have-been-stronger" rewrite for this same question. */
+  suggestedAnswer: string;
+  /**
+   * Optional concrete example or anecdote that would have elevated the
+   * answer — left empty when no such hook is obvious from the candidate's
+   * profile / transcript.
+   */
+  exampleToStandOut: string;
+  /** Quick at-a-glance rating for sorting / colour-coding the UI. */
+  strength: 'strong' | 'adequate' | 'weak';
+}
+
+/**
+ * Shape of the JSON the Gemini evaluator returns. Enforced via Structured
+ * Outputs (`responseSchema`) so the parsed JSON is safe to persist directly.
  */
 interface EvaluatorResult {
   cvScore: number;
@@ -69,6 +103,7 @@ interface EvaluatorResult {
   cvDiscrepancies: string[];
   hiddenStrengths: string[];
   detailedFeedback: string;
+  questionFeedback: QuestionFeedback[];
 }
 
 /**
@@ -92,6 +127,35 @@ const EVALUATION_RESPONSE_SCHEMA: Schema = {
       items: { type: SchemaType.STRING },
     },
     detailedFeedback: { type: SchemaType.STRING },
+    questionFeedback: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          question: { type: SchemaType.STRING },
+          candidateAnswer: { type: SchemaType.STRING },
+          feedback: { type: SchemaType.STRING },
+          suggestedAnswer: { type: SchemaType.STRING },
+          exampleToStandOut: { type: SchemaType.STRING },
+          strength: {
+            // The Gemini SDK requires `format: "enum"` whenever `enum` is set
+            // on a STRING schema — without it the type is `EnumStringSchema`
+            // and TS rejects the literal. The runtime contract is identical.
+            type: SchemaType.STRING,
+            format: 'enum',
+            enum: ['strong', 'adequate', 'weak'],
+          },
+        },
+        required: [
+          'question',
+          'candidateAnswer',
+          'feedback',
+          'suggestedAnswer',
+          'exampleToStandOut',
+          'strength',
+        ],
+      },
+    },
   },
   required: [
     'cvScore',
@@ -102,6 +166,7 @@ const EVALUATION_RESPONSE_SCHEMA: Schema = {
     'cvDiscrepancies',
     'hiddenStrengths',
     'detailedFeedback',
+    'questionFeedback',
   ],
 };
 
@@ -153,13 +218,20 @@ export class InterviewsService {
     dto: CreateInterviewDto,
   ): Promise<InterviewResponseDto> {
     try {
+      // Discipline/specialization are only meaningful for TECHNICAL; the
+      // LIVE_CODING and HR flows always store null even if the client
+      // accidentally sent values (DTO ValidateIf already drops them, this is
+      // belt-and-braces).
+      const isTechnical = dto.category === InterviewCategory.TECHNICAL;
+
       const interview: Interview = await this.prisma.interview.create({
         data: {
           candidateId,
           jobId: dto.jobId ?? null,
           status: InterviewStatus.PENDING,
-          discipline: dto.discipline,
-          specialization: dto.specialization,
+          category: dto.category,
+          discipline: isTechnical ? dto.discipline ?? null : null,
+          specialization: isTechnical ? dto.specialization ?? null : null,
           difficulty: dto.difficulty,
           targetRoleOverride: dto.targetRoleOverride ?? null,
           seniorityOverride: dto.seniorityOverride ?? null,
@@ -169,7 +241,7 @@ export class InterviewsService {
       });
 
       this.logger.log(
-        `Interview created (id=${interview.id}, candidateId=${candidateId}, discipline=${interview.discipline}, specialization=${interview.specialization}, difficulty=${interview.difficulty})`,
+        `Interview created (id=${interview.id}, candidateId=${candidateId}, category=${interview.category}, discipline=${interview.discipline}, specialization=${interview.specialization}, difficulty=${interview.difficulty})`,
       );
 
       return this.toResponseDto(interview);
@@ -223,6 +295,7 @@ export class InterviewsService {
       overallScore: i.evaluation?.overallScore ?? null,
       cvScore: i.evaluation?.cvScore ?? null,
       interviewScore: i.evaluation?.interviewScore ?? null,
+      category: i.category,
       discipline: i.discipline,
       specialization: i.specialization,
       difficulty: i.difficulty,
@@ -268,8 +341,12 @@ export class InterviewsService {
     }
 
     // ── 3. Fetch transcript ────────────────────────────────────────────────
+    // Poll until ElevenLabs has finalised the transcript; calling immediately
+    // after the session ends used to return an empty transcript and
+    // poison the evaluator (interviewScore = 0). See
+    // `waitForFinalTranscript` for the polling contract.
     const conversation =
-      await this.elevenlabs.getConversationTranscript(conversationId);
+      await this.elevenlabs.waitForFinalTranscript(conversationId);
 
     // ── 4. Load candidate profile + CV ─────────────────────────────────────
     const candidate = await this.prisma.user.findUnique({
@@ -282,6 +359,7 @@ export class InterviewsService {
 
     // ── 5. Call OpenAI ─────────────────────────────────────────────────────
     const result = await this.runEvaluator(candidate, conversation, {
+      category: interview.category,
       discipline: interview.discipline,
       specialization: interview.specialization,
       difficulty: interview.difficulty,
@@ -300,6 +378,11 @@ export class InterviewsService {
           cvDiscrepancies: result.cvDiscrepancies,
           hiddenStrengths: result.hiddenStrengths,
           detailedFeedback: result.detailedFeedback,
+          // Cast through unknown because Prisma's `Json` input type is the
+          // generic `Prisma.InputJsonValue`; our `QuestionFeedback[]`
+          // satisfies it structurally but the compiler can't see that.
+          questionFeedback:
+            result.questionFeedback as unknown as Prisma.InputJsonValue,
         },
       });
 
@@ -383,6 +466,7 @@ export class InterviewsService {
     dto.overallScore = interview.evaluation.overallScore;
     dto.cvScore = interview.evaluation.cvScore;
     dto.interviewScore = interview.evaluation.interviewScore;
+    dto.category = interview.category;
     dto.discipline = interview.discipline;
     dto.specialization = interview.specialization;
     dto.difficulty = interview.difficulty;
@@ -403,6 +487,7 @@ export class InterviewsService {
     }>,
     conversation: ConversationSummary,
     sessionContext: {
+      category: Interview['category'];
       discipline: Interview['discipline'];
       specialization: Interview['specialization'];
       difficulty: Interview['difficulty'];
@@ -453,10 +538,13 @@ export class InterviewsService {
       2,
     );
 
-    const sessionFraming =
-      sessionContext.discipline || sessionContext.specialization
-        ? `\nThe candidate sat a ${formatTaxonomyForPrompt(sessionContext.discipline, sessionContext.specialization)} interview at the ${sessionContext.difficulty?.toLowerCase() ?? 'unspecified'} level — calibrate every score and piece of feedback against that bar (e.g. an ADVANCED candidate should be expected to reason about trade-offs, not just recall facts).`
-        : '';
+    const hasFraming =
+      sessionContext.category != null ||
+      sessionContext.discipline != null ||
+      sessionContext.specialization != null;
+    const sessionFraming = hasFraming
+      ? `\nThe candidate sat a ${formatTaxonomyForPrompt(sessionContext.category, sessionContext.discipline, sessionContext.specialization)} interview at the ${sessionContext.difficulty?.toLowerCase() ?? 'unspecified'} level — calibrate every score and piece of feedback against that bar (e.g. an ADVANCED candidate should be expected to reason about trade-offs, not just recall facts).`
+      : '';
 
     const prompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.${sessionFraming}
 Your job is to synthesize three independent signals into a single scorecard:
@@ -473,7 +561,37 @@ Scoring guidance (0-100):
   - interviewScore: the candidate's in-interview performance (communication, technical depth, problem-solving)
   - overallScore: weighted blend; penalise hard for major CV discrepancies
 
-Feedback must be concrete, cite specific moments, and be written directly to the candidate (second person).
+Per-question coaching (questionFeedback array — THIS IS THE MOST IMPORTANT SECTION):
+  Walk the transcript turn-by-turn. For each substantive INTERVIEWER question
+  that the candidate attempted to answer, emit ONE entry in questionFeedback.
+  Skip greetings, acknowledgements ("ok", "got it"), and the closing wrap-up.
+  Aim for 4-10 entries on a typical interview; fewer is fine if the
+  conversation was short. Each entry must contain:
+    - question: the interviewer's question, paraphrased to one tight sentence.
+    - candidateAnswer: 1-2 sentences faithfully summarising what the candidate
+      actually said. Do not embellish or score here, just report.
+    - feedback: 1-3 sentences explaining what was strong, what was weak,
+      what was missing, or what was confused. Cite specifics from THEIR
+      answer — never generic platitudes.
+    - suggestedAnswer: a model rewrite of how a strong candidate at this
+      seniority level would have answered the SAME question. Concrete,
+      structured (cause → effect, trade-off, example), 2-4 sentences. This
+      is the "you should have said this instead" payload — make it
+      genuinely useful, not just "you should have been more detailed".
+    - exampleToStandOut: an OPTIONAL concrete anecdote or example the
+      candidate could have invoked to make the answer memorable — pull
+      from their own CV/projects/experiences when possible
+      ("when you migrated AvukatJET to React you could have mentioned
+      X..."). Empty string "" if nothing obvious applies.
+    - strength: "strong" if the answer was solid, "adequate" if it passed
+      but was unremarkable, "weak" if it missed the mark or revealed a
+      knowledge gap.
+
+All feedback (top-level and per-question) must be written directly to the
+candidate in the second person ("you said…", "you could have…"), be
+concrete, and cite specific moments. Never write "the candidate" — write
+"you".
+
 Return only the JSON object defined by the response schema.
 
 == CANDIDATE PROFILE (declared) ==
@@ -508,6 +626,7 @@ ${transcriptText || '(Transcript was empty — note this in feedback and score i
     dto.candidateId = interview.candidateId;
     dto.jobId = interview.jobId;
     dto.status = interview.status;
+    dto.category = interview.category;
     dto.discipline = interview.discipline;
     dto.specialization = interview.specialization;
     dto.difficulty = interview.difficulty;
@@ -532,6 +651,12 @@ ${transcriptText || '(Transcript was empty — note this in feedback and score i
     dto.cvDiscrepancies = evalRow.cvDiscrepancies;
     dto.hiddenStrengths = evalRow.hiddenStrengths;
     dto.detailedFeedback = evalRow.detailedFeedback;
+    // `questionFeedback` is `Json?` in Prisma — cast back to our typed shape.
+    // Legacy rows produced before this column existed will be null; the
+    // frontend renders the per-question section only when this is a
+    // non-empty array.
+    dto.questionFeedback = (evalRow.questionFeedback ??
+      null) as QuestionFeedback[] | null;
     dto.createdAt = evalRow.createdAt;
     return dto;
   }

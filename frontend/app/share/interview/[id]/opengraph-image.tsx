@@ -2,9 +2,11 @@ import { ImageResponse } from "next/og";
 import {
   fetchPublicInterview,
   DISCIPLINE_LABELS,
+  INTERVIEW_CATEGORY_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
   SPECIALIZATION_LABELS,
   type Discipline,
+  type InterviewCategory,
   type PublicInterview,
 } from "@/lib/api";
 
@@ -31,6 +33,16 @@ const DISCIPLINE_TINT: Record<Discipline, [string, string]> = {
   SYSTEM_DESIGN: ["#8b5cf6", "#6366f1"],
 };
 
+/**
+ * Tint for non-TECHNICAL categories where there's no discipline to key off.
+ * TECHNICAL is intentionally absent — that path always picks from
+ * DISCIPLINE_TINT (or DEFAULT_TINT if discipline is somehow null).
+ */
+const CATEGORY_TINT: Partial<Record<InterviewCategory, [string, string]>> = {
+  LIVE_CODING: ["#0ea5e9", "#06b6d4"],
+  HR: ["#d946ef", "#ec4899"],
+};
+
 const DEFAULT_TINT: [string, string] = ["#3b82f6", "#6366f1"];
 
 function scoreColor(score: number): string {
@@ -41,10 +53,11 @@ function scoreColor(score: number): string {
 }
 
 function topicLabelFor(
-  p: Pick<PublicInterview, "specialization" | "discipline">,
+  p: Pick<PublicInterview, "specialization" | "discipline" | "category">,
 ): string | null {
   if (p.specialization) return SPECIALIZATION_LABELS[p.specialization];
   if (p.discipline) return DISCIPLINE_LABELS[p.discipline];
+  if (p.category) return INTERVIEW_CATEGORY_LABELS[p.category];
   return null;
 }
 
@@ -81,9 +94,12 @@ export default async function Image({
     );
   }
 
+  // Pick a gradient tint: discipline beats category beats default. TECHNICAL
+  // rows always have a discipline so they go through DISCIPLINE_TINT;
+  // LIVE_CODING / HR fall through to CATEGORY_TINT for their own brand colour.
   const [tintFrom, tintTo] = data.discipline
     ? DISCIPLINE_TINT[data.discipline]
-    : DEFAULT_TINT;
+    : (data.category && CATEGORY_TINT[data.category]) || DEFAULT_TINT;
   const topicLabel = topicLabelFor(data) ?? "Software Engineering";
   const difficultyLabel = data.difficulty
     ? INTERVIEW_DIFFICULTY_LABELS[data.difficulty]

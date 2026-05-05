@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   Discipline,
+  InterviewCategory,
   InterviewDifficulty,
   InterviewStatus,
   Specialization,
@@ -37,10 +38,21 @@ export class InterviewResponseDto {
   })
   status: InterviewStatus;
 
+  @ApiProperty({
+    enum: InterviewCategory,
+    description:
+      'Top-level interview kind. TECHNICAL is the technical-skills flow with ' +
+      'discipline/specialization populated; LIVE_CODING and HR are the ' +
+      'live-coding and behavioural flows.',
+    example: InterviewCategory.TECHNICAL,
+  })
+  category: InterviewCategory;
+
   @ApiPropertyOptional({
     enum: Discipline,
     description:
-      'Broad discipline chosen at session start (Frontend, Backend, …). Null for legacy sessions.',
+      'Broad discipline chosen at session start (Frontend, Backend, …). ' +
+      'Null when category is not TECHNICAL.',
   })
   discipline?: Discipline | null;
 

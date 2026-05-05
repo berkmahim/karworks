@@ -26,10 +26,27 @@ enum InterviewStatus {
   CANCELLED
 }
 
+/// Top-level interview kind. Drives step 0 of the picker and decides which
+/// downstream taxonomy (if any) applies:
+///   - TECHNICAL    → discipline + specialization are required, runs the full
+///                    technical interview pipeline.
+///   - LIVE_CODING  → discipline + specialization are nullable; live-coding
+///                    flow (content TBD).
+///   - HR           → discipline + specialization are nullable; behavioural /
+///                    culture-fit flow (content TBD).
+enum InterviewCategory {
+  TECHNICAL
+  LIVE_CODING
+  HR
+}
+
 /// High-level discipline the candidate is interviewing in. Drives the picker's
 /// first step and the catalog of specializations a candidate can pick from in
 /// step two. Each discipline has its own "GENERAL_*" specialization for the
 /// catch-all "I just want a generic frontend interview" case.
+///
+/// Only meaningful when `Interview.category = TECHNICAL` — the live-coding and
+/// HR flows leave it null.
 enum Discipline {
   FRONTEND
   BACKEND
@@ -215,8 +232,14 @@ model Interview {
 
   // Pre-interview configuration. Optional so legacy rows keep loading; new
   // sessions set them on /interviews POST and the agent + evaluator both
-  // respect them. `discipline` is the broad area (Frontend, Backend, …);
-  // `specialization` is the specific tech inside it (React, Java/Spring, …).
+  // respect them.
+  //
+  // `category` is the top-level kind (Technical / Live Coding / HR). Defaults
+  // to TECHNICAL for safety — every existing row was a technical interview,
+  // and the picker always sends a value explicitly for new sessions.
+  // `discipline` and `specialization` are only meaningful when
+  // `category = TECHNICAL`; the live-coding and HR flows leave them null.
+  category        InterviewCategory   @default(TECHNICAL)
   discipline      Discipline?
   specialization  Specialization?
   difficulty      InterviewDifficulty?
@@ -260,6 +283,18 @@ model InterviewEvaluation {
   cvDiscrepancies   String[]                         // CV claim vs. in-interview reality
   hiddenStrengths   String[]                         // positives not visible on the CV
   detailedFeedback  String   @db.Text
+
+  /// Per-question coaching feedback. Array of `{ question, candidateAnswer,
+  /// feedback, suggestedAnswer, exampleToStandOut?, strength }` objects, one
+  /// per substantive interviewer question. The "would-have-been-stronger"
+  /// rewrites and concrete-example suggestions make the scorecard
+  /// actionable instead of just judgemental.
+  ///
+  /// Stored as `Json?` so we can iterate the shape without a migration each
+  /// time, and nullable for backwards compatibility with rows produced
+  /// before this column existed.
+  questionFeedback  Json?
+
   createdAt         DateTime @default(now())
 
   interview         Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)

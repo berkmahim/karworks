@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import {
   Discipline,
+  InterviewCategory,
   InterviewDifficulty,
   InterviewStatus,
   Specialization,
@@ -51,6 +52,7 @@ function makeMockInterview(overrides: Partial<Interview> = {}): Interview {
     transcript: null,
     videoUrl: null,
     createdAt: new Date('2026-04-15T10:00:00Z'),
+    category: InterviewCategory.TECHNICAL,
     discipline: Discipline.BACKEND,
     specialization: Specialization.GENERAL_BACKEND,
     difficulty: InterviewDifficulty.INTERMEDIATE,
@@ -63,10 +65,28 @@ function makeMockInterview(overrides: Partial<Interview> = {}): Interview {
 }
 
 const BASE_CREATE_DTO = {
+  category: InterviewCategory.TECHNICAL,
   discipline: Discipline.BACKEND,
   specialization: Specialization.GENERAL_BACKEND,
   difficulty: InterviewDifficulty.INTERMEDIATE,
 } as const;
+
+// Per-question coaching feedback fixture used by both the persisted-row
+// fixture and the simulated Gemini response, so the test asserts exactly
+// what the service sees end-to-end.
+const SAMPLE_QUESTION_FEEDBACK = [
+  {
+    question: 'Tell me about yourself',
+    candidateAnswer: 'You introduced yourself as a backend engineer.',
+    feedback:
+      'Solid hook but lacked concrete impact or scale signals.',
+    suggestedAnswer:
+      'Lead with the role, then anchor it with one quantitative scale signal — RPS, team size, or revenue impact — before pivoting to the stack.',
+    exampleToStandOut:
+      'You could have referenced your AvukatJET migration to ground the story in a real outcome.',
+    strength: 'adequate' as const,
+  },
+];
 
 function makeMockEvaluation(
   overrides: Partial<InterviewEvaluation> = {},
@@ -84,6 +104,8 @@ function makeMockEvaluation(
     ],
     hiddenStrengths: ['Strong ability to structure ambiguous problems'],
     detailedFeedback: 'Overall a promising candidate with some gaps...',
+    questionFeedback:
+      SAMPLE_QUESTION_FEEDBACK as unknown as InterviewEvaluation['questionFeedback'],
     createdAt: new Date('2026-04-16T12:00:00Z'),
     ...overrides,
   };
@@ -100,6 +122,7 @@ const SAMPLE_EVALUATOR_JSON = {
   ],
   hiddenStrengths: ['Strong ability to structure ambiguous problems'],
   detailedFeedback: 'Overall a promising candidate with some gaps...',
+  questionFeedback: SAMPLE_QUESTION_FEEDBACK,
 };
 
 // ---------------------------------------------------------------------------
@@ -124,7 +147,10 @@ const mockPrismaService = {
 
 const mockElevenlabsService = {
   getSignedUrl: jest.fn(),
-  getConversationTranscript: jest.fn(),
+  // The evaluation pipeline polls for a finalised transcript via
+  // `waitForFinalTranscript` — the previous `getConversationTranscript` call
+  // raced ElevenLabs and produced empty-transcript zero-score evaluations.
+  waitForFinalTranscript: jest.fn(),
 };
 
 // ---------------------------------------------------------------------------
@@ -178,6 +204,7 @@ describe('InterviewsService', () => {
           candidateId: MOCK_CANDIDATE_ID,
           jobId: null,
           status: InterviewStatus.PENDING,
+          category: InterviewCategory.TECHNICAL,
           discipline: Discipline.BACKEND,
           specialization: Specialization.GENERAL_BACKEND,
           difficulty: InterviewDifficulty.INTERMEDIATE,
@@ -199,6 +226,7 @@ describe('InterviewsService', () => {
       );
 
       const result = await service.create(MOCK_CANDIDATE_ID, {
+        category: InterviewCategory.TECHNICAL,
         discipline: Discipline.BACKEND,
         specialization: Specialization.JAVA_SPRING,
         difficulty: InterviewDifficulty.ADVANCED,
@@ -231,6 +259,7 @@ describe('InterviewsService', () => {
           candidateId: MOCK_CANDIDATE_ID,
           jobId: MOCK_JOB_ID,
           status: InterviewStatus.PENDING,
+          category: InterviewCategory.TECHNICAL,
           discipline: Discipline.BACKEND,
           specialization: Specialization.GENERAL_BACKEND,
           difficulty: InterviewDifficulty.INTERMEDIATE,
@@ -272,6 +301,57 @@ describe('InterviewsService', () => {
       expect(result.targetRoleOverride).toBe('Staff Backend Engineer');
       expect(result.languageOverride).toBe('Turkish');
       expect(result.techStackOverride).toEqual(['TypeScript', 'NestJS']);
+    });
+
+    it('nulls out discipline/specialization when category is LIVE_CODING', async () => {
+      mockPrismaService.interview.create.mockResolvedValue(
+        makeMockInterview({
+          category: InterviewCategory.LIVE_CODING,
+          discipline: null,
+          specialization: null,
+        }),
+      );
+
+      // Even if a (defensive) caller smuggled discipline/spec through the DTO
+      // for a non-TECHNICAL category, the service must drop them — the
+      // ValidateIf on the DTO already strips them in the happy path.
+      await service.create(MOCK_CANDIDATE_ID, {
+        category: InterviewCategory.LIVE_CODING,
+        discipline: Discipline.BACKEND,
+        specialization: Specialization.GENERAL_BACKEND,
+        difficulty: InterviewDifficulty.INTERMEDIATE,
+      });
+
+      expect(mockPrismaService.interview.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          category: InterviewCategory.LIVE_CODING,
+          discipline: null,
+          specialization: null,
+        }),
+      });
+    });
+
+    it('nulls out discipline/specialization when category is HR', async () => {
+      mockPrismaService.interview.create.mockResolvedValue(
+        makeMockInterview({
+          category: InterviewCategory.HR,
+          discipline: null,
+          specialization: null,
+        }),
+      );
+
+      await service.create(MOCK_CANDIDATE_ID, {
+        category: InterviewCategory.HR,
+        difficulty: InterviewDifficulty.INTERMEDIATE,
+      });
+
+      expect(mockPrismaService.interview.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          category: InterviewCategory.HR,
+          discipline: null,
+          specialization: null,
+        }),
+      });
     });
 
     it('candidateId comes from the service argument, NOT from dto', async () => {
@@ -389,6 +469,7 @@ describe('InterviewsService', () => {
         overallScore: 77,
         cvScore: 82,
         interviewScore: 74,
+        category: InterviewCategory.TECHNICAL,
         discipline: Discipline.BACKEND,
         specialization: Specialization.GENERAL_BACKEND,
         difficulty: InterviewDifficulty.INTERMEDIATE,
@@ -450,7 +531,7 @@ describe('InterviewsService', () => {
         ...makeMockInterview(),
         evaluation: null,
       });
-      mockElevenlabsService.getConversationTranscript.mockResolvedValue(
+      mockElevenlabsService.waitForFinalTranscript.mockResolvedValue(
         sampleConversation,
       );
       mockPrismaService.user.findUnique.mockResolvedValue(mockUserWithProfile);
@@ -467,13 +548,14 @@ describe('InterviewsService', () => {
       );
 
       expect(
-        mockElevenlabsService.getConversationTranscript,
+        mockElevenlabsService.waitForFinalTranscript,
       ).toHaveBeenCalledWith(MOCK_CONVERSATION_ID);
       expect(mockPrismaService.interviewEvaluation.create).toHaveBeenCalledWith(
         {
           data: expect.objectContaining({
             interviewId: MOCK_INTERVIEW_ID,
             overallScore: 74,
+            questionFeedback: SAMPLE_QUESTION_FEEDBACK,
           }),
         },
       );
@@ -483,6 +565,7 @@ describe('InterviewsService', () => {
       });
       expect(result.overallScore).toBe(74);
       expect(result.pros).toContain('Clear communicator');
+      expect(result.questionFeedback).toEqual(SAMPLE_QUESTION_FEEDBACK);
     });
 
     it('is idempotent — returns existing evaluation without hitting Gemini', async () => {
@@ -498,10 +581,11 @@ describe('InterviewsService', () => {
       );
 
       expect(
-        mockElevenlabsService.getConversationTranscript,
+        mockElevenlabsService.waitForFinalTranscript,
       ).not.toHaveBeenCalled();
       expect(mockGenerateContent).not.toHaveBeenCalled();
       expect(result.id).toBe('eval-uuid-1');
+      expect(result.questionFeedback).toEqual(SAMPLE_QUESTION_FEEDBACK);
     });
 
     it('throws NotFoundException when the interview does not exist', async () => {
@@ -549,7 +633,7 @@ describe('InterviewsService', () => {
         ...makeMockInterview(),
         evaluation: null,
       });
-      mockElevenlabsService.getConversationTranscript.mockResolvedValue(
+      mockElevenlabsService.waitForFinalTranscript.mockResolvedValue(
         sampleConversation,
       );
       mockPrismaService.user.findUnique.mockResolvedValue(mockUserWithProfile);
@@ -568,7 +652,7 @@ describe('InterviewsService', () => {
         ...makeMockInterview(),
         evaluation: null,
       });
-      mockElevenlabsService.getConversationTranscript.mockResolvedValue(
+      mockElevenlabsService.waitForFinalTranscript.mockResolvedValue(
         sampleConversation,
       );
       mockPrismaService.user.findUnique.mockResolvedValue(mockUserWithProfile);
@@ -651,6 +735,7 @@ describe('InterviewsService', () => {
         overallScore: 74,
         cvScore: 80,
         interviewScore: 70,
+        category: InterviewCategory.TECHNICAL,
         discipline: Discipline.BACKEND,
         specialization: Specialization.GENERAL_BACKEND,
         difficulty: InterviewDifficulty.INTERMEDIATE,

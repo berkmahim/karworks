@@ -256,6 +256,19 @@
 - [x] `/interviews` and `/billing` added to protected routes in `proxy.ts`
 - [x] Frontend build verified clean ✓
 
+### Per-Question Coaching + Zero-Score Bug Fix ✅
+- [x] Diagnosis: dashboard rows showed `interviewScore: 0` because `evaluate()` called `getConversationTranscript` immediately after the WebRTC session ended, before ElevenLabs finished STT — Gemini received an empty transcript and scored zero
+- [x] `ElevenlabsService.waitForFinalTranscript(conversationId)` — polls the conversations endpoint until the status is in `FINAL_STATUSES` and the transcript array is non-empty; throws on `FAILED_STATUSES` or timeout; tolerates an early 404 for up to 5 attempts; tunable via `ELEVENLABS_TRANSCRIPT_POLL_INTERVAL_MS` (default 2000) and `ELEVENLABS_TRANSCRIPT_POLL_MAX_ATTEMPTS` (default 45)
+- [x] `InterviewsService.evaluate()` switched from `getConversationTranscript` → `waitForFinalTranscript` so the evaluator never receives an empty transcript
+- [x] Prisma: `questionFeedback Json?` column on `InterviewEvaluation`; migration `20260428143000_add_question_feedback` applied ✓
+- [x] Evaluator schema + prompt extended: `QuestionFeedback` interface (question, candidateAnswer, feedback, suggestedAnswer, exampleToStandOut, strength) walks the transcript turn-by-turn; second-person, 4–10 entries
+- [x] `EvaluationResponseDto` + frontend `InterviewEvaluation` type threaded through with `QuestionFeedbackDto`
+- [x] Results page renders a collapsible per-question coaching section between the Discrepancies/Hidden-Strengths and Detailed-Feedback blocks; strength-tinted dots/chips + four colour-coded cards per row (What you said / Feedback / Stronger answer / Stand-out example)
+- [x] `interviews.service.spec.ts` — fixtures + assertions extended for `questionFeedback`; mock renamed to `waitForFinalTranscript` to match the production call site
+- [x] `elevenlabs.service.spec.ts` — 6 new tests for `waitForFinalTranscript`: immediate-final-status, processing→ended polling, final-status-but-empty-transcript polling, failed-status throws, timeout throws, early-404 retry
+- [x] Backend: 6 suites, 115 tests passing ✓
+- [x] Frontend build verified clean ✓
+
 ### Topic + Difficulty + Progress Tracking + LinkedIn Share ✅
 - [x] Prisma schema: `InterviewTopic` and `InterviewDifficulty` enums (REACT, JAVASCRIPT, FRONTEND, BACKEND, ARCHITECTURE, JAVA_BACKEND × BEGINNER, INTERMEDIATE, ADVANCED) added to `Interview` model
 - [x] Migration `20260424225526_add_interview_topic_difficulty` applied ✓

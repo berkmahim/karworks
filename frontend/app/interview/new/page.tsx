@@ -11,15 +11,19 @@ import {
   Briefcase,
   Building2,
   Cloud,
+  Code2,
   Database,
   Layers,
   Loader2,
+  Lock,
+  MessagesSquare,
   Network,
   Server,
   Smartphone,
   SlidersHorizontal,
   Sparkles,
   Target,
+  Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -38,11 +42,14 @@ import { getUserRole } from "@/lib/user";
 import {
   createInterview,
   fetchUserProfile,
+  COMING_SOON_CATEGORIES,
   DISCIPLINE_LABELS,
+  INTERVIEW_CATEGORY_LABELS,
   SPECIALIZATIONS_BY_DISCIPLINE,
   SPECIALIZATION_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
   type Discipline,
+  type InterviewCategory,
   type InterviewDifficulty,
   type Specialization,
   type UserProfile,
@@ -63,6 +70,47 @@ const LANGUAGE_OPTIONS = [
   "French",
   "Spanish",
 ] as const;
+
+interface CategoryCard {
+  category: InterviewCategory;
+  blurb: string;
+  Icon: typeof Layers;
+  accent: string;
+}
+
+/**
+ * Step 0 of the picker. The candidate picks the kind of interview first;
+ * "Technical" runs the full discipline → specialization → difficulty flow
+ * below. The other two are scaffolded but their content is not authored yet
+ * and they render as "Coming soon" disabled cards (gated by
+ * `COMING_SOON_CATEGORIES`).
+ */
+const CATEGORY_CARDS: CategoryCard[] = [
+  {
+    category: "TECHNICAL",
+    blurb:
+      "Deep technical interview — discipline, specialization, the works. CV-aware probes.",
+    Icon: Wrench,
+    accent:
+      "from-emerald-500/20 to-green-500/10 border-emerald-500/40 text-emerald-300",
+  },
+  {
+    category: "LIVE_CODING",
+    blurb:
+      "Pair on a real coding problem with the AI. Talk through trade-offs while you build.",
+    Icon: Code2,
+    accent:
+      "from-sky-500/20 to-cyan-500/10 border-sky-500/40 text-sky-300",
+  },
+  {
+    category: "HR",
+    blurb:
+      "Behavioural and culture-fit interview. Storytelling, motivation, ways of working.",
+    Icon: MessagesSquare,
+    accent:
+      "from-fuchsia-500/20 to-pink-500/10 border-fuchsia-500/40 text-fuchsia-300",
+  },
+];
 
 interface DisciplineCard {
   discipline: Discipline;
@@ -169,15 +217,19 @@ const DIFFICULTY_OPTIONS: DifficultyOption[] = [
 /**
  * Pre-interview configuration picker.
  *
- * Step 1 picks the discipline (broad area). Step 2 pops a card with the
- * specializations that belong to that discipline. Step 3 picks the difficulty.
- * Step 4 customises per-interview overrides.
+ * Step 0 picks the top-level category (Technical / Live Coding / HR). Only
+ * Technical is fully wired up today — the others are flagged as "Coming
+ * soon" via `COMING_SOON_CATEGORIES` and unselectable. When Technical is
+ * picked, steps 1 & 2 (discipline → specialization) appear; otherwise they
+ * are skipped. Step 3 picks the difficulty. Step 4 customises per-interview
+ * overrides.
  */
 export default function NewInterviewPage() {
   const router = useRouter();
   const { user, isLoaded } = useUser();
   const { getToken } = useAuth();
 
+  const [category, setCategory] = useState<InterviewCategory | null>(null);
   const [discipline, setDiscipline] = useState<Discipline | null>(null);
   const [specialization, setSpecialization] = useState<Specialization | null>(
     null,
@@ -187,6 +239,8 @@ export default function NewInterviewPage() {
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isTechnical = category === "TECHNICAL";
 
   // Per-interview override fields. Pre-filled from the candidate's profile so
   // the form is never empty, but anything they edit here is sent to the
@@ -236,14 +290,18 @@ export default function NewInterviewPage() {
     [techStackInput],
   );
 
+  // Submission requires a category, a difficulty, and — only for TECHNICAL —
+  // the discipline + specialization. Live-coding and HR rows leave those
+  // null end-to-end (DB column is nullable, DTO ValidateIf skips them).
   const canSubmit =
-    discipline !== null &&
-    specialization !== null &&
+    category !== null &&
     difficulty !== null &&
+    (isTechnical ? discipline !== null && specialization !== null : true) &&
     !submitting;
 
   const handleStart = async () => {
-    if (!discipline || !specialization || !difficulty) return;
+    if (!category || !difficulty) return;
+    if (isTechnical && (!discipline || !specialization)) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -284,8 +342,13 @@ export default function NewInterviewPage() {
       }
 
       const id = await createInterview(token, {
-        discipline,
-        specialization,
+        category,
+        // Only thread discipline/specialization through for TECHNICAL — the
+        // backend would null them out anyway, but it's clearer to keep the
+        // payload honest about what the user actually picked.
+        ...(isTechnical && discipline && specialization
+          ? { discipline, specialization }
+          : {}),
         difficulty,
         ...overrides,
       });
@@ -321,39 +384,47 @@ export default function NewInterviewPage() {
             Pick your battleground.
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-400 sm:text-base">
-            Choose a discipline, then drill down to the specific tech you want
-            to be grilled on.
+            Pick a category first. For technical interviews, drill down to the
+            discipline and the specific tech you want to be grilled on.
           </p>
         </div>
 
-        {/* ── Step 1 — Discipline ──────────────────────────────────────────── */}
+        {/* ── Step 0 — Category ─────────────────────────────────────────── */}
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="text-lg font-medium text-slate-200">
-              1. Choose a discipline
+              1. Choose a category
             </h2>
-            {discipline && (
+            {category && (
               <span className="text-xs text-slate-500">
-                Selected: {DISCIPLINE_LABELS[discipline]}
+                Selected: {INTERVIEW_CATEGORY_LABELS[category]}
               </span>
             )}
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {DISCIPLINE_CARDS.map(({ discipline: d, blurb, Icon, accent }) => {
-              const selected = discipline === d;
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {CATEGORY_CARDS.map(({ category: c, blurb, Icon, accent }) => {
+              const selected = category === c;
+              const comingSoon = COMING_SOON_CATEGORIES.has(c);
               return (
                 <button
-                  key={d}
+                  key={c}
                   type="button"
+                  disabled={comingSoon}
+                  aria-disabled={comingSoon}
                   onClick={() => {
-                    setDiscipline(d);
-                    // Reset the step-2 selection if the discipline changes,
-                    // so users can't end up with React under "Backend".
-                    if (d !== discipline) setSpecialization(null);
+                    if (comingSoon) return;
+                    setCategory(c);
+                    // Switching category invalidates downstream tech picks.
+                    if (c !== category) {
+                      setDiscipline(null);
+                      setSpecialization(null);
+                    }
                   }}
                   className={cn(
                     "group relative overflow-hidden rounded-xl border bg-gradient-to-br p-4 text-left transition",
-                    "border-slate-800 from-slate-900 to-slate-900 hover:border-slate-700",
+                    "border-slate-800 from-slate-900 to-slate-900",
+                    !comingSoon && "hover:border-slate-700",
+                    comingSoon && "cursor-not-allowed opacity-60",
                     selected && [
                       "ring-2 ring-offset-2 ring-offset-slate-950",
                       accent,
@@ -371,8 +442,16 @@ export default function NewInterviewPage() {
                   >
                     <Icon className="h-4 w-4" />
                   </div>
-                  <div className="text-base font-semibold text-slate-100">
-                    {DISCIPLINE_LABELS[d]}
+                  <div className="flex items-center gap-2">
+                    <span className="text-base font-semibold text-slate-100">
+                      {INTERVIEW_CATEGORY_LABELS[c]}
+                    </span>
+                    {comingSoon && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] uppercase tracking-wider text-slate-400">
+                        <Lock className="h-2.5 w-2.5" />
+                        Coming soon
+                      </span>
+                    )}
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-slate-400">
                     {blurb}
@@ -383,12 +462,71 @@ export default function NewInterviewPage() {
           </div>
         </section>
 
-        {/* ── Step 2 — Specialization ─────────────────────────────────────── */}
-        {discipline && (
+        {/* ── Step 1 — Discipline (TECHNICAL only) ─────────────────────── */}
+        {isTechnical && (
           <section className="mb-10">
             <div className="mb-4 flex items-baseline justify-between">
               <h2 className="text-lg font-medium text-slate-200">
-                2. Pick a specialization
+                2. Choose a discipline
+              </h2>
+              {discipline && (
+                <span className="text-xs text-slate-500">
+                  Selected: {DISCIPLINE_LABELS[discipline]}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {DISCIPLINE_CARDS.map(({ discipline: d, blurb, Icon, accent }) => {
+                const selected = discipline === d;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => {
+                      setDiscipline(d);
+                      // Reset the step-2 selection if the discipline changes,
+                      // so users can't end up with React under "Backend".
+                      if (d !== discipline) setSpecialization(null);
+                    }}
+                    className={cn(
+                      "group relative overflow-hidden rounded-xl border bg-gradient-to-br p-4 text-left transition",
+                      "border-slate-800 from-slate-900 to-slate-900 hover:border-slate-700",
+                      selected && [
+                        "ring-2 ring-offset-2 ring-offset-slate-950",
+                        accent,
+                        "ring-current",
+                      ],
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border",
+                        selected
+                          ? accent
+                          : "border-slate-800 text-slate-400 group-hover:text-slate-200",
+                      )}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <div className="text-base font-semibold text-slate-100">
+                      {DISCIPLINE_LABELS[d]}
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                      {blurb}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* ── Step 2 — Specialization (TECHNICAL only) ─────────────────── */}
+        {isTechnical && discipline && (
+          <section className="mb-10">
+            <div className="mb-4 flex items-baseline justify-between">
+              <h2 className="text-lg font-medium text-slate-200">
+                3. Pick a specialization
               </h2>
               {specialization && (
                 <span className="text-xs text-slate-500">
@@ -434,7 +572,7 @@ export default function NewInterviewPage() {
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="text-lg font-medium text-slate-200">
-              3. Pick a difficulty
+              {isTechnical ? "4." : "2."} Pick a difficulty
             </h2>
             {difficulty && (
               <span className="text-xs text-slate-500">
@@ -486,7 +624,7 @@ export default function NewInterviewPage() {
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="text-lg font-medium text-slate-200">
-              4. Customize for this interview
+              {isTechnical ? "5." : "3."} Customize for this interview
             </h2>
             <span className="text-xs text-slate-500">
               <SlidersHorizontal className="mr-1 inline h-3 w-3" />
@@ -575,8 +713,14 @@ export default function NewInterviewPage() {
                 You&apos;re about to start
               </p>
               <p className="mt-1 text-lg font-semibold text-slate-100">
-                {discipline ? DISCIPLINE_LABELS[discipline] : "—"}
-                {specialization ? (
+                {category
+                  ? isTechnical
+                    ? discipline
+                      ? DISCIPLINE_LABELS[discipline]
+                      : "—"
+                    : INTERVIEW_CATEGORY_LABELS[category]
+                  : "—"}
+                {isTechnical && specialization ? (
                   <>
                     {" · "}
                     <span className="text-slate-300">

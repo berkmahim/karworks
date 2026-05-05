@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   Discipline,
+  InterviewCategory,
   InterviewDifficulty,
   InterviewStatus,
   Specialization,
@@ -44,9 +45,18 @@ export class InterviewListItemDto {
   })
   interviewScore?: number | null;
 
+  @ApiProperty({
+    enum: InterviewCategory,
+    description:
+      'Top-level interview kind. The dashboard uses this to pick what label ' +
+      'to render in the topic column.',
+  })
+  category: InterviewCategory;
+
   @ApiPropertyOptional({
     enum: Discipline,
-    description: 'Discipline chosen at session start. Null for legacy sessions.',
+    description:
+      'Discipline chosen at session start. Null when category is not TECHNICAL.',
   })
   discipline?: Discipline | null;
 

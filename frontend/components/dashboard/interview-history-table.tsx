@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
   DISCIPLINE_LABELS,
+  INTERVIEW_CATEGORY_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
   SPECIALIZATION_LABELS,
   type InterviewListItem,
@@ -12,7 +13,9 @@ import {
 
 /**
  * The dashboard cell shows the most specific label available — specialization
- * if set, else the discipline, else "—". A bare "Frontend" still reads as
+ * if set, else the discipline, else the category. Non-TECHNICAL interviews
+ * (live coding / HR) have null discipline + specialization, so we surface the
+ * category label so the row is never blank. A bare "Frontend" still reads as
  * "Frontend" because GENERAL_FRONTEND's label collapses to "General Frontend"
  * which is fine in a tiny cell.
  */
@@ -22,6 +25,9 @@ function topicCellLabel(interview: InterviewListItem): string {
   }
   if (interview.discipline) {
     return DISCIPLINE_LABELS[interview.discipline];
+  }
+  if (interview.category) {
+    return INTERVIEW_CATEGORY_LABELS[interview.category];
   }
   return "—";
 }

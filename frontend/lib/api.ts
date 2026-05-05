@@ -82,6 +82,20 @@ export async function fetchUserProfile(
 // Deep Evaluation Scorecard
 // ---------------------------------------------------------------------------
 
+/**
+ * One per-question coaching entry from the deep evaluator. Mirrors
+ * `QuestionFeedbackDto` on the backend exactly.
+ */
+export interface QuestionFeedback {
+  question: string;
+  candidateAnswer: string;
+  feedback: string;
+  suggestedAnswer: string;
+  /** Empty string when no concrete example was suggested. */
+  exampleToStandOut: string;
+  strength: "strong" | "adequate" | "weak";
+}
+
 export interface InterviewEvaluation {
   id: string;
   interviewId: string;
@@ -93,6 +107,12 @@ export interface InterviewEvaluation {
   cvDiscrepancies: string[];
   hiddenStrengths: string[];
   detailedFeedback: string;
+  /**
+   * Per-question coaching breakdown. `null` on legacy evaluations produced
+   * before this field existed; the results page hides the section entirely
+   * when null or empty.
+   */
+  questionFeedback: QuestionFeedback[] | null;
   createdAt: string;
 }
 
@@ -127,8 +147,18 @@ export type InterviewStatus =
   | "FAILED";
 
 /**
- * High-level interview area. Step 1 of the picker. Mirrors the Prisma
- * `Discipline` enum exactly.
+ * Top-level interview kind. Step 0 of the picker. Mirrors the Prisma
+ * `InterviewCategory` enum exactly.
+ *
+ * - `TECHNICAL` — full discipline → specialization → difficulty flow.
+ * - `LIVE_CODING` — collaborative live-coding flow (content TBD).
+ * - `HR` — behavioural / culture-fit flow (content TBD).
+ */
+export type InterviewCategory = "TECHNICAL" | "LIVE_CODING" | "HR";
+
+/**
+ * High-level interview area. Step 1 of the picker (only when
+ * `category = TECHNICAL`). Mirrors the Prisma `Discipline` enum exactly.
  */
 export type Discipline =
   | "FRONTEND"
@@ -184,6 +214,26 @@ export type Specialization =
   | "GENERAL_SYSTEM_DESIGN";
 
 export type InterviewDifficulty = "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+
+/**
+ * User-facing labels for the top-level category. Reused by the picker, the
+ * dashboard table, the share page, and the OG image so renaming touches one
+ * place.
+ */
+export const INTERVIEW_CATEGORY_LABELS: Record<InterviewCategory, string> = {
+  TECHNICAL: "Technical",
+  LIVE_CODING: "Live Coding",
+  HR: "HR",
+};
+
+/**
+ * Categories that are not yet wired up end-to-end. The picker uses this set
+ * to render them as "Coming soon" disabled cards. When content ships for
+ * either, drop it from here and the picker becomes interactive automatically.
+ */
+export const COMING_SOON_CATEGORIES: ReadonlySet<InterviewCategory> = new Set<
+  InterviewCategory
+>(["LIVE_CODING", "HR"]);
 
 /**
  * Single source of truth for the user-facing labels of every discipline.
@@ -307,6 +357,7 @@ export interface InterviewListItem {
   overallScore?: number | null;
   cvScore?: number | null;
   interviewScore?: number | null;
+  category: InterviewCategory;
   discipline?: Discipline | null;
   specialization?: Specialization | null;
   difficulty?: InterviewDifficulty | null;
@@ -317,6 +368,7 @@ export interface InterviewSession {
   candidateId: string;
   jobId?: string | null;
   status: InterviewStatus;
+  category: InterviewCategory;
   discipline?: Discipline | null;
   specialization?: Specialization | null;
   difficulty?: InterviewDifficulty | null;
@@ -351,8 +403,10 @@ export async function fetchInterviews(
 /**
  * Configuration the candidate picks before their interview starts.
  *
- * `discipline`, `specialization` and `difficulty` are required — the picker
- * enforces this and the backend validates against the matching Prisma enums.
+ * `category` and `difficulty` are always required. `discipline` and
+ * `specialization` are required only when `category = TECHNICAL` — the
+ * live-coding and HR flows skip them. The backend validates the same
+ * conditional with `class-validator`'s `@ValidateIf`.
  *
  * The four override fields are optional; the picker pre-fills them from the
  * candidate's profile and only sends them to the backend when the candidate
@@ -361,8 +415,9 @@ export async function fetchInterviews(
  * vs. a profile-derived default.
  */
 export interface NewInterviewConfig {
-  discipline: Discipline;
-  specialization: Specialization;
+  category: InterviewCategory;
+  discipline?: Discipline;
+  specialization?: Specialization;
   difficulty: InterviewDifficulty;
   targetRoleOverride?: string;
   seniorityOverride?: string;
@@ -425,6 +480,7 @@ export interface PublicInterview {
   overallScore: number;
   cvScore: number;
   interviewScore: number;
+  category: InterviewCategory;
   discipline?: Discipline | null;
   specialization?: Specialization | null;
   difficulty?: InterviewDifficulty | null;
@@ -681,9 +737,16 @@ export function buildDynamicVariables(
       ].join(" ")
     : "No CV analysis on file — focus on declared experience and drill hard on claims.";
 
-  // Compose a "Specialization (Discipline)" label that's specific enough to
-  // anchor the agent. For "GENERAL_*" specializations we collapse to the
-  // discipline alone since "General Backend (Backend)" reads weirdly.
+  // Compose the topic label the agent uses to frame the conversation.
+  //
+  // - LIVE_CODING / HR have no discipline/specialization — render their
+  //   category label directly. The agent prompt for those flows will be
+  //   wired up later; for now the dynamic variable just needs a sensible
+  //   non-empty value.
+  // - TECHNICAL: "Specialization (Discipline)", or "Discipline" when the
+  //   specialization is a GENERAL_* (because "General Backend (Backend)"
+  //   reads weirdly) or missing.
+  const category = session?.category ?? "TECHNICAL";
   const disciplineLabel = session?.discipline
     ? DISCIPLINE_LABELS[session.discipline]
     : "Software Engineering";
@@ -693,15 +756,18 @@ export function buildDynamicVariables(
   const isGeneralSpec =
     session?.specialization?.startsWith("GENERAL_") ?? false;
   const topicLabel =
-    !session?.specialization || isGeneralSpec
-      ? disciplineLabel
-      : `${specializationLabel} (${disciplineLabel})`;
+    category !== "TECHNICAL"
+      ? INTERVIEW_CATEGORY_LABELS[category]
+      : !session?.specialization || isGeneralSpec
+        ? disciplineLabel
+        : `${specializationLabel} (${disciplineLabel})`;
 
   const difficultyLabel = session?.difficulty
     ? INTERVIEW_DIFFICULTY_LABELS[session.difficulty]
     : "Intermediate";
 
   const plan = getInterviewPlan(
+    category,
     session?.discipline,
     session?.specialization,
     session?.difficulty,

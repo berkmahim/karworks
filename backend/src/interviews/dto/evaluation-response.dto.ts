@@ -1,6 +1,57 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 /**
+ * One per-question coaching entry produced by the evaluator. Same shape as
+ * the `QuestionFeedback` interface in `interviews.service.ts`; redeclared
+ * here because DTOs are the public contract and we don't want to leak the
+ * service-layer type into Swagger docs.
+ */
+export class QuestionFeedbackDto {
+  @ApiProperty({
+    description: "The interviewer's question, paraphrased to one sentence",
+    example: 'How do you decide between server and client components in Next.js?',
+  })
+  question: string;
+
+  @ApiProperty({
+    description: "Faithful 1-2 sentence summary of what the candidate said",
+    example:
+      'You said server components are for fetching data and client ones are for interactivity, but did not mention rendering boundaries.',
+  })
+  candidateAnswer: string;
+
+  @ApiProperty({
+    description:
+      'What was strong, weak, or missing about the answer — written to the candidate',
+    example:
+      "Your distinction was directionally right but surface-level. You skipped *why* it matters: bundle size, streaming, and where mutations happen.",
+  })
+  feedback: string;
+
+  @ApiProperty({
+    description: 'A model rewrite of how a strong answer would have sounded',
+    example:
+      "Server components run on the server and never ship JS to the browser, so use them for data fetching, large dependencies, and anything that doesn't need interactivity. Client components opt-in via `'use client'` and are for state, effects, and event handlers — the boundary should be as low in the tree as possible to keep the JS bundle small.",
+  })
+  suggestedAnswer: string;
+
+  @ApiProperty({
+    description:
+      "Optional concrete example the candidate could have invoked, often pulled from their own CV. Empty string when nothing obvious fits.",
+    example:
+      "You could have referenced your AvukatJET migration: the legal-document table was a perfect server-component fit because it's read-heavy and the rows never change after render.",
+  })
+  exampleToStandOut: string;
+
+  @ApiProperty({
+    description: 'Quick at-a-glance rating of the answer',
+    enum: ['strong', 'adequate', 'weak'],
+    example: 'adequate',
+  })
+  strength: 'strong' | 'adequate' | 'weak';
+}
+
+/**
  * DTO for the Deep Evaluation Scorecard response.
  *
  * This is the signature artefact of the platform — it surfaces not only raw
@@ -54,6 +105,17 @@ export class EvaluationResponseDto {
 
   @ApiProperty({ description: 'Narrative feedback summarising the evaluation' })
   detailedFeedback: string;
+
+  @ApiProperty({
+    type: [QuestionFeedbackDto],
+    nullable: true,
+    description:
+      'Per-question coaching feedback walking the transcript turn-by-turn. ' +
+      'Each entry contains the question, what the candidate said, what was ' +
+      'wrong/right, a model rewrite, and an optional concrete example to ' +
+      'stand out. Null on legacy rows produced before this field existed.',
+  })
+  questionFeedback: QuestionFeedbackDto[] | null;
 
   @ApiProperty({ example: '2026-04-16T12:00:00.000Z' })
   createdAt: Date;

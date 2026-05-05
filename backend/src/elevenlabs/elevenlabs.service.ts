@@ -27,6 +27,37 @@ export interface ConversationSummary {
 }
 
 /**
+ * ElevenLabs reports a conversation as one of these once we ask for it. We
+ * treat anything in `FINAL_STATUSES` as "the transcript is now stable —
+ * either it's complete or it never will be". Anything else we keep polling.
+ *
+ * Note: real-world responses observed include `'done'`, `'ended'` and
+ * `'completed'` depending on API version. We accept all three to stay
+ * forwards-compatible without a hard dependency on the exact spelling.
+ */
+const FINAL_STATUSES = new Set(['done', 'ended', 'completed', 'processed']);
+const FAILED_STATUSES = new Set(['failed', 'error', 'cancelled', 'canceled']);
+
+/**
+ * Polling configuration for `waitForFinalTranscript`. Tunable via env so we
+ * can dial up the timeout in production without redeploying code if
+ * ElevenLabs gets slower.
+ */
+function readPollConfig() {
+  const intervalMs = Number(
+    process.env.ELEVENLABS_TRANSCRIPT_POLL_INTERVAL_MS ?? 2000,
+  );
+  const maxAttempts = Number(
+    process.env.ELEVENLABS_TRANSCRIPT_POLL_MAX_ATTEMPTS ?? 45,
+  );
+  return {
+    intervalMs: Number.isFinite(intervalMs) && intervalMs > 0 ? intervalMs : 2000,
+    maxAttempts:
+      Number.isFinite(maxAttempts) && maxAttempts > 0 ? maxAttempts : 45,
+  };
+}
+
+/**
  * ElevenlabsService is responsible for obtaining short-lived signed URLs from
  * the ElevenLabs Conversational AI API.
  *
@@ -138,7 +169,7 @@ export class ElevenlabsService {
 
       const data = (await response.json()) as ConversationSummary;
       this.logger.log(
-        `Transcript fetched for conversation ${conversationId} (${data.transcript?.length ?? 0} messages)`,
+        `Transcript fetched for conversation ${conversationId} (status=${data.status ?? 'unknown'}, messages=${data.transcript?.length ?? 0})`,
       );
       return data;
     } catch (error) {
@@ -155,4 +186,82 @@ export class ElevenlabsService {
       throw new InternalServerErrorException('Failed to reach ElevenLabs API');
     }
   }
+
+  /**
+   * Polls the ElevenLabs conversations endpoint until either:
+   *  - the conversation reports a final status AND has a non-empty transcript
+   *    → returns the payload
+   *  - the conversation reports a failed/cancelled status → throws
+   *  - we exceed the polling budget → throws InternalServerError so the
+   *    candidate sees "evaluation failed, retry" instead of a silent 0-score.
+   *
+   * **Why this exists**: directly after the WebRTC session ends, ElevenLabs
+   * is still processing audio → STT → transcript. A naive
+   * `getConversationTranscript()` called immediately returns
+   * `{ status: 'processing', transcript: [] }` (or 404 for a beat). The
+   * Gemini evaluator then receives an empty transcript and scores
+   * `interviewScore: 0` — exactly the bug we hit in production where
+   * dashboard rows showed 0/100. Poll until the transcript is actually
+   * stable before handing it to the evaluator.
+   */
+  async waitForFinalTranscript(
+    conversationId: string,
+  ): Promise<ConversationSummary> {
+    const { intervalMs, maxAttempts } = readPollConfig();
+    let lastStatus: string | undefined;
+    let lastMessageCount = 0;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      let summary: ConversationSummary | null = null;
+      try {
+        summary = await this.getConversationTranscript(conversationId);
+      } catch (error) {
+        // ElevenLabs sometimes 404s briefly right after the session ends —
+        // the conversation row hasn't propagated yet. Retry a handful of
+        // times, then escalate.
+        if (error instanceof NotFoundException && attempt <= 5) {
+          await sleep(intervalMs);
+          continue;
+        }
+        throw error;
+      }
+
+      lastStatus = summary.status;
+      lastMessageCount = summary.transcript?.length ?? 0;
+
+      const status = (summary.status ?? '').toLowerCase();
+      if (FAILED_STATUSES.has(status)) {
+        throw new InternalServerErrorException(
+          `ElevenLabs reported the conversation as ${summary.status}; cannot evaluate.`,
+        );
+      }
+
+      if (FINAL_STATUSES.has(status) && lastMessageCount > 0) {
+        if (attempt > 1) {
+          this.logger.log(
+            `Transcript ready for conversation ${conversationId} after ${attempt} attempt(s) (status=${summary.status}, messages=${lastMessageCount})`,
+          );
+        }
+        return summary;
+      }
+
+      // Not ready yet — back off and try again.
+      if (attempt < maxAttempts) {
+        await sleep(intervalMs);
+      }
+    }
+
+    // Out of retries. Fail loudly so the caller surfaces a real error to
+    // the candidate rather than persisting a junk 0-score evaluation.
+    this.logger.error(
+      `Transcript never finalised for conversation ${conversationId} after ${maxAttempts} attempts (last status=${lastStatus ?? 'unknown'}, messages=${lastMessageCount})`,
+    );
+    throw new InternalServerErrorException(
+      'Interview transcript was not ready in time. Please retry the evaluation in a moment.',
+    );
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }

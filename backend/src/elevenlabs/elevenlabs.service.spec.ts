@@ -228,4 +228,127 @@ describe('ElevenlabsService', () => {
       expect(mockFetch).not.toHaveBeenCalled();
     });
   });
+
+  // ── waitForFinalTranscript ───────────────────────────────────────────────
+  //
+  // The polling logic is what fixes the silent zero-score bug — these tests
+  // pin down the contract: it returns ONLY when ElevenLabs reports a final
+  // status AND the transcript is non-empty, throws on a failed status, and
+  // throws (rather than returning empty) when the budget runs out.
+
+  describe('waitForFinalTranscript', () => {
+    const CONVERSATION_ID = 'conv_01h8z0mfw6ekpv1q4p7q8xg3k9';
+
+    function makeSummary(
+      status: string,
+      messages: { role: string; message: string }[] = [],
+    ) {
+      return {
+        conversation_id: CONVERSATION_ID,
+        agent_id: 'agent_test',
+        status,
+        transcript: messages.map((m, i) => ({
+          ...m,
+          time_in_call_secs: i,
+        })),
+      };
+    }
+
+    // Make polling instantaneous so the suite stays fast — and limit retries
+    // so the timeout test doesn't have to mock 45 fetches.
+    beforeEach(() => {
+      process.env.ELEVENLABS_TRANSCRIPT_POLL_INTERVAL_MS = '1';
+      process.env.ELEVENLABS_TRANSCRIPT_POLL_MAX_ATTEMPTS = '5';
+    });
+
+    afterEach(() => {
+      delete process.env.ELEVENLABS_TRANSCRIPT_POLL_INTERVAL_MS;
+      delete process.env.ELEVENLABS_TRANSCRIPT_POLL_MAX_ATTEMPTS;
+    });
+
+    it('returns the payload immediately when status is final and transcript non-empty', async () => {
+      const summary = makeSummary('done', [
+        { role: 'agent', message: 'Hi' },
+        { role: 'user', message: 'Hello' },
+      ]);
+      mockFetch.mockResolvedValueOnce(mockOk(summary));
+
+      const result = await service.waitForFinalTranscript(CONVERSATION_ID);
+
+      expect(result).toEqual(summary);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps polling while the status is still "processing", returns once finalised', async () => {
+      const inProgress = makeSummary('processing');
+      const ready = makeSummary('ended', [
+        { role: 'agent', message: 'Hi' },
+        { role: 'user', message: 'Hello' },
+      ]);
+      mockFetch
+        .mockResolvedValueOnce(mockOk(inProgress))
+        .mockResolvedValueOnce(mockOk(inProgress))
+        .mockResolvedValueOnce(mockOk(ready));
+
+      const result = await service.waitForFinalTranscript(CONVERSATION_ID);
+
+      expect(result).toEqual(ready);
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps polling when status is final but transcript is still empty', async () => {
+      // ElevenLabs sometimes flips status before the transcript array is
+      // populated — we must NOT return an empty transcript or the evaluator
+      // will score it 0.
+      const finalButEmpty = makeSummary('done', []);
+      const ready = makeSummary('done', [
+        { role: 'user', message: 'I am here' },
+      ]);
+      mockFetch
+        .mockResolvedValueOnce(mockOk(finalButEmpty))
+        .mockResolvedValueOnce(mockOk(ready));
+
+      const result = await service.waitForFinalTranscript(CONVERSATION_ID);
+
+      expect(result).toEqual(ready);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('throws InternalServerErrorException when ElevenLabs reports a failed status', async () => {
+      mockFetch.mockResolvedValueOnce(mockOk(makeSummary('failed')));
+
+      await expect(
+        service.waitForFinalTranscript(CONVERSATION_ID),
+      ).rejects.toThrow(InternalServerErrorException);
+      // We don't keep polling once a terminal-failure status is seen.
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('throws InternalServerErrorException when the polling budget runs out', async () => {
+      // 5 attempts, all "processing", never ready.
+      mockFetch.mockResolvedValue(mockOk(makeSummary('processing')));
+
+      await expect(
+        service.waitForFinalTranscript(CONVERSATION_ID),
+      ).rejects.toThrow(InternalServerErrorException);
+      expect(mockFetch).toHaveBeenCalledTimes(5);
+    });
+
+    it('tolerates an early 404 (conversation row not propagated yet) and retries', async () => {
+      // First call 404s (conversation not in ElevenLabs DB yet), second
+      // succeeds. The polling loop should swallow the 404 and keep going.
+      mockFetch
+        .mockResolvedValueOnce(mockError(404, 'Not Found'))
+        .mockResolvedValueOnce(
+          mockOk(
+            makeSummary('done', [{ role: 'user', message: 'Hello' }]),
+          ),
+        );
+
+      const result = await service.waitForFinalTranscript(CONVERSATION_ID);
+
+      expect(result.transcript).toHaveLength(1);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+  });
 });

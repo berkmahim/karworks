@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import {
   fetchPublicInterview,
   DISCIPLINE_LABELS,
+  INTERVIEW_CATEGORY_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
   SPECIALIZATION_LABELS,
   type PublicInterview,
@@ -13,11 +14,16 @@ import {
 
 /**
  * Render the most specific label we can — specialization beats discipline,
- * but if neither was captured we still want a sensible default ("software").
+ * which beats the top-level category. Non-TECHNICAL interviews (live coding /
+ * HR) skip the first two and fall through to the category label so the share
+ * card never reads as empty.
  */
-function topicLabelFor(p: Pick<PublicInterview, "specialization" | "discipline">) {
+function topicLabelFor(
+  p: Pick<PublicInterview, "specialization" | "discipline" | "category">,
+) {
   if (p.specialization) return SPECIALIZATION_LABELS[p.specialization];
   if (p.discipline) return DISCIPLINE_LABELS[p.discipline];
+  if (p.category) return INTERVIEW_CATEGORY_LABELS[p.category];
   return null;
 }
 

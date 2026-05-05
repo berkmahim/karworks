@@ -1,5 +1,6 @@
 import type {
   Discipline,
+  InterviewCategory,
   InterviewDifficulty,
   Specialization,
 } from "./api";
@@ -771,6 +772,32 @@ const MACHINE_LEARNING_SUBAREAS: SubArea[] = [
   },
 ];
 
+// ───────────────────────────────────────────────────────────────────────────
+// Non-technical category stubs
+// ───────────────────────────────────────────────────────────────────────────
+//
+// LIVE_CODING and HR exist in the data model and the picker but their content
+// hasn't been authored yet. We ship a single placeholder subarea per category
+// so the agent doesn't crash if a row sneaks through; the picker currently
+// blocks these categories ("Coming soon"), so this only matters as a defence
+// in depth. Replace with real outlines when content lands.
+
+const LIVE_CODING_SUBAREAS: SubArea[] = [
+  {
+    title: "Live coding (placeholder)",
+    focus:
+      "Live-coding content is not authored yet. Hold the conversation open while the candidate works through a problem, but do not improvise structured probes.",
+  },
+];
+
+const HR_SUBAREAS: SubArea[] = [
+  {
+    title: "HR / behavioural (placeholder)",
+    focus:
+      "Behavioural content is not authored yet. Hold a brief conversation — do not improvise structured probes.",
+  },
+];
+
 const SYSTEM_DESIGN_SUBAREAS: SubArea[] = [
   {
     title: "Domain modeling",
@@ -859,16 +886,18 @@ const DIFFICULTY_KNOBS: Record<
 };
 
 /**
- * Returns the deterministic interview plan for a (discipline, specialization,
- * difficulty) trio. Resolution order:
- *   1. Specialization-specific outline (e.g. REACT → REACT_SUBAREAS)
- *   2. Discipline outline (e.g. FRONTEND → FRONTEND_SUBAREAS)
- *   3. Backend / Intermediate fallback when both are missing
+ * Returns the deterministic interview plan for a (category, discipline,
+ * specialization, difficulty) tuple. Resolution order:
+ *   1. Non-TECHNICAL category → its placeholder outline (LIVE_CODING, HR).
+ *   2. TECHNICAL: specialization-specific outline (e.g. REACT → REACT_SUBAREAS)
+ *   3. TECHNICAL: discipline outline (e.g. FRONTEND → FRONTEND_SUBAREAS)
+ *   4. TECHNICAL: Backend / Intermediate fallback when both are missing
  *
- * The UI never lets a candidate start without picking all three, but the
- * dynamic-variables builder is defensive on null inputs.
+ * The UI never lets a candidate start without picking the bits it needs, but
+ * the dynamic-variables builder is defensive on null inputs.
  */
 export function getInterviewPlan(
+  category: InterviewCategory | null | undefined,
   discipline: Discipline | null | undefined,
   specialization: Specialization | null | undefined,
   difficulty: InterviewDifficulty | null | undefined,
@@ -876,6 +905,22 @@ export function getInterviewPlan(
   const resolvedDifficulty: InterviewDifficulty = difficulty ?? "INTERMEDIATE";
   const knobs = DIFFICULTY_KNOBS[resolvedDifficulty];
 
+  // Non-technical categories use their own placeholder outlines and ignore
+  // the discipline/specialization (which are null on those rows anyway).
+  if (category === "LIVE_CODING") {
+    return {
+      subareas: LIVE_CODING_SUBAREAS,
+      maxFollowupsPerSubarea: knobs.maxFollowupsPerSubarea,
+    };
+  }
+  if (category === "HR") {
+    return {
+      subareas: HR_SUBAREAS,
+      maxFollowupsPerSubarea: knobs.maxFollowupsPerSubarea,
+    };
+  }
+
+  // TECHNICAL (or undefined for legacy callers).
   const subareas =
     (specialization && SUBAREAS_BY_SPECIALIZATION[specialization]) ??
     (discipline && SUBAREAS_BY_DISCIPLINE[discipline]) ??

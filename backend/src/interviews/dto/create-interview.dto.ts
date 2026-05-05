@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   Discipline,
+  InterviewCategory,
   InterviewDifficulty,
   Specialization,
 } from '@prisma/client';
@@ -12,6 +13,7 @@ import {
   IsString,
   IsUUID,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 
 /**
@@ -33,22 +35,45 @@ export class CreateInterviewDto {
   jobId?: string;
 
   @ApiProperty({
+    enum: InterviewCategory,
+    description:
+      'Top-level interview kind. Drives step 0 of the picker. ' +
+      'TECHNICAL requires `discipline` + `specialization`; LIVE_CODING and HR ' +
+      'leave them null.',
+    example: InterviewCategory.TECHNICAL,
+  })
+  @IsEnum(InterviewCategory)
+  category: InterviewCategory;
+
+  @ApiPropertyOptional({
     enum: Discipline,
     description:
-      'Broad area the AI interviewer focuses on (Frontend, Backend, …). Step 1 of the picker.',
+      'Broad area the AI interviewer focuses on (Frontend, Backend, …). ' +
+      'Required when `category = TECHNICAL`; ignored otherwise.',
     example: Discipline.BACKEND,
   })
+  // ValidateIf returns true → run validators (here: IsEnum). When the predicate
+  // is false the field is effectively optional. We deliberately do NOT layer
+  // @IsOptional on top — that would make the field optional even when
+  // category=TECHNICAL, which is the one case where it's required.
+  @ValidateIf(
+    (o: CreateInterviewDto) => o.category === InterviewCategory.TECHNICAL,
+  )
   @IsEnum(Discipline)
-  discipline: Discipline;
+  discipline?: Discipline;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     enum: Specialization,
     description:
-      'Specific tech / area inside the chosen discipline (React, Java/Spring, …). Step 2 of the picker.',
+      'Specific tech / area inside the chosen discipline (React, Java/Spring, …). ' +
+      'Required when `category = TECHNICAL`; ignored otherwise.',
     example: Specialization.JAVA_SPRING,
   })
+  @ValidateIf(
+    (o: CreateInterviewDto) => o.category === InterviewCategory.TECHNICAL,
+  )
   @IsEnum(Specialization)
-  specialization: Specialization;
+  specialization?: Specialization;
 
   @ApiProperty({
     enum: InterviewDifficulty,
