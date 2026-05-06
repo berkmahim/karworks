@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
@@ -6,11 +7,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  Discipline,
   Interview,
   InterviewCategory,
+  InterviewDifficulty,
   InterviewEvaluation,
   InterviewStatus,
   Prisma,
+  Specialization,
 } from '@prisma/client';
 import {
   GoogleGenerativeAI,
@@ -23,7 +27,9 @@ import {
   ElevenlabsService,
   ConversationSummary,
 } from '../elevenlabs/elevenlabs.service';
+import { computeDeliveryMetrics, type DeliveryMetrics } from './delivery-metrics';
 import { CreateInterviewDto } from './dto/create-interview.dto';
+import { DifficultySuggestionDto } from './dto/difficulty-suggestion.dto';
 import { InterviewResponseDto } from './dto/interview-response.dto';
 import { EvaluationResponseDto } from './dto/evaluation-response.dto';
 import { InterviewListItemDto } from './dto/interview-list-item.dto';
@@ -255,6 +261,166 @@ export class InterviewsService {
   }
 
   /**
+   * Spin up a "single-question retry" interview from a specific question on
+   * an existing scorecard. The candidate clicks "Try this again" on a
+   * QuestionFeedback row → we create a child Interview that:
+   *  - Inherits the source interview's `category` / `discipline` /
+   *    `specialization` / `difficulty` (so the agent has the right context)
+   *  - Sets `practiceQuestion` to the verbatim question text — the agent
+   *    will lead with this instead of its usual broad opener
+   *  - Records `practiceQuestionSourceInterviewId` so the retry's results
+   *    page can show provenance.
+   *
+   * Ownership is enforced: a candidate can only retry questions from
+   * interviews they own.
+   */
+  async createPracticeRetry(
+    sourceInterviewId: string,
+    candidateId: string,
+    questionText: string,
+  ): Promise<InterviewResponseDto> {
+    if (!questionText || questionText.trim().length === 0) {
+      throw new BadRequestException('practice question text is required');
+    }
+    // Hard-cap to keep the dynamic_variable payload sane. Real questions
+    // produced by the evaluator are 1 sentence — anything beyond 500 chars
+    // is almost certainly a bug or abuse.
+    const cleanQuestion = questionText.trim().slice(0, 500);
+
+    const source = await this.prisma.interview.findUnique({
+      where: { id: sourceInterviewId },
+    });
+    if (!source) {
+      throw new NotFoundException(
+        `Interview ${sourceInterviewId} not found`,
+      );
+    }
+    if (source.candidateId !== candidateId) {
+      throw new ForbiddenException(
+        'You can only retry questions from your own interviews',
+      );
+    }
+
+    const retry = await this.prisma.interview.create({
+      data: {
+        candidateId,
+        status: InterviewStatus.PENDING,
+        // Inherit the track so the agent + evaluator get the same framing.
+        category: source.category,
+        discipline: source.discipline,
+        specialization: source.specialization,
+        difficulty: source.difficulty,
+        // Carry forward overrides too — the candidate already calibrated
+        // these for the original session and shouldn't have to re-pick.
+        targetRoleOverride: source.targetRoleOverride,
+        seniorityOverride: source.seniorityOverride,
+        techStackOverride: source.techStackOverride,
+        languageOverride: source.languageOverride,
+        // The new bits — these flip the agent into "single-question" mode.
+        practiceQuestion: cleanQuestion,
+        practiceQuestionSourceInterviewId: sourceInterviewId,
+      },
+    });
+
+    this.logger.log(
+      `Practice retry created (id=${retry.id}, sourceId=${sourceInterviewId}, questionPreview="${cleanQuestion.slice(0, 60)}...")`,
+    );
+    return this.toResponseDto(retry);
+  }
+
+  /**
+   * Bundle the data the replay page needs in a single round-trip.
+   *
+   * The transcript is fetched fresh from ElevenLabs each time rather than
+   * cached in our DB — payload is small (a few KB of JSON), ElevenLabs
+   * keeps it indefinitely, and we avoid a schema migration plus potential
+   * drift if ElevenLabs reprocesses on their side.
+   *
+   * Authorization: ownership is enforced — a candidate can only replay
+   * their own sessions. Surfaces Forbidden / NotFound consistent with the
+   * rest of the controller.
+   */
+  async getReplay(
+    interviewId: string,
+    candidateId: string,
+  ): Promise<{
+    interviewId: string;
+    conversationId: string;
+    turns: Array<{
+      role: string;
+      message: string | null;
+      timeInCallSecs: number | null;
+    }>;
+    durationSecs: number;
+  }> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+    });
+    if (!interview) {
+      throw new NotFoundException(`Interview ${interviewId} not found`);
+    }
+    if (interview.candidateId !== candidateId) {
+      throw new ForbiddenException(
+        'You can only replay your own interviews',
+      );
+    }
+    if (!interview.conversationId) {
+      // Pre-evaluation rows or legacy rows that never went through the new
+      // pipeline don't have one. The replay page will render an empty state.
+      throw new NotFoundException(
+        'Replay is not available for this interview yet',
+      );
+    }
+
+    const conversation = await this.elevenlabs.getConversationTranscript(
+      interview.conversationId,
+    );
+
+    const turns = conversation.transcript.map((t) => ({
+      role: t.role,
+      message: t.message ?? null,
+      timeInCallSecs: t.time_in_call_secs ?? null,
+    }));
+    const durationSecs = turns.reduce(
+      (max, t) => (t.timeInCallSecs && t.timeInCallSecs > max ? t.timeInCallSecs : max),
+      0,
+    );
+
+    return {
+      interviewId,
+      conversationId: interview.conversationId,
+      turns,
+      durationSecs,
+    };
+  }
+
+  /**
+   * Returns the conversationId for an interview owned by the caller. The
+   * controller uses this to authorize the audio-proxy endpoint without
+   * leaking conversationIds in the URL.
+   */
+  async getConversationIdForCandidate(
+    interviewId: string,
+    candidateId: string,
+  ): Promise<string> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+    });
+    if (!interview) {
+      throw new NotFoundException(`Interview ${interviewId} not found`);
+    }
+    if (interview.candidateId !== candidateId) {
+      throw new ForbiddenException('You can only access your own interviews');
+    }
+    if (!interview.conversationId) {
+      throw new NotFoundException(
+        'Audio is not available for this interview yet',
+      );
+    }
+    return interview.conversationId;
+  }
+
+  /**
    * Returns a single interview owned by the caller. Used by the live-session
    * page to read topic/difficulty so it can pass them to the ElevenLabs SDK
    * as `dynamic_variables`.
@@ -300,6 +466,95 @@ export class InterviewsService {
       specialization: i.specialization,
       difficulty: i.difficulty,
     }));
+  }
+
+  /**
+   * Suggest the next interview difficulty based on the candidate's recent
+   * performance. The picker UI uses this to pre-select a level instead of
+   * making the candidate guess.
+   *
+   * Heuristic (keep it simple and explainable; we surface the reason in the
+   * UI so candidates trust the recommendation):
+   *  - Look at the last 3 evaluated interviews matching `discipline` /
+   *    `specialization` if provided, otherwise any technical interview.
+   *  - If avg overallScore >= 80 → bump up one level (BEGINNER → INTERMEDIATE,
+   *    INTERMEDIATE → ADVANCED, ADVANCED stays).
+   *  - If avg overallScore < 50 → drop one level if not already BEGINNER.
+   *  - Otherwise → keep the most-recent level (the candidate is in their
+   *    sweet spot).
+   *  - Cold start (no evaluations) → INTERMEDIATE, the safe default.
+   *
+   * @param candidateId  Clerk userId from JWT.
+   * @param scope        Optional filter to only consider matching interviews.
+   */
+  async getSuggestedDifficulty(
+    candidateId: string,
+    scope: {
+      discipline?: Discipline | null;
+      specialization?: Specialization | null;
+    } = {},
+  ): Promise<DifficultySuggestionDto> {
+    const recent = await this.prisma.interview.findMany({
+      where: {
+        candidateId,
+        status: InterviewStatus.COMPLETED,
+        ...(scope.discipline ? { discipline: scope.discipline } : {}),
+        ...(scope.specialization
+          ? { specialization: scope.specialization }
+          : {}),
+        evaluation: { isNot: null },
+      },
+      include: { evaluation: true },
+      orderBy: { createdAt: 'desc' },
+      take: 3,
+    });
+
+    if (recent.length === 0) {
+      return {
+        suggested: InterviewDifficulty.INTERMEDIATE,
+        reason: "We'll start at INTERMEDIATE — there's no history yet.",
+        basedOnCount: 0,
+        averageScore: null,
+        previousDifficulty: null,
+      };
+    }
+
+    const evaluatedRows = recent.filter(
+      (r) => r.evaluation !== null,
+    ) as Array<(typeof recent)[number] & {
+      evaluation: NonNullable<(typeof recent)[number]['evaluation']>;
+    }>;
+
+    const avg =
+      evaluatedRows.reduce((s, r) => s + r.evaluation.overallScore, 0) /
+      evaluatedRows.length;
+    const last = evaluatedRows[0]; // most recent
+    const lastDifficulty = last.difficulty ?? InterviewDifficulty.INTERMEDIATE;
+
+    let suggested = lastDifficulty;
+    let reason = `You're holding ${lastDifficulty.toLowerCase()} steady at ${Math.round(avg)}/100. Let's stay here.`;
+
+    if (avg >= 80) {
+      suggested = bumpUp(lastDifficulty);
+      if (suggested !== lastDifficulty) {
+        reason = `Averaging ${Math.round(avg)}/100 across your last ${evaluatedRows.length} ${lastDifficulty.toLowerCase()} session(s). Time to step up to ${suggested.toLowerCase()}.`;
+      } else {
+        reason = `Averaging ${Math.round(avg)}/100 at ${lastDifficulty.toLowerCase()} — you've already maxed out our difficulty ladder.`;
+      }
+    } else if (avg < 50) {
+      suggested = bumpDown(lastDifficulty);
+      if (suggested !== lastDifficulty) {
+        reason = `Averaging ${Math.round(avg)}/100 — let's drop to ${suggested.toLowerCase()} to rebuild confidence before stepping back up.`;
+      }
+    }
+
+    return {
+      suggested,
+      reason,
+      basedOnCount: evaluatedRows.length,
+      averageScore: Math.round(avg),
+      previousDifficulty: lastDifficulty,
+    };
   }
 
   /**
@@ -365,6 +620,12 @@ export class InterviewsService {
       difficulty: interview.difficulty,
     });
 
+    // ── 5b. Compute deterministic delivery metrics ─────────────────────────
+    // Pure function over the transcript — no LLM call, no failure modes
+    // worth catching. Surfaces "how they said it" alongside Gemini's "what
+    // they said". See `delivery-metrics.ts` for the scoring curves.
+    const deliveryMetrics = computeDeliveryMetrics(conversation.transcript);
+
     // ── 6. Persist ─────────────────────────────────────────────────────────
     try {
       const saved = await this.prisma.interviewEvaluation.create({
@@ -383,13 +644,21 @@ export class InterviewsService {
           // satisfies it structurally but the compiler can't see that.
           questionFeedback:
             result.questionFeedback as unknown as Prisma.InputJsonValue,
+          deliveryScore: deliveryMetrics.score,
+          deliveryMetrics:
+            deliveryMetrics as unknown as Prisma.InputJsonValue,
         },
       });
 
-      // Mark the interview as completed once we have a scorecard
+      // Mark the interview as completed once we have a scorecard. Also
+      // persist the ElevenLabs conversationId so the replay page can pull
+      // transcript + audio later without re-polling.
       await this.prisma.interview.update({
         where: { id: interviewId },
-        data: { status: InterviewStatus.COMPLETED },
+        data: {
+          status: InterviewStatus.COMPLETED,
+          conversationId,
+        },
       });
 
       this.logger.log(
@@ -603,9 +872,16 @@ ${candidate.cvText ?? '(No CV on file — base cvScore on the declared profile o
 == INTERVIEW TRANSCRIPT ==
 ${transcriptText || '(Transcript was empty — note this in feedback and score interviewScore low.)'}`;
 
+    // Gemini routinely 503s when the public model is under high load
+    // ("This model is currently experiencing high demand"). Those errors
+    // are transient — typically clearing within seconds — so we retry
+    // with exponential backoff before giving up. Non-transient errors
+    // (4xx other than 429, malformed prompt, etc.) fail fast.
     try {
-      const response = await this.evaluatorModel.generateContent(prompt);
-      const raw = response.response.text();
+      const raw = await callGeminiWithRetry(
+        () => this.evaluatorModel!.generateContent(prompt),
+        this.logger,
+      );
       if (!raw) {
         throw new InternalServerErrorException(
           'Gemini returned an empty response',
@@ -615,12 +891,22 @@ ${transcriptText || '(Transcript was empty — note this in feedback and score i
     } catch (error) {
       if (error instanceof InternalServerErrorException) throw error;
       this.logger.error('Gemini evaluation call failed', error);
-      throw new InternalServerErrorException('Evaluation engine failure');
+      // Surface a candidate-facing message that hints at retry, not a
+      // generic "engine failure" — we want them to click "try again" not
+      // file a support ticket.
+      throw new InternalServerErrorException(
+        'Evaluation engine is busy right now. Please retry in a moment.',
+      );
     }
   }
 
   /** Maps a Prisma Interview model to the outbound InterviewResponseDto. */
-  private toResponseDto(interview: Interview): InterviewResponseDto {
+  /**
+   * Public so other modules (e.g. DailyChallengeService) can return the
+   * canonical DTO shape without re-implementing the mapping. Treat as
+   * read-only — never mutate the input.
+   */
+  toResponseDto(interview: Interview): InterviewResponseDto {
     const dto = new InterviewResponseDto();
     dto.id = interview.id;
     dto.candidateId = interview.candidateId;
@@ -634,6 +920,9 @@ ${transcriptText || '(Transcript was empty — note this in feedback and score i
     dto.seniorityOverride = interview.seniorityOverride;
     dto.techStackOverride = interview.techStackOverride;
     dto.languageOverride = interview.languageOverride;
+    dto.practiceQuestion = interview.practiceQuestion ?? null;
+    dto.practiceQuestionSourceInterviewId =
+      interview.practiceQuestionSourceInterviewId ?? null;
     dto.createdAt = interview.createdAt;
     return dto;
   }
@@ -657,7 +946,129 @@ ${transcriptText || '(Transcript was empty — note this in feedback and score i
     // non-empty array.
     dto.questionFeedback = (evalRow.questionFeedback ??
       null) as QuestionFeedback[] | null;
+    // Delivery channel — null on legacy rows, structured object on new ones.
+    dto.deliveryScore = evalRow.deliveryScore ?? null;
+    dto.deliveryMetrics = (evalRow.deliveryMetrics ??
+      null) as DeliveryMetrics | null;
     dto.createdAt = evalRow.createdAt;
     return dto;
   }
+}
+
+/**
+ * Difficulty ladder helpers used by `getSuggestedDifficulty`. Kept at module
+ * scope (not class methods) because they're pure mappings — testing them in
+ * isolation is easier this way and they don't need `this`.
+ */
+function bumpUp(d: InterviewDifficulty): InterviewDifficulty {
+  if (d === InterviewDifficulty.BEGINNER) return InterviewDifficulty.INTERMEDIATE;
+  if (d === InterviewDifficulty.INTERMEDIATE) return InterviewDifficulty.ADVANCED;
+  return InterviewDifficulty.ADVANCED;
+}
+
+function bumpDown(d: InterviewDifficulty): InterviewDifficulty {
+  if (d === InterviewDifficulty.ADVANCED) return InterviewDifficulty.INTERMEDIATE;
+  if (d === InterviewDifficulty.INTERMEDIATE) return InterviewDifficulty.BEGINNER;
+  return InterviewDifficulty.BEGINNER;
+}
+
+/**
+ * HTTP statuses we treat as transient when calling Gemini.
+ *  - 429: rate-limit; the SDK doesn't include a Retry-After we can use, so
+ *         we just back off ourselves.
+ *  - 500/502/503/504: backend / overload errors. The "high demand" 503 is
+ *         the most common one in practice — Google's public Gemini tier
+ *         throttles aggressively during US peak hours.
+ */
+const TRANSIENT_GEMINI_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+/**
+ * Tunables for the Gemini retry loop. Exposed via env so production can
+ * dial them up if the public tier gets even slower without a redeploy.
+ */
+function readGeminiRetryConfig() {
+  const maxAttempts = Number(process.env.GEMINI_RETRY_MAX_ATTEMPTS ?? 4);
+  const baseDelayMs = Number(process.env.GEMINI_RETRY_BASE_DELAY_MS ?? 1500);
+  return {
+    maxAttempts:
+      Number.isFinite(maxAttempts) && maxAttempts > 0 ? maxAttempts : 4,
+    baseDelayMs:
+      Number.isFinite(baseDelayMs) && baseDelayMs > 0 ? baseDelayMs : 1500,
+  };
+}
+
+/**
+ * Wrap a single Gemini `generateContent` call in an exponential-backoff
+ * retry loop for transient failures. Returns the response text on success.
+ *
+ * Why a free function instead of a method? Pure helper, no `this` needed,
+ * easier to unit-test in isolation, and reusable from `GeminiAnalysisService`
+ * if we ever decide to harden the CV pipeline the same way.
+ *
+ * Backoff schedule with defaults (4 attempts, 1500ms base):
+ *   attempt 1: immediate
+ *   attempt 2: ~1.5s + jitter
+ *   attempt 3: ~3.0s + jitter
+ *   attempt 4: ~6.0s + jitter
+ *   total worst-case wait: ~10s before surfacing the error
+ *
+ * Jitter is ±25% so two simultaneous evaluations don't retry in lockstep
+ * and stampede the API again.
+ */
+async function callGeminiWithRetry(
+  invoke: () => Promise<{ response: { text: () => string } }>,
+  logger: Logger,
+): Promise<string> {
+  const { maxAttempts, baseDelayMs } = readGeminiRetryConfig();
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const response = await invoke();
+      const raw = response.response.text();
+      if (attempt > 1) {
+        logger.log(`Gemini call succeeded on attempt ${attempt}`);
+      }
+      return raw;
+    } catch (error) {
+      lastError = error;
+      const status = extractGeminiStatus(error);
+      const isTransient = status !== null && TRANSIENT_GEMINI_STATUSES.has(status);
+
+      if (!isTransient || attempt === maxAttempts) {
+        // Either non-retryable, or we've exhausted retries — bubble up.
+        throw error;
+      }
+
+      // Exponential backoff with ±25% jitter.
+      const base = baseDelayMs * Math.pow(2, attempt - 1);
+      const jitter = base * (Math.random() * 0.5 - 0.25);
+      const delay = Math.max(0, Math.round(base + jitter));
+      logger.warn(
+        `Gemini ${status} on attempt ${attempt}/${maxAttempts}; retrying in ${delay}ms`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+
+  // Defensive — the loop above always either returns or throws.
+  throw lastError ?? new Error('Gemini retry exhausted with no error captured');
+}
+
+/**
+ * Pull a numeric HTTP status out of a Gemini SDK error. The SDK exposes it
+ * as a top-level `status` property on `GoogleGenerativeAIFetchError`, but
+ * we keep the access defensive so a future SDK change can't crash us.
+ */
+function extractGeminiStatus(error: unknown): number | null {
+  if (error && typeof error === 'object' && 'status' in error) {
+    const s = (error as { status: unknown }).status;
+    if (typeof s === 'number') return s;
+  }
+  // Fallback — sniff the message.
+  if (error instanceof Error) {
+    const m = /\[(\d{3})\s/.exec(error.message);
+    if (m) return Number(m[1]);
+  }
+  return null;
 }

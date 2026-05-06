@@ -178,6 +178,17 @@ export class CvAnalysisResponseDto {
   })
   linkedinOptimization?: LinkedInOptimizationDto;
 
+  @ApiProperty({
+    enum: ['gemini', 'mock'],
+    description:
+      "Which engine produced this analysis. 'gemini' = real LLM output. " +
+      "'mock' = deterministic fallback used when GOOGLE_GEMINI_API_KEY is " +
+      'absent or Gemini errored. The frontend surfaces a banner when source ' +
+      "is 'mock' so the candidate knows to re-run once the engine is back.",
+    example: 'gemini',
+  })
+  source: 'gemini' | 'mock';
+
   @ApiProperty({ example: '2026-04-23T10:00:00.000Z' })
   createdAt: Date;
 }

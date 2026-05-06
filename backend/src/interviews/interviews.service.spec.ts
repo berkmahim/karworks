@@ -561,7 +561,12 @@ describe('InterviewsService', () => {
       );
       expect(mockPrismaService.interview.update).toHaveBeenCalledWith({
         where: { id: MOCK_INTERVIEW_ID },
-        data: { status: InterviewStatus.COMPLETED },
+        // The same update also persists the ElevenLabs conversationId so
+        // the replay page can pull transcript + audio later.
+        data: {
+          status: InterviewStatus.COMPLETED,
+          conversationId: MOCK_CONVERSATION_ID,
+        },
       });
       expect(result.overallScore).toBe(74);
       expect(result.pros).toContain('Clear communicator');

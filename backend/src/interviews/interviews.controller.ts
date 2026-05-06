@@ -5,6 +5,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -12,9 +13,11 @@ import {
   ApiBearerAuth,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { Discipline, Specialization } from '@prisma/client';
 import { ClerkAuthGuard } from '../common/guards/clerk-auth.guard';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { InterviewsService } from './interviews.service';
@@ -23,6 +26,12 @@ import { InterviewResponseDto } from './dto/interview-response.dto';
 import { EvaluateInterviewDto } from './dto/evaluate-interview.dto';
 import { EvaluationResponseDto } from './dto/evaluation-response.dto';
 import { InterviewListItemDto } from './dto/interview-list-item.dto';
+import { DifficultySuggestionDto } from './dto/difficulty-suggestion.dto';
+import { CreatePracticeRetryDto } from './dto/practice-retry.dto';
+import { ReplayResponseDto } from './dto/replay-response.dto';
+import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
+import type { Response } from 'express';
+import { Res, StreamableFile } from '@nestjs/common';
 
 /**
  * InterviewsController exposes REST endpoints for interview session management.
@@ -35,7 +44,10 @@ import { InterviewListItemDto } from './dto/interview-list-item.dto';
 @UseGuards(ClerkAuthGuard)
 @Controller('interviews')
 export class InterviewsController {
-  constructor(private readonly interviewsService: InterviewsService) {}
+  constructor(
+    private readonly interviewsService: InterviewsService,
+    private readonly elevenlabs: ElevenlabsService,
+  ) {}
 
   @Post()
   @ApiOperation({
@@ -89,6 +101,39 @@ export class InterviewsController {
     return this.interviewsService.findOne(id, req.auth.sub);
   }
 
+  @Get('suggested-difficulty')
+  @ApiOperation({
+    summary: 'Suggest the next interview difficulty for the caller',
+    description:
+      "Returns an InterviewDifficulty enum + the reason behind it. The " +
+      "frontend uses this on the /interview/new picker to pre-select a " +
+      "level instead of forcing the candidate to guess. Optional query " +
+      "params narrow the consideration to interviews matching a specific " +
+      'discipline and/or specialization.',
+  })
+  @ApiQuery({ name: 'discipline', enum: Discipline, required: false })
+  @ApiQuery({
+    name: 'specialization',
+    enum: Specialization,
+    required: false,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Recommended difficulty + reasoning',
+    type: DifficultySuggestionDto,
+  })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  suggestedDifficulty(
+    @Req() req: AuthenticatedRequest,
+    @Query('discipline') discipline?: Discipline,
+    @Query('specialization') specialization?: Specialization,
+  ): Promise<DifficultySuggestionDto> {
+    return this.interviewsService.getSuggestedDifficulty(req.auth.sub, {
+      discipline: discipline ?? null,
+      specialization: specialization ?? null,
+    });
+  }
+
   @Get()
   @ApiOperation({
     summary: "List the authenticated candidate's interviews",
@@ -105,6 +150,43 @@ export class InterviewsController {
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   list(@Req() req: AuthenticatedRequest): Promise<InterviewListItemDto[]> {
     return this.interviewsService.listByCandidate(req.auth.sub);
+  }
+
+  @Post(':id/practice-question')
+  @ApiOperation({
+    summary: "Retry a single question from this interview's scorecard",
+    description:
+      'Creates a brand-new PENDING interview that inherits this session\'s ' +
+      'category / discipline / specialization / difficulty / overrides, but ' +
+      'with `practiceQuestion` set to the supplied question text. The ' +
+      'ElevenLabs agent receives this as a dynamic variable and leads with ' +
+      'it instead of the usual broad opener. Used by the per-question ' +
+      'retry button on the results page.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'UUID of the source interview the question came from',
+    required: true,
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'New retry interview created',
+    type: InterviewResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Question text missing or invalid' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 403, description: 'Source interview not owned by caller' })
+  @ApiResponse({ status: 404, description: 'Source interview not found' })
+  practiceRetry(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) sourceInterviewId: string,
+    @Body() dto: CreatePracticeRetryDto,
+  ): Promise<InterviewResponseDto> {
+    return this.interviewsService.createPracticeRetry(
+      sourceInterviewId,
+      req.auth.sub,
+      dto.question,
+    );
   }
 
   @Post(':id/evaluate')
@@ -174,5 +256,76 @@ export class InterviewsController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ): Promise<EvaluationResponseDto> {
     return this.interviewsService.getEvaluation(id, req.auth.sub);
+  }
+
+  @Get(':id/replay')
+  @ApiOperation({
+    summary: 'Get the transcript timeline for the replay page',
+    description:
+      'Returns the ordered transcript turns plus duration for a completed ' +
+      'interview, so the replay UI can render a synced timeline next to ' +
+      'the audio scrubber. Throws 404 when the interview never reached ' +
+      'evaluation and therefore has no conversationId.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Replay timeline',
+    type: ReplayResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({
+    status: 403,
+    description: 'Interview does not belong to the caller',
+  })
+  @ApiResponse({ status: 404, description: 'Interview or replay not found' })
+  getReplay(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<ReplayResponseDto> {
+    return this.interviewsService.getReplay(id, req.auth.sub);
+  }
+
+  @Get(':id/audio')
+  @ApiOperation({
+    summary: 'Stream the rendered audio of a completed interview',
+    description:
+      'Proxies the audio bytes from ElevenLabs through this server. Done ' +
+      "as a proxy (not a redirect) because the ElevenLabs URL requires " +
+      'an `xi-api-key` header that must never reach the browser.',
+  })
+  @ApiResponse({ status: 200, description: 'Audio stream (audio/mpeg)' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({
+    status: 403,
+    description: 'Interview does not belong to the caller',
+  })
+  @ApiResponse({ status: 404, description: 'Interview or audio not found' })
+  async getAudio(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const conversationId =
+      await this.interviewsService.getConversationIdForCandidate(
+        id,
+        req.auth.sub,
+      );
+    const { stream, contentType, contentLength } =
+      await this.elevenlabs.getConversationAudio(conversationId);
+
+    res.set({
+      'Content-Type': contentType,
+      // Tell the browser to play inline rather than download. Filename
+      // is provided as a hint if the user explicitly hits "Save".
+      'Content-Disposition': `inline; filename="interview-${id}.mp3"`,
+      ...(contentLength ? { 'Content-Length': String(contentLength) } : {}),
+      // Audio rarely changes — cache for an hour at most.
+      'Cache-Control': 'private, max-age=3600',
+    });
+
+    // Adapt the WHATWG ReadableStream to a Node Readable for StreamableFile.
+    // Node 20+ provides Readable.fromWeb so this is zero-cost.
+    const { Readable } = await import('node:stream');
+    return new StreamableFile(Readable.fromWeb(stream as never));
   }
 }

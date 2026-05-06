@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { createClerkClient, type ClerkClient } from '@clerk/backend';
 import { PDFParse } from 'pdf-parse';
 import { PrismaService } from '../prisma/prisma.service';
+import { redactPii } from '../common/redaction/pii-redactor';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
@@ -298,22 +299,30 @@ export class UsersService {
       );
     }
 
+    // Strip emails / phones / postal addresses before persistence. The
+    // evaluator never needs them and storing the raw CV inflates our PII
+    // blast radius. See `pii-redactor.ts` for the design rationale.
+    const { text: redactedCvText, counts: redactionCounts } = redactPii(cvText);
+
     try {
       const user = await this.prisma.user.update({
         where: { id: userId },
-        data: { cvText },
+        data: { cvText: redactedCvText },
         include: PROFILE_INCLUDE,
       });
       this.logger.log(
-        `Resume parsed for user ${userId} (${cvText.length} chars extracted)`,
+        `Resume parsed for user ${userId} (${redactedCvText.length} chars stored, redacted ${redactionCounts.emails} emails, ${redactionCounts.phones} phones, ${redactionCounts.streets} addresses, ${redactionCounts.postalCodes} postal codes)`,
       );
 
       // Kick off the structured CV analysis pipeline. Currently mocked —
       // a real LLM call will replace the mock once the key arrives.
       // Failures here must never block the upload itself: the CV is already
       // persisted and the user can retry analysis from the web report.
+      // We pass the *redacted* text downstream — Gemini doesn't need the PII
+      // either, and consistency between stored cvText and analysed cvText
+      // prevents subtle "the analysis mentions an email I can't see" bugs.
       try {
-        await this.analyzeCvWithAi(cvText, userId);
+        await this.analyzeCvWithAi(redactedCvText, userId);
       } catch (analysisError) {
         this.logger.error(
           `CV analysis failed for user ${userId}, resume remains saved`,
@@ -402,6 +411,7 @@ export class UsersService {
           linkedinOptimization: analysis.linkedinOptimization as
             | Prisma.InputJsonValue
             | undefined,
+          source,
         },
       });
       this.logger.log(
@@ -889,6 +899,13 @@ export class UsersService {
       aboutSection: e.aboutSection,
       experienceBullets: e.experienceBullets,
     }));
+
+    // 'gemini' = produced by the real LLM. 'mock' = deterministic fallback.
+    // Surfacing this lets the UI tell the candidate "this is a placeholder,
+    // re-run when Gemini is configured" instead of pretending it's real.
+    dto.source = (row.source === 'mock' ? 'mock' : 'gemini') as
+      | 'gemini'
+      | 'mock';
 
     dto.createdAt = row.createdAt;
     return dto;

@@ -15,6 +15,7 @@ import { StartInterviewButton } from "@/components/dashboard/start-interview-but
 import { ProfileBanner } from "@/components/dashboard/profile-banner";
 import { ProgressChart } from "@/components/dashboard/progress-chart";
 import { InterviewHistoryTable } from "@/components/dashboard/interview-history-table";
+import { DailyChallengeCard } from "@/components/dashboard/daily-challenge-card";
 import {
   fetchUserProfile,
   fetchInterviews,
@@ -106,6 +107,9 @@ export default async function CandidateDashboardPage() {
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             Quick Actions
           </h2>
+
+          {/* Daily challenge — top of stack so habit-formers see it first */}
+          <DailyChallengeCard />
 
           <StartInterviewButton />
 

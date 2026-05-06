@@ -254,6 +254,33 @@ model Interview {
   techStackOverride  String[]              @default([])
   languageOverride   String?
 
+  /// Optional single question the agent should focus on for this session.
+  /// Set when the candidate retries a specific question from a prior
+  /// interview's coaching feedback ("Try this answer again"). Surfaced to
+  /// the ElevenLabs agent via the `practice_question` dynamic variable; the
+  /// agent prompt is configured to lead with this question instead of the
+  /// usual broad opener when present.
+  practiceQuestion   String?               @db.Text
+
+  /// When `practiceQuestion` is set, this records which interview the
+  /// question came from so we can show "Originally asked in interview X" on
+  /// the retry's results page. Nullable — practiceQuestion can also be
+  /// hand-typed if we ever expose that path.
+  practiceQuestionSourceInterviewId String?
+
+  /// When this row is the candidate's daily-challenge attempt for a given
+  /// day, we set `dailyChallengeDate` to the local-UTC date string the
+  /// challenge was issued for. Null on normal sessions. The dashboard widget
+  /// uses `(candidateId, dailyChallengeDate)` to know whether the user has
+  /// already taken today's challenge.
+  dailyChallengeDate DateTime? @db.Date
+
+  /// ElevenLabs conversation id captured at evaluation time. Persisted so
+  /// the replay page can pull the transcript + audio from ElevenLabs on
+  /// demand without forcing the candidate to wait for a fresh poll. Null
+  /// on rows that never reached evaluation.
+  conversationId String?
+
   // Relations
   candidate   User        @relation("CandidateInterviews", fields: [candidateId], references: [id])
   job         JobPosting? @relation(fields: [jobId], references: [id])
@@ -294,6 +321,17 @@ model InterviewEvaluation {
   /// time, and nullable for backwards compatibility with rows produced
   /// before this column existed.
   questionFeedback  Json?
+
+  /// Delivery score (0-100). Computed deterministically from the transcript
+  /// (filler-word density + words-per-minute) without an LLM call. Surfaced
+  /// alongside cvScore/interviewScore as the third gauge on the results
+  /// page. Nullable for legacy rows that pre-date this column.
+  deliveryScore     Int?
+
+  /// `{ wordsPerMinute, fillerWordsPerMinute, fillerCount, wordCount,
+  /// candidateSpeakingSecs, notes: string[] }` — raw delivery metrics so
+  /// the UI can render the breakdown without re-deriving.
+  deliveryMetrics   Json?
 
   createdAt         DateTime @default(now())
 
@@ -368,6 +406,14 @@ model CvAnalysis {
   /// content generated from the CV so the candidate can upgrade their profile
   /// in one click.
   linkedinOptimization Json?
+
+  /// Which engine produced this row. `gemini` is the production path; `mock`
+  /// is the deterministic fallback used when GOOGLE_GEMINI_API_KEY is absent
+  /// or Gemini errors. We surface this in the UI so candidates know when
+  /// they're looking at a placeholder vs real analysis. Default = 'gemini'
+  /// so historical rows (before this column) continue to render without a
+  /// fallback banner.
+  source          String   @default("gemini")
 
   createdAt       DateTime @default(now())
 

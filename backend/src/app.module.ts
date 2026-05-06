@@ -9,6 +9,8 @@ import { InterviewsModule } from './interviews/interviews.module';
 import { ElevenlabsModule } from './elevenlabs/elevenlabs.module';
 import { ReportsModule } from './reports/reports.module';
 import { StorageModule } from './storage/storage.module';
+import { DailyChallengeModule } from './daily-challenge/daily-challenge.module';
+import { WebhooksModule } from './webhooks/webhooks.module';
 
 @Module({
   imports: [
@@ -22,6 +24,8 @@ import { StorageModule } from './storage/storage.module';
     InterviewsModule,
     ElevenlabsModule,
     ReportsModule,
+    DailyChallengeModule,
+    WebhooksModule,
   ],
   controllers: [AppController],
   providers: [

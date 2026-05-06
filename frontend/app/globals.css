@@ -191,3 +191,39 @@
   backdrop-filter: blur(16px) saturate(180%);
   -webkit-backdrop-filter: blur(16px) saturate(180%);
 }
+
+/* ── Print rules ───────────────────────────────────────────────────────────
+ *
+ * The Global Career Report's "Download PDF" button calls window.print(); we
+ * keep the implementation lightweight (no headless Chromium dependency) by
+ * letting the browser do the work. These rules strip the app shell so the
+ * resulting PDF is just the report itself, ink-friendly and readable.
+ *
+ * Tailwind already supports `print:` variants for one-offs (we use those for
+ * the hide-action-buttons case). Anything that needs to apply globally —
+ * sidebar removal, page-break tuning — lives here. */
+@media print {
+  /* Hide the SaaS chrome — sidebar, top header, theme toggle, etc. */
+  aside, header[class*="sticky"], nav[class*="sticky"], [data-print-hide] {
+    display: none !important;
+  }
+  /* Force a clean canvas for the print engine */
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  /* Cards / muted backgrounds vanish their tint so ink isn't wasted */
+  [class*="bg-card"], [class*="bg-muted"], [class*="bg-primary/"] {
+    background: white !important;
+    box-shadow: none !important;
+  }
+  /* Reasonable page breaks: never split a card across pages */
+  [class*="rounded-"] {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  /* Drop the wrapper padding so the report fills the page */
+  main, [class*="pl-"][class*="lg:pl-"] {
+    padding: 0 !important;
+  }
+}

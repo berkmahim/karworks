@@ -95,6 +95,21 @@ export class InterviewResponseDto {
   })
   languageOverride?: string | null;
 
+  @ApiPropertyOptional({
+    description:
+      'Single question the agent should focus on for this session. Set on ' +
+      'sessions created via "Try this question again" on a prior scorecard. ' +
+      "Null on normal sessions. Surfaced to the agent as a dynamic_variable.",
+  })
+  practiceQuestion?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      "UUID of the interview the practice question came from. Null on " +
+      'normal (non-retry) sessions.',
+  })
+  practiceQuestionSourceInterviewId?: string | null;
+
   @ApiProperty({
     description: 'ISO timestamp of session creation',
     example: '2026-04-15T10:00:00.000Z',

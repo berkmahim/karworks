@@ -113,7 +113,27 @@ export interface InterviewEvaluation {
    * when null or empty.
    */
   questionFeedback: QuestionFeedback[] | null;
+  /**
+   * Delivery score (0-100) — how the candidate said it (pacing + filler
+   * density), independent of what they said. `null` on legacy rows.
+   */
+  deliveryScore: number | null;
+  /**
+   * Raw delivery breakdown for the gauge tooltip + notes list. `null` on
+   * legacy rows.
+   */
+  deliveryMetrics: DeliveryMetrics | null;
   createdAt: string;
+}
+
+export interface DeliveryMetrics {
+  score: number;
+  wordsPerMinute: number;
+  fillerWordsPerMinute: number;
+  fillerCount: number;
+  wordCount: number;
+  candidateSpeakingSecs: number;
+  notes: string[];
 }
 
 /**
@@ -378,6 +398,13 @@ export interface InterviewSession {
   seniorityOverride?: string | null;
   techStackOverride?: string[];
   languageOverride?: string | null;
+  /**
+   * Set on retry sessions created via `POST /interviews/:id/practice-question`.
+   * When non-null, the ElevenLabs agent leads with this exact question
+   * instead of its usual broad opener.
+   */
+  practiceQuestion?: string | null;
+  practiceQuestionSourceInterviewId?: string | null;
   createdAt: string;
 }
 
@@ -448,6 +475,174 @@ export async function createInterview(
   }
   const data = (await res.json()) as { id: string };
   return data.id;
+}
+
+export interface ReplayTurn {
+  role: "agent" | "user" | string;
+  message: string | null;
+  timeInCallSecs: number | null;
+}
+
+export interface ReplayResponse {
+  interviewId: string;
+  conversationId: string;
+  turns: ReplayTurn[];
+  durationSecs: number;
+}
+
+/**
+ * Fetches the transcript timeline for the replay page. Returns null on
+ * 404 (interview never reached evaluation, replay isn't available yet).
+ */
+export async function fetchReplay(
+  interviewId: string,
+  token: string,
+): Promise<ReplayResponse | null> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/interviews/${interviewId}/replay`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (res.status === 404) return null;
+    if (!res.ok) return null;
+    return (await res.json()) as ReplayResponse;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Builds the `<audio>` src URL for the proxy endpoint. The browser will
+ * include the Clerk session cookie automatically; we don't need a token in
+ * the query string.
+ *
+ * Caveat: the audio endpoint expects a Bearer token, not a cookie — the
+ * caller should `fetch()` first with the token, then pass the blob URL to
+ * the audio element. See the replay page for the implementation.
+ */
+export function audioUrlFor(interviewId: string): string {
+  return `${BACKEND_URL}/interviews/${interviewId}/audio`;
+}
+
+export interface DailyChallengeStatus {
+  date: string;
+  question: string;
+  topic: string;
+  category: InterviewCategory;
+  discipline: Discipline | null;
+  specialization: Specialization | null;
+  difficulty: InterviewDifficulty;
+  attempted: boolean;
+  completed: boolean;
+  attemptInterviewId: string | null;
+}
+
+/**
+ * Fetches today's Daily Challenge plus the caller's status. Returns null on
+ * any error so the dashboard widget can degrade gracefully (just hide).
+ */
+export async function fetchDailyChallenge(
+  token: string,
+): Promise<DailyChallengeStatus | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/daily-challenge/today`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as DailyChallengeStatus;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Idempotently starts (or resumes) today's challenge attempt. Returns the
+ * interview id the dashboard should route to.
+ */
+export async function startDailyChallenge(token: string): Promise<string> {
+  const res = await fetch(`${BACKEND_URL}/daily-challenge/today/start`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not start daily challenge (${res.status}): ${body}`);
+  }
+  const data = (await res.json()) as { id: string };
+  return data.id;
+}
+
+/**
+ * POSTs to `/interviews/:id/practice-question` to spin up a brand-new retry
+ * interview that focuses on a single question from a prior scorecard.
+ *
+ * Returns the new interview's id so the caller can route to
+ * `/interview/[id]` and start the session.
+ */
+export async function createPracticeRetry(
+  sourceInterviewId: string,
+  question: string,
+  token: string,
+): Promise<string> {
+  const res = await fetch(
+    `${BACKEND_URL}/interviews/${sourceInterviewId}/practice-question`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ question }),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not create retry session (${res.status}): ${body}`);
+  }
+  const data = (await res.json()) as { id: string };
+  return data.id;
+}
+
+export interface DifficultySuggestion {
+  suggested: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+  reason: string;
+  basedOnCount: number;
+  averageScore: number | null;
+  previousDifficulty: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | null;
+}
+
+/**
+ * Asks the backend what difficulty to recommend next, optionally narrowed to
+ * a specific discipline + specialization. The picker page calls this on
+ * mount with the chosen track (if any) so the difficulty buttons can pre-
+ * highlight the right one and surface the rationale.
+ *
+ * Errors are non-fatal — caller falls back to its own default on failure.
+ */
+export async function fetchSuggestedDifficulty(
+  token: string,
+  scope: { discipline?: string; specialization?: string } = {},
+): Promise<DifficultySuggestion | null> {
+  const params = new URLSearchParams();
+  if (scope.discipline) params.set("discipline", scope.discipline);
+  if (scope.specialization) params.set("specialization", scope.specialization);
+  const url = `${BACKEND_URL}/interviews/suggested-difficulty${
+    params.toString() ? `?${params.toString()}` : ""
+  }`;
+  try {
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as DifficultySuggestion;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -627,6 +822,14 @@ export interface CvAnalysis {
   starStories?: CvStarStory[];
   portfolioIdeas?: CvPortfolioIdea[];
   linkedinOptimization?: CvLinkedInOptimization;
+
+  /**
+   * Which engine produced this analysis. `'gemini'` is the real LLM output;
+   * `'mock'` is the deterministic fallback used when the API key is missing
+   * or Gemini errored. The resume-analysis page banners a `'mock'` analysis
+   * so the candidate knows to re-run it later.
+   */
+  source: 'gemini' | 'mock';
 
   createdAt: string;
 }
@@ -819,5 +1022,25 @@ export function buildDynamicVariables(
       "If the candidate clearly does not know the current subarea (says 'I don't know', gives an unrelated answer, or asks you to define the term), give at most ONE short hint. If they still cannot answer, acknowledge briefly and move to the next subarea — do NOT keep rephrasing the same question.",
     closing_instruction:
       "After every subarea has been covered (or skipped per the pivot rule), thank the candidate by name, give one sentence of high-level appreciation, and end the session with: 'That wraps up our interview today. Thanks for your time.' Then IMMEDIATELY invoke the `end_call` system tool to terminate the session — do NOT wait for the candidate to reply, and do NOT start a new line of questioning after this point.",
+
+    // ── Practice-question retry mode ───────────────────────────────────────
+    //
+    // When `practice_question` is non-empty, the agent should treat this as
+    // a focused single-question session: open with this exact question
+    // (rephrased natural-sounding if needed), drill follow-ups for ~3-5
+    // minutes, then close. The agent prompt template should branch on
+    // whether {{practice_question}} is empty.
+    practice_question: session?.practiceQuestion ?? "",
+    is_practice_retry: Boolean(session?.practiceQuestion),
+
+    // ── Webhook routing ───────────────────────────────────────────────────
+    //
+    // ElevenLabs echoes dynamic_variables back to us in the webhook
+    // payload. By passing `interview_id` and `candidate_id` here, the
+    // backend's webhook handler can look up the right Interview row +
+    // candidate ownership without an extra DB query — and without trusting
+    // any data the candidate could spoof on the way through.
+    interview_id: session?.id ?? "",
+    candidate_id: profile.id ?? "",
   };
 }

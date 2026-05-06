@@ -14,6 +14,7 @@ import {
   ArrowRight,
   Lightbulb,
   RefreshCw,
+  Download,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -138,9 +139,20 @@ export default function GlobalReportPage() {
             Based on {report.interviewCount} interview{report.interviewCount > 1 ? "s" : ""} &middot; Last updated {new Date(report.updatedAt).toLocaleDateString()}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={handleGenerate} disabled={generating} className="gap-1.5 flex-shrink-0">
-          <RefreshCw className={`h-3.5 w-3.5 ${generating ? "animate-spin" : ""}`} /> Refresh
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 flex-shrink-0 print:hidden">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.print()}
+            className="gap-1.5"
+            title="Open the print dialog — choose 'Save as PDF' to download"
+          >
+            <Download className="h-3.5 w-3.5" /> Download PDF
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleGenerate} disabled={generating} className="gap-1.5">
+            <RefreshCw className={`h-3.5 w-3.5 ${generating ? "animate-spin" : ""}`} /> Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Score summary */}

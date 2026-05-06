@@ -204,6 +204,76 @@ export class ElevenlabsService {
    * dashboard rows showed 0/100. Poll until the transcript is actually
    * stable before handing it to the evaluator.
    */
+  /**
+   * Fetch the rendered audio for a finished conversation. Used by the
+   * Interview Replay feature.
+   *
+   * Returns `{ stream, contentType, contentLength }` so the controller can
+   * pipe straight to the response without buffering the whole audio in
+   * memory — interviews can be 15+ minutes of mp3 / opus.
+   *
+   * @throws NotFoundException           if the conversation does not exist
+   * @throws InternalServerErrorException on any other API or network error
+   */
+  async getConversationAudio(conversationId: string): Promise<{
+    stream: ReadableStream<Uint8Array>;
+    contentType: string;
+    contentLength: number | null;
+  }> {
+    const apiKey = process.env.ELEVENLABS_API_KEY;
+    if (!apiKey) {
+      throw new InternalServerErrorException(
+        'ELEVENLABS_API_KEY is not configured',
+      );
+    }
+
+    const url = `${this.CONVERSATION_ENDPOINT}/${encodeURIComponent(conversationId)}/audio`;
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'GET',
+        headers: { 'xi-api-key': apiKey },
+      });
+    } catch (error) {
+      this.logger.error(
+        `Network error fetching audio for conversation ${conversationId}`,
+        error,
+      );
+      throw new InternalServerErrorException('Failed to reach ElevenLabs API');
+    }
+
+    if (response.status === 404) {
+      throw new NotFoundException(
+        `Audio for conversation ${conversationId} not found`,
+      );
+    }
+    if (!response.ok) {
+      const body = await response.text();
+      this.logger.error(
+        `ElevenLabs audio API returned ${response.status} for ${conversationId}: ${body.slice(0, 200)}`,
+      );
+      throw new InternalServerErrorException(
+        `Failed to fetch audio (${response.status})`,
+      );
+    }
+
+    if (!response.body) {
+      throw new InternalServerErrorException(
+        'ElevenLabs returned an empty audio body',
+      );
+    }
+
+    const contentLengthHeader = response.headers.get('content-length');
+    return {
+      stream: response.body,
+      contentType: response.headers.get('content-type') ?? 'audio/mpeg',
+      contentLength: contentLengthHeader
+        ? Number.parseInt(contentLengthHeader, 10)
+        : null,
+    };
+  }
+
   async waitForFinalTranscript(
     conversationId: string,
   ): Promise<ConversationSummary> {

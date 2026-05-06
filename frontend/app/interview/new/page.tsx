@@ -42,12 +42,14 @@ import { getUserRole } from "@/lib/user";
 import {
   createInterview,
   fetchUserProfile,
+  fetchSuggestedDifficulty,
   COMING_SOON_CATEGORIES,
   DISCIPLINE_LABELS,
   INTERVIEW_CATEGORY_LABELS,
   SPECIALIZATIONS_BY_DISCIPLINE,
   SPECIALIZATION_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
+  type DifficultySuggestion,
   type Discipline,
   type InterviewCategory,
   type InterviewDifficulty,
@@ -278,6 +280,45 @@ export default function NewInterviewPage() {
       cancelled = true;
     };
   }, [isLoaded, user, getToken]);
+
+  // Adaptive-difficulty hint — fetched whenever the candidate picks a track.
+  // The picker UI uses the suggestion to pre-select the level when none is
+  // chosen yet, and to render a "Suggested" badge on the right button.
+  const [suggestion, setSuggestion] = useState<DifficultySuggestion | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!isLoaded || !user) return;
+    // Don't fetch a suggestion until we know the track — otherwise the
+    // backend has nothing to filter on and gives a generic INTERMEDIATE.
+    if (isTechnical && (!discipline || !specialization)) {
+      setSuggestion(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const token = await getToken();
+      if (!token) return;
+      const result = await fetchSuggestedDifficulty(token, {
+        discipline: discipline ?? undefined,
+        specialization: specialization ?? undefined,
+      });
+      if (cancelled) return;
+      setSuggestion(result);
+      // Pre-select the suggestion if the candidate hasn't manually picked one
+      // yet. Manual picks always win.
+      if (result && difficulty === null) {
+        setDifficulty(result.suggested);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // We intentionally exclude `difficulty` — re-fetching when the user
+    // toggles a level would cause flicker. A track change is the only
+    // signal that should re-fire this effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoaded, user, getToken, isTechnical, discipline, specialization]);
 
   // Parse the comma-separated input into the array shape the backend expects,
   // trimming and dropping empties.
@@ -580,16 +621,33 @@ export default function NewInterviewPage() {
               </span>
             )}
           </div>
+
+          {/* Adaptive-difficulty hint — only when we have history to lean on */}
+          {suggestion && suggestion.basedOnCount > 0 && (
+            <div className="mb-4 flex items-start gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
+              <span className="mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
+                AI
+              </span>
+              <p className="text-xs leading-relaxed text-slate-300">
+                <span className="font-semibold text-slate-100">
+                  Suggested: {INTERVIEW_DIFFICULTY_LABELS[suggestion.suggested]}.
+                </span>{" "}
+                {suggestion.reason}
+              </p>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {DIFFICULTY_OPTIONS.map(({ level, blurb, Icon, accent }) => {
               const selected = difficulty === level;
+              const isSuggested = suggestion?.suggested === level;
               return (
                 <button
                   key={level}
                   type="button"
                   onClick={() => setDifficulty(level)}
                   className={cn(
-                    "group rounded-xl border bg-slate-900 p-4 text-left transition",
+                    "group relative rounded-xl border bg-slate-900 p-4 text-left transition",
                     "border-slate-800 hover:border-slate-700",
                     selected && [
                       "ring-2 ring-offset-2 ring-offset-slate-950",
@@ -598,6 +656,11 @@ export default function NewInterviewPage() {
                     ],
                   )}
                 >
+                  {isSuggested && !selected && (
+                    <span className="absolute right-3 top-3 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary">
+                      Suggested
+                    </span>
+                  )}
                   <div
                     className={cn(
                       "mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border",

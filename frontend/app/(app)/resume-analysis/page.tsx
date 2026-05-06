@@ -166,6 +166,14 @@ function AnalysisRow({
                 >
                   {tone.label}
                 </Badge>
+                {analysis.source === "mock" && (
+                  <Badge
+                    className="text-[10px] border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                    title="This row was produced by the deterministic mock fallback (Gemini was unavailable). Re-run analysis once the engine is back."
+                  >
+                    Placeholder
+                  </Badge>
+                )}
               </div>
               <p className="text-sm text-muted-foreground line-clamp-2">
                 {analysis.marketFit}

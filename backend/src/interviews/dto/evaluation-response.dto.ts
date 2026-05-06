@@ -1,6 +1,50 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 /**
+ * Raw delivery metrics persisted alongside `deliveryScore`. Mirror of the
+ * shape produced by `computeDeliveryMetrics()` in the service layer.
+ *
+ * Declared first because EvaluationResponseDto references it via @ApiProperty
+ * decorator, which evaluates at class-decoration time — forward references
+ * trigger TS "used before declaration".
+ */
+export class DeliveryMetricsDto {
+  @ApiProperty({ description: '0-100 composite delivery score', example: 78 })
+  score: number;
+
+  @ApiProperty({
+    description: 'Average candidate words per minute',
+    example: 152.4,
+  })
+  wordsPerMinute: number;
+
+  @ApiProperty({
+    description: 'Filler-word density per minute of candidate speech',
+    example: 3.2,
+  })
+  fillerWordsPerMinute: number;
+
+  @ApiProperty({ description: 'Raw filler-word count', example: 7 })
+  fillerCount: number;
+
+  @ApiProperty({ description: 'Total candidate words', example: 412 })
+  wordCount: number;
+
+  @ApiProperty({
+    description: 'Estimated total seconds of candidate speech',
+    example: 162,
+  })
+  candidateSpeakingSecs: number;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Short, human-readable bullets for the UI',
+    example: ['Clear, conversational pace', 'Filler words were rare'],
+  })
+  notes: string[];
+}
+
+/**
  * One per-question coaching entry produced by the evaluator. Same shape as
  * the `QuestionFeedback` interface in `interviews.service.ts`; redeclared
  * here because DTOs are the public contract and we don't want to leak the
@@ -116,6 +160,24 @@ export class EvaluationResponseDto {
       'stand out. Null on legacy rows produced before this field existed.',
   })
   questionFeedback: QuestionFeedbackDto[] | null;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Delivery score 0-100 — how the candidate said it (pacing + filler ' +
+      'density), independent of what they said. Null on legacy rows.',
+    example: 78,
+  })
+  deliveryScore: number | null;
+
+  @ApiProperty({
+    type: DeliveryMetricsDto,
+    nullable: true,
+    description:
+      'Raw delivery breakdown: words-per-minute, filler density, total ' +
+      'speaking time, and human-readable notes. Null on legacy rows.',
+  })
+  deliveryMetrics: DeliveryMetricsDto | null;
 
   @ApiProperty({ example: '2026-04-16T12:00:00.000Z' })
   createdAt: Date;

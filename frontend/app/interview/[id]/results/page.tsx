@@ -14,9 +14,12 @@ import {
   ArrowLeft,
   ChevronDown,
   FileText,
+  Gauge,
   Lightbulb,
   Loader2,
   MessageSquare,
+  Mic,
+  Play,
   Quote,
   Sparkles,
   ThumbsDown,
@@ -24,8 +27,14 @@ import {
   TrendingUp,
 } from "lucide-react";
 import {
+  createInterview,
+  createPracticeRetry,
   fetchEvaluation,
+  fetchInterviewById,
+  fetchSuggestedDifficulty,
+  type DeliveryMetrics,
   type InterviewEvaluation,
+  type InterviewSession,
   type QuestionFeedback,
 } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -56,8 +65,10 @@ export default function InterviewResultsPage() {
   const interviewId = Array.isArray(params.id) ? params.id[0] : (params.id as string);
 
   const [evaluation, setEvaluation] = useState<InterviewEvaluation | null>(null);
+  const [session, setSession] = useState<InterviewSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [practising, setPractising] = useState(false);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -66,6 +77,13 @@ export default function InterviewResultsPage() {
     (async () => {
       const token = await getToken();
       if (!token || cancelled) return;
+
+      // Fetch the source interview alongside the evaluation so the smart
+      // "Practise again" CTA can carry forward the same track. Failures here
+      // are non-fatal — the CTA falls back to the generic /interview/new.
+      void fetchInterviewById(interviewId, token).then((sess) => {
+        if (!cancelled) setSession(sess);
+      });
 
       for (let attempt = 0; attempt < 10; attempt++) {
         const result = await fetchEvaluation(interviewId, token);
@@ -88,6 +106,51 @@ export default function InterviewResultsPage() {
       cancelled = true;
     };
   }, [isLoaded, getToken, interviewId]);
+
+  /**
+   * Smart Practice Again: if we know the source track AND the candidate did
+   * well, immediately spin up a new interview at the next difficulty level.
+   * Otherwise, drop to the picker so they can adjust.
+   *
+   * The threshold (75) is deliberately a bit conservative — bumping a 60-
+   * scorer up a level frustrates them.
+   */
+  const handlePracticeAgain = async () => {
+    if (!evaluation || !session || !session.category) {
+      router.push("/interview/new");
+      return;
+    }
+    setPractising(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("No auth token");
+
+      // Ask the backend for the recommended difficulty for THIS specific
+      // track. It applies the bump-up / bump-down rules so we don't have to
+      // duplicate them client-side.
+      const suggestion = await fetchSuggestedDifficulty(token, {
+        discipline: session.discipline ?? undefined,
+        specialization: session.specialization ?? undefined,
+      });
+
+      const nextDifficulty =
+        suggestion?.suggested ?? session.difficulty ?? "INTERMEDIATE";
+
+      const newId = await createInterview(token, {
+        category: session.category,
+        discipline: session.discipline ?? undefined,
+        specialization: session.specialization ?? undefined,
+        difficulty: nextDifficulty,
+      });
+      router.push(`/interview/${newId}`);
+    } catch {
+      // If anything goes wrong, drop the user on the picker instead of a
+      // dead-end error toast — they can still start a new session.
+      router.push("/interview/new");
+    } finally {
+      setPractising(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -155,11 +218,27 @@ export default function InterviewResultsPage() {
         </div>
 
         {/* ── Scores row ── */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div
+          className={`grid grid-cols-1 ${
+            evaluation.deliveryScore !== null ? "md:grid-cols-4" : "md:grid-cols-3"
+          } gap-4`}
+        >
           <ScoreRadial label="CV Score" value={evaluation.cvScore} description="How strong your CV reads on its own." />
           <ScoreRadial label="Interview Score" value={evaluation.interviewScore} description="How well you performed in the conversation." />
+          {evaluation.deliveryScore !== null && (
+            <ScoreRadial
+              label="Delivery"
+              value={evaluation.deliveryScore}
+              description="Pacing + filler-word density. Independent of content."
+            />
+          )}
           <ScoreRadial label="Overall" value={evaluation.overallScore} description="Weighted synthesis of both signals." highlight />
         </div>
+
+        {/* Delivery breakdown — shown only when we have metrics */}
+        {evaluation.deliveryMetrics && (
+          <DeliveryBreakdown metrics={evaluation.deliveryMetrics} />
+        )}
 
         {/* ── Pros / Cons row ── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -199,7 +278,10 @@ export default function InterviewResultsPage() {
 
         {/* ── Per-question coaching ── */}
         {evaluation.questionFeedback && evaluation.questionFeedback.length > 0 ? (
-          <QuestionFeedbackSection items={evaluation.questionFeedback} />
+          <QuestionFeedbackSection
+            items={evaluation.questionFeedback}
+            sourceInterviewId={interviewId}
+          />
         ) : null}
 
         {/* ── Detailed feedback ── */}
@@ -220,9 +302,17 @@ export default function InterviewResultsPage() {
           <p className="text-xs text-muted-foreground">
             Generated {new Date(evaluation.createdAt).toLocaleString()}
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={() => router.push("/dashboard")} className="gap-2">
               Back to dashboard
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => router.push(`/interview/${interviewId}/replay`)}
+              className="gap-2"
+              title="Listen back with synced transcript and inline coaching notes"
+            >
+              <Play className="w-4 h-4" /> Replay this interview
             </Button>
             <Button
               variant="outline"
@@ -232,10 +322,17 @@ export default function InterviewResultsPage() {
               <TrendingUp className="w-4 h-4" /> View My Full Career Analysis
             </Button>
             <Button
-              onClick={() => router.push("/interview/new")}
+              onClick={handlePracticeAgain}
+              disabled={practising}
               className="gap-2"
             >
-              Practise again
+              {practising ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Setting up…
+                </>
+              ) : (
+                "Practise again"
+              )}
             </Button>
           </div>
         </div>
@@ -386,8 +483,40 @@ const STRENGTH_TONE: Record<
  *
  * The first item starts open as a hint that this section is interactive.
  */
-function QuestionFeedbackSection({ items }: { items: QuestionFeedback[] }) {
+function QuestionFeedbackSection({
+  items,
+  sourceInterviewId,
+}: {
+  items: QuestionFeedback[];
+  sourceInterviewId: string;
+}) {
+  const router = useRouter();
+  const { getToken } = useAuth();
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const [retryingIndex, setRetryingIndex] = useState<number | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
+
+  const handleRetry = async (index: number) => {
+    const question = items[index]?.question;
+    if (!question) return;
+    setRetryError(null);
+    setRetryingIndex(index);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("Not authenticated");
+      const newId = await createPracticeRetry(
+        sourceInterviewId,
+        question,
+        token,
+      );
+      router.push(`/interview/${newId}`);
+    } catch (e) {
+      setRetryError(
+        e instanceof Error ? e.message : "Could not start retry session",
+      );
+      setRetryingIndex(null);
+    }
+  };
 
   return (
     <Card className="bg-card border-border">
@@ -483,6 +612,34 @@ function QuestionFeedbackSection({ items }: { items: QuestionFeedback[] }) {
                         body={item.exampleToStandOut}
                       />
                     ) : null}
+
+                    {/* Per-question retry — spins up a focused 1-question session */}
+                    <div className="flex flex-col gap-1.5 pt-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="self-start gap-1.5"
+                        disabled={retryingIndex !== null}
+                        onClick={() => handleRetry(i)}
+                      >
+                        {retryingIndex === i ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            Setting up retry…
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-3.5 h-3.5" /> Try this
+                            question again
+                          </>
+                        )}
+                      </Button>
+                      {retryError && retryingIndex === null && (
+                        <span className="text-xs text-red-500">
+                          {retryError}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 )}
               </li>
@@ -558,6 +715,106 @@ function FeedbackBlock({
       <p className="mt-1 text-sm text-foreground leading-relaxed whitespace-pre-line">
         {body}
       </p>
+    </div>
+  );
+}
+
+/**
+ * Compact "how you said it" panel under the score row. Surfaces the same
+ * numbers the gauge represents — wpm, filler density, total speaking time —
+ * plus the human-readable notes. We intentionally keep this terse: candidates
+ * scan results pages, they don't read them.
+ */
+function DeliveryBreakdown({ metrics }: { metrics: DeliveryMetrics }) {
+  const minutes = Math.floor(metrics.candidateSpeakingSecs / 60);
+  const seconds = metrics.candidateSpeakingSecs % 60;
+  return (
+    <Card>
+      <CardContent className="p-5 flex flex-col gap-4">
+        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <Mic className="w-4 h-4 text-primary" />
+          Delivery breakdown
+          <span className="text-xs font-normal text-muted-foreground">
+            · how you said it
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <DeliveryStat
+            label="Pace"
+            value={`${Math.round(metrics.wordsPerMinute)} wpm`}
+            hint="Sweet spot 140-170"
+          />
+          <DeliveryStat
+            label="Fillers / min"
+            value={metrics.fillerWordsPerMinute.toFixed(1)}
+            hint={`${metrics.fillerCount} total`}
+          />
+          <DeliveryStat
+            label="You spoke for"
+            value={
+              minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`
+            }
+            hint={`${metrics.wordCount} words`}
+          />
+          <DeliveryStat
+            label="Score"
+            value={`${metrics.score}/100`}
+            hint="Composite"
+            highlight
+          />
+        </div>
+
+        {metrics.notes.length > 0 && (
+          <ul className="flex flex-col gap-1.5">
+            {metrics.notes.map((note, i) => (
+              <li
+                key={i}
+                className="flex items-start gap-2 text-sm text-foreground/90"
+              >
+                <Gauge className="w-3.5 h-3.5 mt-0.5 text-primary flex-shrink-0" />
+                <span>{note}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function DeliveryStat({
+  label,
+  value,
+  hint,
+  highlight,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  highlight?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "rounded-lg border px-3 py-2",
+        highlight
+          ? "border-primary/40 bg-primary/5"
+          : "border-border bg-muted/30",
+      )}
+    >
+      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        {label}
+      </div>
+      <div
+        className={cn(
+          "text-lg font-bold tabular-nums",
+          highlight ? "text-primary" : "text-foreground",
+        )}
+      >
+        {value}
+      </div>
+      <div className="text-[11px] text-muted-foreground">{hint}</div>
     </div>
   );
 }
