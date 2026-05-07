@@ -6,6 +6,7 @@
  */
 
 import { formatPlanForPrompt, getInterviewPlan } from "./interview-plan";
+import { terminologyPolicyFor } from "./terminology-policy";
 
 export interface EducationItem {
   id: string;
@@ -1097,6 +1098,14 @@ export function buildDynamicVariables(
       ? session.techStackOverride
       : null;
 
+  // Resolve the language ONCE — `interview_language` and the terminology
+  // policy must always agree (a Turkish session paired with the English
+  // policy would defeat the whole point).
+  const resolvedLanguage =
+    session?.languageOverride ||
+    profile.interviewLanguage ||
+    "English";
+
   return {
     candidate_target_role:
       session?.targetRoleOverride ||
@@ -1110,10 +1119,13 @@ export function buildDynamicVariables(
       (overrideTechStack ?? profile.techStack ?? []).join(", ") ||
       "Not specified",
     interview_type:           profile.interviewType   ?? "Technical",
-    interview_language:
-      session?.languageOverride ||
-      profile.interviewLanguage ||
-      "English",
+    interview_language:       resolvedLanguage,
+    // Per-language terminology policy. For Turkish sessions, this carries
+    // calibrated examples that prevent the model from translating
+    // "dependency injection" → "bağımlılık enjeksiyonu" and similar
+    // unnatural literals. Non-Turkish non-English languages get a generic
+    // version of the same principle. English is a no-op block.
+    language_terminology_policy: terminologyPolicyFor(resolvedLanguage),
     interview_topic:          topicLabel,
     interview_difficulty:     difficultyLabel,
     candidate_experience_summary: profile.experiences
