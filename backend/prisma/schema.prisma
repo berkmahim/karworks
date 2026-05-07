@@ -38,6 +38,10 @@ enum InterviewCategory {
   TECHNICAL
   LIVE_CODING
   HR
+  /// Whiteboard-style architecture interview. Discipline + specialization
+  /// stay null on these rows — the dynamic plan generator drives subarea
+  /// selection based on the JD and candidate seniority instead.
+  SYSTEM_DESIGN
 }
 
 /// High-level discipline the candidate is interviewing in. Drives the picker's
@@ -113,10 +117,17 @@ enum Specialization {
 
 /// Calibrates question depth + tolerance. Beginner = warm-up patterns;
 /// advanced = staff-level system design and trade-off probes.
+/// Industry-standard seniority ladder used to calibrate question depth.
+/// We renamed from BEGINNER/INTERMEDIATE/ADVANCED → INTERN/JUNIOR/MID/SENIOR/STAFF
+/// because hiring managers think in job levels, not academic ones, and the
+/// extra granularity at the upper end (SENIOR vs STAFF) actually changes
+/// the kinds of questions a calibrated interviewer would ask.
 enum InterviewDifficulty {
-  BEGINNER
-  INTERMEDIATE
-  ADVANCED
+  INTERN
+  JUNIOR
+  MID
+  SENIOR
+  STAFF
 }
 
 // ---------------------------------------------------------------------------
@@ -280,6 +291,21 @@ model Interview {
   /// demand without forcing the candidate to wait for a fresh poll. Null
   /// on rows that never reached evaluation.
   conversationId String?
+
+  /// Optional job description the candidate pasted on the entry picker.
+  /// Drives JD-aware plan generation + per-turn probing in the live
+  /// session. Stored verbatim — the agent prompt only sees the first 1500
+  /// chars to keep the model attention budget reasonable.
+  targetJobDescription String? @db.Text
+
+  /// Server-generated outline for THIS specific session, produced by Gemini
+  /// before the agent connects. Shape: `{ subareas: SubArea[],
+  /// maxFollowupsPerSubarea: number, rationale: string }`. Persisted so
+  /// the agent reads the EXACT plan the user previewed (deterministic
+  /// preview ↔ live session contract). Null on legacy rows; the
+  /// dynamic-variables builder falls back to the static
+  /// `interview-plan.ts` outlines in that case.
+  generatedPlan Json?
 
   // Relations
   candidate   User        @relation("CandidateInterviews", fields: [candidateId], references: [id])

@@ -110,9 +110,63 @@ export class InterviewResponseDto {
   })
   practiceQuestionSourceInterviewId?: string | null;
 
+  @ApiPropertyOptional({
+    description:
+      'Optional JD the candidate pasted on the picker. Stored verbatim; ' +
+      'the live agent only sees the first 1500 chars.',
+  })
+  targetJobDescription?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Server-generated outline for THIS specific session. Shape: ' +
+      '`{ subareas: SubArea[], maxFollowupsPerSubarea: number, rationale: string }`. ' +
+      'Null when plan generation has not run yet — the dynamic-variable ' +
+      'builder falls back to the static specialization-keyed outlines.',
+    type: 'object',
+    additionalProperties: true,
+  })
+  generatedPlan?: GeneratedInterviewPlanDto | null;
+
   @ApiProperty({
     description: 'ISO timestamp of session creation',
     example: '2026-04-15T10:00:00.000Z',
   })
   createdAt: Date;
+}
+
+/**
+ * Sub-DTO documenting the shape persisted in `generatedPlan`. We declare a
+ * concrete class so Swagger / class-transformer have a real type to point
+ * at; runtime we still store as Json for schema-evolution flexibility.
+ */
+export class GeneratedInterviewSubareaDto {
+  @ApiProperty({ description: 'Short title shown in the prompt outline.' })
+  title: string;
+
+  @ApiProperty({
+    description: 'One sentence describing what the agent is probing for.',
+  })
+  focus: string;
+}
+
+export class GeneratedInterviewPlanDto {
+  @ApiProperty({
+    type: [GeneratedInterviewSubareaDto],
+    description: 'Ordered subareas the agent will cover.',
+  })
+  subareas: GeneratedInterviewSubareaDto[];
+
+  @ApiProperty({
+    description: 'Per-subarea follow-up cap, calibrated to the time budget.',
+    example: 2,
+  })
+  maxFollowupsPerSubarea: number;
+
+  @ApiProperty({
+    description:
+      'One-paragraph summary of how the plan reconciles CV against JD. ' +
+      'Shown on the preview screen so the candidate can sanity-check.',
+  })
+  rationale: string;
 }

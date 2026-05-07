@@ -28,6 +28,10 @@ import { EvaluationResponseDto } from './dto/evaluation-response.dto';
 import { InterviewListItemDto } from './dto/interview-list-item.dto';
 import { DifficultySuggestionDto } from './dto/difficulty-suggestion.dto';
 import { CreatePracticeRetryDto } from './dto/practice-retry.dto';
+import { GeneratePlanRequestDto } from './dto/generate-plan-request.dto';
+import {
+  GeneratedInterviewPlanDto,
+} from './dto/interview-response.dto';
 import { ReplayResponseDto } from './dto/replay-response.dto';
 import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import type { Response } from 'express';
@@ -150,6 +154,41 @@ export class InterviewsController {
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   list(@Req() req: AuthenticatedRequest): Promise<InterviewListItemDto[]> {
     return this.interviewsService.listByCandidate(req.auth.sub);
+  }
+
+  @Post(':id/plan/generate')
+  @ApiOperation({
+    summary: 'Generate (or regenerate) the dynamic outline for an interview',
+    description:
+      'Calls Gemini with the candidate CV + JD + seniority + time budget ' +
+      "and persists the resulting outline on the row. The picker calls this " +
+      'before the candidate hits Start so it can show a preview screen — ' +
+      'idempotent, can be re-run as many times as needed before the live ' +
+      'session starts.',
+  })
+  @ApiParam({ name: 'id', description: 'Interview UUID', required: true })
+  @ApiResponse({
+    status: 201,
+    description: 'Generated plan',
+    type: GeneratedInterviewPlanDto,
+  })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 403, description: 'Interview not owned by caller' })
+  @ApiResponse({ status: 404, description: 'Interview not found' })
+  @ApiResponse({
+    status: 500,
+    description: 'Gemini failure — caller should retry',
+  })
+  generatePlan(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) interviewId: string,
+    @Body() body: GeneratePlanRequestDto,
+  ): Promise<GeneratedInterviewPlanDto> {
+    return this.interviewsService.generatePlanForInterview(
+      interviewId,
+      req.auth.sub,
+      body.timeBudgetMinutes ?? 30,
+    );
   }
 
   @Post(':id/practice-question')

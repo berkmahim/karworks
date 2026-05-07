@@ -134,7 +134,7 @@ export default function InterviewResultsPage() {
       });
 
       const nextDifficulty =
-        suggestion?.suggested ?? session.difficulty ?? "INTERMEDIATE";
+        suggestion?.suggested ?? session.difficulty ?? "MID";
 
       const newId = await createInterview(token, {
         category: session.category,

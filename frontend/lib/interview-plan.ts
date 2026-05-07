@@ -877,12 +877,16 @@ const DIFFICULTY_KNOBS: Record<
   InterviewDifficulty,
   { subareasCovered: number; maxFollowupsPerSubarea: number }
 > = {
-  // Beginner: surface-level pass through the first 3 subareas, low followups.
-  BEGINNER: { subareasCovered: 3, maxFollowupsPerSubarea: 1 },
-  // Intermediate: full breadth, moderate depth.
-  INTERMEDIATE: { subareasCovered: 5, maxFollowupsPerSubarea: 2 },
-  // Advanced: full breadth, deeper followups including tradeoffs.
-  ADVANCED: { subareasCovered: 5, maxFollowupsPerSubarea: 3 },
+  // Intern: definitions only, fewest subareas, no follow-ups beyond a hint.
+  INTERN: { subareasCovered: 3, maxFollowupsPerSubarea: 1 },
+  // Junior: surface-level pass through 3 subareas, low followups.
+  JUNIOR: { subareasCovered: 3, maxFollowupsPerSubarea: 1 },
+  // Mid: full breadth, moderate depth.
+  MID: { subareasCovered: 5, maxFollowupsPerSubarea: 2 },
+  // Senior: full breadth, deeper followups including tradeoffs.
+  SENIOR: { subareasCovered: 5, maxFollowupsPerSubarea: 3 },
+  // Staff: full breadth, deepest probing, system-design-level follow-ups.
+  STAFF: { subareasCovered: 5, maxFollowupsPerSubarea: 4 },
 };
 
 /**
@@ -902,7 +906,7 @@ export function getInterviewPlan(
   specialization: Specialization | null | undefined,
   difficulty: InterviewDifficulty | null | undefined,
 ): InterviewPlan {
-  const resolvedDifficulty: InterviewDifficulty = difficulty ?? "INTERMEDIATE";
+  const resolvedDifficulty: InterviewDifficulty = difficulty ?? "MID";
   const knobs = DIFFICULTY_KNOBS[resolvedDifficulty];
 
   // Non-technical categories use their own placeholder outlines and ignore
@@ -916,6 +920,12 @@ export function getInterviewPlan(
   if (category === "HR") {
     return {
       subareas: HR_SUBAREAS,
+      maxFollowupsPerSubarea: knobs.maxFollowupsPerSubarea,
+    };
+  }
+  if (category === "SYSTEM_DESIGN") {
+    return {
+      subareas: SYSTEM_DESIGN_SUBAREAS,
       maxFollowupsPerSubarea: knobs.maxFollowupsPerSubarea,
     };
   }

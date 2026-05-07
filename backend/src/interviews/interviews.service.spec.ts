@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InterviewsService } from './interviews.service';
+import { PlanGeneratorService } from './plan-generator.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import {
@@ -55,7 +56,7 @@ function makeMockInterview(overrides: Partial<Interview> = {}): Interview {
     category: InterviewCategory.TECHNICAL,
     discipline: Discipline.BACKEND,
     specialization: Specialization.GENERAL_BACKEND,
-    difficulty: InterviewDifficulty.INTERMEDIATE,
+    difficulty: InterviewDifficulty.MID,
     targetRoleOverride: null,
     seniorityOverride: null,
     techStackOverride: [],
@@ -68,7 +69,7 @@ const BASE_CREATE_DTO = {
   category: InterviewCategory.TECHNICAL,
   discipline: Discipline.BACKEND,
   specialization: Specialization.GENERAL_BACKEND,
-  difficulty: InterviewDifficulty.INTERMEDIATE,
+  difficulty: InterviewDifficulty.MID,
 } as const;
 
 // Per-question coaching feedback fixture used by both the persisted-row
@@ -153,6 +154,13 @@ const mockElevenlabsService = {
   waitForFinalTranscript: jest.fn(),
 };
 
+// PlanGeneratorService is only invoked when the picker explicitly calls
+// `POST /interviews/:id/plan/generate`. The evaluation flow doesn't touch
+// it, so the mock can be a no-op stub.
+const mockPlanGeneratorService = {
+  generatePlan: jest.fn(),
+};
+
 // ---------------------------------------------------------------------------
 // Test suite
 // ---------------------------------------------------------------------------
@@ -169,6 +177,10 @@ describe('InterviewsService', () => {
         InterviewsService,
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: ElevenlabsService, useValue: mockElevenlabsService },
+        {
+          provide: PlanGeneratorService,
+          useValue: mockPlanGeneratorService,
+        },
       ],
     }).compile();
 
@@ -207,11 +219,14 @@ describe('InterviewsService', () => {
           category: InterviewCategory.TECHNICAL,
           discipline: Discipline.BACKEND,
           specialization: Specialization.GENERAL_BACKEND,
-          difficulty: InterviewDifficulty.INTERMEDIATE,
+          difficulty: InterviewDifficulty.MID,
           targetRoleOverride: null,
           seniorityOverride: null,
           techStackOverride: [],
           languageOverride: null,
+          // JD field added in the entry-flow redesign — null when the
+          // candidate did not paste a description.
+          targetJobDescription: null,
         },
       });
     });
@@ -221,7 +236,7 @@ describe('InterviewsService', () => {
         makeMockInterview({
           discipline: Discipline.BACKEND,
           specialization: Specialization.JAVA_SPRING,
-          difficulty: InterviewDifficulty.ADVANCED,
+          difficulty: InterviewDifficulty.SENIOR,
         }),
       );
 
@@ -229,19 +244,19 @@ describe('InterviewsService', () => {
         category: InterviewCategory.TECHNICAL,
         discipline: Discipline.BACKEND,
         specialization: Specialization.JAVA_SPRING,
-        difficulty: InterviewDifficulty.ADVANCED,
+        difficulty: InterviewDifficulty.SENIOR,
       });
 
       expect(mockPrismaService.interview.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           discipline: Discipline.BACKEND,
           specialization: Specialization.JAVA_SPRING,
-          difficulty: InterviewDifficulty.ADVANCED,
+          difficulty: InterviewDifficulty.SENIOR,
         }),
       });
       expect(result.discipline).toBe(Discipline.BACKEND);
       expect(result.specialization).toBe(Specialization.JAVA_SPRING);
-      expect(result.difficulty).toBe(InterviewDifficulty.ADVANCED);
+      expect(result.difficulty).toBe(InterviewDifficulty.SENIOR);
     });
 
     it('passes jobId when provided', async () => {
@@ -262,11 +277,12 @@ describe('InterviewsService', () => {
           category: InterviewCategory.TECHNICAL,
           discipline: Discipline.BACKEND,
           specialization: Specialization.GENERAL_BACKEND,
-          difficulty: InterviewDifficulty.INTERMEDIATE,
+          difficulty: InterviewDifficulty.MID,
           targetRoleOverride: null,
           seniorityOverride: null,
           techStackOverride: [],
           languageOverride: null,
+          targetJobDescription: null,
         },
       });
       expect(result.jobId).toBe(MOCK_JOB_ID);
@@ -319,7 +335,7 @@ describe('InterviewsService', () => {
         category: InterviewCategory.LIVE_CODING,
         discipline: Discipline.BACKEND,
         specialization: Specialization.GENERAL_BACKEND,
-        difficulty: InterviewDifficulty.INTERMEDIATE,
+        difficulty: InterviewDifficulty.MID,
       });
 
       expect(mockPrismaService.interview.create).toHaveBeenCalledWith({
@@ -342,7 +358,7 @@ describe('InterviewsService', () => {
 
       await service.create(MOCK_CANDIDATE_ID, {
         category: InterviewCategory.HR,
-        difficulty: InterviewDifficulty.INTERMEDIATE,
+        difficulty: InterviewDifficulty.MID,
       });
 
       expect(mockPrismaService.interview.create).toHaveBeenCalledWith({
@@ -395,7 +411,7 @@ describe('InterviewsService', () => {
         makeMockInterview({
           discipline: Discipline.FRONTEND,
           specialization: Specialization.REACT,
-          difficulty: InterviewDifficulty.ADVANCED,
+          difficulty: InterviewDifficulty.SENIOR,
         }),
       );
 
@@ -407,7 +423,7 @@ describe('InterviewsService', () => {
       expect(result.id).toBe(MOCK_INTERVIEW_ID);
       expect(result.discipline).toBe(Discipline.FRONTEND);
       expect(result.specialization).toBe(Specialization.REACT);
-      expect(result.difficulty).toBe(InterviewDifficulty.ADVANCED);
+      expect(result.difficulty).toBe(InterviewDifficulty.SENIOR);
     });
 
     it('throws NotFoundException when the interview does not exist', async () => {
@@ -472,7 +488,7 @@ describe('InterviewsService', () => {
         category: InterviewCategory.TECHNICAL,
         discipline: Discipline.BACKEND,
         specialization: Specialization.GENERAL_BACKEND,
-        difficulty: InterviewDifficulty.INTERMEDIATE,
+        difficulty: InterviewDifficulty.MID,
       });
       expect(result[1].hasEvaluation).toBe(false);
       expect(result[1].overallScore).toBeNull();
@@ -629,6 +645,10 @@ describe('InterviewsService', () => {
           InterviewsService,
           { provide: PrismaService, useValue: mockPrismaService },
           { provide: ElevenlabsService, useValue: mockElevenlabsService },
+          {
+            provide: PlanGeneratorService,
+            useValue: mockPlanGeneratorService,
+          },
         ],
       }).compile();
       const unconfiguredService =
@@ -743,7 +763,7 @@ describe('InterviewsService', () => {
         category: InterviewCategory.TECHNICAL,
         discipline: Discipline.BACKEND,
         specialization: Specialization.GENERAL_BACKEND,
-        difficulty: InterviewDifficulty.INTERMEDIATE,
+        difficulty: InterviewDifficulty.MID,
         evaluatedAt: new Date('2026-04-16T12:00:00Z'),
       });
     });

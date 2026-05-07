@@ -28,7 +28,15 @@ import {
   ConversationSummary,
 } from '../elevenlabs/elevenlabs.service';
 import { computeDeliveryMetrics, type DeliveryMetrics } from './delivery-metrics';
+import {
+  PlanGeneratorService,
+  type GeneratedInterviewPlan,
+  type GeneratePlanInput,
+} from './plan-generator.service';
 import { CreateInterviewDto } from './dto/create-interview.dto';
+import {
+  GeneratedInterviewPlanDto,
+} from './dto/interview-response.dto';
 import { DifficultySuggestionDto } from './dto/difficulty-suggestion.dto';
 import { InterviewResponseDto } from './dto/interview-response.dto';
 import { EvaluationResponseDto } from './dto/evaluation-response.dto';
@@ -191,6 +199,7 @@ export class InterviewsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly elevenlabs: ElevenlabsService,
+    private readonly planGenerator: PlanGeneratorService,
   ) {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
     if (!apiKey) {
@@ -243,6 +252,9 @@ export class InterviewsService {
           seniorityOverride: dto.seniorityOverride ?? null,
           techStackOverride: dto.techStackOverride ?? [],
           languageOverride: dto.languageOverride ?? null,
+          // Persist JD verbatim. Trim whitespace so an accidental "  " from
+          // the form doesn't trigger has_job_description=true on the agent.
+          targetJobDescription: dto.targetJobDescription?.trim() || null,
         },
       });
 
@@ -258,6 +270,89 @@ export class InterviewsService {
       );
       throw error;
     }
+  }
+
+  /**
+   * Generate (and persist) the per-session dynamic outline for an interview.
+   *
+   * Why an explicit endpoint, not a step inside `create()`?
+   *  - The picker calls this BEFORE the candidate hits "Start" so the
+   *    preview screen can show the plan and let them regenerate / cancel.
+   *  - Idempotent: re-running replaces the prior plan. The candidate may
+   *    regenerate as many times as they want before starting.
+   *  - Keeps `create()` cheap (no Gemini round-trip) for callers that
+   *    don't need a tailored plan (e.g. daily-challenge, retries).
+   *
+   * Authorisation: ownership is enforced — only the candidate who owns
+   * the interview can regenerate its plan.
+   */
+  async generatePlanForInterview(
+    interviewId: string,
+    candidateId: string,
+    timeBudgetMinutes: number,
+  ): Promise<GeneratedInterviewPlan> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+    });
+    if (!interview) {
+      throw new NotFoundException(`Interview ${interviewId} not found`);
+    }
+    if (interview.candidateId !== candidateId) {
+      throw new ForbiddenException(
+        'You can only generate plans for your own interviews',
+      );
+    }
+
+    const candidate = await this.prisma.user.findUnique({
+      where: { id: candidateId },
+      select: {
+        cvText: true,
+        // Pull the most recent CvAnalysis row only — that's what the agent
+        // sees too, so generator + agent reason from the same picture.
+        cvAnalyses: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+      },
+    });
+
+    const latestAnalysis = candidate?.cvAnalyses[0] ?? null;
+    const cvSummary = latestAnalysis
+      ? [
+          `Overall CV score: ${latestAnalysis.overallScore}/100.`,
+          `Strengths: ${latestAnalysis.strengths.slice(0, 3).join('; ') || 'none listed'}.`,
+          `Weaknesses to probe: ${latestAnalysis.weaknesses.slice(0, 3).join('; ') || 'none listed'}.`,
+          `Growth areas: ${latestAnalysis.growthAreas.slice(0, 3).join('; ') || 'none listed'}.`,
+          `Market fit: ${(latestAnalysis.marketFit ?? '').slice(0, 280)}`,
+        ].join(' ')
+      : 'No CV analysis on file.';
+
+    const input: GeneratePlanInput = {
+      cvText: candidate?.cvText ?? null,
+      cvSummary,
+      jobDescription: interview.targetJobDescription ?? null,
+      seniority: interview.difficulty ?? InterviewDifficulty.MID,
+      category: interview.category,
+      discipline: interview.discipline,
+      specialization: interview.specialization,
+      timeBudgetMinutes: Math.max(5, Math.min(60, timeBudgetMinutes)),
+    };
+
+    const plan = await this.planGenerator.generatePlan(input);
+
+    // Persist on the row so the agent reads the same plan during the live
+    // session. Cast through unknown — Prisma's Json input type is generic.
+    await this.prisma.interview.update({
+      where: { id: interviewId },
+      data: {
+        generatedPlan: plan as unknown as Prisma.InputJsonValue,
+      },
+    });
+
+    this.logger.log(
+      `Plan generated for interview ${interviewId} (${plan.subareas.length} subareas, followup-cap=${plan.maxFollowupsPerSubarea})`,
+    );
+    return plan;
   }
 
   /**
@@ -316,6 +411,9 @@ export class InterviewsService {
         seniorityOverride: source.seniorityOverride,
         techStackOverride: source.techStackOverride,
         languageOverride: source.languageOverride,
+        // Carry the JD too — a per-question retry should still feel like the
+        // same role context, not generic.
+        targetJobDescription: source.targetJobDescription,
         // The new bits — these flip the agent into "single-question" mode.
         practiceQuestion: cleanQuestion,
         practiceQuestionSourceInterviewId: sourceInterviewId,
@@ -477,12 +575,12 @@ export class InterviewsService {
    * UI so candidates trust the recommendation):
    *  - Look at the last 3 evaluated interviews matching `discipline` /
    *    `specialization` if provided, otherwise any technical interview.
-   *  - If avg overallScore >= 80 → bump up one level (BEGINNER → INTERMEDIATE,
-   *    INTERMEDIATE → ADVANCED, ADVANCED stays).
-   *  - If avg overallScore < 50 → drop one level if not already BEGINNER.
+   *  - If avg overallScore >= 80 → bump up one level on the seniority
+   *    ladder (INTERN → JUNIOR → MID → SENIOR → STAFF; STAFF stays).
+   *  - If avg overallScore < 50 → drop one level if not already INTERN.
    *  - Otherwise → keep the most-recent level (the candidate is in their
    *    sweet spot).
-   *  - Cold start (no evaluations) → INTERMEDIATE, the safe default.
+   *  - Cold start (no evaluations) → MID, the safe default.
    *
    * @param candidateId  Clerk userId from JWT.
    * @param scope        Optional filter to only consider matching interviews.
@@ -511,8 +609,8 @@ export class InterviewsService {
 
     if (recent.length === 0) {
       return {
-        suggested: InterviewDifficulty.INTERMEDIATE,
-        reason: "We'll start at INTERMEDIATE — there's no history yet.",
+        suggested: InterviewDifficulty.MID,
+        reason: "We'll start at MID — there's no history yet.",
         basedOnCount: 0,
         averageScore: null,
         previousDifficulty: null,
@@ -529,7 +627,7 @@ export class InterviewsService {
       evaluatedRows.reduce((s, r) => s + r.evaluation.overallScore, 0) /
       evaluatedRows.length;
     const last = evaluatedRows[0]; // most recent
-    const lastDifficulty = last.difficulty ?? InterviewDifficulty.INTERMEDIATE;
+    const lastDifficulty = last.difficulty ?? InterviewDifficulty.MID;
 
     let suggested = lastDifficulty;
     let reason = `You're holding ${lastDifficulty.toLowerCase()} steady at ${Math.round(avg)}/100. Let's stay here.`;
@@ -612,12 +710,17 @@ export class InterviewsService {
       throw new NotFoundException(`Candidate ${candidateId} not found`);
     }
 
-    // ── 5. Call OpenAI ─────────────────────────────────────────────────────
+    // ── 5. Call evaluator (Gemini) ─────────────────────────────────────────
+    // Pass the JD too so the scorecard reflects whether the candidate
+    // demonstrated what the role actually requires — not just generic
+    // technical depth. The CV-vs-transcript discrepancy logic still runs;
+    // the JD is an additional axis on top.
     const result = await this.runEvaluator(candidate, conversation, {
       category: interview.category,
       discipline: interview.discipline,
       specialization: interview.specialization,
       difficulty: interview.difficulty,
+      targetJobDescription: interview.targetJobDescription ?? null,
     });
 
     // ── 5b. Compute deterministic delivery metrics ─────────────────────────
@@ -760,6 +863,7 @@ export class InterviewsService {
       discipline: Interview['discipline'];
       specialization: Interview['specialization'];
       difficulty: Interview['difficulty'];
+      targetJobDescription: string | null;
     },
   ): Promise<EvaluatorResult> {
     if (!this.evaluatorModel) {
@@ -812,14 +916,22 @@ export class InterviewsService {
       sessionContext.discipline != null ||
       sessionContext.specialization != null;
     const sessionFraming = hasFraming
-      ? `\nThe candidate sat a ${formatTaxonomyForPrompt(sessionContext.category, sessionContext.discipline, sessionContext.specialization)} interview at the ${sessionContext.difficulty?.toLowerCase() ?? 'unspecified'} level — calibrate every score and piece of feedback against that bar (e.g. an ADVANCED candidate should be expected to reason about trade-offs, not just recall facts).`
+      ? `\nThe candidate sat a ${formatTaxonomyForPrompt(sessionContext.category, sessionContext.discipline, sessionContext.specialization)} interview at the ${sessionContext.difficulty?.toLowerCase() ?? 'unspecified'} level — calibrate every score and piece of feedback against that bar (e.g. a SENIOR candidate should be expected to reason about trade-offs and edge cases, not just recall facts; a STAFF candidate should also be evaluated on system-level reasoning and influence).`
       : '';
 
-    const prompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.${sessionFraming}
-Your job is to synthesize three independent signals into a single scorecard:
+    // JD block — only present when the candidate pasted one on the picker.
+    // When present, it materially changes scoring: a strong demonstration
+    // of skills the JD demands carries more weight than equally strong
+    // demonstration of skills the role doesn't actually require.
+    const jdFraming = sessionContext.targetJobDescription
+      ? `\nThe candidate is preparing for THIS specific role:\n=== JOB DESCRIPTION ===\n${sessionContext.targetJobDescription.slice(0, 4000)}\n=== END JOB DESCRIPTION ===\nWhen scoring:\n  - Skills the JD requires + candidate demonstrated → weighted heavily into interviewScore + overallScore.\n  - Skills the JD requires + candidate did NOT demonstrate → flag as the most important weakness in cons / detailedFeedback.\n  - Skills on the CV but NOT in the JD → relevant for cvScore only, do not over-weight in interviewScore.`
+      : '';
+
+    const prompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.${sessionFraming}${jdFraming}
+Your job is to synthesize ${sessionContext.targetJobDescription ? 'four' : 'three'} independent signals into a single scorecard:
   1. The candidate's declared PROFILE (self-reported: target role, tech stack, experience)
   2. The candidate's parsed CV TEXT (what they put on paper)
-  3. The INTERVIEW TRANSCRIPT (what they actually demonstrated)
+  3. The INTERVIEW TRANSCRIPT (what they actually demonstrated)${sessionContext.targetJobDescription ? "\n  4. The JOB DESCRIPTION above (what the role actually demands)" : ''}
 
 Critically, cross-reference the CV against the transcript. Call out:
   - DISCREPANCIES: claims on the CV the candidate could not back up in the interview.
@@ -923,6 +1035,12 @@ ${transcriptText || '(Transcript was empty — note this in feedback and score i
     dto.practiceQuestion = interview.practiceQuestion ?? null;
     dto.practiceQuestionSourceInterviewId =
       interview.practiceQuestionSourceInterviewId ?? null;
+    dto.targetJobDescription = interview.targetJobDescription ?? null;
+    // Cast through unknown — Prisma types `Json?` columns as
+    // `Prisma.JsonValue | null`, but we know the structural shape.
+    dto.generatedPlan = (interview.generatedPlan ?? null) as
+      | GeneratedInterviewPlanDto
+      | null;
     dto.createdAt = interview.createdAt;
     return dto;
   }
@@ -960,16 +1078,27 @@ ${transcriptText || '(Transcript was empty — note this in feedback and score i
  * scope (not class methods) because they're pure mappings — testing them in
  * isolation is easier this way and they don't need `this`.
  */
+// Seniority ladder used by the adaptive-difficulty suggester. Order matters:
+// `bumpUp(MID)` should land on SENIOR, not skip to STAFF. We keep the
+// ordering as a single source of truth so the helpers can't drift.
+const SENIORITY_LADDER: InterviewDifficulty[] = [
+  InterviewDifficulty.INTERN,
+  InterviewDifficulty.JUNIOR,
+  InterviewDifficulty.MID,
+  InterviewDifficulty.SENIOR,
+  InterviewDifficulty.STAFF,
+];
+
 function bumpUp(d: InterviewDifficulty): InterviewDifficulty {
-  if (d === InterviewDifficulty.BEGINNER) return InterviewDifficulty.INTERMEDIATE;
-  if (d === InterviewDifficulty.INTERMEDIATE) return InterviewDifficulty.ADVANCED;
-  return InterviewDifficulty.ADVANCED;
+  const i = SENIORITY_LADDER.indexOf(d);
+  if (i < 0 || i === SENIORITY_LADDER.length - 1) return d;
+  return SENIORITY_LADDER[i + 1];
 }
 
 function bumpDown(d: InterviewDifficulty): InterviewDifficulty {
-  if (d === InterviewDifficulty.ADVANCED) return InterviewDifficulty.INTERMEDIATE;
-  if (d === InterviewDifficulty.INTERMEDIATE) return InterviewDifficulty.BEGINNER;
-  return InterviewDifficulty.BEGINNER;
+  const i = SENIORITY_LADDER.indexOf(d);
+  if (i <= 0) return SENIORITY_LADDER[0];
+  return SENIORITY_LADDER[i - 1];
 }
 
 /**

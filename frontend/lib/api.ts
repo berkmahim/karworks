@@ -174,7 +174,11 @@ export type InterviewStatus =
  * - `LIVE_CODING` — collaborative live-coding flow (content TBD).
  * - `HR` — behavioural / culture-fit flow (content TBD).
  */
-export type InterviewCategory = "TECHNICAL" | "LIVE_CODING" | "HR";
+export type InterviewCategory =
+  | "TECHNICAL"
+  | "LIVE_CODING"
+  | "HR"
+  | "SYSTEM_DESIGN";
 
 /**
  * High-level interview area. Step 1 of the picker (only when
@@ -233,7 +237,17 @@ export type Specialization =
   // System Design
   | "GENERAL_SYSTEM_DESIGN";
 
-export type InterviewDifficulty = "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+/**
+ * Industry-standard seniority ladder. Renamed from BEGINNER/INTERMEDIATE/
+ * ADVANCED → INTERN/JUNIOR/MID/SENIOR/STAFF because hiring managers think
+ * in job levels, not academic ones.
+ */
+export type InterviewDifficulty =
+  | "INTERN"
+  | "JUNIOR"
+  | "MID"
+  | "SENIOR"
+  | "STAFF";
 
 /**
  * User-facing labels for the top-level category. Reused by the picker, the
@@ -242,6 +256,7 @@ export type InterviewDifficulty = "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
  */
 export const INTERVIEW_CATEGORY_LABELS: Record<InterviewCategory, string> = {
   TECHNICAL: "Technical",
+  SYSTEM_DESIGN: "System Design",
   LIVE_CODING: "Live Coding",
   HR: "HR",
 };
@@ -253,7 +268,7 @@ export const INTERVIEW_CATEGORY_LABELS: Record<InterviewCategory, string> = {
  */
 export const COMING_SOON_CATEGORIES: ReadonlySet<InterviewCategory> = new Set<
   InterviewCategory
->(["LIVE_CODING", "HR"]);
+>(["LIVE_CODING"]);
 
 /**
  * Single source of truth for the user-facing labels of every discipline.
@@ -364,9 +379,25 @@ export const SPECIALIZATIONS_BY_DISCIPLINE: Record<
 
 export const INTERVIEW_DIFFICULTY_LABELS: Record<InterviewDifficulty, string> =
   {
-    BEGINNER: "Beginner",
-    INTERMEDIATE: "Intermediate",
-    ADVANCED: "Advanced",
+    INTERN: "Intern",
+    JUNIOR: "Junior",
+    MID: "Mid-level",
+    SENIOR: "Senior",
+    STAFF: "Staff / Principal",
+  };
+
+/**
+ * One-line description of what each level means in industry terms. Surfaced
+ * on the picker so candidates know what they're committing to without
+ * having to guess.
+ */
+export const INTERVIEW_DIFFICULTY_BLURBS: Record<InterviewDifficulty, string> =
+  {
+    INTERN: "Final-year student or first internship — fundamentals only.",
+    JUNIOR: "0-2 years of professional experience — definitions and basic tradeoffs.",
+    MID: "2-5 years — production experience, real tradeoffs, debugging stories.",
+    SENIOR: "5+ years — system design, edge cases, mentoring, code review judgement.",
+    STAFF: "Cross-team scope — architecture, organisational influence, deep specialisation.",
   };
 
 export interface InterviewListItem {
@@ -405,7 +436,39 @@ export interface InterviewSession {
    */
   practiceQuestion?: string | null;
   practiceQuestionSourceInterviewId?: string | null;
+  /**
+   * Optional job description the candidate pasted on the entry picker.
+   * Drives JD-aware question generation in the dynamic plan + per-turn
+   * probing. Stored verbatim; the dynamic-variable builder slices the
+   * first 1500 chars so the prompt stays under the model's attention
+   * budget.
+   */
+  targetJobDescription?: string | null;
+  /**
+   * Server-side Gemini-generated outline for this specific session.
+   * Populated by `POST /interviews/:id/plan/generate` before the agent
+   * connects. When null, the dynamic-variable builder falls back to the
+   * static outline in `interview-plan.ts` so existing rows still work.
+   */
+  generatedPlan?: GeneratedInterviewPlan | null;
   createdAt: string;
+}
+
+/**
+ * Server-generated outline for a single interview, returned from
+ * `POST /interviews/:id/plan/generate` and persisted on the row.
+ */
+export interface GeneratedInterviewPlan {
+  /** 4-7 subareas the agent will cover, in order. */
+  subareas: Array<{ title: string; focus: string }>;
+  /** Per-subarea follow-up cap, calibrated to the time budget. */
+  maxFollowupsPerSubarea: number;
+  /**
+   * One-paragraph summary of how the plan reconciles the CV against the JD,
+   * shown to the user on the preview screen so they can sanity-check
+   * before starting.
+   */
+  rationale: string;
 }
 
 /**
@@ -450,6 +513,12 @@ export interface NewInterviewConfig {
   seniorityOverride?: string;
   techStackOverride?: string[];
   languageOverride?: string;
+  /**
+   * Optional JD the candidate pasted on the picker. When non-empty, drives
+   * JD-aware plan generation + per-turn probing. The agent only sees the
+   * first 1500 chars at runtime; full text is persisted server-side.
+   */
+  targetJobDescription?: string;
 }
 
 /**
@@ -577,6 +646,39 @@ export async function startDailyChallenge(token: string): Promise<string> {
 }
 
 /**
+ * Generate (or regenerate) the dynamic outline for an interview. The picker
+ * calls this AFTER creating the interview but BEFORE the candidate hits
+ * "Start" so it can show a preview screen. Idempotent — successive calls
+ * replace the prior plan, useful for the Regenerate button.
+ *
+ * Failures are surfaced — the caller decides whether to retry, fall back
+ * to the static plan path (just navigating to /interview/[id] without
+ * generating), or show an error.
+ */
+export async function generateInterviewPlan(
+  interviewId: string,
+  timeBudgetMinutes: number,
+  token: string,
+): Promise<GeneratedInterviewPlan> {
+  const res = await fetch(
+    `${BACKEND_URL}/interviews/${interviewId}/plan/generate`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ timeBudgetMinutes }),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Plan generation failed (${res.status}): ${body}`);
+  }
+  return (await res.json()) as GeneratedInterviewPlan;
+}
+
+/**
  * POSTs to `/interviews/:id/practice-question` to spin up a brand-new retry
  * interview that focuses on a single question from a prior scorecard.
  *
@@ -608,11 +710,11 @@ export async function createPracticeRetry(
 }
 
 export interface DifficultySuggestion {
-  suggested: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+  suggested: InterviewDifficulty;
   reason: string;
   basedOnCount: number;
   averageScore: number | null;
-  previousDifficulty: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | null;
+  previousDifficulty: InterviewDifficulty | null;
 }
 
 /**
@@ -969,12 +1071,22 @@ export function buildDynamicVariables(
     ? INTERVIEW_DIFFICULTY_LABELS[session.difficulty]
     : "Intermediate";
 
-  const plan = getInterviewPlan(
-    category,
-    session?.discipline,
-    session?.specialization,
-    session?.difficulty,
-  );
+  // Plan resolution: prefer the server-generated plan persisted on the
+  // session row (the one the user previewed and approved), and only fall
+  // back to the static specialization-keyed outline for legacy rows or
+  // when plan generation hasn't run yet. The static path keeps existing
+  // sessions working without a backfill.
+  const plan = session?.generatedPlan
+    ? {
+        subareas: session.generatedPlan.subareas,
+        maxFollowupsPerSubarea: session.generatedPlan.maxFollowupsPerSubarea,
+      }
+    : getInterviewPlan(
+        category,
+        session?.discipline,
+        session?.specialization,
+        session?.difficulty,
+      );
   const interviewPlan = formatPlanForPrompt(plan);
 
   // Per-interview overrides win over profile values, which win over the
@@ -1018,10 +1130,41 @@ export function buildDynamicVariables(
     interview_plan:                 interviewPlan,
     interview_subareas_count:       plan.subareas.length,
     max_followups_per_subarea:      plan.maxFollowupsPerSubarea,
+    // Aggressive, no-hint pivot. The previous version used the word "hint"
+    // which the model interpreted as permission to teach for a paragraph
+    // before moving on — the most-reported bug from real sessions. New
+    // wording strips that escape valve entirely and forces a short
+    // acknowledgement + immediate transition. Tutoring belongs in the
+    // post-interview report, never in the live session.
     pivot_instruction:
-      "If the candidate clearly does not know the current subarea (says 'I don't know', gives an unrelated answer, or asks you to define the term), give at most ONE short hint. If they still cannot answer, acknowledge briefly and move to the next subarea — do NOT keep rephrasing the same question.",
+      "If the candidate says they don't know, gives an off-topic answer, or asks you to define the term, do NOT explain, hint, or teach. Reply with at most ONE short sentence acknowledging it (e.g. 'No problem, let's move on.' / 'That's fine — we can come back if there's time.') and IMMEDIATELY transition to the next subarea on your next turn. The only exception: if the candidate explicitly asks for a definition of a term you used (e.g. 'what do you mean by idempotency?'), give a one-sentence definition and then re-ask the original question once. Never volunteer explanations — the post-interview report tells the candidate what they got wrong, not you.",
+    // Anti-tutoring rule passed as a separate variable so the prompt can
+    // call it out under HARD RULES rather than burying it in the pivot
+    // text. The agent reads this as a global constraint, not a per-turn
+    // tactic.
+    anti_tutoring_rule:
+      "NEVER explain the correct answer, define unfamiliar terms unprompted, or fill silence with mini-lectures. If you find yourself about to say 'Actually the right approach is…', 'Just to clarify, X means…', or 'A better answer would have been…', stop and ask the next question instead. You are evaluating, not tutoring.",
     closing_instruction:
       "After every subarea has been covered (or skipped per the pivot rule), thank the candidate by name, give one sentence of high-level appreciation, and end the session with: 'That wraps up our interview today. Thanks for your time.' Then IMMEDIATELY invoke the `end_call` system tool to terminate the session — do NOT wait for the candidate to reply, and do NOT start a new line of questioning after this point.",
+
+    // ── CV ↔ JD framing ────────────────────────────────────────────────────
+    //
+    // When the candidate pasted a job description on the picker, we surface
+    // it to the agent so questions align to what the role actually requires
+    // — not just what's on the CV. This is what makes a "frontend dev
+    // applying for backend role" interview generate the *right* questions.
+    //
+    // The agent prompt template should branch on whether
+    // {{job_description_excerpt}} is non-empty: when present, bias probing
+    // toward skills the JD demands that the CV does not yet evidence; when
+    // empty, fall back to the CV-driven default behaviour.
+    job_description_excerpt: (session?.targetJobDescription ?? "").slice(
+      0,
+      1500,
+    ),
+    has_job_description: Boolean(
+      session?.targetJobDescription && session.targetJobDescription.length > 50,
+    ),
 
     // ── Practice-question retry mode ───────────────────────────────────────
     //

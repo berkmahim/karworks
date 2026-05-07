@@ -79,7 +79,7 @@ export class CreateInterviewDto {
     enum: InterviewDifficulty,
     description:
       'Difficulty tier. Calibrates question depth and tolerance for vague answers.',
-    example: InterviewDifficulty.INTERMEDIATE,
+    example: InterviewDifficulty.MID,
   })
   @IsEnum(InterviewDifficulty)
   difficulty: InterviewDifficulty;
@@ -131,4 +131,19 @@ export class CreateInterviewDto {
   @IsString()
   @MaxLength(40)
   languageOverride?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional job description the candidate is preparing for. When ' +
+      'present, drives JD-aware plan generation and per-turn probing — ' +
+      'the agent biases questions toward skills the JD requires that the ' +
+      "CV does not yet evidence. Capped at 8000 chars to fit Gemini's " +
+      'context budget plus the rest of the prompt.',
+    example:
+      'Senior Backend Engineer at Stripe. We need someone who can design payment APIs at scale...',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(8000)
+  targetJobDescription?: string;
 }

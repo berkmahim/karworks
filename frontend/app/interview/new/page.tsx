@@ -13,6 +13,7 @@ import {
   Cloud,
   Code2,
   Database,
+  GraduationCap,
   Layers,
   Loader2,
   Lock,
@@ -43,14 +44,17 @@ import {
   createInterview,
   fetchUserProfile,
   fetchSuggestedDifficulty,
+  generateInterviewPlan,
   COMING_SOON_CATEGORIES,
   DISCIPLINE_LABELS,
   INTERVIEW_CATEGORY_LABELS,
   SPECIALIZATIONS_BY_DISCIPLINE,
   SPECIALIZATION_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
+  INTERVIEW_DIFFICULTY_BLURBS,
   type DifficultySuggestion,
   type Discipline,
+  type GeneratedInterviewPlan,
   type InterviewCategory,
   type InterviewDifficulty,
   type Specialization,
@@ -91,18 +95,18 @@ const CATEGORY_CARDS: CategoryCard[] = [
   {
     category: "TECHNICAL",
     blurb:
-      "Deep technical interview — discipline, specialization, the works. CV-aware probes.",
+      "Tailored technical screen. The agent picks topics from your CV and the job description.",
     Icon: Wrench,
     accent:
       "from-emerald-500/20 to-green-500/10 border-emerald-500/40 text-emerald-300",
   },
   {
-    category: "LIVE_CODING",
+    category: "SYSTEM_DESIGN",
     blurb:
-      "Pair on a real coding problem with the AI. Talk through trade-offs while you build.",
-    Icon: Code2,
+      "Whiteboard-style architecture interview. Scaling, trade-offs, failure modes.",
+    Icon: Network,
     accent:
-      "from-sky-500/20 to-cyan-500/10 border-sky-500/40 text-sky-300",
+      "from-violet-500/20 to-indigo-500/10 border-violet-500/40 text-violet-300",
   },
   {
     category: "HR",
@@ -111,6 +115,14 @@ const CATEGORY_CARDS: CategoryCard[] = [
     Icon: MessagesSquare,
     accent:
       "from-fuchsia-500/20 to-pink-500/10 border-fuchsia-500/40 text-fuchsia-300",
+  },
+  {
+    category: "LIVE_CODING",
+    blurb:
+      "Pair on a real coding problem with the AI. Talk through trade-offs while you build.",
+    Icon: Code2,
+    accent:
+      "from-sky-500/20 to-cyan-500/10 border-sky-500/40 text-sky-300",
   },
 ];
 
@@ -175,15 +187,12 @@ const DISCIPLINE_CARDS: DisciplineCard[] = [
     accent:
       "from-teal-500/20 to-cyan-500/10 border-teal-500/40 text-teal-300",
   },
-  {
-    discipline: "SYSTEM_DESIGN",
-    blurb:
-      "Staff-level architecture and trade-offs — scaling, consistency, failure modes.",
-    Icon: Network,
-    accent:
-      "from-violet-500/20 to-indigo-500/10 border-violet-500/40 text-violet-300",
-  },
 ];
+
+// Note: SYSTEM_DESIGN used to live here as a Discipline card. It is now its
+// own top-level InterviewCategory so it appears in CATEGORY_CARDS instead.
+// The Discipline.SYSTEM_DESIGN enum value is kept for back-compat with
+// existing rows but is no longer surfaced in the picker.
 
 interface DifficultyOption {
   level: InterviewDifficulty;
@@ -192,27 +201,44 @@ interface DifficultyOption {
   accent: string;
 }
 
+// 5-level industry seniority ladder. Replaces the old BEGINNER/
+// INTERMEDIATE/ADVANCED triplet — hiring managers think in job levels, not
+// academic ones, and the extra granularity at the top end (SENIOR vs STAFF)
+// actually changes what a calibrated interviewer would ask.
 const DIFFICULTY_OPTIONS: DifficultyOption[] = [
   {
-    level: "BEGINNER",
+    level: "INTERN",
     blurb:
-      "Warm-up patterns and definitions. Forgiving probes, lots of guidance.",
+      "Final-year student or first internship — fundamentals only.",
+    Icon: GraduationCap,
+    accent: "border-sky-500/40 text-sky-300",
+  },
+  {
+    level: "JUNIOR",
+    blurb: "0-2 years professional — definitions and basic tradeoffs.",
     Icon: Briefcase,
     accent: "border-emerald-500/40 text-emerald-300",
   },
   {
-    level: "INTERMEDIATE",
+    level: "MID",
     blurb:
-      "Mid-level engineer bar. Real questions, expects reasoning + trade-offs.",
+      "2-5 years — production stories, real tradeoffs, debugging.",
     Icon: Building2,
     accent: "border-amber-500/40 text-amber-300",
   },
   {
-    level: "ADVANCED",
+    level: "SENIOR",
     blurb:
-      "Senior/Staff bar. Hard probes, system design, no hand-holding.",
+      "5+ years — system design, edge cases, code review judgement.",
     Icon: Target,
     accent: "border-rose-500/40 text-rose-300",
+  },
+  {
+    level: "STAFF",
+    blurb:
+      "Cross-team scope — architecture, influence, deep specialisation.",
+    Icon: Sparkles,
+    accent: "border-violet-500/40 text-violet-300",
   },
 ];
 
@@ -231,6 +257,11 @@ export default function NewInterviewPage() {
   const { user, isLoaded } = useUser();
   const { getToken } = useAuth();
 
+  // Two-mode picker: "configure" gathers inputs, "preview" shows the
+  // generated plan with regenerate / start buttons. Inline state machine
+  // keeps the URL stable + the back button intuitive.
+  const [mode, setMode] = useState<"configure" | "preview">("configure");
+
   const [category, setCategory] = useState<InterviewCategory | null>(null);
   const [discipline, setDiscipline] = useState<Discipline | null>(null);
   const [specialization, setSpecialization] = useState<Specialization | null>(
@@ -241,6 +272,26 @@ export default function NewInterviewPage() {
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // The discipline/specialization picker is no longer required — the dynamic
+  // plan generator infers the right topics from the JD + CV. We still let
+  // power users pick a track explicitly via this disclosure for cases like
+  // "JD is full-stack but I want to drill backend specifically".
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
+  // Job description (NEW — first-class input). Pasting a JD here is the
+  // single highest-signal thing a candidate can do; the plan generator
+  // biases topic selection toward what the role demands.
+  const [jobDescription, setJobDescription] = useState("");
+  // Target session length in minutes. Drives subarea count + follow-up cap
+  // in the plan generator.
+  const [timeBudget, setTimeBudget] = useState<15 | 30 | 45>(30);
+
+  // Plan-preview state — populated after the candidate hits "Generate plan".
+  const [interviewId, setInterviewId] = useState<string | null>(null);
+  const [plan, setPlan] = useState<GeneratedInterviewPlan | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [regenerating, setRegenerating] = useState(false);
 
   const isTechnical = category === "TECHNICAL";
 
@@ -290,7 +341,7 @@ export default function NewInterviewPage() {
   useEffect(() => {
     if (!isLoaded || !user) return;
     // Don't fetch a suggestion until we know the track — otherwise the
-    // backend has nothing to filter on and gives a generic INTERMEDIATE.
+    // backend has nothing to filter on and gives a generic MID.
     if (isTechnical && (!discipline || !specialization)) {
       setSuggestion(null);
       return;
@@ -331,19 +382,34 @@ export default function NewInterviewPage() {
     [techStackInput],
   );
 
-  // Submission requires a category, a difficulty, and — only for TECHNICAL —
-  // the discipline + specialization. Live-coding and HR rows leave those
-  // null end-to-end (DB column is nullable, DTO ValidateIf skips them).
+  // The redesign drops the discipline/specialization requirement — the
+  // dynamic plan generator infers topics from the JD + CV. Discipline /
+  // specialization are now optional power-user hints behind the Advanced
+  // disclosure. Required: category + difficulty. Recommended: JD or
+  // profile target role.
   const canSubmit =
     category !== null &&
     difficulty !== null &&
-    (isTechnical ? discipline !== null && specialization !== null : true) &&
+    !COMING_SOON_CATEGORIES.has(category) &&
     !submitting;
 
-  const handleStart = async () => {
+  /**
+   * "Generate plan" handler — replaces the old "Start interview" handler.
+   *
+   * Flow:
+   *   1. Compute overrides (same diff as before).
+   *   2. POST /interviews → get a row id.
+   *   3. POST /interviews/:id/plan/generate → Gemini-tailored outline.
+   *   4. Switch to preview mode and show subareas + rationale.
+   *
+   * If plan generation fails, we still keep the interview row (so the user
+   * can hit "Skip preview, start anyway" and the agent will fall back to
+   * the static specialization-keyed outline).
+   */
+  const handleGeneratePlan = async () => {
     if (!category || !difficulty) return;
-    if (isTechnical && (!discipline || !specialization)) return;
     setError(null);
+    setPlanError(null);
     setSubmitting(true);
     try {
       const token = await getToken();
@@ -382,18 +448,35 @@ export default function NewInterviewPage() {
         overrides.languageOverride = language.trim();
       }
 
+      const trimmedJd = jobDescription.trim();
       const id = await createInterview(token, {
         category,
-        // Only thread discipline/specialization through for TECHNICAL — the
-        // backend would null them out anyway, but it's clearer to keep the
-        // payload honest about what the user actually picked.
+        // Discipline + specialization are optional now — only included
+        // when the user actively chose them via the Advanced disclosure.
         ...(isTechnical && discipline && specialization
           ? { discipline, specialization }
           : {}),
         difficulty,
         ...overrides,
+        ...(trimmedJd ? { targetJobDescription: trimmedJd } : {}),
       });
-      router.push(`/interview/${id}`);
+      setInterviewId(id);
+
+      // Now generate the dynamic plan. If this fails, we still go to the
+      // preview screen — it'll show the error + a "Start anyway" button so
+      // the user isn't blocked behind a Gemini outage.
+      try {
+        const generated = await generateInterviewPlan(id, timeBudget, token);
+        setPlan(generated);
+      } catch (planErr) {
+        const msg =
+          planErr instanceof Error ? planErr.message : "Plan generation failed";
+        setPlanError(msg);
+        setPlan(null);
+      }
+
+      setMode("preview");
+      setSubmitting(false);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Something went wrong";
       setError(msg);
@@ -401,9 +484,63 @@ export default function NewInterviewPage() {
     }
   };
 
+  const handleRegeneratePlan = async () => {
+    if (!interviewId) return;
+    setPlanError(null);
+    setRegenerating(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("Not authenticated");
+      const generated = await generateInterviewPlan(
+        interviewId,
+        timeBudget,
+        token,
+      );
+      setPlan(generated);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Plan regeneration failed";
+      setPlanError(msg);
+    } finally {
+      setRegenerating(false);
+    }
+  };
+
+  const handleStartInterview = () => {
+    if (!interviewId) return;
+    router.push(`/interview/${interviewId}`);
+  };
+
+  const handleAdjust = () => {
+    // Stay on the page, drop back to configure mode. We deliberately keep
+    // `interviewId` so the next "Generate plan" click can reuse the same
+    // row (the regenerate endpoint replaces the prior plan).
+    setMode("configure");
+    setPlanError(null);
+  };
+
   const specializationsForDiscipline = discipline
     ? SPECIALIZATIONS_BY_DISCIPLINE[discipline]
     : [];
+
+  // Plan-preview mode is rendered as a separate component below — keeps
+  // the configure path clean and lets us iterate on each independently.
+  if (mode === "preview") {
+    return (
+      <PlanPreview
+        category={category}
+        difficulty={difficulty}
+        timeBudget={timeBudget}
+        plan={plan}
+        planError={planError}
+        regenerating={regenerating}
+        onRegenerate={handleRegeneratePlan}
+        onAdjust={handleAdjust}
+        onStart={handleStartInterview}
+        startDisabled={!interviewId}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 px-4 py-10 text-slate-100">
@@ -422,11 +559,12 @@ export default function NewInterviewPage() {
             New interview
           </Badge>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            Pick your battleground.
+            Set up your interview.
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-400 sm:text-base">
-            Pick a category first. For technical interviews, drill down to the
-            discipline and the specific tech you want to be grilled on.
+            Pick the type, paste the job description (highly recommended), and
+            we&apos;ll generate a tailored outline calibrated to your CV. You
+            can review and regenerate before starting.
           </p>
         </div>
 
@@ -503,12 +641,171 @@ export default function NewInterviewPage() {
           </div>
         </section>
 
-        {/* ── Step 1 — Discipline (TECHNICAL only) ─────────────────────── */}
-        {isTechnical && (
+        {/* ── Step 2 — Job description (NEW, highest-signal input) ───────── */}
+        {category && (
+          <section className="mb-10">
+            <div className="mb-2 flex items-baseline justify-between">
+              <h2 className="text-lg font-medium text-slate-200">
+                2. Paste the job description{" "}
+                <span className="ml-1 text-xs font-normal text-emerald-400">
+                  ★ recommended
+                </span>
+              </h2>
+              {jobDescription.trim().length > 0 && (
+                <span className="text-xs text-slate-500">
+                  {jobDescription.trim().length} chars
+                </span>
+              )}
+            </div>
+            <p className="mb-3 text-xs leading-relaxed text-slate-400">
+              The single highest-signal thing you can do — when present, the
+              agent picks topics that match what the role demands, not just
+              what your CV emphasises. Skip if you&apos;re practising
+              generally.
+            </p>
+            <textarea
+              value={jobDescription}
+              onChange={(e) => setJobDescription(e.target.value)}
+              placeholder="Paste the JD here. Title, requirements, tech stack, day-to-day responsibilities — the more, the sharper the questions."
+              maxLength={8000}
+              rows={8}
+              className="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-600 focus:border-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-700 resize-y"
+            />
+          </section>
+        )}
+
+        {/* ── Step 3 — Seniority + time budget ─────────────────────────────
+             Moved BEFORE the optional advanced disclosure because every
+             session needs them. */}
+        {category && (
           <section className="mb-10">
             <div className="mb-4 flex items-baseline justify-between">
               <h2 className="text-lg font-medium text-slate-200">
-                2. Choose a discipline
+                3. Seniority + session length
+              </h2>
+              {difficulty && (
+                <span className="text-xs text-slate-500">
+                  {INTERVIEW_DIFFICULTY_LABELS[difficulty]} · {timeBudget} min
+                </span>
+              )}
+            </div>
+
+            {suggestion && suggestion.basedOnCount > 0 && (
+              <div className="mb-4 flex items-start gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
+                <span className="mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
+                  AI
+                </span>
+                <p className="text-xs leading-relaxed text-slate-300">
+                  <span className="font-semibold text-slate-100">
+                    Suggested: {INTERVIEW_DIFFICULTY_LABELS[suggestion.suggested]}.
+                  </span>{" "}
+                  {suggestion.reason}
+                </p>
+              </div>
+            )}
+
+            <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {DIFFICULTY_OPTIONS.map(({ level, blurb, Icon, accent }) => {
+                const selected = difficulty === level;
+                const isSuggested = suggestion?.suggested === level;
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => setDifficulty(level)}
+                    className={cn(
+                      "group relative rounded-xl border bg-slate-900 p-3 text-left transition",
+                      "border-slate-800 hover:border-slate-700",
+                      selected && [
+                        "ring-2 ring-offset-2 ring-offset-slate-950",
+                        accent,
+                        "ring-current",
+                      ],
+                    )}
+                  >
+                    {isSuggested && !selected && (
+                      <span className="absolute right-2 top-2 rounded-full border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wider text-primary">
+                        Suggested
+                      </span>
+                    )}
+                    <div
+                      className={cn(
+                        "mb-2 inline-flex h-8 w-8 items-center justify-center rounded-lg border",
+                        selected
+                          ? accent
+                          : "border-slate-800 text-slate-400 group-hover:text-slate-200",
+                      )}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                    </div>
+                    <div className="text-sm font-semibold text-slate-100">
+                      {INTERVIEW_DIFFICULTY_LABELS[level]}
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
+                      {blurb}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div>
+              <Label className="text-xs text-slate-400 mb-2 block">
+                Session length
+              </Label>
+              <div className="flex flex-wrap gap-2">
+                {([15, 30, 45] as const).map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => setTimeBudget(mins)}
+                    className={cn(
+                      "rounded-lg border px-4 py-2 text-sm font-medium transition",
+                      timeBudget === mins
+                        ? "border-primary/60 bg-primary/10 text-primary"
+                        : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700",
+                    )}
+                  >
+                    {mins} min
+                    <span className="ml-1.5 text-[10px] text-slate-500">
+                      {mins === 15
+                        ? "speed run"
+                        : mins === 30
+                          ? "standard"
+                          : "deep dive"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ── Step 4 (optional) — Advanced: pick discipline / specialization
+             explicitly. Hidden by default — the dynamic plan generator
+             infers the right topics from the JD + CV in 95% of cases. */}
+        {category === "TECHNICAL" && (
+          <section className="mb-10">
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((v) => !v)}
+              className="flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              {showAdvanced ? "Hide" : "Show"} advanced settings
+              <span className="text-xs text-slate-600">
+                · pick a specific track instead of letting AI infer
+              </span>
+            </button>
+          </section>
+        )}
+
+        {/* ── Old Step 1 — Discipline (TECHNICAL + advanced only) ─────────── */}
+        {isTechnical && showAdvanced && (
+          <section className="mb-10">
+            <div className="mb-4 flex items-baseline justify-between">
+              <h2 className="text-lg font-medium text-slate-200">
+                Pick a discipline (optional)
               </h2>
               {discipline && (
                 <span className="text-xs text-slate-500">
@@ -562,12 +859,12 @@ export default function NewInterviewPage() {
           </section>
         )}
 
-        {/* ── Step 2 — Specialization (TECHNICAL only) ─────────────────── */}
-        {isTechnical && discipline && (
+        {/* ── Old Step 2 — Specialization (TECHNICAL + advanced + discipline) ─ */}
+        {isTechnical && showAdvanced && discipline && (
           <section className="mb-10">
             <div className="mb-4 flex items-baseline justify-between">
               <h2 className="text-lg font-medium text-slate-200">
-                3. Pick a specialization
+                Pick a specialization (optional)
               </h2>
               {specialization && (
                 <span className="text-xs text-slate-500">
@@ -609,192 +906,131 @@ export default function NewInterviewPage() {
           </section>
         )}
 
-        {/* ── Step 3 — Difficulty ─────────────────────────────────────────── */}
-        <section className="mb-10">
-          <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-lg font-medium text-slate-200">
-              {isTechnical ? "4." : "2."} Pick a difficulty
-            </h2>
-            {difficulty && (
-              <span className="text-xs text-slate-500">
-                Selected: {INTERVIEW_DIFFICULTY_LABELS[difficulty]}
-              </span>
-            )}
-          </div>
-
-          {/* Adaptive-difficulty hint — only when we have history to lean on */}
-          {suggestion && suggestion.basedOnCount > 0 && (
-            <div className="mb-4 flex items-start gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
-              <span className="mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
-                AI
-              </span>
-              <p className="text-xs leading-relaxed text-slate-300">
-                <span className="font-semibold text-slate-100">
-                  Suggested: {INTERVIEW_DIFFICULTY_LABELS[suggestion.suggested]}.
-                </span>{" "}
-                {suggestion.reason}
-              </p>
+        {/* ── Step 5 — Customize (collapsed by default look-and-feel) ────────
+             The override fields here DO affect the live interview — each
+             one is documented inline so the user knows exactly what it
+             does. Renamed from "Customize" to "Adjustments" to make it
+             clear it's about tweaking, not building. */}
+        {category && (
+          <section className="mb-10">
+            <div className="mb-4 flex items-baseline justify-between">
+              <h2 className="text-lg font-medium text-slate-200">
+                4. Adjustments{" "}
+                <span className="text-xs font-normal text-slate-500">
+                  · pre-filled from your profile
+                </span>
+              </h2>
             </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {DIFFICULTY_OPTIONS.map(({ level, blurb, Icon, accent }) => {
-              const selected = difficulty === level;
-              const isSuggested = suggestion?.suggested === level;
-              return (
-                <button
-                  key={level}
-                  type="button"
-                  onClick={() => setDifficulty(level)}
-                  className={cn(
-                    "group relative rounded-xl border bg-slate-900 p-4 text-left transition",
-                    "border-slate-800 hover:border-slate-700",
-                    selected && [
-                      "ring-2 ring-offset-2 ring-offset-slate-950",
-                      accent,
-                      "ring-current",
-                    ],
-                  )}
-                >
-                  {isSuggested && !selected && (
-                    <span className="absolute right-3 top-3 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary">
-                      Suggested
-                    </span>
-                  )}
-                  <div
-                    className={cn(
-                      "mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border",
-                      selected
-                        ? accent
-                        : "border-slate-800 text-slate-400 group-hover:text-slate-200",
-                    )}
-                  >
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <div className="text-base font-semibold text-slate-100">
-                    {INTERVIEW_DIFFICULTY_LABELS[level]}
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                    {blurb}
+            <Card className="border-slate-800 bg-slate-900/60 p-6">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="target-role" className="text-slate-300">
+                    Target role override
+                  </Label>
+                  <Input
+                    id="target-role"
+                    placeholder="e.g. Senior Frontend Engineer"
+                    value={targetRole}
+                    onChange={(e) => setTargetRole(e.target.value)}
+                    className="border-slate-800 bg-slate-950 text-slate-100"
+                  />
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    The agent calibrates depth + question framing against
+                    this role. Pre-filled from your profile.
                   </p>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* ── Step 4 — Customize ──────────────────────────────────────────── */}
-        <section className="mb-10">
-          <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-lg font-medium text-slate-200">
-              {isTechnical ? "5." : "3."} Customize for this interview
-            </h2>
-            <span className="text-xs text-slate-500">
-              <SlidersHorizontal className="mr-1 inline h-3 w-3" />
-              Optional — pre-filled from your profile
-            </span>
-          </div>
-          <Card className="border-slate-800 bg-slate-900/60 p-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="target-role" className="text-slate-300">
-                  Target role
-                </Label>
-                <Input
-                  id="target-role"
-                  placeholder="e.g. Senior Frontend Engineer"
-                  value={targetRole}
-                  onChange={(e) => setTargetRole(e.target.value)}
-                  className="border-slate-800 bg-slate-950 text-slate-100"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="seniority" className="text-slate-300">
-                  Seniority
-                </Label>
-                <Select value={seniority} onValueChange={setSeniority}>
-                  <SelectTrigger
-                    id="seniority"
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="seniority" className="text-slate-300">
+                    Seniority label override
+                  </Label>
+                  <Select value={seniority} onValueChange={setSeniority}>
+                    <SelectTrigger
+                      id="seniority"
+                      className="border-slate-800 bg-slate-950 text-slate-100"
+                    >
+                      <SelectValue placeholder="Choose seniority" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SENIORITY_OPTIONS.map((opt) => (
+                        <SelectItem key={opt} value={opt}>
+                          {opt}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Free-text label the agent sees alongside the seniority
+                    tier above. Useful if &quot;Senior&quot; means something
+                    specific at your target company.
+                  </p>
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="tech-stack" className="text-slate-300">
+                    Tech stack focus
+                  </Label>
+                  <Input
+                    id="tech-stack"
+                    placeholder="React, TypeScript, Node.js (comma separated)"
+                    value={techStackInput}
+                    onChange={(e) => setTechStackInput(e.target.value)}
                     className="border-slate-800 bg-slate-950 text-slate-100"
-                  >
-                    <SelectValue placeholder="Choose seniority" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SENIORITY_OPTIONS.map((opt) => (
-                      <SelectItem key={opt} value={opt}>
-                        {opt}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  />
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Comma-separated. The agent weights questions toward
+                    these technologies and references them by name when
+                    asking. Empty = use your profile&apos;s stack.
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="language" className="text-slate-300">
+                    Spoken language
+                  </Label>
+                  <Select value={language} onValueChange={setLanguage}>
+                    <SelectTrigger
+                      id="language"
+                      className="border-slate-800 bg-slate-950 text-slate-100"
+                    >
+                      <SelectValue placeholder="Choose language" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LANGUAGE_OPTIONS.map((opt) => (
+                        <SelectItem key={opt} value={opt}>
+                          {opt}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    The agent will speak (and listen) in this language for
+                    the entire session.
+                  </p>
+                </div>
               </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="tech-stack" className="text-slate-300">
-                  Tech stack focus
-                </Label>
-                <Input
-                  id="tech-stack"
-                  placeholder="React, TypeScript, Node.js (comma separated)"
-                  value={techStackInput}
-                  onChange={(e) => setTechStackInput(e.target.value)}
-                  className="border-slate-800 bg-slate-950 text-slate-100"
-                />
-                <p className="text-xs text-slate-500">
-                  Comma-separated. The interviewer will weight questions toward
-                  these technologies.
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="language" className="text-slate-300">
-                  Spoken language
-                </Label>
-                <Select value={language} onValueChange={setLanguage}>
-                  <SelectTrigger
-                    id="language"
-                    className="border-slate-800 bg-slate-950 text-slate-100"
-                  >
-                    <SelectValue placeholder="Choose language" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {LANGUAGE_OPTIONS.map((opt) => (
-                      <SelectItem key={opt} value={opt}>
-                        {opt}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </Card>
-        </section>
+            </Card>
+          </section>
+        )}
 
-        {/* ── Confirm ───────────────────────────────────────────────────── */}
+        {/* ── Generate plan CTA ──────────────────────────────────────────── */}
         <Card className="border-slate-800 bg-slate-900/60 p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm text-slate-400">
-                You&apos;re about to start
+                Next: AI generates your tailored outline
               </p>
               <p className="mt-1 text-lg font-semibold text-slate-100">
                 {category
-                  ? isTechnical
-                    ? discipline
-                      ? DISCIPLINE_LABELS[discipline]
-                      : "—"
-                    : INTERVIEW_CATEGORY_LABELS[category]
+                  ? INTERVIEW_CATEGORY_LABELS[category]
                   : "—"}
-                {isTechnical && specialization ? (
-                  <>
-                    {" · "}
-                    <span className="text-slate-300">
-                      {SPECIALIZATION_LABELS[specialization]}
-                    </span>
-                  </>
-                ) : null}
                 {" · "}
                 {difficulty
                   ? INTERVIEW_DIFFICULTY_LABELS[difficulty]
                   : "—"}
+                {" · "}
+                {timeBudget} min
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                You&apos;ll see the plan + can regenerate before the live
+                session starts.
               </p>
               {error && (
                 <p className="mt-2 text-xs text-red-400">{error}</p>
@@ -803,18 +1039,178 @@ export default function NewInterviewPage() {
             <Button
               size="lg"
               className="gap-2"
-              onClick={handleStart}
+              onClick={handleGeneratePlan}
               disabled={!canSubmit}
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <ArrowRight className="h-4 w-4" />
+                <Sparkles className="h-4 w-4" />
               )}
-              {submitting ? "Starting…" : "Start interview"}
+              {submitting ? "Generating plan…" : "Generate plan"}
             </Button>
           </div>
         </Card>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Plan preview screen — shown after the candidate hits "Generate plan" and
+ * before the live session starts. The candidate sees the dynamic outline
+ * Gemini produced, the rationale paragraph, and three actions:
+ *   - Regenerate: re-call the generator (idempotent — replaces prior plan).
+ *   - Adjust: drop back to the configure screen, keep the interview row.
+ *   - Start: navigate to the live session page.
+ *
+ * If plan generation failed (Gemini outage), we still render the screen
+ * with the error + a "Start anyway" path that uses the static fallback
+ * outline so a transient API issue doesn't block the candidate.
+ */
+function PlanPreview({
+  category,
+  difficulty,
+  timeBudget,
+  plan,
+  planError,
+  regenerating,
+  onRegenerate,
+  onAdjust,
+  onStart,
+  startDisabled,
+}: {
+  category: InterviewCategory | null;
+  difficulty: InterviewDifficulty | null;
+  timeBudget: number;
+  plan: GeneratedInterviewPlan | null;
+  planError: string | null;
+  regenerating: boolean;
+  onRegenerate: () => void;
+  onAdjust: () => void;
+  onStart: () => void;
+  startDisabled: boolean;
+}) {
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 px-4 py-10 text-slate-100">
+      <div className="mx-auto max-w-3xl">
+        <button
+          type="button"
+          onClick={onAdjust}
+          className="mb-8 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Adjust settings
+        </button>
+
+        <div className="mb-8">
+          <Badge
+            variant="outline"
+            className="mb-4 border-slate-700 text-slate-400"
+          >
+            <Sparkles className="mr-1.5 h-3 w-3" />
+            Generated outline
+          </Badge>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            Here&apos;s what we&apos;ll cover.
+          </h1>
+          <p className="mt-2 text-sm text-slate-400">
+            {category ? INTERVIEW_CATEGORY_LABELS[category] : "—"} ·{" "}
+            {difficulty ? INTERVIEW_DIFFICULTY_LABELS[difficulty] : "—"} ·{" "}
+            {timeBudget} min
+          </p>
+        </div>
+
+        {planError && (
+          <div className="mb-6 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+            <p className="font-medium">Plan generation failed</p>
+            <p className="mt-1 text-xs leading-relaxed text-amber-300/80">
+              {planError}. You can still start the interview — the agent
+              will use a generic outline calibrated to your settings.
+            </p>
+          </div>
+        )}
+
+        {plan && (
+          <>
+            <Card className="mb-4 border-slate-800 bg-slate-900/60 p-6">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Why this outline
+              </p>
+              <p className="text-sm leading-relaxed text-slate-200">
+                {plan.rationale}
+              </p>
+            </Card>
+
+            <ol className="mb-6 flex flex-col gap-2">
+              {plan.subareas.map((s, i) => (
+                <li
+                  key={i}
+                  className="rounded-lg border border-slate-800 bg-slate-900/60 p-4"
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-xs font-bold text-primary">
+                      {i + 1}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-base font-semibold text-slate-100">
+                        {s.title}
+                      </h3>
+                      <p className="mt-0.5 text-sm leading-relaxed text-slate-400">
+                        {s.focus}
+                      </p>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            <p className="mb-6 text-xs text-slate-500">
+              {plan.subareas.length} subareas · up to{" "}
+              {plan.maxFollowupsPerSubarea} follow-up
+              {plan.maxFollowupsPerSubarea > 1 ? "s" : ""} per subarea
+            </p>
+          </>
+        )}
+
+        {!plan && !planError && (
+          <div className="mb-6 flex items-center justify-center gap-3 rounded-lg border border-slate-800 bg-slate-900/60 p-12">
+            <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+            <span className="text-sm text-slate-400">
+              Generating outline…
+            </span>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={onRegenerate}
+              disabled={regenerating}
+              className="gap-2"
+            >
+              {regenerating ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              {regenerating ? "Regenerating…" : "Regenerate"}
+            </Button>
+            <Button variant="ghost" onClick={onAdjust}>
+              Adjust settings
+            </Button>
+          </div>
+          <Button
+            size="lg"
+            onClick={onStart}
+            disabled={startDisabled}
+            className="gap-2"
+          >
+            <ArrowRight className="h-4 w-4" />
+            Start interview
+          </Button>
+        </div>
       </div>
     </div>
   );

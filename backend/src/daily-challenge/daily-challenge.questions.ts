@@ -42,7 +42,7 @@ export const DAILY_CHALLENGE_QUESTIONS: DailyChallengeQuestion[] = [
     category: InterviewCategory.TECHNICAL,
     discipline: Discipline.BACKEND,
     specialization: Specialization.GENERAL_BACKEND,
-    difficulty: InterviewDifficulty.ADVANCED,
+    difficulty: InterviewDifficulty.SENIOR,
   },
   {
     question:
@@ -51,7 +51,7 @@ export const DAILY_CHALLENGE_QUESTIONS: DailyChallengeQuestion[] = [
     category: InterviewCategory.TECHNICAL,
     discipline: Discipline.FRONTEND,
     specialization: Specialization.REACT,
-    difficulty: InterviewDifficulty.INTERMEDIATE,
+    difficulty: InterviewDifficulty.MID,
   },
   {
     question:
@@ -60,7 +60,7 @@ export const DAILY_CHALLENGE_QUESTIONS: DailyChallengeQuestion[] = [
     category: InterviewCategory.HR,
     discipline: null,
     specialization: null,
-    difficulty: InterviewDifficulty.INTERMEDIATE,
+    difficulty: InterviewDifficulty.MID,
   },
   {
     question:
@@ -69,7 +69,7 @@ export const DAILY_CHALLENGE_QUESTIONS: DailyChallengeQuestion[] = [
     category: InterviewCategory.TECHNICAL,
     discipline: Discipline.BACKEND,
     specialization: Specialization.GENERAL_BACKEND,
-    difficulty: InterviewDifficulty.ADVANCED,
+    difficulty: InterviewDifficulty.SENIOR,
   },
   {
     question:
@@ -78,7 +78,7 @@ export const DAILY_CHALLENGE_QUESTIONS: DailyChallengeQuestion[] = [
     category: InterviewCategory.TECHNICAL,
     discipline: Discipline.BACKEND,
     specialization: Specialization.GENERAL_BACKEND,
-    difficulty: InterviewDifficulty.INTERMEDIATE,
+    difficulty: InterviewDifficulty.MID,
   },
   {
     question:
@@ -87,7 +87,7 @@ export const DAILY_CHALLENGE_QUESTIONS: DailyChallengeQuestion[] = [
     category: InterviewCategory.TECHNICAL,
     discipline: Discipline.FRONTEND,
     specialization: Specialization.REACT,
-    difficulty: InterviewDifficulty.ADVANCED,
+    difficulty: InterviewDifficulty.SENIOR,
   },
   {
     question:
@@ -96,7 +96,7 @@ export const DAILY_CHALLENGE_QUESTIONS: DailyChallengeQuestion[] = [
     category: InterviewCategory.HR,
     discipline: null,
     specialization: null,
-    difficulty: InterviewDifficulty.INTERMEDIATE,
+    difficulty: InterviewDifficulty.MID,
   },
 ];
 

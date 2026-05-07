@@ -12,7 +12,7 @@ export class DifficultySuggestionDto {
   @ApiProperty({
     enum: InterviewDifficulty,
     description: 'The recommended next difficulty level.',
-    example: InterviewDifficulty.ADVANCED,
+    example: InterviewDifficulty.SENIOR,
   })
   suggested: InterviewDifficulty;
 
@@ -20,7 +20,7 @@ export class DifficultySuggestionDto {
     description:
       'One-sentence explanation surfaced in the UI so the recommendation is transparent.',
     example:
-      "Averaging 84/100 across your last 3 INTERMEDIATE sessions. Time to step up to ADVANCED.",
+      "Averaging 84/100 across your last 3 MID sessions. Time to step up to SENIOR.",
   })
   reason: string;
 
@@ -43,7 +43,7 @@ export class DifficultySuggestionDto {
     nullable: true,
     description:
       "The difficulty of the candidate's most recent evaluated interview. Null on cold-start.",
-    example: InterviewDifficulty.INTERMEDIATE,
+    example: InterviewDifficulty.MID,
   })
   previousDifficulty: InterviewDifficulty | null;
 }

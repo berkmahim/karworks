@@ -121,6 +121,10 @@ function makeMockCvAnalysis(overrides: Partial<CvAnalysis> = {}): CvAnalysis {
     growthAreas: ['Distributed systems'],
     projectFeedback: 'Solid initiative, shallow architectural narrative.',
     marketFit: 'Edge of mid-to-senior for declared target.',
+    // The `source` field was added in the Gemini-vs-mock labelling pass —
+    // tests default it to 'gemini' (the production path) unless they
+    // specifically exercise the mock-fallback banner UI.
+    source: 'gemini',
     createdAt: '2026-04-23T00:00:00Z',
     ...overrides,
   };
