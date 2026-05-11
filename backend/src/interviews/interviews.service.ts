@@ -356,6 +356,95 @@ export class InterviewsService {
   }
 
   /**
+   * For LIVE_CODING interviews: pick problem(s) from the curated bank and
+   * persist them into `selectedProblemIds`.
+   *
+   * Phase A behaviour (this code): pick ONE problem matching the
+   * interview's difficulty exactly. If no exact match exists yet (the
+   * bank is small and not every difficulty is populated), fall back to
+   * any problem in the bank so the candidate isn't blocked by an
+   * incomplete catalog.
+   *
+   * Phase B will replace this with JD/CV-aware multi-problem selection
+   * driven by the dynamic plan generator.
+   *
+   * Idempotent: re-running on an interview that already has assigned
+   * problems is a no-op (returns the existing set). This means the
+   * picker can call it on every "Start coding" press without double-
+   * assigning if the candidate hits back + retry.
+   */
+  async autoAssignCodingProblems(
+    interviewId: string,
+    candidateId: string,
+  ): Promise<{ problemIds: string[] }> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+    });
+    if (!interview) {
+      throw new NotFoundException(`Interview ${interviewId} not found`);
+    }
+    if (interview.candidateId !== candidateId) {
+      throw new ForbiddenException(
+        'You can only assign problems for your own interviews',
+      );
+    }
+    if (interview.category !== InterviewCategory.LIVE_CODING) {
+      throw new BadRequestException(
+        'Auto-assign is only valid for LIVE_CODING interviews',
+      );
+    }
+
+    // Idempotent path — already assigned, return as-is.
+    if (interview.selectedProblemIds.length > 0) {
+      this.logger.log(
+        `Interview ${interviewId} already has ${interview.selectedProblemIds.length} problem(s); skipping reassignment`,
+      );
+      return { problemIds: interview.selectedProblemIds };
+    }
+
+    const targetDifficulty = interview.difficulty ?? InterviewDifficulty.MID;
+
+    // Try an exact-difficulty match first. We deliberately don't filter
+    // by topic in Phase A — the bank is too small for topic filtering to
+    // be useful, and "any problem at this difficulty" is a defensible
+    // default until we have ~10+ problems per tier.
+    let candidates = await this.prisma.codingProblem.findMany({
+      where: { difficulty: targetDifficulty },
+      take: 5,
+      orderBy: { createdAt: 'asc' },
+    });
+
+    // Fallback: if no problems exist at this difficulty (very common
+    // while the bank is being seeded), grab anything we have so the
+    // candidate doesn't hit a dead end.
+    if (candidates.length === 0) {
+      candidates = await this.prisma.codingProblem.findMany({
+        take: 5,
+        orderBy: { createdAt: 'asc' },
+      });
+    }
+    if (candidates.length === 0) {
+      throw new InternalServerErrorException(
+        'The coding-problem bank is empty. Run the seed script: npx ts-node prisma/seed-coding-problems.ts',
+      );
+    }
+
+    // Phase A: deterministic — always the first match. Phase B will
+    // sample with weighting based on what the candidate has seen before.
+    const chosen = candidates[0];
+
+    await this.prisma.interview.update({
+      where: { id: interviewId },
+      data: { selectedProblemIds: [chosen.id] },
+    });
+
+    this.logger.log(
+      `Auto-assigned problem "${chosen.slug}" (${chosen.difficulty}) to interview ${interviewId}`,
+    );
+    return { problemIds: [chosen.id] };
+  }
+
+  /**
    * Spin up a "single-question retry" interview from a specific question on
    * an existing scorecard. The candidate clicks "Try this again" on a
    * QuestionFeedback row → we create a child Interview that:

@@ -41,6 +41,7 @@ import {
 import { cn } from "@/lib/utils";
 import { getUserRole } from "@/lib/user";
 import {
+  autoAssignCodingProblems,
   createInterview,
   fetchUserProfile,
   fetchSuggestedDifficulty,
@@ -294,6 +295,13 @@ export default function NewInterviewPage() {
   const [regenerating, setRegenerating] = useState(false);
 
   const isTechnical = category === "TECHNICAL";
+  /**
+   * LIVE_CODING flows skip the plan-preview screen entirely (there's no
+   * subarea outline to preview yet — we'll show the assigned problem on
+   * the coding page itself). We also rename the primary CTA to "Start
+   * coding" for this path so the button label matches the action.
+   */
+  const isLiveCoding = category === "LIVE_CODING";
 
   // Per-interview override fields. Pre-filled from the candidate's profile so
   // the form is never empty, but anything they edit here is sent to the
@@ -462,7 +470,39 @@ export default function NewInterviewPage() {
       });
       setInterviewId(id);
 
-      // Now generate the dynamic plan. If this fails, we still go to the
+      // ── LIVE_CODING fork ──
+      // For coding sessions we don't generate a subarea outline — the
+      // "plan" is the assigned problem(s). Auto-assign from the bank,
+      // then route directly to the coding page. Phase B will replace
+      // this with JD/CV-aware multi-problem selection from the plan
+      // generator.
+      if (isLiveCoding) {
+        try {
+          const { problemIds } = await autoAssignCodingProblems(id, token);
+          if (problemIds.length === 0) {
+            throw new Error(
+              'The coding-problem bank is empty — seed it with: ' +
+                'cd backend && npx ts-node prisma/seed-coding-problems.ts',
+            );
+          }
+          // Route straight into the coding room with the first assigned
+          // problem. Multi-problem flows will iterate one-at-a-time on
+          // the coding page itself (Phase B).
+          router.push(
+            `/interview/${id}/coding?problemId=${encodeURIComponent(problemIds[0])}`,
+          );
+          return;
+        } catch (err) {
+          const msg =
+            err instanceof Error ? err.message : 'Could not assign a problem';
+          setError(msg);
+          setSubmitting(false);
+          return;
+        }
+      }
+
+      // ── Plan-preview path (TECHNICAL / SYSTEM_DESIGN / HR) ──
+      // Generate the dynamic plan. If this fails, we still go to the
       // preview screen — it'll show the error + a "Start anyway" button so
       // the user isn't blocked behind a Gemini outage.
       try {
@@ -1015,7 +1055,9 @@ export default function NewInterviewPage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm text-slate-400">
-                Next: AI generates your tailored outline
+                {isLiveCoding
+                  ? "Next: pick up a problem and start coding"
+                  : "Next: AI generates your tailored outline"}
               </p>
               <p className="mt-1 text-lg font-semibold text-slate-100">
                 {category
@@ -1025,12 +1067,17 @@ export default function NewInterviewPage() {
                 {difficulty
                   ? INTERVIEW_DIFFICULTY_LABELS[difficulty]
                   : "—"}
-                {" · "}
-                {timeBudget} min
+                {!isLiveCoding && (
+                  <>
+                    {" · "}
+                    {timeBudget} min
+                  </>
+                )}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                You&apos;ll see the plan + can regenerate before the live
-                session starts.
+                {isLiveCoding
+                  ? "We'll assign a problem matching your seniority and drop you straight into the editor."
+                  : "You'll see the plan + can regenerate before the live session starts."}
               </p>
               {error && (
                 <p className="mt-2 text-xs text-red-400">{error}</p>
@@ -1047,7 +1094,13 @@ export default function NewInterviewPage() {
               ) : (
                 <Sparkles className="h-4 w-4" />
               )}
-              {submitting ? "Generating plan…" : "Generate plan"}
+              {submitting
+                ? isLiveCoding
+                  ? "Setting up…"
+                  : "Generating plan…"
+                : isLiveCoding
+                  ? "Start coding"
+                  : "Generate plan"}
             </Button>
           </div>
         </Card>

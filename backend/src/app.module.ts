@@ -11,6 +11,7 @@ import { ReportsModule } from './reports/reports.module';
 import { StorageModule } from './storage/storage.module';
 import { DailyChallengeModule } from './daily-challenge/daily-challenge.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
+import { CodingInterviewModule } from './coding-interview/coding-interview.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { WebhooksModule } from './webhooks/webhooks.module';
     ReportsModule,
     DailyChallengeModule,
     WebhooksModule,
+    CodingInterviewModule,
   ],
   controllers: [AppController],
   providers: [

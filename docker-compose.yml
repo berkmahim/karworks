@@ -1,0 +1,50 @@
+# ────────────────────────────────────────────────────────────────────────────
+# Piston — sandboxed code execution backend for live coding interviews
+# ────────────────────────────────────────────────────────────────────────────
+#
+# Why Piston (over Judge0): Piston is multi-arch (works on Apple Silicon
+# without Rosetta emulation), doesn't need privileged cgroup access, has
+# a synchronous /execute API that fits our request/response model, and
+# is a single container instead of four. The trade-off is that language
+# runtimes are NOT pre-installed — they're fetched on-demand via the
+# /packages API. We install the ones we use once at setup time via
+# `scripts/install-piston-runtimes.sh`.
+#
+# Bring it up:
+#     docker compose up -d
+#     ./scripts/install-piston-runtimes.sh   # one-time, idempotent
+# Tear down:
+#     docker compose down
+#
+# Production note: Piston runs each submission in an isolated nsjail
+# container internally, so the host privilege model is much friendlier
+# than Judge0's isolate. Still don't expose port 2000 publicly — the API
+# has no auth in OSS mode; rely on it being localhost-bound only.
+
+name: karworks
+
+services:
+  piston:
+    image: ghcr.io/engineer-man/piston
+    container_name: karworks-piston
+    restart: unless-stopped
+    # Bound to localhost so the API is only reachable from this machine.
+    # The Nest backend talks to it via PISTON_BASE_URL=http://localhost:2000.
+    ports:
+      - "127.0.0.1:2000:2000"
+    # Piston needs privileged mode to set up the per-submission sandbox
+    # (nsjail uses unshare/setns syscalls). Unlike Judge0's isolate, this
+    # works on Docker Desktop's Linux VM without cgroup-v1 contortions.
+    privileged: true
+    # Persist installed language packages across container restarts so
+    # the install script only has to run once. Without this, every
+    # `docker compose down && up` would lose Node/Python/Java/etc.
+    volumes:
+      - piston-packages:/piston/packages
+    tmpfs:
+      # Each submission gets a fresh /piston/jobs entry; tmpfs keeps it
+      # in RAM so disk wear stays bounded.
+      - /piston/jobs
+
+volumes:
+  piston-packages:

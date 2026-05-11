@@ -1,0 +1,351 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { ExecutorService, ExecutionResult } from './executor.service';
+import {
+  CodingLanguage,
+  SUPPORTED_LANGUAGES,
+} from './executor.types';
+import {
+  buildJavaScriptHarness,
+  parseHarnessOutput,
+  type HarnessTestInput,
+  type ParsedTestOutput,
+} from './harnesses/javascript.harness';
+
+/**
+ * Per-test result surfaced to the candidate's UI. Stable shape regardless
+ * of whether the case was visible or hidden — the controller decides
+ * what to redact for hidden cases before sending to the client.
+ */
+export interface PerTestResult {
+  testId: string;
+  /** 1-indexed display ordinal so the UI can say "Test 3 failed". */
+  ordinal: number;
+  isHidden: boolean;
+  passed: boolean;
+  /** Candidate's actual return value (JSON-stringified). Hidden when isHidden. */
+  actual: string | null;
+  /** Expected return value (JSON-stringified). Always hidden when isHidden. */
+  expected: string | null;
+  /** Stack trace when the candidate's code threw. */
+  error: string | null;
+  /** Per-test runtime in ms (captured by the harness, not Judge0). */
+  runtimeMs: number;
+}
+
+/**
+ * Aggregate result returned by `runOrSubmit`. The "did this submission
+ * happen at all" channel is separate from per-test results — compile
+ * errors are a single top-level issue, not per-test.
+ */
+export interface RunResult {
+  submissionId: string;
+  passedCount: number;
+  totalCount: number;
+  /** Sum of per-test runtime in ms. */
+  totalRuntimeMs: number;
+  /** Peak memory across the run, in KB. */
+  totalMemoryKb: number | null;
+  /**
+   * Top-level failure mode that prevented per-test execution. Surfaced
+   * directly to the UI ("Compile error: ...", "Time limit exceeded").
+   * Null on a clean run.
+   */
+  topLevelError: {
+    kind:
+      | 'compile_error'
+      | 'time_limit'
+      | 'runtime_error'
+      | 'harness_error'
+      | 'internal_error';
+    message: string;
+  } | null;
+  /** One row per test the harness attempted. */
+  perTest: PerTestResult[];
+}
+
+/**
+ * CodingSubmissionService is the top-level orchestrator for a candidate's
+ * "Run" and "Submit" presses on a coding interview.
+ *
+ * Run vs Submit:
+ *   - **Run** (isFinal=false) → executes against VISIBLE test cases only.
+ *     Fast feedback, doesn't lock anything in. The user can run as many
+ *     times as they want.
+ *   - **Submit** (isFinal=true) → executes against ALL test cases
+ *     (visible + hidden). The evaluator only counts isFinal submissions
+ *     when scoring the post-interview report.
+ *
+ * Both modes persist a CodingSubmission row so the replay page can show
+ * the candidate's iteration history and the AI agent has a record to
+ * reason about during pair-programming.
+ */
+@Injectable()
+export class CodingSubmissionService {
+  private readonly logger = new Logger(CodingSubmissionService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly executor: ExecutorService,
+  ) {}
+
+  async runOrSubmit(input: {
+    interviewId: string;
+    candidateId: string;
+    problemId: string;
+    language: string;
+    code: string;
+    isFinal: boolean;
+  }): Promise<RunResult> {
+    const { interviewId, candidateId, problemId, code, isFinal } = input;
+    const language = this.normaliseLanguage(input.language);
+
+    // ── 1. Load + authorise ──────────────────────────────────────────
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+    });
+    if (!interview) {
+      throw new NotFoundException(`Interview ${interviewId} not found`);
+    }
+    if (interview.candidateId !== candidateId) {
+      throw new ForbiddenException(
+        'You can only run code on your own interviews',
+      );
+    }
+
+    const problem = await this.prisma.codingProblem.findUnique({
+      where: { id: problemId },
+      include: { testCases: { orderBy: { ordinal: 'asc' } } },
+    });
+    if (!problem) {
+      throw new NotFoundException(`Problem ${problemId} not found`);
+    }
+    // The problem must have been chosen for this interview by the plan
+    // generator. Without this check, a curious candidate could probe any
+    // problem in the bank by hitting the API directly.
+    if (
+      interview.selectedProblemIds.length > 0 &&
+      !interview.selectedProblemIds.includes(problemId)
+    ) {
+      throw new ForbiddenException(
+        'This problem is not part of your current interview',
+      );
+    }
+
+    // ── 2. Pick which test cases run ─────────────────────────────────
+    // Run mode = visible only (fast feedback). Submit = everything.
+    const testsToRun = isFinal
+      ? problem.testCases
+      : problem.testCases.filter((t) => !t.isHidden);
+    if (testsToRun.length === 0) {
+      throw new BadRequestException(
+        'No test cases to run for this problem',
+      );
+    }
+
+    // ── 3. Build the harness + execute ───────────────────────────────
+    const harnessInput: HarnessTestInput[] = testsToRun.map((t) => ({
+      id: t.id,
+      args: t.input as unknown[],
+    }));
+    const wrappedSource = this.buildHarness(language, code, harnessInput);
+    const exec = await this.executor.runCode(language, wrappedSource);
+
+    // ── 4. Resolve top-level failures vs per-test results ────────────
+    const topLevelError = this.deriveTopLevelError(exec);
+    const parsedRows = parseHarnessOutput(exec.stdout);
+
+    const perTest = this.joinExpectedWithActual(
+      testsToRun.map((t) => ({
+        testId: t.id,
+        ordinal: t.ordinal,
+        isHidden: t.isHidden,
+        expected: t.expected as unknown,
+      })),
+      parsedRows,
+      topLevelError !== null,
+    );
+
+    const passedCount = perTest.filter((p) => p.passed).length;
+    const totalRuntimeMs = perTest.reduce(
+      (sum, p) => sum + (Number.isFinite(p.runtimeMs) ? p.runtimeMs : 0),
+      0,
+    );
+
+    // ── 5. Persist + return ──────────────────────────────────────────
+    const saved = await this.prisma.codingSubmission.create({
+      data: {
+        interviewId,
+        problemId,
+        language,
+        code,
+        passedCount,
+        totalCount: perTest.length,
+        totalRuntimeMs: Math.round(totalRuntimeMs),
+        totalMemoryKb: exec.memoryKb,
+        // Cast through unknown — Prisma's Json input type is generic but
+        // the structural shape is guaranteed by `perTest` above.
+        perTestResults: perTest as unknown as Prisma.InputJsonValue,
+        isFinal,
+      },
+    });
+
+    this.logger.log(
+      `${isFinal ? 'Submit' : 'Run'} for problem ${problem.slug} by ${candidateId}: ` +
+        `${passedCount}/${perTest.length} passed (${language}, ${Math.round(totalRuntimeMs)}ms)`,
+    );
+
+    return {
+      submissionId: saved.id,
+      passedCount,
+      totalCount: perTest.length,
+      totalRuntimeMs: Math.round(totalRuntimeMs),
+      totalMemoryKb: exec.memoryKb,
+      topLevelError,
+      perTest,
+    };
+  }
+
+  // ── Helpers ──────────────────────────────────────────────────────────
+
+  /**
+   * Validate language input + narrow the type. Accepts case-insensitive
+   * input ("JavaScript" → "javascript") so the frontend can send labels
+   * straight from the language picker without normalising.
+   */
+  private normaliseLanguage(language: string): CodingLanguage {
+    const lower = language.toLowerCase();
+    if (!SUPPORTED_LANGUAGES.includes(lower as CodingLanguage)) {
+      throw new BadRequestException(
+        `Language "${language}" is not supported. Supported: ${SUPPORTED_LANGUAGES.join(', ')}`,
+      );
+    }
+    return lower as CodingLanguage;
+  }
+
+  /**
+   * Wrap candidate source with the per-language test harness. v1 only
+   * has JavaScript; the other languages drop in as additional cases.
+   */
+  private buildHarness(
+    language: CodingLanguage,
+    code: string,
+    tests: HarnessTestInput[],
+  ): string {
+    switch (language) {
+      case 'javascript':
+        return buildJavaScriptHarness(code, tests);
+      // Phase B: typescript / python / java / go / csharp harnesses.
+      default:
+        throw new BadRequestException(
+          `Language "${language}" is supported by Judge0 but the test ` +
+            `harness for it is not implemented yet. JavaScript only in Phase A.`,
+        );
+    }
+  }
+
+  /**
+   * Translate Judge0's normalised status into our top-level error model.
+   * Returns null when Judge0 reported success (or wrong-answer, which is
+   * a per-test concern, not a top-level one).
+   */
+  private deriveTopLevelError(exec: ExecutionResult): RunResult['topLevelError'] {
+    switch (exec.status) {
+      case 'success':
+      case 'wrong_answer':
+        // Wrong answer is a per-test concern — Judge0 reports it when
+        // expected_output is set, which we don't use because we compare
+        // structurally on the backend. Treat as success here.
+        return null;
+      case 'compile_error':
+        return {
+          kind: 'compile_error',
+          message: exec.compileOutput || exec.stderr || 'Compile error',
+        };
+      case 'time_limit':
+        return {
+          kind: 'time_limit',
+          message:
+            'Your code exceeded the time limit. Check for infinite loops ' +
+            'or O(n²) work on large inputs.',
+        };
+      case 'runtime_error':
+        return {
+          kind: 'runtime_error',
+          message:
+            exec.stderr ||
+            'Runtime error — your code crashed during execution.',
+        };
+      case 'internal_error':
+      default:
+        return {
+          kind: 'internal_error',
+          message:
+            'The code executor hit an internal error. Please retry; if it persists, contact support.',
+        };
+    }
+  }
+
+  /**
+   * Build the per-test result list by joining each expected test case
+   * with the parsed harness row (if any). When a top-level error
+   * happened (e.g. compile error), the harness produced no output at
+   * all — every test is marked failed.
+   */
+  private joinExpectedWithActual(
+    expected: Array<{
+      testId: string;
+      ordinal: number;
+      isHidden: boolean;
+      expected: unknown;
+    }>,
+    actual: ParsedTestOutput[],
+    topLevelFailed: boolean,
+  ): PerTestResult[] {
+    const byId = new Map<string, ParsedTestOutput>();
+    for (const row of actual) byId.set(row.id, row);
+
+    return expected.map((e) => {
+      const a = byId.get(e.testId);
+      const expectedJson = JSON.stringify(e.expected);
+
+      // No harness row → either compile failure, runtime failure before
+      // this test, or the harness itself threw. Either way: not passed.
+      if (!a) {
+        return {
+          testId: e.testId,
+          ordinal: e.ordinal,
+          isHidden: e.isHidden,
+          passed: false,
+          actual: null,
+          expected: e.isHidden ? null : expectedJson,
+          error: topLevelFailed
+            ? null // top-level error already surfaced separately
+            : 'Test did not run',
+          runtimeMs: 0,
+        };
+      }
+
+      const passed =
+        a.error === null && a.output !== null && a.output === expectedJson;
+
+      return {
+        testId: e.testId,
+        ordinal: e.ordinal,
+        isHidden: e.isHidden,
+        passed,
+        actual: e.isHidden ? null : a.output,
+        expected: e.isHidden ? null : expectedJson,
+        error: a.error,
+        runtimeMs: a.runtimeMs,
+      };
+    });
+  }
+}

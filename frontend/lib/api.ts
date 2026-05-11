@@ -267,9 +267,15 @@ export const INTERVIEW_CATEGORY_LABELS: Record<InterviewCategory, string> = {
  * to render them as "Coming soon" disabled cards. When content ships for
  * either, drop it from here and the picker becomes interactive automatically.
  */
+/**
+ * Categories that are not yet wired up end-to-end. Empty for now —
+ * LIVE_CODING shipped as Phase A and is now selectable. Kept as a
+ * `Set` (not a boolean) so we can re-add categories cheaply when we
+ * scaffold a future kind of interview without an end-to-end flow yet.
+ */
 export const COMING_SOON_CATEGORIES: ReadonlySet<InterviewCategory> = new Set<
   InterviewCategory
->(["LIVE_CODING"]);
+>([]);
 
 /**
  * Single source of truth for the user-facing labels of every discipline.
@@ -597,6 +603,168 @@ export function audioUrlFor(interviewId: string): string {
   return `${BACKEND_URL}/interviews/${interviewId}/audio`;
 }
 
+// ───────────────────────────────────────────────────────────────────────────
+// Live coding
+// ───────────────────────────────────────────────────────────────────────────
+
+export type CodingLanguage =
+  | "javascript"
+  | "typescript"
+  | "python"
+  | "java"
+  | "go"
+  | "csharp";
+
+export const CODING_LANGUAGE_LABELS: Record<CodingLanguage, string> = {
+  javascript: "JavaScript",
+  typescript: "TypeScript",
+  python: "Python",
+  java: "Java",
+  go: "Go",
+  csharp: "C#",
+};
+
+export interface CodingProblemExample {
+  input: string;
+  output: string;
+  explanation?: string;
+}
+
+export interface CodingVisibleTestCase {
+  id: string;
+  ordinal: number;
+  input: unknown[];
+  expected: unknown;
+}
+
+export interface CodingProblem {
+  id: string;
+  slug: string;
+  title: string;
+  difficulty: InterviewDifficulty;
+  topics: string[];
+  description: string;
+  constraints: string[];
+  examples: CodingProblemExample[];
+  /** Map of language slug → starter code body. */
+  starterCode: Partial<Record<CodingLanguage, string>>;
+  visibleTestCases: CodingVisibleTestCase[];
+  /** Number of hidden cases the candidate is graded on (input never shown). */
+  hiddenTestCount: number;
+}
+
+export interface PerTestResult {
+  testId: string;
+  ordinal: number;
+  isHidden: boolean;
+  passed: boolean;
+  /** Candidate's actual return value (JSON-stringified). Null on hidden cases. */
+  actual: string | null;
+  /** Expected return (JSON-stringified). Null on hidden cases. */
+  expected: string | null;
+  error: string | null;
+  runtimeMs: number;
+}
+
+export interface RunResult {
+  submissionId: string;
+  passedCount: number;
+  totalCount: number;
+  totalRuntimeMs: number;
+  totalMemoryKb: number | null;
+  topLevelError: {
+    kind:
+      | "compile_error"
+      | "time_limit"
+      | "runtime_error"
+      | "harness_error"
+      | "internal_error";
+    message: string;
+  } | null;
+  perTest: PerTestResult[];
+}
+
+/**
+ * Fetch a coding problem the candidate is currently solving. The
+ * backend authorises by `(interviewId, candidateId, problemId)`, so a
+ * candidate can never request a problem outside their assigned set.
+ */
+export async function fetchCodingProblem(
+  problemId: string,
+  interviewId: string,
+  token: string,
+): Promise<CodingProblem | null> {
+  try {
+    const url = `${BACKEND_URL}/coding/problems/${problemId}?interviewId=${encodeURIComponent(interviewId)}`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as CodingProblem;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Run candidate code against visible test cases (fast feedback). Use
+ * `submitCodingSolution` for the final submission.
+ */
+export async function runCodingSolution(
+  interviewId: string,
+  body: {
+    problemId: string;
+    language: CodingLanguage;
+    code: string;
+  },
+  token: string,
+): Promise<RunResult> {
+  const res = await fetch(
+    `${BACKEND_URL}/coding/interviews/${interviewId}/run`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ ...body, isFinal: false }),
+    },
+  );
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Run failed (${res.status}): ${text}`);
+  }
+  return (await res.json()) as RunResult;
+}
+
+export async function submitCodingSolution(
+  interviewId: string,
+  body: {
+    problemId: string;
+    language: CodingLanguage;
+    code: string;
+  },
+  token: string,
+): Promise<RunResult> {
+  const res = await fetch(
+    `${BACKEND_URL}/coding/interviews/${interviewId}/submit`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ ...body, isFinal: true }),
+    },
+  );
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Submit failed (${res.status}): ${text}`);
+  }
+  return (await res.json()) as RunResult;
+}
+
 export interface DailyChallengeStatus {
   date: string;
   question: string;
@@ -644,6 +812,33 @@ export async function startDailyChallenge(token: string): Promise<string> {
   }
   const data = (await res.json()) as { id: string };
   return data.id;
+}
+
+/**
+ * For a LIVE_CODING interview: pick problem(s) from the curated bank and
+ * write them to the row's `selectedProblemIds`. The picker calls this
+ * after creating a LIVE_CODING interview, before routing the candidate
+ * to the coding page. Idempotent — re-running returns the existing set.
+ *
+ * Returns the assigned problem ids; the caller chains a separate
+ * `fetchCodingProblem` call to load the full problem statement.
+ */
+export async function autoAssignCodingProblems(
+  interviewId: string,
+  token: string,
+): Promise<{ problemIds: string[] }> {
+  const res = await fetch(
+    `${BACKEND_URL}/interviews/${interviewId}/coding/auto-assign`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Auto-assign failed (${res.status}): ${body}`);
+  }
+  return (await res.json()) as { problemIds: string[] };
 }
 
 /**

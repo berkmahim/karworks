@@ -27,6 +27,7 @@ import { EvaluateInterviewDto } from './dto/evaluate-interview.dto';
 import { EvaluationResponseDto } from './dto/evaluation-response.dto';
 import { InterviewListItemDto } from './dto/interview-list-item.dto';
 import { DifficultySuggestionDto } from './dto/difficulty-suggestion.dto';
+import { CodingAssignmentDto } from './dto/coding-assignment.dto';
 import { CreatePracticeRetryDto } from './dto/practice-retry.dto';
 import { GeneratePlanRequestDto } from './dto/generate-plan-request.dto';
 import {
@@ -154,6 +155,31 @@ export class InterviewsController {
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   list(@Req() req: AuthenticatedRequest): Promise<InterviewListItemDto[]> {
     return this.interviewsService.listByCandidate(req.auth.sub);
+  }
+
+  @Post(':id/coding/auto-assign')
+  @ApiOperation({
+    summary: 'Auto-assign coding problem(s) to a LIVE_CODING interview',
+    description:
+      'Picks problem(s) from the curated bank matching the interview ' +
+      "difficulty and writes them to the row's `selectedProblemIds`. " +
+      'Idempotent — re-runs return the existing set without re-picking. ' +
+      "Phase A picks 1 problem deterministically; Phase B will let the " +
+      'plan generator pick 1-3 with JD/CV awareness.',
+  })
+  @ApiParam({ name: 'id', description: 'Interview UUID', required: true })
+  @ApiResponse({ status: 201, type: CodingAssignmentDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 403, description: 'Interview not owned by caller' })
+  @ApiResponse({ status: 404, description: 'Interview not found' })
+  autoAssignCodingProblems(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) interviewId: string,
+  ): Promise<CodingAssignmentDto> {
+    return this.interviewsService.autoAssignCodingProblems(
+      interviewId,
+      req.auth.sub,
+    );
   }
 
   @Post(':id/plan/generate')

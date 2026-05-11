@@ -292,6 +292,13 @@ model Interview {
   /// on rows that never reached evaluation.
   conversationId String?
 
+  /// For LIVE_CODING sessions: the problems chosen for this interview.
+  /// Population path: when the candidate hits "Generate plan" on a
+  /// LIVE_CODING interview, the plan generator selects 1-2 CodingProblem
+  /// IDs from the curated bank based on JD/CV/seniority and stores them
+  /// here. Empty array on non-coding sessions.
+  selectedProblemIds String[] @default([])
+
   /// Optional job description the candidate pasted on the entry picker.
   /// Drives JD-aware plan generation + per-turn probing in the live
   /// session. Stored verbatim — the agent prompt only sees the first 1500
@@ -312,6 +319,9 @@ model Interview {
   job         JobPosting? @relation(fields: [jobId], references: [id])
   scorecard   Scorecard?
   evaluation  InterviewEvaluation?
+  /// All Run + Submit attempts the candidate made during a LIVE_CODING
+  /// session, ordered chronologically. Empty on non-coding interviews.
+  codingSubmissions CodingSubmission[]
 }
 
 /// Deep Evaluation Scorecard — the signature artefact of the platform.
@@ -461,4 +471,110 @@ model Scorecard {
 
   // Relations
   interview Interview @relation(fields: [interviewId], references: [id])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// LIVE CODING
+// ───────────────────────────────────────────────────────────────────────────
+
+/// One problem in the curated coding bank. Hand-validated, not LLM-generated
+/// — the cost of a buggy test case (candidate stuck because the harness is
+/// wrong) is too high to risk. The plan generator picks problems from this
+/// bank; it does NOT invent new ones.
+model CodingProblem {
+  id           String                  @id @default(uuid())
+  /// URL-friendly handle for routing + analytics. Stable, never mutated.
+  slug         String                  @unique
+  title        String
+  /// Reuse the existing seniority enum so a "SENIOR" technical screen and
+  /// a "SENIOR" coding session calibrate the same way.
+  difficulty   InterviewDifficulty
+  /// Topic clusters for plan-generator filtering. Free-text strings (not
+  /// an enum) so we can iterate the taxonomy without migrations:
+  /// e.g. "array", "hashmap", "tree", "graph", "dp", "design".
+  topics       String[]
+  /// Markdown problem statement shown in the left pane.
+  description  String                  @db.Text
+  /// `[{ input: string, output: string, explanation?: string }]` — the
+  /// visible examples printed in the problem statement.
+  examples     Json
+  /// `["1 ≤ n ≤ 10^4", "All elements unique"]` — bullet list shown under
+  /// examples.
+  constraints  String[]
+  /// Per-language starter code: `{ javascript: "...", python: "...", … }`.
+  /// Each entry contains the function signature + a TODO comment so the
+  /// candidate has a clear starting point.
+  starterCode  Json
+  /// Reference solution for one canonical language (usually JS), used to
+  /// generate test-case expected outputs at seed time and as a fallback
+  /// for AI feedback context. Not shown to candidates.
+  referenceSolution Json?
+  testCases    CodingProblemTestCase[]
+  submissions  CodingSubmission[]
+  createdAt    DateTime                @default(now())
+
+  /// The plan generator filters by `(difficulty, topics)` — index supports
+  /// both columns at once. Difficulty first because every query starts
+  /// there.
+  @@index([difficulty])
+}
+
+/// A single (input → expected output) pair for a coding problem.
+/// Two visibility tiers:
+///   - `isHidden = false`: shown to the candidate inside the problem
+///     statement as an example.
+///   - `isHidden = true`: only the pass/fail result surfaces in the UI —
+///     the input is never revealed. Mirrors LeetCode and prevents
+///     candidates from hardcoding outputs.
+model CodingProblemTestCase {
+  id          String        @id @default(uuid())
+  problemId   String
+  /// JSON-encoded array of args passed to the candidate's function in the
+  /// order the harness expects. Example for twoSum: `[[2,7,11,15], 9]`.
+  input       Json
+  /// JSON-encoded expected return value. Example: `[0,1]`. Nullable for
+  /// stdin/stdout problems (not used in v1).
+  expected    Json
+  isHidden    Boolean       @default(false)
+  /// For partial-credit later. Defaults to 1 — most cases weight equally.
+  weight      Int           @default(1)
+  /// Display order, 1-indexed. Examples first, then hidden cases.
+  ordinal     Int
+  problem     CodingProblem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@index([problemId, ordinal])
+}
+
+/// One run/submit attempt the candidate made on a problem.
+/// Distinguishing "Run" (cheap, doesn't end the problem) from "Submit"
+/// (final, locks in the score for the evaluator) is by `isFinal`.
+model CodingSubmission {
+  id             String        @id @default(uuid())
+  interviewId    String
+  problemId      String
+  /// Lowercase Judge0-style language slug: "javascript", "typescript",
+  /// "python", "java", "go", "csharp".
+  language       String
+  /// Verbatim source the candidate had in the editor at submit time.
+  code           String        @db.Text
+  passedCount    Int
+  totalCount     Int
+  /// Sum of per-test runtime in ms. Useful for surfacing "your solution
+  /// timed out on test 7" without per-row joins.
+  totalRuntimeMs Int?
+  /// Peak memory across runs, in KB.
+  totalMemoryKb  Int?
+  /// `[{ testId, passed, stdout, stderr, runtimeMs, status }]` — the
+  /// per-test breakdown. Stored as Json so the shape can evolve without a
+  /// migration.
+  perTestResults Json
+  /// True for "Submit" presses, false for "Run" presses. The evaluator
+  /// only counts isFinal=true submissions toward the scorecard.
+  isFinal        Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  interview      Interview     @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  problem        CodingProblem @relation(fields: [problemId], references: [id])
+
+  /// Hot path: list submissions per interview, newest first.
+  @@index([interviewId, createdAt])
 }
