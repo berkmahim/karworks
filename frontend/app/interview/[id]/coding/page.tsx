@@ -85,6 +85,15 @@ export default function CodingInterviewPage() {
     ? params.id[0]
     : (params.id as string);
   const problemId = search.get("problemId") ?? "";
+  // When the candidate arrived from a sequential pipeline overview,
+  // the previous page passed `?sequentialId=...` so Back actions can
+  // route them back where they came from. Null for standalone
+  // /interview/[id]/coding navigations (the picker flow).
+  const sequentialId = search.get("sequentialId");
+  const backDestination = sequentialId
+    ? `/interview/sequential/${sequentialId}`
+    : "/dashboard";
+  const backLabel = sequentialId ? "Back to pipeline" : "Back to dashboard";
 
   const [problem, setProblem] = useState<CodingProblem | null>(null);
   const [problemError, setProblemError] = useState<string | null>(null);
@@ -205,13 +214,14 @@ export default function CodingInterviewPage() {
             // Live coding and the voice interview are TWO independent
             // interview types — even though they share an Interview row.
             // Routing back to /interview/[id] would dump the candidate
-            // into the ElevenLabs voice room, which is wrong. Send them
-            // to the dashboard instead. (When Phase C wires the results
-            // page for coding sessions, this could become a deep link
-            // into that scorecard.)
-            onClick={() => router.push("/dashboard")}
+            // into the ElevenLabs voice room, which is wrong. Default
+            // is /dashboard; when this is a sequential coding stage
+            // (signaled via ?sequentialId= query param), route back to
+            // the pipeline overview instead so the candidate stays in
+            // their flow.
+            onClick={() => router.push(backDestination)}
           >
-            Back to dashboard
+            {backLabel}
           </Button>
         </div>
       </div>
@@ -237,11 +247,10 @@ export default function CodingInterviewPage() {
             // Live coding and the voice interview are TWO independent
             // interview types — even though they share an Interview row.
             // Routing back to /interview/[id] would dump the candidate
-            // into the ElevenLabs voice room, which is wrong. Send them
-            // to the dashboard instead. (When Phase C wires the results
-            // page for coding sessions, this could become a deep link
-            // into that scorecard.)
-            onClick={() => router.push("/dashboard")}
+            // into the ElevenLabs voice room, which is wrong. Default
+            // is /dashboard; sequential coding stages route to the
+            // pipeline overview via the ?sequentialId= query param.
+            onClick={() => router.push(backDestination)}
             className="gap-1.5 text-slate-400 hover:text-slate-200"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -335,7 +344,12 @@ export default function CodingInterviewPage() {
             />
           </div>
           <div className="flex-shrink-0 border-t border-slate-800 max-h-[40%] overflow-y-auto bg-slate-900/40">
-            <TestResultsPanel result={lastResult} mode={lastResultMode} />
+            <TestResultsPanel
+              result={lastResult}
+              mode={lastResultMode}
+              sequentialId={sequentialId}
+              onReturnToPipeline={() => router.push(backDestination)}
+            />
           </div>
         </main>
       </div>
@@ -439,9 +453,19 @@ function ProblemStatement({ problem }: { problem: CodingProblem }) {
 function TestResultsPanel({
   result,
   mode,
+  sequentialId,
+  onReturnToPipeline,
 }: {
   result: RunResult | null;
   mode: "run" | "submit" | null;
+  /**
+   * When the candidate arrived from a sequential pipeline, we surface a
+   * "Back to pipeline" CTA after a successful submission so they have
+   * clear forward momentum to the next stage (or to view their combined
+   * score on the overview).
+   */
+  sequentialId: string | null;
+  onReturnToPipeline: () => void;
 }) {
   if (!result) {
     return (
@@ -508,6 +532,24 @@ function TestResultsPanel({
             : ""}
         </span>
       </div>
+
+      {/* Sequential pipeline progression hint — only after a Submit so the
+          candidate isn't tempted to skip ahead without locking in. */}
+      {mode === "submit" && sequentialId && (
+        <div className="border-b border-slate-800 bg-primary/5 px-4 py-2.5 flex items-center justify-between gap-3">
+          <span className="text-xs text-slate-300">
+            Your submission is locked in. Head back to see your combined
+            score and review your stages.
+          </span>
+          <button
+            type="button"
+            onClick={onReturnToPipeline}
+            className="flex-shrink-0 rounded-md border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/15"
+          >
+            Back to pipeline →
+          </button>
+        </div>
+      )}
 
       {/* Per-test rows */}
       <ul className="divide-y divide-slate-800">

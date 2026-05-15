@@ -10,6 +10,7 @@ import {
   Zap,
   ArrowRight,
   BarChart3,
+  Layers,
 } from "lucide-react";
 import { StartInterviewButton } from "@/components/dashboard/start-interview-button";
 import { ProfileBanner } from "@/components/dashboard/profile-banner";
@@ -118,6 +119,27 @@ export default async function CandidateDashboardPage() {
 
           {/* Daily challenge — top of stack so habit-formers see it first */}
           <DailyChallengeCard />
+
+          {/* Sequential pipeline — the "full job interview simulation" path.
+              Surfaced ahead of the single-stage StartInterviewButton because
+              it's a higher-commitment, higher-signal experience. */}
+          <Link
+            href="/interview/sequential/new"
+            className="group flex items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4 transition-colors hover:border-primary/60 hover:bg-primary/10"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/15 text-primary">
+              <Layers className="h-5 w-5" />
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-medium text-foreground">
+                Run a full pipeline
+              </p>
+              <p className="text-xs text-muted-foreground">
+                HR &rarr; Technical &rarr; Live Coding &mdash; in one sitting
+              </p>
+            </div>
+            <ArrowRight className="h-4 w-4 text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
+          </Link>
 
           <StartInterviewButton />
 

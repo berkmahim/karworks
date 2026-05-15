@@ -12,6 +12,7 @@ import { StorageModule } from './storage/storage.module';
 import { DailyChallengeModule } from './daily-challenge/daily-challenge.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 import { CodingInterviewModule } from './coding-interview/coding-interview.module';
+import { SequentialInterviewModule } from './sequential-interview/sequential-interview.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { CodingInterviewModule } from './coding-interview/coding-interview.modul
     DailyChallengeModule,
     WebhooksModule,
     CodingInterviewModule,
+    SequentialInterviewModule,
   ],
   controllers: [AppController],
   providers: [

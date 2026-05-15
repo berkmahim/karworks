@@ -128,6 +128,22 @@ export class InterviewResponseDto {
   })
   generatedPlan?: GeneratedInterviewPlanDto | null;
 
+  @ApiPropertyOptional({
+    description:
+      'UUID of the parent SequentialInterview when this row is one of ' +
+      "three stages in a sequential flow. Null on standalone interviews.",
+  })
+  sequentialInterviewId?: string | null;
+
+  @ApiPropertyOptional({
+    enum: ['hr', 'technical', 'coding'],
+    description:
+      'Which stage of the sequential flow this row represents. Null on ' +
+      'standalone interviews. Frontend uses this to swap completion ' +
+      'CTAs to route back to the overview.',
+  })
+  sequentialStage?: 'hr' | 'technical' | 'coding' | null;
+
   @ApiProperty({
     description: 'ISO timestamp of session creation',
     example: '2026-04-15T10:00:00.000Z',

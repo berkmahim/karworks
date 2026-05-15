@@ -1218,6 +1218,13 @@ ${transcriptText || '(Transcript was empty — note this in feedback and score i
     dto.generatedPlan = (interview.generatedPlan ?? null) as
       | GeneratedInterviewPlanDto
       | null;
+    // Sequential-flow context: lets the live-session pages decide
+    // whether to route Back / "Next" actions to /interview/sequential/[id]
+    // instead of /dashboard.
+    dto.sequentialInterviewId = interview.sequentialInterviewId ?? null;
+    dto.sequentialStage =
+      (interview.sequentialStage as 'hr' | 'technical' | 'coding' | null) ??
+      null;
     dto.createdAt = interview.createdAt;
     return dto;
   }

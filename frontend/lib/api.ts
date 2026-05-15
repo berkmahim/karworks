@@ -458,6 +458,14 @@ export interface InterviewSession {
    * static outline in `interview-plan.ts` so existing rows still work.
    */
   generatedPlan?: GeneratedInterviewPlan | null;
+  /**
+   * Set when this interview is one of three stages in a sequential
+   * flow. The frontend uses this to swap completion CTAs ("Continue to
+   * coding" instead of "Practice again") and to route Back actions to
+   * the sequential overview rather than the dashboard.
+   */
+  sequentialInterviewId?: string | null;
+  sequentialStage?: "hr" | "technical" | "coding" | null;
   createdAt: string;
 }
 
@@ -1393,4 +1401,102 @@ export function buildDynamicVariables(
     interview_id: session?.id ?? "",
     candidate_id: profile.id ?? "",
   };
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Sequential interview flow (HR → Technical → Coding)
+// ───────────────────────────────────────────────────────────────────────────
+
+export type SequentialInterviewStatus =
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "ABANDONED";
+
+export interface SequentialStage {
+  stage: "hr" | "technical" | "coding";
+  interviewId: string;
+  category: InterviewCategory;
+  status: InterviewStatus;
+  /** 0-100 score, or null when the stage hasn't been scored yet. */
+  score: number | null;
+}
+
+export interface SequentialInterviewSession {
+  id: string;
+  candidateId: string;
+  status: SequentialInterviewStatus;
+  targetJobDescription: string | null;
+  difficulty: InterviewDifficulty;
+  createdAt: string;
+  completedAt: string | null;
+  /** Arithmetic mean of scored stages, or null when nothing's scored. */
+  combinedScore: number | null;
+  stages: {
+    hr: SequentialStage;
+    technical: SequentialStage;
+    coding: SequentialStage;
+  };
+  /**
+   * Which stage the candidate should head into next. Null when every
+   * stage has been scored — the overview shows a "you're done" state
+   * in that case.
+   */
+  nextStage: "hr" | "technical" | "coding" | null;
+}
+
+export interface CreateSequentialInterviewConfig {
+  difficulty: InterviewDifficulty;
+  targetJobDescription?: string;
+  /** Optional technical-stage discipline hint for the plan generator. */
+  discipline?: Discipline;
+  /** Optional technical-stage specialization hint for the plan generator. */
+  specialization?: Specialization;
+}
+
+/**
+ * Start a new HR → Technical → Coding sequential flow. Backend creates
+ * the parent row + three child Interview rows in one transaction and
+ * auto-completes the HR placeholder. Returns the freshly-built
+ * sequential row with `nextStage === "technical"` so the UI knows
+ * which card to highlight.
+ */
+export async function createSequentialInterview(
+  token: string,
+  config: CreateSequentialInterviewConfig,
+): Promise<SequentialInterviewSession> {
+  const res = await fetch(`${BACKEND_URL}/sequential-interviews`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(config),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not start sequential interview (${res.status}): ${body}`);
+  }
+  return (await res.json()) as SequentialInterviewSession;
+}
+
+/**
+ * Read the current state of a sequential flow. Cheap to call on every
+ * overview-page mount — the backend recomputes status from stage
+ * scores on read so we never serve stale "in progress" once the
+ * stages are actually done.
+ */
+export async function fetchSequentialInterview(
+  id: string,
+  token: string,
+): Promise<SequentialInterviewSession | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/sequential-interviews/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as SequentialInterviewSession;
+  } catch {
+    return null;
+  }
 }

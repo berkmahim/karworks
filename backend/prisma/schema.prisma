@@ -170,6 +170,10 @@ model User {
   jobPostings   JobPosting[]  @relation("RecruiterJobPostings")
   globalReport  GlobalReport?
   cvAnalyses    CvAnalysis[]
+  /// Sequential interview flows this user has started. Each row links to
+  /// three child Interview rows (hr/technical/coding); see the
+  /// SequentialInterview model at the bottom of this file.
+  sequentialInterviews SequentialInterview[]
 }
 
 /// A single education entry on the candidate's profile.
@@ -313,6 +317,20 @@ model Interview {
   /// dynamic-variables builder falls back to the static
   /// `interview-plan.ts` outlines in that case.
   generatedPlan Json?
+
+  /// FK back to a parent SequentialInterview when this Interview is one of
+  /// the three stages in a sequential flow (hr / technical / coding). Null
+  /// on standalone interviews. We don't declare a relation here because
+  /// the parent already references this row via the three explicit stage
+  /// FK columns — adding a relation back would create a circular
+  /// declaration burden.
+  sequentialInterviewId String?
+
+  /// Which stage of the sequential flow this row represents:
+  /// "hr" | "technical" | "coding". Null on standalone interviews. The
+  /// frontend uses this to decide which "next" CTA to surface on
+  /// stage-completion pages.
+  sequentialStage       String?
 
   // Relations
   candidate   User        @relation("CandidateInterviews", fields: [candidateId], references: [id])
@@ -577,4 +595,57 @@ model CodingSubmission {
 
   /// Hot path: list submissions per interview, newest first.
   @@index([interviewId, createdAt])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// SEQUENTIAL INTERVIEW FLOW
+// ───────────────────────────────────────────────────────────────────────────
+
+/// Lifecycle of a sequential interview flow. Distinct from InterviewStatus
+/// (which lives on each child stage) because a flow's state isn't 1:1 with
+/// any single stage — it's COMPLETED only once every stage that produces a
+/// score has produced one.
+enum SequentialInterviewStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+/// A scripted "do HR → technical → coding" flow. The parent row is just an
+/// orchestration tracker: each stage is a regular Interview with its own
+/// scoring, replay, dashboard entry, evaluation pipeline. That's deliberate
+/// so the existing per-Interview machinery (results page, scoreboard, etc.)
+/// keeps working unchanged. The parent answers two questions only:
+///   1. "Which three interviews belong to this flow?"
+///   2. "Where is the candidate in the flow right now?"
+///
+/// Currently the HR stage is auto-completed at creation time — we have no
+/// HR pipeline yet. The placeholder row is still created so the relations
+/// stay non-null and the UI shows a complete three-stage timeline.
+model SequentialInterview {
+  id                   String                    @id @default(uuid())
+  candidateId          String
+  status               SequentialInterviewStatus @default(IN_PROGRESS)
+
+  /// Three stage rows, in flow order. All three are created upfront in a
+  /// single transaction so we never have a half-built parent. The HR
+  /// stage is marked COMPLETED on the same transaction (no scoring) until
+  /// the HR pipeline ships.
+  hrInterviewId        String                    @unique
+  technicalInterviewId String                    @unique
+  codingInterviewId    String                    @unique
+
+  /// Shared context that propagates to all three stages at creation time.
+  /// Storing on the parent gives us a single source of truth for "what
+  /// role + difficulty + JD was this flow targeting" without diffing
+  /// three child rows.
+  targetJobDescription String?                   @db.Text
+  difficulty           InterviewDifficulty
+
+  createdAt            DateTime                  @default(now())
+  completedAt          DateTime?
+
+  candidate            User                      @relation(fields: [candidateId], references: [id])
+
+  @@index([candidateId, status])
 }

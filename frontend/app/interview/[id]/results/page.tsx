@@ -298,14 +298,43 @@ export default function InterviewResultsPage() {
         </Card>
 
         {/* ── Footer CTA ── */}
+        {/*
+         * Sequential vs standalone:
+         *
+         * When this interview is one stage of a sequential flow
+         * (session.sequentialInterviewId is set), the footer's primary
+         * action becomes "Continue to next stage" (which routes back to
+         * the overview, where the candidate clicks Continue on the
+         * next stage card). The "Practise again" CTA only makes sense
+         * for standalone interviews — replaying the same stage doesn't
+         * progress the sequential flow.
+         */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-border">
           <p className="text-xs text-muted-foreground">
             Generated {new Date(evaluation.createdAt).toLocaleString()}
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" onClick={() => router.push("/dashboard")} className="gap-2">
-              Back to dashboard
-            </Button>
+            {session?.sequentialInterviewId ? (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  router.push(
+                    `/interview/sequential/${session.sequentialInterviewId}`,
+                  )
+                }
+                className="gap-2"
+              >
+                Back to pipeline
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={() => router.push("/dashboard")}
+                className="gap-2"
+              >
+                Back to dashboard
+              </Button>
+            )}
             <Button
               variant="outline"
               onClick={() => router.push(`/interview/${interviewId}/replay`)}
@@ -321,19 +350,32 @@ export default function InterviewResultsPage() {
             >
               <TrendingUp className="w-4 h-4" /> View My Full Career Analysis
             </Button>
-            <Button
-              onClick={handlePracticeAgain}
-              disabled={practising}
-              className="gap-2"
-            >
-              {practising ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Setting up…
-                </>
-              ) : (
-                "Practise again"
-              )}
-            </Button>
+            {session?.sequentialInterviewId ? (
+              <Button
+                onClick={() =>
+                  router.push(
+                    `/interview/sequential/${session.sequentialInterviewId}`,
+                  )
+                }
+                className="gap-2"
+              >
+                Continue to next stage
+              </Button>
+            ) : (
+              <Button
+                onClick={handlePracticeAgain}
+                disabled={practising}
+                className="gap-2"
+              >
+                {practising ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> Setting up…
+                  </>
+                ) : (
+                  "Practise again"
+                )}
+              </Button>
+            )}
           </div>
         </div>
       </div>

@@ -1,0 +1,93 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { ClerkAuthGuard } from '../common/guards/clerk-auth.guard';
+import type { AuthenticatedRequest } from '../common/types/authenticated-request';
+import { SequentialInterviewService } from './sequential-interview.service';
+import { CreateSequentialInterviewDto } from './dto/create-sequential-interview.dto';
+import { SequentialInterviewResponseDto } from './dto/sequential-interview-response.dto';
+
+/**
+ * REST surface for sequential interview flows. Two endpoints today:
+ *
+ *   POST /sequential-interviews
+ *     Creates a new flow + its 3 child Interview rows in one
+ *     transaction. Returns the response with HR already COMPLETED
+ *     (placeholder) and technical + coding sitting at PENDING.
+ *
+ *   GET /sequential-interviews/:id
+ *     Read the current state of a flow. The service recomputes parent
+ *     status from stage scores on every read, so the response is
+ *     always in sync with the child Interviews — no manual "advance"
+ *     endpoint needed.
+ *
+ * No "delete" / "abandon" endpoint in v1. If we later want one,
+ * SequentialInterviewStatus already has an ABANDONED value reserved.
+ */
+@ApiTags('sequential-interviews')
+@ApiBearerAuth('clerk-jwt')
+@UseGuards(ClerkAuthGuard)
+@Controller('sequential-interviews')
+export class SequentialInterviewController {
+  constructor(
+    private readonly sequential: SequentialInterviewService,
+  ) {}
+
+  @Post()
+  @ApiOperation({
+    summary: 'Start a new HR → Technical → Coding sequential interview',
+    description:
+      'Creates the parent SequentialInterview plus three child ' +
+      'Interview rows (HR auto-completed, Technical + Coding ' +
+      'pending). Shared context (JD + difficulty) propagates to every ' +
+      'stage.',
+  })
+  @ApiResponse({
+    status: 201,
+    type: SequentialInterviewResponseDto,
+    description: 'The new flow with all three stages populated.',
+  })
+  create(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: CreateSequentialInterviewDto,
+  ): Promise<SequentialInterviewResponseDto> {
+    return this.sequential.create(req.auth.sub, dto);
+  }
+
+  @Get(':id')
+  @ApiOperation({
+    summary: 'Get the current state of a sequential flow',
+    description:
+      'Returns every stage with its current status + score, plus a ' +
+      "`nextStage` hint telling the UI which card to highlight. " +
+      'Status is derived on read — no need to "advance" manually.',
+  })
+  @ApiParam({ name: 'id', description: 'SequentialInterview UUID' })
+  @ApiResponse({ status: 200, type: SequentialInterviewResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({
+    status: 403,
+    description: 'Flow does not belong to the caller',
+  })
+  @ApiResponse({ status: 404, description: 'Flow not found' })
+  findOne(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<SequentialInterviewResponseDto> {
+    return this.sequential.findOne(id, req.auth.sub);
+  }
+}
