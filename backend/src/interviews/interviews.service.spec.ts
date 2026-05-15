@@ -8,6 +8,7 @@ import { InterviewsService } from './interviews.service';
 import { PlanGeneratorService } from './plan-generator.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
+import { CodingProblemSelectorService } from '../coding-interview/coding-problem-selector.service';
 import {
   Discipline,
   InterviewCategory,
@@ -161,6 +162,15 @@ const mockPlanGeneratorService = {
   generatePlan: jest.fn(),
 };
 
+// CodingProblemSelectorService is only invoked when autoAssignCodingProblems
+// runs for a LIVE_CODING interview. Default both methods to "fail" so the
+// fallback path executes — keeps existing tests deterministic. Tests that
+// exercise the Gemini path override these.
+const mockCodingProblemSelectorService = {
+  loadCatalog: jest.fn().mockResolvedValue([]),
+  selectProblems: jest.fn(),
+};
+
 // ---------------------------------------------------------------------------
 // Test suite
 // ---------------------------------------------------------------------------
@@ -180,6 +190,10 @@ describe('InterviewsService', () => {
         {
           provide: PlanGeneratorService,
           useValue: mockPlanGeneratorService,
+        },
+        {
+          provide: CodingProblemSelectorService,
+          useValue: mockCodingProblemSelectorService,
         },
       ],
     }).compile();
@@ -648,6 +662,10 @@ describe('InterviewsService', () => {
           {
             provide: PlanGeneratorService,
             useValue: mockPlanGeneratorService,
+          },
+          {
+            provide: CodingProblemSelectorService,
+            useValue: mockCodingProblemSelectorService,
           },
         ],
       }).compile();

@@ -13,11 +13,13 @@ import {
   SUPPORTED_LANGUAGES,
 } from './executor.types';
 import {
-  buildJavaScriptHarness,
   parseHarnessOutput,
   type HarnessTestInput,
   type ParsedTestOutput,
-} from './harnesses/javascript.harness';
+} from './harnesses/common';
+import { buildJavaScriptHarness } from './harnesses/javascript.harness';
+import { buildTypeScriptHarness } from './harnesses/typescript.harness';
+import { buildPythonHarness } from './harnesses/python.harness';
 
 /**
  * Per-test result surfaced to the candidate's UI. Stable shape regardless
@@ -231,8 +233,10 @@ export class CodingSubmissionService {
   }
 
   /**
-   * Wrap candidate source with the per-language test harness. v1 only
-   * has JavaScript; the other languages drop in as additional cases.
+   * Wrap candidate source with the per-language test harness. Phase B
+   * adds TypeScript + Python on top of JavaScript. Java/Go/C# need a
+   * per-problem type-signature schema (typed languages can't reflect
+   * on a JSON `args` array the way dynamic ones can) — that's Phase C.
    */
   private buildHarness(
     language: CodingLanguage,
@@ -242,11 +246,18 @@ export class CodingSubmissionService {
     switch (language) {
       case 'javascript':
         return buildJavaScriptHarness(code, tests);
-      // Phase B: typescript / python / java / go / csharp harnesses.
+      case 'typescript':
+        return buildTypeScriptHarness(code, tests);
+      case 'python':
+        return buildPythonHarness(code, tests);
+      // Phase C: java / go / csharp — need per-problem typed signature
+      // schema so the harness can deserialise JSON args into the right
+      // concrete types and invoke the candidate's static method.
       default:
         throw new BadRequestException(
-          `Language "${language}" is supported by Judge0 but the test ` +
-            `harness for it is not implemented yet. JavaScript only in Phase A.`,
+          `Language "${language}" is supported by the executor but the ` +
+            `test-harness wrapping for it isn't implemented yet. ` +
+            `Available in Phase B: JavaScript, TypeScript, Python.`,
         );
     }
   }

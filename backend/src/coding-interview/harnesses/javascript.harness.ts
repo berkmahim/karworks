@@ -1,3 +1,11 @@
+import type { HarnessTestInput } from './common';
+
+// Re-export so older imports of `HarnessTestInput`/`parseHarnessOutput`
+// from this module keep working without touching downstream callers.
+// The canonical home is now `./common`; this is just an alias.
+export type { HarnessTestInput, ParsedTestOutput } from './common';
+export { parseHarnessOutput } from './common';
+
 /**
  * Function-signature harness for JavaScript / Node.js submissions.
  *
@@ -6,9 +14,9 @@
  *   2. The runner reads test inputs from a known location (we inject them
  *      as a literal JSON block, not stdin — simpler, avoids parsing
  *      issues with multiline inputs).
- *   3. Calls the candidate's exported function with each input, captures
- *      the return value, and emits one JSON line per test result on
- *      stdout.
+ *   3. Calls the candidate's `solution` function with each input,
+ *      captures the return value, and emits one JSON line per test
+ *      result on stdout.
  *   4. The submission service parses those lines and joins them with the
  *      expected outputs to produce per-test pass/fail.
  *
@@ -29,17 +37,6 @@
  * problem-agnostic. Starter code maps `solution` to the problem's
  * canonical name via a one-line alias.
  */
-
-export interface HarnessTestInput {
-  /** Stable id for this test case (matches CodingProblemTestCase.id). */
-  id: string;
-  /**
-   * Args to call the candidate's function with, in declaration order.
-   * For `twoSum(nums, target)` with nums=[2,7,11,15] target=9 →
-   * `args = [[2,7,11,15], 9]`.
-   */
-  args: unknown[];
-}
 
 /**
  * Produce the full source string we'll send to the executor for a
@@ -99,56 +96,4 @@ export function buildJavaScriptHarness(
   }
 })();
 `;
-}
-
-/**
- * Parse the executor's stdout into per-test result objects. Each line is
- * one JSON record produced by the harness; lines that aren't valid JSON
- * are dropped (some runtimes append a trailing newline or warning).
- */
-export interface ParsedTestOutput {
-  id: string;
-  /** JSON-stringified return value, or null when the candidate threw. */
-  output: string | null;
-  /** First few stack lines when the candidate threw, otherwise null. */
-  error: string | null;
-  runtimeMs: number;
-}
-
-export function parseHarnessOutput(stdout: string): ParsedTestOutput[] {
-  const lines = stdout.split('\n').map((l) => l.trim()).filter(Boolean);
-  const out: ParsedTestOutput[] = [];
-  for (const line of lines) {
-    try {
-      const parsed = JSON.parse(line) as Partial<ParsedTestOutput> & {
-        __harnessError?: boolean;
-        message?: string;
-      };
-      if (parsed.__harnessError) {
-        // Surface harness-level errors as a synthetic single test so the
-        // candidate at least sees what went wrong.
-        out.push({
-          id: '__harness',
-          output: null,
-          error: parsed.message ?? 'Harness error',
-          runtimeMs: 0,
-        });
-        continue;
-      }
-      if (
-        typeof parsed.id === 'string' &&
-        typeof parsed.runtimeMs === 'number'
-      ) {
-        out.push({
-          id: parsed.id,
-          output: parsed.output ?? null,
-          error: parsed.error ?? null,
-          runtimeMs: parsed.runtimeMs,
-        });
-      }
-    } catch {
-      // Non-JSON line — usually trailing console.log noise. Skip.
-    }
-  }
-  return out;
 }

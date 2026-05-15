@@ -4,6 +4,7 @@ import { PublicInterviewsController } from './public-interviews.controller';
 import { InterviewsService } from './interviews.service';
 import { PlanGeneratorService } from './plan-generator.service';
 import { ElevenlabsModule } from '../elevenlabs/elevenlabs.module';
+import { CodingInterviewModule } from '../coding-interview/coding-interview.module';
 
 /**
  * InterviewsModule bundles the REST controller and service for interview
@@ -11,10 +12,12 @@ import { ElevenlabsModule } from '../elevenlabs/elevenlabs.module';
  * and the per-session dynamic plan generator.
  *
  * PrismaModule is global so no explicit import is needed here.
- * ElevenlabsModule is imported so InterviewsService can fetch transcripts.
+ * ElevenlabsModule supplies transcript polling. CodingInterviewModule
+ * supplies the CodingProblemSelectorService for the LIVE_CODING
+ * auto-assign path.
  */
 @Module({
-  imports: [ElevenlabsModule],
+  imports: [ElevenlabsModule, CodingInterviewModule],
   controllers: [InterviewsController, PublicInterviewsController],
   providers: [InterviewsService, PlanGeneratorService],
   exports: [InterviewsService],

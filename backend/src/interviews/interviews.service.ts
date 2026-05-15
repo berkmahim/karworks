@@ -33,6 +33,7 @@ import {
   type GeneratedInterviewPlan,
   type GeneratePlanInput,
 } from './plan-generator.service';
+import { CodingProblemSelectorService } from '../coding-interview/coding-problem-selector.service';
 import { CreateInterviewDto } from './dto/create-interview.dto';
 import {
   GeneratedInterviewPlanDto,
@@ -200,6 +201,7 @@ export class InterviewsService {
     private readonly prisma: PrismaService,
     private readonly elevenlabs: ElevenlabsService,
     private readonly planGenerator: PlanGeneratorService,
+    private readonly problemSelector: CodingProblemSelectorService,
   ) {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
     if (!apiKey) {
@@ -356,22 +358,22 @@ export class InterviewsService {
   }
 
   /**
-   * For LIVE_CODING interviews: pick problem(s) from the curated bank and
-   * persist them into `selectedProblemIds`.
+   * For LIVE_CODING interviews: pick problem(s) from the curated bank
+   * and persist them into `selectedProblemIds`.
    *
-   * Phase A behaviour (this code): pick ONE problem matching the
-   * interview's difficulty exactly. If no exact match exists yet (the
-   * bank is small and not every difficulty is populated), fall back to
-   * any problem in the bank so the candidate isn't blocked by an
-   * incomplete catalog.
-   *
-   * Phase B will replace this with JD/CV-aware multi-problem selection
-   * driven by the dynamic plan generator.
+   * Selection strategy:
+   *   1. **Gemini-aware** (preferred) — call `CodingProblemSelectorService`
+   *      with the candidate's CV + JD + seniority + time budget. Gemini
+   *      ranks the catalog and returns 1-2 problem slugs.
+   *   2. **Deterministic fallback** — first-match-at-difficulty (the
+   *      Phase A behaviour) when Gemini fails (no key, network blip,
+   *      empty catalog, schema violation). Failing safe matters here:
+   *      a Gemini outage shouldn't block a candidate from coding.
    *
    * Idempotent: re-running on an interview that already has assigned
-   * problems is a no-op (returns the existing set). This means the
-   * picker can call it on every "Start coding" press without double-
-   * assigning if the candidate hits back + retry.
+   * problems is a no-op (returns the existing set). The picker can
+   * call this on every "Start coding" press without double-assigning
+   * if the candidate hits back + retry.
    */
   async autoAssignCodingProblems(
     interviewId: string,
@@ -404,20 +406,71 @@ export class InterviewsService {
 
     const targetDifficulty = interview.difficulty ?? InterviewDifficulty.MID;
 
-    // Try an exact-difficulty match first. We deliberately don't filter
-    // by topic in Phase A — the bank is too small for topic filtering to
-    // be useful, and "any problem at this difficulty" is a defensible
-    // default until we have ~10+ problems per tier.
+    // ── Path 1: Gemini-aware selection ───────────────────────────────
+    // Pull the bits the selector needs and let it pick. Errors here are
+    // expected (Gemini overload, missing key in dev) — caught + logged
+    // + fall through to the deterministic path.
+    const timeBudgetMinutes = 30; // hardcoded for now; Phase C wires
+                                  //  the picker's per-session value through.
+    try {
+      const catalog = await this.problemSelector.loadCatalog();
+      if (catalog.length === 0) {
+        throw new InternalServerErrorException(
+          'The coding-problem bank is empty. Run the seed script: ' +
+            'npx ts-node prisma/seed-coding-problems.ts',
+        );
+      }
+
+      const candidate = await this.prisma.user.findUnique({
+        where: { id: candidateId },
+        select: {
+          cvText: true,
+          cvAnalyses: { orderBy: { createdAt: 'desc' }, take: 1 },
+        },
+      });
+      const latestAnalysis = candidate?.cvAnalyses[0] ?? null;
+      const cvSummary = latestAnalysis
+        ? [
+            `Overall CV score: ${latestAnalysis.overallScore}/100.`,
+            `Strengths: ${(latestAnalysis.strengths ?? []).slice(0, 3).join('; ') || 'none listed'}.`,
+            `Weaknesses to probe: ${(latestAnalysis.weaknesses ?? []).slice(0, 3).join('; ') || 'none listed'}.`,
+            `Growth areas: ${(latestAnalysis.growthAreas ?? []).slice(0, 3).join('; ') || 'none listed'}.`,
+            `Market fit: ${(latestAnalysis.marketFit ?? '').slice(0, 280)}`,
+          ].join(' ')
+        : 'No CV analysis on file.';
+
+      const selection = await this.problemSelector.selectProblems({
+        cvText: candidate?.cvText ?? null,
+        cvSummary,
+        jobDescription: interview.targetJobDescription ?? null,
+        seniority: targetDifficulty,
+        timeBudgetMinutes,
+        catalog,
+      });
+
+      await this.prisma.interview.update({
+        where: { id: interviewId },
+        data: { selectedProblemIds: selection.problemIds },
+      });
+      this.logger.log(
+        `Gemini selector picked ${selection.problemIds.length} problem(s) for interview ${interviewId}`,
+      );
+      return { problemIds: selection.problemIds };
+    } catch (selectorErr) {
+      this.logger.warn(
+        `Problem selector failed; falling back to first-match-at-difficulty. ${selectorErr instanceof Error ? selectorErr.message : selectorErr}`,
+      );
+    }
+
+    // ── Path 2: deterministic fallback ───────────────────────────────
     let candidates = await this.prisma.codingProblem.findMany({
       where: { difficulty: targetDifficulty },
       take: 5,
       orderBy: { createdAt: 'asc' },
     });
-
-    // Fallback: if no problems exist at this difficulty (very common
-    // while the bank is being seeded), grab anything we have so the
-    // candidate doesn't hit a dead end.
     if (candidates.length === 0) {
+      // No match at exact difficulty (catalog still being seeded for
+      // this tier). Take ANY problem so the candidate isn't blocked.
       candidates = await this.prisma.codingProblem.findMany({
         take: 5,
         orderBy: { createdAt: 'asc' },
@@ -429,17 +482,13 @@ export class InterviewsService {
       );
     }
 
-    // Phase A: deterministic — always the first match. Phase B will
-    // sample with weighting based on what the candidate has seen before.
     const chosen = candidates[0];
-
     await this.prisma.interview.update({
       where: { id: interviewId },
       data: { selectedProblemIds: [chosen.id] },
     });
-
     this.logger.log(
-      `Auto-assigned problem "${chosen.slug}" (${chosen.difficulty}) to interview ${interviewId}`,
+      `Auto-assigned (fallback) problem "${chosen.slug}" (${chosen.difficulty}) to interview ${interviewId}`,
     );
     return { problemIds: [chosen.id] };
   }
