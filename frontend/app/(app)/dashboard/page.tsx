@@ -41,12 +41,20 @@ export default async function CandidateDashboardPage() {
   const hasTechStack = (profile?.techStack?.length ?? 0) > 0;
   const showProfileBanner = isCandidate && (!hasTargetRole || !hasTechStack);
 
-  const evaluated = interviews.filter((i) => i.hasEvaluation);
-  const completedCount = evaluated.length;
+  // Only count rows that BOTH say they have a score AND actually have
+  // a non-null overallScore. Filtering twice (hasEvaluation + non-null
+  // score) defends against the old `?? 0` bug where a hasEvaluation=true
+  // row with a null overallScore would silently drag the average down
+  // to zero. Live-coding interviews without a final submission yet
+  // surface as hasEvaluation=false, so they correctly skip too.
+  const scored = interviews.filter(
+    (i) => i.hasEvaluation && i.overallScore != null,
+  );
+  const completedCount = scored.length;
   const averageScore =
     completedCount > 0
       ? Math.round(
-          evaluated.reduce((sum, i) => sum + (i.overallScore ?? 0), 0) /
+          scored.reduce((sum, i) => sum + (i.overallScore as number), 0) /
             completedCount,
         )
       : null;

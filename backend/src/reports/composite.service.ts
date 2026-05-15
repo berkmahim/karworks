@@ -13,6 +13,8 @@ import {
 } from '@google/generative-ai';
 import { PrismaService } from '../prisma/prisma.service';
 import { GlobalReportResponseDto } from './dto/global-report-response.dto';
+import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
+import { InterviewCategory } from '@prisma/client';
 
 const PROFILE_INCLUDE = {
   education: true,
@@ -88,7 +90,10 @@ export class CompositeService {
   private readonly reportModelName =
     process.env.GEMINI_MODEL ?? 'gemini-flash-latest';
 
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly codingSubmissions: CodingSubmissionService,
+  ) {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
     if (!apiKey) {
       this.logger.warn(
@@ -132,24 +137,74 @@ export class CompositeService {
       orderBy: { createdAt: 'desc' },
     });
 
-    if (evaluations.length === 0) {
+    // Live-coding interviews don't produce InterviewEvaluation rows —
+    // their score comes from CodingSubmission. Pull every completed
+    // LIVE_CODING interview the user owns, score each one via the
+    // submission service, and keep only those with a non-null score
+    // (i.e. the candidate actually hit Submit on at least one problem).
+    const codingInterviews = await this.prisma.interview.findMany({
+      where: {
+        candidateId: userId,
+        status: 'COMPLETED',
+        category: InterviewCategory.LIVE_CODING,
+      },
+      select: { id: true },
+    });
+    const codingScores: number[] = [];
+    for (const c of codingInterviews) {
+      const s = await this.codingSubmissions.getInterviewCodingScore(c.id);
+      // Skip unscored interviews (no final submission yet). Critical:
+      // we must NOT push null/zero into the average. The user-facing
+      // contract is "only completed interviews count" — an unscored
+      // session is incomplete.
+      if (s !== null) codingScores.push(s);
+    }
+
+    // Need at least one source of signal to produce a report. Both
+    // sources empty = nothing to summarise.
+    if (evaluations.length === 0 && codingScores.length === 0) {
       throw new NotFoundException(
-        'No completed interview evaluations found. Complete at least one interview first.',
+        'No completed interviews with scores found. Finish at least one ' +
+          'voice interview or submit a live-coding session first.',
       );
     }
 
-    const avgCv = Math.round(
-      evaluations.reduce((s, e) => s + e.cvScore, 0) / evaluations.length,
-    );
-    const avgInt = Math.round(
-      evaluations.reduce((s, e) => s + e.interviewScore, 0) /
-        evaluations.length,
-    );
+    // CV + voice-interview channels are voice-specific concepts —
+    // averaging them across LIVE_CODING (which has no CV cross-
+    // reference and no transcript) would mix incomparable axes. We
+    // keep them voice-only; missing voice interviews simply mean
+    // these averages are 0 (the global-report DTO documents this).
+    const avgCv =
+      evaluations.length > 0
+        ? Math.round(
+            evaluations.reduce((s, e) => s + e.cvScore, 0) /
+              evaluations.length,
+          )
+        : 0;
+    const avgInt =
+      evaluations.length > 0
+        ? Math.round(
+            evaluations.reduce((s, e) => s + e.interviewScore, 0) /
+              evaluations.length,
+          )
+        : 0;
+
+    // Overall is the union average across every kind of interview the
+    // user has actually completed. LIVE_CODING contributes its
+    // test-pass-rate score; voice interviews contribute their
+    // evaluator overallScore. Both are 0-100, both equally weighted
+    // per session — a candidate who's done 2 voice + 1 coding has 3
+    // entries in the average.
+    const overallScoreSources = [
+      ...evaluations.map((e) => e.overallScore),
+      ...codingScores,
+    ];
     const avgAll = Math.round(
-      evaluations.reduce((s, e) => s + e.overallScore, 0) / evaluations.length,
+      overallScoreSources.reduce((s, x) => s + x, 0) /
+        overallScoreSources.length,
     );
 
-    const result = await this.callGemini(user, evaluations);
+    const result = await this.callGemini(user, evaluations, codingScores);
 
     const saved = await this.prisma.globalReport.upsert({
       where: { userId },
@@ -163,7 +218,10 @@ export class CompositeService {
         averageCvScore: avgCv,
         averageInterviewScore: avgInt,
         averageOverallScore: avgAll,
-        interviewCount: evaluations.length,
+        // Union count across both interview types so the "Based on N
+        // interview(s)" line on the report reflects total signal, not
+        // just voice signal.
+        interviewCount: evaluations.length + codingScores.length,
       },
       update: {
         technicalIdentity: result.technicalIdentity,
@@ -174,12 +232,16 @@ export class CompositeService {
         averageCvScore: avgCv,
         averageInterviewScore: avgInt,
         averageOverallScore: avgAll,
-        interviewCount: evaluations.length,
+        // Union count across both interview types so the "Based on N
+        // interview(s)" line on the report reflects total signal, not
+        // just voice signal.
+        interviewCount: evaluations.length + codingScores.length,
       },
     });
 
     this.logger.log(
-      `Global report saved for user ${userId} (${evaluations.length} evaluations)`,
+      `Global report saved for user ${userId} ` +
+        `(${evaluations.length} voice eval(s), ${codingScores.length} coding score(s))`,
     );
     return this.toDto(saved);
   }
@@ -196,6 +258,7 @@ export class CompositeService {
       hiddenStrengths: string[];
       detailedFeedback: string;
     }[],
+    codingScores: number[] = [],
   ): Promise<GlobalReportResult> {
     if (!this.reportModel) {
       throw new InternalServerErrorException(
@@ -264,8 +327,13 @@ ${profileBlock}
 == CV TEXT ==
 ${user.cvText ?? '(No CV uploaded)'}
 
-== INTERVIEW EVALUATIONS (${evaluations.length} total) ==
-${evaluationsSummary}`;
+== INTERVIEW EVALUATIONS (${evaluations.length} voice interview(s)) ==
+${evaluationsSummary || '(No voice interviews on file — base your narrative on the CV / profile / live-coding signal below.)'}
+
+== LIVE-CODING SUBMISSIONS (${codingScores.length} session(s)) ==
+${codingScores.length > 0
+  ? `Per-session pass-rate scores (0-100): ${codingScores.join(', ')}. Average: ${Math.round(codingScores.reduce((s, x) => s + x, 0) / codingScores.length)}.`
+  : '(No live-coding sessions completed.)'}`;
 
     try {
       const response = await this.reportModel.generateContent(prompt);

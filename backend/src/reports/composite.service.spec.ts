@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { CompositeService } from './composite.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 
 const mockGenerateContent = jest.fn();
 jest.mock('@google/generative-ai', () => {
@@ -90,7 +91,16 @@ const SAMPLE_REPORT_JSON = {
 const mockPrismaService = {
   user: { findUnique: jest.fn() },
   interviewEvaluation: { findMany: jest.fn() },
+  interview: { findMany: jest.fn() },
   globalReport: { findUnique: jest.fn(), upsert: jest.fn() },
+};
+
+// CompositeService now pulls live-coding scores via the submission
+// service so it can include them in the overall average. Default the
+// score to null so existing voice-only tests behave as before; tests
+// that exercise the coding path can override `getInterviewCodingScore`.
+const mockCodingSubmissionService = {
+  getInterviewCodingScore: jest.fn().mockResolvedValue(null),
 };
 
 describe('CompositeService', () => {
@@ -104,11 +114,20 @@ describe('CompositeService', () => {
       providers: [
         CompositeService,
         { provide: PrismaService, useValue: mockPrismaService },
+        {
+          provide: CodingSubmissionService,
+          useValue: mockCodingSubmissionService,
+        },
       ],
     }).compile();
 
     service = module.get<CompositeService>(CompositeService);
     jest.clearAllMocks();
+    // Default the new live-coding query to an empty list so existing
+    // voice-only tests don't have to know about it. Tests exercising
+    // the LIVE_CODING path override this.
+    mockPrismaService.interview.findMany.mockResolvedValue([]);
+    mockCodingSubmissionService.getInterviewCodingScore.mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -204,6 +223,10 @@ describe('CompositeService', () => {
         providers: [
           CompositeService,
           { provide: PrismaService, useValue: mockPrismaService },
+          {
+            provide: CodingSubmissionService,
+            useValue: mockCodingSubmissionService,
+          },
         ],
       }).compile();
       const unconfiguredService =
@@ -213,6 +236,10 @@ describe('CompositeService', () => {
       mockPrismaService.interviewEvaluation.findMany.mockResolvedValue([
         mockEvaluation,
       ]);
+      // jest.clearAllMocks in beforeEach wiped the default LIVE_CODING
+      // stub — re-arm it so the flow reaches the no-key guard inside
+      // callGemini rather than tripping on iterating undefined.
+      mockPrismaService.interview.findMany.mockResolvedValue([]);
 
       await expect(
         unconfiguredService.generateGlobalReport(MOCK_USER_ID),

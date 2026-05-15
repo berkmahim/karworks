@@ -34,6 +34,7 @@ import {
   type GeneratePlanInput,
 } from './plan-generator.service';
 import { CodingProblemSelectorService } from '../coding-interview/coding-problem-selector.service';
+import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { CreateInterviewDto } from './dto/create-interview.dto';
 import {
   GeneratedInterviewPlanDto,
@@ -202,6 +203,7 @@ export class InterviewsService {
     private readonly elevenlabs: ElevenlabsService,
     private readonly planGenerator: PlanGeneratorService,
     private readonly problemSelector: CodingProblemSelectorService,
+    private readonly codingSubmissions: CodingSubmissionService,
   ) {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
     if (!apiKey) {
@@ -689,19 +691,56 @@ export class InterviewsService {
       orderBy: { createdAt: 'desc' },
     });
 
-    return interviews.map((i) => ({
-      id: i.id,
-      status: i.status,
-      createdAt: i.createdAt,
-      hasEvaluation: i.evaluation !== null,
-      overallScore: i.evaluation?.overallScore ?? null,
-      cvScore: i.evaluation?.cvScore ?? null,
-      interviewScore: i.evaluation?.interviewScore ?? null,
-      category: i.category,
-      discipline: i.discipline,
-      specialization: i.specialization,
-      difficulty: i.difficulty,
-    }));
+    // LIVE_CODING interviews don't produce InterviewEvaluation rows
+    // (those are voice-only). Their score lives in CodingSubmission. We
+    // fetch the coding score in parallel for every LIVE_CODING row so
+    // the dashboard list shows a comparable "Overall" number across
+    // both interview types. Voice-specific axes (cvScore /
+    // interviewScore) stay null on LIVE_CODING rows because they don't
+    // apply — there's no CV cross-reference or speech to score.
+    const codingScores = new Map<string, number | null>();
+    const codingInterviewIds = interviews
+      .filter((i) => i.category === InterviewCategory.LIVE_CODING)
+      .map((i) => i.id);
+    if (codingInterviewIds.length > 0) {
+      const scores = await Promise.all(
+        codingInterviewIds.map(async (id) => ({
+          id,
+          score: await this.codingSubmissions.getInterviewCodingScore(id),
+        })),
+      );
+      for (const s of scores) codingScores.set(s.id, s.score);
+    }
+
+    return interviews.map((i) => {
+      const isCoding = i.category === InterviewCategory.LIVE_CODING;
+      const codingScore = isCoding ? (codingScores.get(i.id) ?? null) : null;
+
+      return {
+        id: i.id,
+        status: i.status,
+        createdAt: i.createdAt,
+        // "hasEvaluation" is the boolean the UI uses to decide whether
+        // to show a number or "Pending". Broadened in Phase B to mean
+        // "this interview has SOME score" — voice or coding. We keep
+        // the field name for backward compatibility with the dashboard
+        // components that already read it.
+        hasEvaluation: isCoding
+          ? codingScore !== null
+          : i.evaluation !== null,
+        overallScore: isCoding
+          ? codingScore
+          : i.evaluation?.overallScore ?? null,
+        // cv/interview channels are voice-specific concepts — stay
+        // null on coding rows by design.
+        cvScore: isCoding ? null : i.evaluation?.cvScore ?? null,
+        interviewScore: isCoding ? null : i.evaluation?.interviewScore ?? null,
+        category: i.category,
+        discipline: i.discipline,
+        specialization: i.specialization,
+        difficulty: i.difficulty,
+      };
+    });
   }
 
   /**

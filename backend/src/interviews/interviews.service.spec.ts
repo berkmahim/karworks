@@ -9,6 +9,7 @@ import { PlanGeneratorService } from './plan-generator.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import { CodingProblemSelectorService } from '../coding-interview/coding-problem-selector.service';
+import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import {
   Discipline,
   InterviewCategory,
@@ -171,6 +172,13 @@ const mockCodingProblemSelectorService = {
   selectProblems: jest.fn(),
 };
 
+// CodingSubmissionService is consulted by listByCandidate for LIVE_CODING
+// rows. Default to null (no score yet) so existing voice-only tests are
+// unaffected; the LIVE_CODING-specific test can override.
+const mockCodingSubmissionService = {
+  getInterviewCodingScore: jest.fn().mockResolvedValue(null),
+};
+
 // ---------------------------------------------------------------------------
 // Test suite
 // ---------------------------------------------------------------------------
@@ -194,6 +202,10 @@ describe('InterviewsService', () => {
         {
           provide: CodingProblemSelectorService,
           useValue: mockCodingProblemSelectorService,
+        },
+        {
+          provide: CodingSubmissionService,
+          useValue: mockCodingSubmissionService,
         },
       ],
     }).compile();
@@ -666,6 +678,10 @@ describe('InterviewsService', () => {
           {
             provide: CodingProblemSelectorService,
             useValue: mockCodingProblemSelectorService,
+          },
+          {
+            provide: CodingSubmissionService,
+            useValue: mockCodingSubmissionService,
           },
         ],
       }).compile();

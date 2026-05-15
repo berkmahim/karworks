@@ -202,9 +202,16 @@ export default function CodingInterviewPage() {
           <p className="text-sm text-slate-300">{problemError}</p>
           <Button
             variant="outline"
-            onClick={() => router.push(`/interview/${interviewId}`)}
+            // Live coding and the voice interview are TWO independent
+            // interview types — even though they share an Interview row.
+            // Routing back to /interview/[id] would dump the candidate
+            // into the ElevenLabs voice room, which is wrong. Send them
+            // to the dashboard instead. (When Phase C wires the results
+            // page for coding sessions, this could become a deep link
+            // into that scorecard.)
+            onClick={() => router.push("/dashboard")}
           >
-            Back to interview
+            Back to dashboard
           </Button>
         </div>
       </div>
@@ -227,7 +234,14 @@ export default function CodingInterviewPage() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => router.push(`/interview/${interviewId}`)}
+            // Live coding and the voice interview are TWO independent
+            // interview types — even though they share an Interview row.
+            // Routing back to /interview/[id] would dump the candidate
+            // into the ElevenLabs voice room, which is wrong. Send them
+            // to the dashboard instead. (When Phase C wires the results
+            // page for coding sessions, this could become a deep link
+            // into that scorecard.)
+            onClick={() => router.push("/dashboard")}
             className="gap-1.5 text-slate-400 hover:text-slate-200"
           >
             <ArrowLeft className="h-4 w-4" />

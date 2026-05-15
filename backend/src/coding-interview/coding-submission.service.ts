@@ -20,6 +20,7 @@ import {
 import { buildJavaScriptHarness } from './harnesses/javascript.harness';
 import { buildTypeScriptHarness } from './harnesses/typescript.harness';
 import { buildPythonHarness } from './harnesses/python.harness';
+import { computeCodingScore } from './coding-score';
 
 /**
  * Per-test result surfaced to the candidate's UI. Stable shape regardless
@@ -213,6 +214,38 @@ export class CodingSubmissionService {
       topLevelError,
       perTest,
     };
+  }
+
+  /**
+   * Aggregate every CodingSubmission row for an interview into a single
+   * 0-100 score, or null when the candidate hasn't submitted anything
+   * final yet.
+   *
+   * This is what feeds:
+   *   - The dashboard's overallScore column for LIVE_CODING rows
+   *   - The global-report averages (LIVE_CODING contributes its score
+   *     here alongside InterviewEvaluation.overallScore from voice
+   *     interviews)
+   *
+   * Returning `null` (vs `0`) for "no submissions yet" matters — it lets
+   * downstream aggregators skip unscored interviews instead of dragging
+   * the candidate's average to zero. See `computeCodingScore` for the
+   * full scoring contract.
+   */
+  async getInterviewCodingScore(
+    interviewId: string,
+  ): Promise<number | null> {
+    const submissions = await this.prisma.codingSubmission.findMany({
+      where: { interviewId },
+      select: {
+        problemId: true,
+        passedCount: true,
+        totalCount: true,
+        isFinal: true,
+        createdAt: true,
+      },
+    });
+    return computeCodingScore(submissions);
   }
 
   // ── Helpers ──────────────────────────────────────────────────────────
