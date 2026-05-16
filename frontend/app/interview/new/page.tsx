@@ -243,6 +243,8 @@ interface PreviewState {
   interviewId: string;
   plan: GeneratedInterviewPlan | null;
   planError: string | null;
+  /** Which category produced this preview — drives the preview heading. */
+  category: InterviewCategory;
   difficulty: InterviewDifficulty;
   timeBudget: number;
 }
@@ -381,9 +383,22 @@ export default function NewInterviewPage() {
         />
       )}
 
-      {/* Screen 3 — generated-plan preview (Technical only) */}
+      {/* Screen 2c — HR setup. Like Technical it ends in a plan preview,
+          so it is kept mounted (just hidden) while the preview shows. */}
+      {category === "HR" && (
+        <div className={preview ? "hidden" : undefined}>
+          <HrSetupScreen
+            suggestion={suggestion}
+            onBack={() => setCategory(null)}
+            onPreview={setPreview}
+          />
+        </div>
+      )}
+
+      {/* Screen 3 — generated-plan preview (Technical + HR) */}
       {preview && (
         <PlanPreview
+          category={preview.category}
           difficulty={preview.difficulty}
           timeBudget={preview.timeBudget}
           plan={preview.plan}
@@ -712,7 +727,14 @@ function TechnicalSetupScreen({
             : "Plan generation failed";
       }
 
-      onPreview({ interviewId, plan, planError, difficulty, timeBudget });
+      onPreview({
+        interviewId,
+        plan,
+        planError,
+        category: "TECHNICAL",
+        difficulty,
+        timeBudget,
+      });
       setSubmitting(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -1192,7 +1214,206 @@ function LiveCodingSetupScreen({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Screen 3 — Plan preview (Technical)
+// Screen 2c — HR setup
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Setup screen for a standalone HR / behavioural interview.
+ *
+ * Collects only seniority and session length — an HR interview probes
+ * behavioural competencies, so there is no tech track, tech-stack or
+ * job-description input. Like the Technical flow it ends in a plan
+ * preview (the "plan" is a set of behavioural themes) before the live
+ * voice session. Spoken language comes from the candidate's profile.
+ */
+function HrSetupScreen({
+  suggestion,
+  onBack,
+  onPreview,
+}: {
+  suggestion: DifficultySuggestion | null;
+  onBack: () => void;
+  onPreview: (preview: PreviewState) => void;
+}) {
+  const { getToken } = useAuth();
+
+  const [difficulty, setDifficulty] = useState<InterviewDifficulty | null>(
+    null,
+  );
+  const [timeBudget, setTimeBudget] = useState<15 | 30 | 45>(30);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Pre-select the AI-suggested difficulty until the candidate picks one.
+  useEffect(() => {
+    if (suggestion && difficulty === null) setDifficulty(suggestion.suggested);
+  }, [suggestion, difficulty]);
+
+  const canSubmit = difficulty !== null && !submitting;
+
+  /**
+   * Create the HR interview row, generate the behavioural-theme plan, then
+   * hand the result up so the shared preview screen can render it. A plan
+   * failure still surfaces the preview (with a "start anyway" path) so a
+   * Gemini outage doesn't block the session.
+   */
+  const handleGeneratePlan = async () => {
+    if (!difficulty) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("Not authenticated");
+
+      const interviewId = await createInterview(token, {
+        category: "HR",
+        difficulty,
+      });
+
+      let plan: GeneratedInterviewPlan | null = null;
+      let planError: string | null = null;
+      try {
+        plan = await generateInterviewPlan(interviewId, timeBudget, token);
+      } catch (planErr) {
+        planError =
+          planErr instanceof Error
+            ? planErr.message
+            : "Plan generation failed";
+      }
+
+      onPreview({
+        interviewId,
+        plan,
+        planError,
+        category: "HR",
+        difficulty,
+        timeBudget,
+      });
+      setSubmitting(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 px-4 py-10 text-slate-100">
+      <div className="mx-auto max-w-5xl">
+        <SetupHeader label="Choose a different category" onBack={onBack} />
+
+        <div className="mb-10">
+          <Badge
+            variant="outline"
+            className="mb-4 border-fuchsia-500/40 text-fuchsia-300"
+          >
+            <MessagesSquare className="mr-1.5 h-3 w-3" />
+            HR interview
+          </Badge>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            Set up your behavioural interview.
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-slate-400 sm:text-base">
+            A voice interview about how you work — collaboration, ownership,
+            handling ambiguity and conflict. Pick the seniority bar and
+            length; we&apos;ll outline the behavioural themes for you to
+            review first.
+          </p>
+        </div>
+
+        {/* 1 — Seniority */}
+        <section className="mb-10">
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 className="text-lg font-medium text-slate-200">
+              1. Seniority
+            </h2>
+            {difficulty && (
+              <span className="text-xs text-slate-500">
+                {INTERVIEW_DIFFICULTY_LABELS[difficulty]}
+              </span>
+            )}
+          </div>
+          <p className="mb-4 text-xs text-slate-400">
+            Calibrates how much scope and ownership the interviewer expects
+            in your stories.
+          </p>
+          <DifficultyGrid
+            difficulty={difficulty}
+            suggestion={suggestion}
+            onSelect={setDifficulty}
+          />
+        </section>
+
+        {/* 2 — Session length */}
+        <section className="mb-10">
+          <h2 className="mb-4 text-lg font-medium text-slate-200">
+            2. Session length
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {([15, 30, 45] as const).map((mins) => (
+              <button
+                key={mins}
+                type="button"
+                onClick={() => setTimeBudget(mins)}
+                className={cn(
+                  "rounded-lg border px-4 py-2 text-sm font-medium transition",
+                  timeBudget === mins
+                    ? "border-primary/60 bg-primary/10 text-primary"
+                    : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700",
+                )}
+              >
+                {mins} min
+                <span className="ml-1.5 text-[10px] text-slate-500">
+                  {mins === 15
+                    ? "speed run"
+                    : mins === 30
+                      ? "standard"
+                      : "deep dive"}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* CTA */}
+        <Card className="border-slate-800 bg-slate-900/60 p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm text-slate-400">
+                Next: AI outlines your behavioural themes
+              </p>
+              <p className="mt-1 text-lg font-semibold text-slate-100">
+                HR ·{" "}
+                {difficulty ? INTERVIEW_DIFFICULTY_LABELS[difficulty] : "—"} ·{" "}
+                {timeBudget} min
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                You&apos;ll see the themes + can regenerate before the live
+                session starts.
+              </p>
+              {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
+            </div>
+            <Button
+              size="lg"
+              className="gap-2"
+              onClick={handleGeneratePlan}
+              disabled={!canSubmit}
+            >
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              {submitting ? "Generating plan…" : "Generate plan"}
+            </Button>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Screen 3 — Plan preview (Technical + HR)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -1203,6 +1424,7 @@ function LiveCodingSetupScreen({
  * fallback outline.
  */
 function PlanPreview({
+  category,
   difficulty,
   timeBudget,
   plan,
@@ -1212,6 +1434,7 @@ function PlanPreview({
   onAdjust,
   onStart,
 }: {
+  category: InterviewCategory;
   difficulty: InterviewDifficulty | null;
   timeBudget: number;
   plan: GeneratedInterviewPlan | null;
@@ -1245,7 +1468,7 @@ function PlanPreview({
             Here&apos;s what we&apos;ll cover.
           </h1>
           <p className="mt-2 text-sm text-slate-400">
-            Technical ·{" "}
+            {INTERVIEW_CATEGORY_LABELS[category]} ·{" "}
             {difficulty ? INTERVIEW_DIFFICULTY_LABELS[difficulty] : "—"} ·{" "}
             {timeBudget} min
           </p>

@@ -1179,7 +1179,19 @@ export class InterviewsService {
       ? `\nThe candidate is preparing for THIS specific role:\n=== JOB DESCRIPTION ===\n${sessionContext.targetJobDescription.slice(0, 4000)}\n=== END JOB DESCRIPTION ===\nWhen scoring:\n  - Skills the JD requires + candidate demonstrated → weighted heavily into interviewScore + overallScore.\n  - Skills the JD requires + candidate did NOT demonstrate → flag as the most important weakness in cons / detailedFeedback.\n  - Skills on the CV but NOT in the JD → relevant for cvScore only, do not over-weight in interviewScore.`
       : '';
 
-    const prompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.${sessionFraming}${jdFraming}
+    // Category-specific scoring lens. The default scoring guidance below
+    // is written in technical-interview terms ("technical depth"); for a
+    // behavioural or system-design interview that axis is wrong, so we
+    // steer interviewScore toward the competencies the category actually
+    // tests. Empty for TECHNICAL / LIVE_CODING — the default guidance fits.
+    const categoryScoringLens =
+      sessionContext.category === InterviewCategory.HR
+        ? '\nThis was a BEHAVIOURAL (HR) interview. Score interviewScore on communication clarity, structured storytelling (STAR), demonstrated ownership, collaboration, self-awareness and handling of conflict or ambiguity — NOT on technical depth. A candidate who tells specific, well-structured stories about real situations and is candid about what they would do differently should score highly.'
+        : sessionContext.category === InterviewCategory.SYSTEM_DESIGN
+          ? '\nThis was a SYSTEM-DESIGN interview. Score interviewScore on requirements gathering, architectural reasoning, trade-off analysis, and handling of scale and failure modes — not on coding minutiae or trivia recall.'
+          : '';
+
+    const prompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.${sessionFraming}${jdFraming}${categoryScoringLens}
 Your job is to synthesize ${sessionContext.targetJobDescription ? 'four' : 'three'} independent signals into a single scorecard:
   1. The candidate's declared PROFILE (self-reported: target role, tech stack, experience)
   2. The candidate's parsed CV TEXT (what they put on paper)

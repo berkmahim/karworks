@@ -263,19 +263,14 @@ export const INTERVIEW_CATEGORY_LABELS: Record<InterviewCategory, string> = {
 };
 
 /**
- * Categories that are not yet wired up end-to-end. The picker uses this set
- * to render them as "Coming soon" disabled cards. When content ships for
- * either, drop it from here and the picker becomes interactive automatically.
- */
-/**
- * Categories that are not yet wired up end-to-end. Empty for now —
- * LIVE_CODING shipped as Phase A and is now selectable. Kept as a
- * `Set` (not a boolean) so we can re-add categories cheaply when we
- * scaffold a future kind of interview without an end-to-end flow yet.
+ * Categories that are not yet wired up end-to-end. The picker renders
+ * them as disabled "Coming soon" cards. SYSTEM_DESIGN is scaffolded
+ * (enum value + plan-generator framing) but has no dedicated setup
+ * screen yet; TECHNICAL, LIVE_CODING and HR are fully wired.
  */
 export const COMING_SOON_CATEGORIES: ReadonlySet<InterviewCategory> = new Set<
   InterviewCategory
->([]);
+>(["SYSTEM_DESIGN"]);
 
 /**
  * Single source of truth for the user-facing labels of every discipline.
@@ -1445,6 +1440,20 @@ export function buildDynamicVariables(
     ? INTERVIEW_DIFFICULTY_LABELS[session.difficulty]
     : "Intermediate";
 
+  // ── Per-category interviewer persona ──────────────────────────────────
+  // ONE shared ElevenLabs agent runs every interview category; this
+  // variable carries the persona + questioning style for THIS session.
+  // The agent's system-prompt template should open with
+  // {{interview_persona}} instead of a hard-coded "technical interviewer"
+  // line — that is what lets an HR session be conducted as a behavioural
+  // interview rather than a technical one wearing an HR label.
+  const interviewPersona =
+    category === "HR"
+      ? `You are a warm but rigorous behavioural interviewer — an experienced HR / talent partner, NOT a technical interviewer. Do NOT ask coding, algorithm, architecture or technical-trivia questions. Assess how the candidate operates: ownership, collaboration, handling ambiguity and conflict, communication, motivation and culture fit. For each theme in the plan, ask for a SPECIFIC past situation and walk the answer through the STAR shape — Situation, Task, Action, Result. When an answer is vague, generic or hypothetical ("I would usually..."), ask the candidate to ground it in one real example and to describe what THEY personally did, not what "the team" did.`
+      : category === "SYSTEM_DESIGN"
+        ? `You are a senior staff engineer running a system-design interview on ${topicLabel}. Drive an architecture conversation — requirements, high-level design, data modelling, scaling, failure modes and trade-offs. Expect the candidate to lead; probe the reasoning behind each decision rather than checking for one "right" answer.`
+        : `You are a senior technical interviewer conducting a ${topicLabel} screen. Probe genuine depth of understanding — a definition is never enough; push for trade-offs, failure modes and real production experience, calibrated to the candidate's seniority.`;
+
   // Plan resolution: prefer the server-generated plan persisted on the
   // session row (the one the user previewed and approved), and only fall
   // back to the static specialization-keyed outline for legacy rows or
@@ -1500,6 +1509,9 @@ export function buildDynamicVariables(
     // version of the same principle. English is a no-op block.
     language_terminology_policy: terminologyPolicyFor(resolvedLanguage),
     interview_topic:          topicLabel,
+    // Per-category persona + questioning style (see `interviewPersona`).
+    // Reference as {{interview_persona}} in the agent's system prompt.
+    interview_persona:        interviewPersona,
     interview_difficulty:     difficultyLabel,
     candidate_experience_summary: profile.experiences
       .slice(0, 3)
