@@ -112,7 +112,14 @@ export default function CodingInterviewPage() {
 
   const [problem, setProblem] = useState<CodingProblem | null>(null);
   const [problemError, setProblemError] = useState<string | null>(null);
-  const [language, setLanguage] = useState<CodingLanguage>("javascript");
+  // `?lang=` (set by the Live Coding setup screen) pre-selects the editor
+  // language. Any missing or unsupported value falls back to javascript.
+  const langParam = search.get("lang");
+  const initialLanguage: CodingLanguage =
+    langParam === "typescript" || langParam === "python"
+      ? langParam
+      : "javascript";
+  const [language, setLanguage] = useState<CodingLanguage>(initialLanguage);
   const [code, setCode] = useState<string>("");
   const [running, setRunning] = useState(false);
   const [submitting, setSubmitting] = useState(false);
