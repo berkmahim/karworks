@@ -9,9 +9,8 @@ import {
 /**
  * Per-stage summary returned inside the sequential response. Same shape
  * for all three stages — the frontend's overview page renders three
- * cards from this. `score` is null when the stage hasn't produced a
- * score yet (HR is always null in v1; technical/coding go from null →
- * a number once their respective scoring pipelines finish).
+ * cards from this. `score` is null until the stage has been scored,
+ * then becomes a number once its scoring pipeline finishes.
  */
 export class SequentialStageDto {
   @ApiProperty({
@@ -37,9 +36,9 @@ export class SequentialStageDto {
   @ApiPropertyOptional({
     description:
       "Stage score 0-100. Null when the stage hasn't been scored yet. " +
-      'HR is always null in v1 (no scoring pipeline). Technical reads ' +
-      'from InterviewEvaluation.overallScore once the voice agent has ' +
-      'finished. Coding is derived from the latest isFinal submissions.',
+      'HR and technical both read from InterviewEvaluation.overallScore ' +
+      'once their voice session has been evaluated. Coding is derived ' +
+      'from the latest isFinal submissions.',
   })
   score: number | null;
 }
@@ -77,8 +76,8 @@ export class SequentialInterviewResponseDto {
   @ApiPropertyOptional({
     description:
       'Arithmetic mean of stage scores that have a value. Null until ' +
-      'at least one stage scores. HR contributes nothing — only ' +
-      'technical and coding feed this average.',
+      'at least one stage scores. All three stages (HR, technical and ' +
+      'coding) feed this average.',
     example: 78,
   })
   combinedScore: number | null;

@@ -38,10 +38,9 @@ type SequentialStage = (typeof STAGE_ORDER)[number];
  *     parent `SequentialInterview` is just an orchestration tracker.
  *
  *   - **All three stage rows are created up front.** No partial state
- *     where the parent exists but a stage doesn't. The HR row is also
- *     immediately marked COMPLETED — the HR pipeline hasn't shipped
- *     yet, so for now it's a placeholder that auto-advances the user
- *     to the technical stage.
+ *     where the parent exists but a stage doesn't. Every stage starts
+ *     PENDING; the candidate works through HR → technical → coding in
+ *     order.
  *
  *   - **Shared context propagates to every stage.** JD + difficulty
  *     are set on the parent and copied to each child Interview, so
@@ -49,9 +48,9 @@ type SequentialStage = (typeof STAGE_ORDER)[number];
  *     framing across the three stages.
  *
  *   - **Sequential status is derived, not commanded.** A flow moves
- *     to COMPLETED automatically once both the technical and coding
- *     stages are scored (the HR placeholder doesn't gate completion).
- *     `recomputeStatus` is the one place that decision lives.
+ *     to COMPLETED automatically once all three stages (HR, technical
+ *     and coding) have been scored. `deriveStatus` is the one place
+ *     that decision lives.
  */
 @Injectable()
 export class SequentialInterviewService {
@@ -64,8 +63,8 @@ export class SequentialInterviewService {
 
   /**
    * Create a new sequential flow + its three child Interview rows in a
-   * single transaction. The HR child is created and immediately marked
-   * COMPLETED (placeholder until the HR pipeline ships).
+   * single transaction. All three stages start PENDING — the candidate
+   * works through HR → technical → coding in order.
    *
    * @throws never on validation — DTO guards already ran at the
    * controller boundary.
@@ -85,10 +84,10 @@ export class SequentialInterviewService {
       const hr = await tx.interview.create({
         data: {
           candidateId,
-          // HR placeholder is COMPLETED immediately — no agent runs,
-          // no scoring. Once the HR pipeline ships we'd flip this to
-          // PENDING and the candidate would advance through it.
-          status: InterviewStatus.COMPLETED,
+          // HR is the first real stage — a behavioural voice interview
+          // scored through the same InterviewEvaluation pipeline as the
+          // technical stage.
+          status: InterviewStatus.PENDING,
           category: InterviewCategory.HR,
           difficulty: dto.difficulty,
           targetJobDescription: trimmedJd,
@@ -238,7 +237,13 @@ export class SequentialInterviewService {
       ? await this.codingSubmissions.getInterviewCodingScore(codingInterview.id)
       : null;
 
-    const hrStage = this.shapeStage(byStage.get('hr'), 'hr', null);
+    // HR + technical are both voice interviews — their score is the
+    // overallScore of their InterviewEvaluation row.
+    const hrStage = this.shapeStage(
+      byStage.get('hr'),
+      'hr',
+      byStage.get('hr')?.evaluation?.overallScore ?? null,
+    );
     const technicalStage = this.shapeStage(
       byStage.get('technical'),
       'technical',
@@ -249,6 +254,7 @@ export class SequentialInterviewService {
     // Derive parent status from the stages. Single source of truth so
     // we don't drift between "rows in DB" and "what the UI shows."
     const derivedStatus = this.deriveStatus({
+      hrScore: hrStage.score,
       technicalScore: technicalStage.score,
       codingScore: codingStage.score,
       current: parent.status,
@@ -267,11 +273,13 @@ export class SequentialInterviewService {
       parent.status = derivedStatus;
     }
 
-    // Combined score = arithmetic mean of stages that have a score.
-    // HR contributes nothing (no score channel until pipeline ships).
-    const scoredValues = [technicalStage.score, codingStage.score].filter(
-      (s): s is number => s !== null,
-    );
+    // Combined score = arithmetic mean of every stage that has a score.
+    // All three stages (HR, technical, coding) feed the average.
+    const scoredValues = [
+      hrStage.score,
+      technicalStage.score,
+      codingStage.score,
+    ].filter((s): s is number => s !== null);
     const combinedScore =
       scoredValues.length > 0
         ? Math.round(
@@ -294,14 +302,16 @@ export class SequentialInterviewService {
         coding: codingStage,
       },
       // Next-stage hint the UI uses to choose which button to highlight.
-      // Returns the first stage that still has a null score (skipping
-      // HR which is always already-complete in v1).
+      // Returns the first stage (in HR → technical → coding order) that
+      // still has a null score.
       nextStage:
-        technicalStage.score === null
-          ? 'technical'
-          : codingStage.score === null
-            ? 'coding'
-            : null,
+        hrStage.score === null
+          ? 'hr'
+          : technicalStage.score === null
+            ? 'technical'
+            : codingStage.score === null
+              ? 'coding'
+              : null,
     };
   }
 
@@ -341,11 +351,12 @@ export class SequentialInterviewService {
   }
 
   /**
-   * Pure derivation: a flow is COMPLETED iff both the technical and
-   * coding stages have produced a score (HR is auto-complete). Keeps
-   * the truth-state in one place so race conditions can't slip in.
+   * Pure derivation: a flow is COMPLETED iff all three stages (HR,
+   * technical and coding) have produced a score. Keeps the truth-state
+   * in one place so race conditions can't slip in.
    */
   private deriveStatus(input: {
+    hrScore: number | null;
     technicalScore: number | null;
     codingScore: number | null;
     current: SequentialInterviewStatus;
@@ -355,7 +366,11 @@ export class SequentialInterviewService {
     if (input.current === SequentialInterviewStatus.ABANDONED) {
       return SequentialInterviewStatus.ABANDONED;
     }
-    if (input.technicalScore !== null && input.codingScore !== null) {
+    if (
+      input.hrScore !== null &&
+      input.technicalScore !== null &&
+      input.codingScore !== null
+    ) {
       return SequentialInterviewStatus.COMPLETED;
     }
     return SequentialInterviewStatus.IN_PROGRESS;

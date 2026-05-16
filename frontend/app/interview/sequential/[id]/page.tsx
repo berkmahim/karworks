@@ -226,7 +226,7 @@ function CombinedScoreCard({
           <span className="text-base font-normal text-slate-500"> / 100</span>
         </div>
         <div className="mt-1 text-xs text-slate-500">
-          Average of stages that produced a score. HR doesn't contribute yet.
+          Average of every stage that has produced a score.
         </div>
       </div>
       <Award className={cn("h-12 w-12 opacity-30", tone)} />
@@ -262,9 +262,6 @@ const STAGE_PRESENTATION: Record<
  *   - score !== null → COMPLETED (green check, "View results" button)
  *   - isNext === true → CURRENT (blue ring, "Continue" button — primary)
  *   - otherwise → LOCKED (greyed out, no button)
- *
- * HR is a special case: it's COMPLETED at creation time but has no
- * score. We treat it as "Done — placeholder" with a neutral badge.
  */
 function StageCard({
   stage,
@@ -283,28 +280,20 @@ function StageCard({
   const presentation = STAGE_PRESENTATION[stage.stage];
   const Icon = presentation.Icon;
 
-  // HR has no scoring pipeline yet — it auto-completes at creation
-  // time. Show "Skipped (placeholder)" so the candidate knows nothing
-  // is gated behind it.
-  const isHrPlaceholder = stage.stage === "hr";
   const isScored = stage.score !== null;
-  const isLocked = !isNext && !isScored && !isHrPlaceholder;
+  const isLocked = !isNext && !isScored;
 
-  const stateLabel = isHrPlaceholder
-    ? "Auto-skipped"
-    : isScored
-      ? "Completed"
-      : isNext
-        ? "Up next"
-        : "Locked";
+  const stateLabel = isScored
+    ? "Completed"
+    : isNext
+      ? "Up next"
+      : "Locked";
 
-  const stateColor = isHrPlaceholder
-    ? "text-slate-400 border-slate-700"
-    : isScored
-      ? "text-emerald-400 border-emerald-500/40 bg-emerald-500/10"
-      : isNext
-        ? "text-primary border-primary/40 bg-primary/10"
-        : "text-slate-600 border-slate-800";
+  const stateColor = isScored
+    ? "text-emerald-400 border-emerald-500/40 bg-emerald-500/10"
+    : isNext
+      ? "text-primary border-primary/40 bg-primary/10"
+      : "text-slate-600 border-slate-800";
 
   // Per-stage primary action.
   // Note: We deliberately keep the destination URLs hard-coded by stage
@@ -312,9 +301,10 @@ function StageCard({
   // those URLs are stable contracts, the routing knowledge belongs here
   // not in the backend.
   const handlePrimary = async () => {
-    if (stage.stage === "technical") {
-      // Voice room. The room reads the parent sequential context from
-      // the Interview row and routes "End" actions back to /sequential.
+    if (stage.stage === "hr" || stage.stage === "technical") {
+      // Both HR and Technical are voice rooms. The room reads the
+      // parent sequential context from the Interview row and routes
+      // "End" actions back to /sequential.
       router.push(`/interview/${stage.interviewId}`);
       return;
     }
@@ -352,7 +342,8 @@ function StageCard({
   };
 
   const handleViewResults = () => {
-    if (stage.stage === "technical") {
+    if (stage.stage === "hr" || stage.stage === "technical") {
+      // HR and Technical both produce an InterviewEvaluation scorecard.
       router.push(`/interview/${stage.interviewId}/results`);
     } else if (stage.stage === "coding") {
       // No dedicated coding results page in v1 — the coding-page itself
@@ -381,14 +372,12 @@ function StageCard({
               "flex h-10 w-10 items-center justify-center rounded-full border",
               isScored
                 ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-                : isHrPlaceholder
-                  ? "border-slate-700 bg-slate-900 text-slate-500"
-                  : isNext
-                    ? "border-primary/50 bg-primary/10 text-primary"
-                    : "border-slate-800 bg-slate-900 text-slate-600",
+                : isNext
+                  ? "border-primary/50 bg-primary/10 text-primary"
+                  : "border-slate-800 bg-slate-900 text-slate-600",
             )}
           >
-            {isScored || isHrPlaceholder ? (
+            {isScored ? (
               <CheckCircle2 className="h-5 w-5" />
             ) : (
               <Icon className="h-5 w-5" />
@@ -448,11 +437,7 @@ function StageCard({
 
         {/* Action */}
         <div className="flex flex-col gap-2">
-          {isHrPlaceholder ? (
-            <span className="text-xs text-slate-500 self-center">
-              No action needed
-            </span>
-          ) : isNext ? (
+          {isNext ? (
             <Button
               size="sm"
               onClick={handlePrimary}

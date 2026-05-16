@@ -773,14 +773,13 @@ const MACHINE_LEARNING_SUBAREAS: SubArea[] = [
 ];
 
 // ───────────────────────────────────────────────────────────────────────────
-// Non-technical category stubs
+// Non-technical category outlines
 // ───────────────────────────────────────────────────────────────────────────
 //
-// LIVE_CODING and HR exist in the data model and the picker but their content
-// hasn't been authored yet. We ship a single placeholder subarea per category
-// so the agent doesn't crash if a row sneaks through; the picker currently
-// blocks these categories ("Coming soon"), so this only matters as a defence
-// in depth. Replace with real outlines when content lands.
+// HR has a real behavioural outline — it is a live category used both
+// standalone and as the first stage of the sequential pipeline. LIVE_CODING
+// still ships a single placeholder subarea: a coding session is driven by the
+// assigned problem, not a voice outline, so the agent never reads it.
 
 const LIVE_CODING_SUBAREAS: SubArea[] = [
   {
@@ -790,11 +789,35 @@ const LIVE_CODING_SUBAREAS: SubArea[] = [
   },
 ];
 
+// Behavioural themes for an HR / culture-fit interview. Ordered so the
+// conversation opens on collaboration and closes on motivation/growth.
+// The agent should ask for a SPECIFIC past situation per theme and walk
+// it through the STAR shape (see the `interview_persona` dynamic var).
 const HR_SUBAREAS: SubArea[] = [
   {
-    title: "HR / behavioural (placeholder)",
+    title: "Collaboration & teamwork",
     focus:
-      "Behavioural content is not authored yet. Hold a brief conversation — do not improvise structured probes.",
+      "How the candidate works with others — cross-functional partners, code review, giving and receiving feedback, building trust on a team.",
+  },
+  {
+    title: "Ownership & impact",
+    focus:
+      "A project the candidate drove end-to-end: what they personally owned, the decisions they made, and the measurable outcome.",
+  },
+  {
+    title: "Conflict & disagreement",
+    focus:
+      "A real disagreement with a colleague or manager — how they raised it, listened to the other side, and worked toward resolution.",
+  },
+  {
+    title: "Ambiguity & setbacks",
+    focus:
+      "A time the candidate faced an unclear problem or an outright failure — how they made progress without full information and what they learned.",
+  },
+  {
+    title: "Motivation & growth",
+    focus:
+      "What drives the candidate, why they are exploring this kind of role, and how they actively develop their skills and self-awareness.",
   },
 ];
 
@@ -892,7 +915,8 @@ const DIFFICULTY_KNOBS: Record<
 /**
  * Returns the deterministic interview plan for a (category, discipline,
  * specialization, difficulty) tuple. Resolution order:
- *   1. Non-TECHNICAL category → its placeholder outline (LIVE_CODING, HR).
+ *   1. Non-TECHNICAL category → its own outline (HR, LIVE_CODING,
+ *      SYSTEM_DESIGN).
  *   2. TECHNICAL: specialization-specific outline (e.g. REACT → REACT_SUBAREAS)
  *   3. TECHNICAL: discipline outline (e.g. FRONTEND → FRONTEND_SUBAREAS)
  *   4. TECHNICAL: Backend / Intermediate fallback when both are missing
@@ -919,7 +943,9 @@ export function getInterviewPlan(
   }
   if (category === "HR") {
     return {
-      subareas: HR_SUBAREAS,
+      // Same difficulty knob as the technical path — cover fewer
+      // themes at junior levels, the full set at MID+.
+      subareas: HR_SUBAREAS.slice(0, knobs.subareasCovered),
       maxFollowupsPerSubarea: knobs.maxFollowupsPerSubarea,
     };
   }

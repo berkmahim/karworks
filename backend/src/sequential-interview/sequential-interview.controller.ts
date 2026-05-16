@@ -26,8 +26,8 @@ import { SequentialInterviewResponseDto } from './dto/sequential-interview-respo
  *
  *   POST /sequential-interviews
  *     Creates a new flow + its 3 child Interview rows in one
- *     transaction. Returns the response with HR already COMPLETED
- *     (placeholder) and technical + coding sitting at PENDING.
+ *     transaction. All three stages (HR, technical, coding) start at
+ *     PENDING and are completed by the candidate in order.
  *
  *   GET /sequential-interviews/:id
  *     Read the current state of a flow. The service recomputes parent
@@ -52,9 +52,8 @@ export class SequentialInterviewController {
     summary: 'Start a new HR → Technical → Coding sequential interview',
     description:
       'Creates the parent SequentialInterview plus three child ' +
-      'Interview rows (HR auto-completed, Technical + Coding ' +
-      'pending). Shared context (JD + difficulty) propagates to every ' +
-      'stage.',
+      'Interview rows (HR, Technical and Coding — all PENDING). ' +
+      'Shared context (JD + difficulty) propagates to every stage.',
   })
   @ApiResponse({
     status: 201,

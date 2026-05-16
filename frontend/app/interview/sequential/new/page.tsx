@@ -52,10 +52,10 @@ const STAGES_PREVIEW = [
   {
     title: "HR / Behavioural",
     blurb:
-      "Auto-completed for now — the HR pipeline is shipping next. We'll move you straight to the technical stage.",
+      "Voice interview about how you work — collaboration, ownership, handling conflict and ambiguity. STAR-style behavioural questions.",
     Icon: MessagesSquare,
-    accent: "border-slate-700 text-slate-400",
-    badge: "Auto-skip",
+    accent: "border-fuchsia-500/40 text-fuchsia-300",
+    badge: "AI voice",
   },
   {
     title: "Technical Interview",
