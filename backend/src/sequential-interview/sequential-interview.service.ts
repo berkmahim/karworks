@@ -153,6 +153,41 @@ export class SequentialInterviewService {
   }
 
   /**
+   * Lightweight list endpoint for the candidate's sequential flows.
+   * Returns a flat shape (no per-stage objects) so the comparison-
+   * page dropdowns can render dozens of entries without exploding
+   * payload size. Use `findOne` when you need full stage detail.
+   *
+   * Ordered newest-first so the most recent flows surface at the top
+   * of the dropdown — typical comparison is "newest vs second-newest"
+   * to see progress over time.
+   */
+  async listByCandidate(
+    candidateId: string,
+  ): Promise<
+    Array<{
+      id: string;
+      status: SequentialInterviewStatus;
+      difficulty: InterviewDifficulty;
+      createdAt: Date;
+      completedAt: Date | null;
+    }>
+  > {
+    const rows = await this.prisma.sequentialInterview.findMany({
+      where: { candidateId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        status: true,
+        difficulty: true,
+        createdAt: true,
+        completedAt: true,
+      },
+    });
+    return rows;
+  }
+
+  /**
    * Fetch a single sequential flow with each stage's current status +
    * score. Always recomputes the parent's status before returning so
    * the UI never sees stale IN_PROGRESS when both scored stages are

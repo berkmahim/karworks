@@ -144,6 +144,16 @@ export class InterviewResponseDto {
   })
   sequentialStage?: 'hr' | 'technical' | 'coding' | null;
 
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'For LIVE_CODING interviews: the problem(s) assigned to this ' +
+      'session by the auto-assign / plan-generator path. The coding ' +
+      'page reads selectedProblemIds[0] as a fallback when no ' +
+      '?problemId= query param is present.',
+  })
+  selectedProblemIds?: string[];
+
   @ApiProperty({
     description: 'ISO timestamp of session creation',
     example: '2026-04-15T10:00:00.000Z',

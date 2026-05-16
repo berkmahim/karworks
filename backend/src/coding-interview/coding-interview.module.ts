@@ -3,6 +3,8 @@ import { ExecutorService } from './executor.service';
 import { ProblemBankService } from './problem-bank.service';
 import { CodingSubmissionService } from './coding-submission.service';
 import { CodingProblemSelectorService } from './coding-problem-selector.service';
+import { CodingCodeReviewService } from './code-review.service';
+import { CodingHintService } from './coding-hint.service';
 import { CodingInterviewController } from './coding-interview.controller';
 
 /**
@@ -20,12 +22,15 @@ import { CodingInterviewController } from './coding-interview.controller';
     ProblemBankService,
     CodingSubmissionService,
     CodingProblemSelectorService,
+    CodingCodeReviewService,
+    CodingHintService,
   ],
   exports: [
     ExecutorService,
     ProblemBankService,
     CodingSubmissionService,
     CodingProblemSelectorService,
+    CodingHintService,
   ],
 })
 export class CodingInterviewModule {}

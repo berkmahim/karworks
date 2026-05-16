@@ -340,6 +340,9 @@ model Interview {
   /// All Run + Submit attempts the candidate made during a LIVE_CODING
   /// session, ordered chronologically. Empty on non-coding interviews.
   codingSubmissions CodingSubmission[]
+  /// Hints the candidate requested across all coding stages of this
+  /// interview. See `CodingHint` model.
+  codingHints       CodingHint[]
 }
 
 /// Deep Evaluation Scorecard — the signature artefact of the platform.
@@ -529,6 +532,10 @@ model CodingProblem {
   referenceSolution Json?
   testCases    CodingProblemTestCase[]
   submissions  CodingSubmission[]
+  /// Hints requested while solving this problem across all interviews.
+  /// Useful for problem-bank tuning ("everyone needs a hint on this
+  /// problem — too hard?"). See CodingHint model.
+  hints        CodingHint[]
   createdAt    DateTime                @default(now())
 
   /// The plan generator filters by `(difficulty, topics)` — index supports
@@ -589,6 +596,28 @@ model CodingSubmission {
   /// True for "Submit" presses, false for "Run" presses. The evaluator
   /// only counts isFinal=true submissions toward the scorecard.
   isFinal        Boolean       @default(false)
+
+  /// Lightweight anti-cheat signal — captures candidate behaviour
+  /// during the editor session: paste events (with character count)
+  /// and window-blur durations. **Not** an automated cheat detector;
+  /// just observability for the recruiter dashboard's "this candidate
+  /// pasted 240 chars right before submit" surface and for our own
+  /// retro analysis. Shape:
+  ///   [{ type: 'paste' | 'blur', at: number, chars?: number,
+  ///      durationMs?: number, language?: string }]
+  /// Null on legacy rows + on submissions where the frontend chose
+  /// not to send a payload (e.g. older clients).
+  behaviorEvents Json?
+
+  /// Cached AI code review for this submission. Populated on-demand
+  /// by the coding-results page (we don't generate at submit time —
+  /// the candidate might never visit results, and each review burns
+  /// a Gemini call). Shape:
+  ///   { summary: string, strengths: string[], weaknesses: string[],
+  ///     alternativeApproaches: string[], bigOAnalysis: string,
+  ///     codeQualityRating: 'excellent' | 'good' | 'adequate' | 'needs_work' }
+  /// Null when no review has been requested for this submission yet.
+  codeReview Json?
   createdAt      DateTime      @default(now())
   interview      Interview     @relation(fields: [interviewId], references: [id], onDelete: Cascade)
   problem        CodingProblem @relation(fields: [problemId], references: [id])
@@ -648,4 +677,41 @@ model SequentialInterview {
   candidate            User                      @relation(fields: [candidateId], references: [id])
 
   @@index([candidateId, status])
+}
+
+/// A single hint the candidate requested during a live-coding session.
+/// Stored separately from CodingSubmission because hints are
+/// request-time events, not submission-time ones — a candidate may
+/// take 3 hints before their first Submit, and we want each one's
+/// content + ordering preserved.
+///
+/// Hints are recorded but DO NOT automatically penalise the score in
+/// v1 — they're observability for the recruiter dashboard (Phase D).
+/// The candidate sees their hint count on the results page so they
+/// know what's being tracked.
+model CodingHint {
+  id          String        @id @default(uuid())
+  interviewId String
+  problemId   String
+  /// 1-indexed ordinal within the (interview, problem) pair. Lets us
+  /// show "Hint 2 of 5" on the results page without a count() query.
+  hintNumber  Int
+  /// The hint text returned by Gemini. One sentence, no full
+  /// solutions. Stored verbatim so we can analyse later whether our
+  /// hint prompt was too generous.
+  content     String        @db.Text
+  /// Snapshot of the candidate's code at the time the hint was
+  /// requested. Lets the recruiter dashboard answer "what was the
+  /// candidate stuck on when they asked for hint #2?".
+  codeSnapshot String?      @db.Text
+  /// Language the candidate was using when they asked. Stored so the
+  /// recruiter dashboard's hint history reads cleanly across
+  /// language switches.
+  language    String
+  createdAt   DateTime      @default(now())
+
+  interview   Interview     @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  problem     CodingProblem @relation(fields: [problemId], references: [id])
+
+  @@index([interviewId, problemId, hintNumber])
 }

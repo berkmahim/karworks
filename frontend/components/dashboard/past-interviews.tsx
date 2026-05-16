@@ -3,6 +3,7 @@ import { ArrowRight, Clock, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { InterviewListItem, InterviewStatus } from "@/lib/api";
+import { DeleteInterviewButton } from "./delete-interview-button";
 
 /**
  * PastInterviews — real-data replacement for the skeleton placeholders that
@@ -68,11 +69,23 @@ function InterviewCard({ interview }: { interview: InterviewListItem }) {
           </p>
         )}
 
-        {isClickable && (
-          <div className="flex items-center justify-end gap-1 text-xs font-medium text-primary">
-            View scorecard <ArrowRight className="h-3 w-3" />
-          </div>
-        )}
+        <div className="flex items-center justify-between gap-1 text-xs font-medium">
+          {/* Delete is only offered for unfinished interviews. Completed
+              ones are part of the candidate's permanent history (and
+              feed the global average) — the backend would 400 anyway. */}
+          {!isClickable &&
+          (interview.status === "PENDING" ||
+            interview.status === "IN_PROGRESS") ? (
+            <DeleteInterviewButton interviewId={interview.id} />
+          ) : (
+            <span />
+          )}
+          {isClickable && (
+            <span className="ml-auto flex items-center gap-1 text-primary">
+              View scorecard <ArrowRight className="h-3 w-3" />
+            </span>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

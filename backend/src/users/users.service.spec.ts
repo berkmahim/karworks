@@ -853,6 +853,135 @@ describe('UsersService', () => {
     });
   });
 
+  // ── analyzeCvWithAi: concurrency dedup + timeout (review follow-ups) ──────
+
+  describe('analyzeCvWithAi — concurrency dedup & timeout', () => {
+    // Minimal CvAnalysis row the create() mock resolves to. toCvAnalysisDto
+    // builds the response DTO from THIS row, not from the Gemini payload.
+    const storedRow = {
+      id: 'ana_dedup',
+      userId: 'user_abc123',
+      overallScore: 80,
+      strengths: ['s'],
+      weaknesses: ['w'],
+      growthAreas: ['g'],
+      projectFeedback: 'pf',
+      marketFit: 'mf',
+      createdAt: new Date('2026-05-16T00:00:00Z'),
+    };
+
+    // A well-formed Gemini analysis payload with a caller-chosen score.
+    const geminiResult = (overallScore: number) => ({
+      overallScore,
+      strengths: ['s'],
+      weaknesses: ['w'],
+      growthAreas: ['g'],
+      projectFeedback: 'pf',
+      marketFit: 'mf',
+    });
+
+    // Flush the microtask queue so an in-flight analyzeCvWithAi call has
+    // run far enough to register its dedup entry and reach the (mocked)
+    // Gemini call. setImmediate fires after all pending microtasks drain.
+    const flushMicrotasks = () =>
+      new Promise((resolve) => setImmediate(resolve));
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('dedupes two concurrent analyses of the SAME CV into one Gemini call', async () => {
+      mockGemini.isConfigured.mockReturnValue(true);
+      let resolveAnalyze!: (v: unknown) => void;
+      mockGemini.analyze.mockReturnValue(
+        new Promise<unknown>((resolve) => {
+          resolveAnalyze = resolve;
+        }),
+      );
+      mockPrismaService.cvAnalysis.create.mockResolvedValue(storedRow);
+
+      const p1 = service.analyzeCvWithAi('identical cv text', 'user_abc123');
+      // Let call 1 register its in-flight entry before call 2 arrives.
+      await flushMicrotasks();
+      const p2 = service.analyzeCvWithAi('identical cv text', 'user_abc123');
+
+      resolveAnalyze(geminiResult(88));
+      const [r1, r2] = await Promise.all([p1, p2]);
+
+      // Call 2 attached to call 1's in-flight promise: one Gemini call,
+      // one persisted row, identical results.
+      expect(mockGemini.analyze).toHaveBeenCalledTimes(1);
+      expect(mockPrismaService.cvAnalysis.create).toHaveBeenCalledTimes(1);
+      expect(r1.overallScore).toBe(r2.overallScore);
+    });
+
+    it('does NOT share a promise between concurrent analyses of DIFFERENT CVs', async () => {
+      // The wrong-CV bug: a candidate uploads the wrong CV, then
+      // immediately the correct one before the first call returns. The
+      // second call MUST NOT attach to the first CV's in-flight promise.
+      mockGemini.isConfigured.mockReturnValue(true);
+      const resolvers: Array<(v: unknown) => void> = [];
+      mockGemini.analyze.mockImplementation(
+        () =>
+          new Promise<unknown>((resolve) => {
+            resolvers.push(resolve);
+          }),
+      );
+      mockPrismaService.cvAnalysis.create.mockImplementation(
+        async ({ data }: { data: { overallScore: number } }) => ({
+          ...storedRow,
+          overallScore: data.overallScore,
+        }),
+      );
+
+      const pWrong = service.analyzeCvWithAi('the WRONG cv', 'user_abc123');
+      await flushMicrotasks();
+      const pRight = service.analyzeCvWithAi('the correct cv', 'user_abc123');
+      await flushMicrotasks();
+
+      // Two distinct Gemini calls — the second did not piggyback on the
+      // first. Under the old userId-only dedup key this would be 1.
+      expect(mockGemini.analyze).toHaveBeenCalledTimes(2);
+      expect(resolvers).toHaveLength(2);
+
+      resolvers[0](geminiResult(11));
+      resolvers[1](geminiResult(99));
+      const [wrong, right] = await Promise.all([pWrong, pRight]);
+
+      // Each upload got the analysis of ITS OWN CV — not the other's.
+      expect(wrong.overallScore).toBe(11);
+      expect(right.overallScore).toBe(99);
+    });
+
+    it('rejects and frees the dedup slot when an analysis times out', async () => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+      mockGemini.isConfigured.mockReturnValue(true);
+      // First analysis hangs forever — simulates a Gemini call that
+      // never resolves (half-open socket, a gateway that never replies).
+      mockGemini.analyze.mockReturnValueOnce(new Promise(() => {}));
+      mockPrismaService.cvAnalysis.create.mockResolvedValue(storedRow);
+
+      const hung = service.analyzeCvWithAi('cv text', 'user_abc123');
+      // Pre-attach so the eventual rejection is never "unhandled".
+      hung.catch(() => undefined);
+      // Let the call register its dedup entry + schedule the timeout.
+      await flushMicrotasks();
+
+      // Advance past CV_ANALYSIS_TIMEOUT_MS (60s).
+      jest.advanceTimersByTime(60_000);
+      await expect(hung).rejects.toThrow(/timed out/);
+
+      // The dedup entry must be gone: a fresh upload of the SAME CV now
+      // runs a new analysis instead of re-attaching to the dead promise.
+      jest.useRealTimers();
+      mockGemini.analyze.mockResolvedValueOnce(geminiResult(77));
+      const retry = await service.analyzeCvWithAi('cv text', 'user_abc123');
+
+      expect(retry).toBeDefined();
+      expect(mockGemini.analyze).toHaveBeenCalledTimes(2);
+    });
+  });
+
   // ── findCvAnalysis ───────────────────────────────────────────────────────
 
   describe('findCvAnalysis', () => {

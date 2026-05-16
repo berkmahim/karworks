@@ -21,6 +21,10 @@ import { buildJavaScriptHarness } from './harnesses/javascript.harness';
 import { buildTypeScriptHarness } from './harnesses/typescript.harness';
 import { buildPythonHarness } from './harnesses/python.harness';
 import { computeCodingScore } from './coding-score';
+import {
+  CodingCodeReviewService,
+  type CodingCodeReview,
+} from './code-review.service';
 
 /**
  * Per-test result surfaced to the candidate's UI. Stable shape regardless
@@ -97,6 +101,7 @@ export class CodingSubmissionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly executor: ExecutorService,
+    private readonly codeReviewer: CodingCodeReviewService,
   ) {}
 
   async runOrSubmit(input: {
@@ -106,8 +111,15 @@ export class CodingSubmissionService {
     language: string;
     code: string;
     isFinal: boolean;
+    /**
+     * Optional client-collected behavioural signals (paste/blur). Pass
+     * through to persistence verbatim; no validation/normalisation
+     * here — that lives in the DTO at the controller boundary.
+     */
+    behaviorEvents?: unknown[];
   }): Promise<RunResult> {
-    const { interviewId, candidateId, problemId, code, isFinal } = input;
+    const { interviewId, candidateId, problemId, code, isFinal, behaviorEvents } =
+      input;
     const language = this.normaliseLanguage(input.language);
 
     // ── 1. Load + authorise ──────────────────────────────────────────
@@ -197,6 +209,15 @@ export class CodingSubmissionService {
         // the structural shape is guaranteed by `perTest` above.
         perTestResults: perTest as unknown as Prisma.InputJsonValue,
         isFinal,
+        // Persist behaviour events verbatim. Empty array → still
+        // persist so we can distinguish "client sent zero events"
+        // from "client didn't send the payload at all".
+        ...(behaviorEvents !== undefined
+          ? {
+              behaviorEvents:
+                behaviorEvents as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
       },
     });
 
@@ -214,6 +235,149 @@ export class CodingSubmissionService {
       topLevelError,
       perTest,
     };
+  }
+
+  /**
+   * Fetch the latest FINAL submission for a (interview, problem) pair.
+   * The coding-results page calls this to know what to render: the
+   * candidate's final code, per-test breakdown, and (lazily) the AI
+   * code review.
+   *
+   * Returns null when the candidate has run code but never hit Submit
+   * — the page treats this as "you haven't submitted yet; go back and
+   * submit before reviewing".
+   */
+  async getLatestFinalSubmission(input: {
+    interviewId: string;
+    candidateId: string;
+    problemId: string;
+  }): Promise<{
+    submissionId: string;
+    code: string;
+    language: string;
+    passedCount: number;
+    totalCount: number;
+    totalRuntimeMs: number;
+    totalMemoryKb: number | null;
+    perTestResults: PerTestResult[];
+    codeReview: CodingCodeReview | null;
+    createdAt: Date;
+  } | null> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: input.interviewId },
+    });
+    if (!interview) {
+      throw new NotFoundException(`Interview ${input.interviewId} not found`);
+    }
+    if (interview.candidateId !== input.candidateId) {
+      throw new ForbiddenException(
+        'You can only view your own coding submissions',
+      );
+    }
+
+    const submission = await this.prisma.codingSubmission.findFirst({
+      where: {
+        interviewId: input.interviewId,
+        problemId: input.problemId,
+        isFinal: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!submission) return null;
+
+    return {
+      submissionId: submission.id,
+      code: submission.code,
+      language: submission.language,
+      passedCount: submission.passedCount,
+      totalCount: submission.totalCount,
+      totalRuntimeMs: submission.totalRuntimeMs ?? 0,
+      totalMemoryKb: submission.totalMemoryKb,
+      // perTestResults is stored as Json; cast back to typed shape.
+      // Seed-time invariant guarantees structure, no defensive shaping
+      // here.
+      perTestResults: submission.perTestResults as unknown as PerTestResult[],
+      codeReview: (submission.codeReview as unknown as CodingCodeReview) ?? null,
+      createdAt: submission.createdAt,
+    };
+  }
+
+  /**
+   * Generate (or return the cached) AI code review for a submission.
+   *
+   * - First call: runs Gemini, persists the result on the row, returns it.
+   * - Subsequent calls: returns the cached review without re-calling
+   *   Gemini. The candidate can re-visit the results page as often as
+   *   they want — only the FIRST visit burns a Gemini call.
+   *
+   * Ownership is enforced via the interview row, same as every other
+   * coding endpoint.
+   */
+  async getOrGenerateCodeReview(input: {
+    submissionId: string;
+    candidateId: string;
+  }): Promise<CodingCodeReview> {
+    const submission = await this.prisma.codingSubmission.findUnique({
+      where: { id: input.submissionId },
+      include: {
+        problem: true,
+        interview: true,
+      },
+    });
+    if (!submission) {
+      throw new NotFoundException(
+        `Submission ${input.submissionId} not found`,
+      );
+    }
+    if (submission.interview.candidateId !== input.candidateId) {
+      throw new ForbiddenException(
+        'You can only review your own submissions',
+      );
+    }
+
+    // Return cached review if we have one.
+    if (submission.codeReview) {
+      return submission.codeReview as unknown as CodingCodeReview;
+    }
+
+    // Count hints the candidate used on this problem so the reviewer
+    // can factor that in ("you needed 3 hints to get there").
+    const hintsUsed = await this.prisma.codingHint.count({
+      where: {
+        interviewId: submission.interviewId,
+        problemId: submission.problemId,
+      },
+    });
+
+    const perTest =
+      submission.perTestResults as unknown as PerTestResult[];
+
+    const review = await this.codeReviewer.reviewCode({
+      problemTitle: submission.problem.title,
+      problemDescription: submission.problem.description,
+      language: submission.language,
+      code: submission.code,
+      passedCount: submission.passedCount,
+      totalCount: submission.totalCount,
+      perTestSummary: perTest.map((p) => ({
+        ordinal: p.ordinal,
+        passed: p.passed,
+        isHidden: p.isHidden,
+        error: p.error,
+      })),
+      hintsUsed,
+    });
+
+    // Persist so the next visit is free.
+    await this.prisma.codingSubmission.update({
+      where: { id: submission.id },
+      data: { codeReview: review as unknown as Prisma.InputJsonValue },
+    });
+
+    this.logger.log(
+      `Code review generated for submission ${submission.id} (problem=${submission.problem.slug}, hints=${hintsUsed})`,
+    );
+    return review;
   }
 
   /**

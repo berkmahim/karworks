@@ -1,6 +1,26 @@
 /**
  * PII redaction for raw CV text before persistence.
  *
+ * **THIS IS BEST-EFFORT, NOT LEGAL COMPLIANCE.** The redactor here uses
+ * regex patterns tuned for English-language US-style data: US street
+ * suffixes, North American phone formats, common postal-code shapes.
+ * It WILL miss international addresses (e.g. Turkish "Cumhuriyet
+ * Caddesi No: 42"), international phone formats that don't carry a `+`
+ * country code, and any PII that doesn't match the canonical pattern.
+ *
+ * The contract we offer downstream:
+ *   - The redactor reduces the most common PII shapes in English CVs.
+ *   - It does NOT guarantee absence of PII — never claim GDPR / KVKK /
+ *     HIPAA compliance based on this layer alone.
+ *   - If a regulatory bar matters, swap to a real NER pipeline (e.g.
+ *     Presidio, AWS Comprehend PII detection) at this seam — the
+ *     `redactPii(input) -> { text, counts }` contract is stable.
+ *
+ * Why this still pays its rent even at best-effort: the easy 80% of
+ * "candidate's phone number is in their CV" cases are caught, which
+ * meaningfully shrinks our DB-leak blast radius. The remaining 20%
+ * isn't ignored — it just isn't promised.
+ *
  * The deep-evaluation engine never needs the candidate's email, phone number,
  * or street address — it cross-references *skills*, *companies*, *dates*,
  * and *responsibilities*. Storing the raw CV verbatim creates a privacy

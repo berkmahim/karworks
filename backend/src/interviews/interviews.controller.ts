@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -104,6 +105,28 @@ export class InterviewsController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ): Promise<InterviewResponseDto> {
     return this.interviewsService.findOne(id, req.auth.sub);
+  }
+
+  @Delete(':id')
+  @ApiOperation({
+    summary: 'Delete a PENDING or IN_PROGRESS interview',
+    description:
+      'Lets the candidate clean up half-finished interviews from their ' +
+      'dashboard. Completed interviews are permanent (part of the ' +
+      'scoring history). Sequential-pipeline stages cannot be deleted ' +
+      'individually — the whole pipeline must be cancelled instead.',
+  })
+  @ApiParam({ name: 'id', description: 'Interview UUID' })
+  @ApiResponse({ status: 200, description: 'Interview deleted' })
+  @ApiResponse({ status: 400, description: 'Interview state forbids deletion' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 403, description: 'Not the caller\'s interview' })
+  @ApiResponse({ status: 404, description: 'Interview not found' })
+  delete(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<{ deleted: true }> {
+    return this.interviewsService.deleteInterview(id, req.auth.sub);
   }
 
   @Get('suggested-difficulty')

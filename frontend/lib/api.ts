@@ -466,6 +466,13 @@ export interface InterviewSession {
    */
   sequentialInterviewId?: string | null;
   sequentialStage?: "hr" | "technical" | "coding" | null;
+  /**
+   * For LIVE_CODING interviews: the problem(s) assigned by the
+   * auto-assign / plan-generator path. The coding page reads
+   * `selectedProblemIds[0]` as a fallback when `?problemId=` is not
+   * in the URL.
+   */
+  selectedProblemIds?: string[];
   createdAt: string;
 }
 
@@ -502,6 +509,35 @@ export async function fetchInterviews(
     return (await res.json()) as InterviewListItem[];
   } catch {
     return [];
+  }
+}
+
+/**
+ * Delete a PENDING or IN_PROGRESS interview the candidate started but
+ * never finished. The backend rejects deletion for COMPLETED rows + any
+ * sequential-pipeline stages; surfaces the reason as a 400.
+ *
+ * Returns `null` on success (200 + parsed). Throws with the backend
+ * message on any error so the UI can surface it inline.
+ */
+export async function deleteInterview(
+  id: string,
+  token: string,
+): Promise<void> {
+  const res = await fetch(`${BACKEND_URL}/interviews/${id}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    // Pull the backend's reason ("interview is COMPLETED..." etc.) so
+    // the user sees something actionable, not a generic 400.
+    const body = await res.text();
+    try {
+      const parsed = JSON.parse(body) as { message?: string };
+      throw new Error(parsed.message ?? `Delete failed (${res.status})`);
+    } catch {
+      throw new Error(body || `Delete failed (${res.status})`);
+    }
   }
 }
 
@@ -615,21 +651,25 @@ export function audioUrlFor(interviewId: string): string {
 // Live coding
 // ───────────────────────────────────────────────────────────────────────────
 
+/**
+ * Languages the platform accepts END-TO-END (executor + harness).
+ *
+ * Kept narrow to the subset of `HARNESS_SUPPORTED_LANGUAGES` on the
+ * backend — Java/Go are Piston-executable but their harnesses ship
+ * with Phase C. Including them in the type union would let the picker
+ * surface them and let an over-eager developer pass them through to
+ * the backend, which would 400. The backend's DTO validator is the
+ * ultimate gate; this type just keeps us honest in the UI.
+ */
 export type CodingLanguage =
   | "javascript"
   | "typescript"
-  | "python"
-  | "java"
-  | "go"
-  | "csharp";
+  | "python";
 
 export const CODING_LANGUAGE_LABELS: Record<CodingLanguage, string> = {
   javascript: "JavaScript",
   typescript: "TypeScript",
   python: "Python",
-  java: "Java",
-  go: "Go",
-  csharp: "C#",
 };
 
 export interface CodingProblemExample {
@@ -716,6 +756,24 @@ export async function fetchCodingProblem(
 }
 
 /**
+ * Behavioural signal collected by the editor and shipped with each
+ * run/submit. The backend persists this on the CodingSubmission row;
+ * NOT used for automated cheat-detection today — just observability
+ * for future recruiter-dashboard work.
+ */
+export interface CodingBehaviorEvent {
+  type: "paste" | "blur";
+  /** Unix milliseconds. */
+  at: number;
+  /** For paste events: how many characters landed in the editor. */
+  chars?: number;
+  /** For blur events: how long focus was elsewhere. */
+  durationMs?: number;
+  /** Editor language active at the time of the event. */
+  language?: string;
+}
+
+/**
  * Run candidate code against visible test cases (fast feedback). Use
  * `submitCodingSolution` for the final submission.
  */
@@ -725,6 +783,7 @@ export async function runCodingSolution(
     problemId: string;
     language: CodingLanguage;
     code: string;
+    behaviorEvents?: CodingBehaviorEvent[];
   },
   token: string,
 ): Promise<RunResult> {
@@ -746,12 +805,123 @@ export async function runCodingSolution(
   return (await res.json()) as RunResult;
 }
 
+export interface CodingHint {
+  id?: string;
+  hintNumber: number;
+  content: string;
+  createdAt: string | Date;
+}
+
+/**
+ * Request a one-sentence hint from the AI while the candidate is in
+ * the middle of solving. The backend persists every hint with the
+ * code snapshot at request time — observability, not penalty (in v1).
+ */
+export async function requestCodingHint(
+  interviewId: string,
+  body: {
+    problemId: string;
+    language: CodingLanguage;
+    code: string;
+  },
+  token: string,
+): Promise<CodingHint> {
+  const res = await fetch(
+    `${BACKEND_URL}/coding/interviews/${interviewId}/hint`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    },
+  );
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Hint request failed (${res.status}): ${text}`);
+  }
+  return (await res.json()) as CodingHint;
+}
+
+export interface CodingCodeReview {
+  summary: string;
+  strengths: string[];
+  weaknesses: string[];
+  alternativeApproaches: string[];
+  bigOAnalysis: string;
+  codeQualityRating: "excellent" | "good" | "adequate" | "needs_work";
+}
+
+export interface CodingResultsResponse {
+  submissionId: string;
+  code: string;
+  language: string;
+  passedCount: number;
+  totalCount: number;
+  totalRuntimeMs: number;
+  totalMemoryKb: number | null;
+  perTestResults: PerTestResult[];
+  codeReview: CodingCodeReview | null;
+  hints: CodingHint[];
+  createdAt: string;
+}
+
+/**
+ * One-shot results fetch for /interview/[id]/coding/results. 404 when
+ * the candidate has run but never submitted final.
+ */
+export async function fetchCodingResults(
+  interviewId: string,
+  problemId: string,
+  token: string,
+): Promise<CodingResultsResponse | null> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/coding/interviews/${interviewId}/results/${problemId}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (res.status === 404) return null;
+    if (!res.ok) return null;
+    return (await res.json()) as CodingResultsResponse;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Trigger (or fetch the cached) AI code review for a submission. The
+ * backend persists the result on the submission row so re-visits are
+ * free.
+ */
+export async function generateCodingReview(
+  submissionId: string,
+  token: string,
+): Promise<CodingCodeReview> {
+  const res = await fetch(
+    `${BACKEND_URL}/coding/submissions/${submissionId}/review`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Code review failed (${res.status}): ${text}`);
+  }
+  return (await res.json()) as CodingCodeReview;
+}
+
 export async function submitCodingSolution(
   interviewId: string,
   body: {
     problemId: string;
     language: CodingLanguage;
     code: string;
+    behaviorEvents?: CodingBehaviorEvent[];
   },
   token: string,
 ): Promise<RunResult> {
@@ -1477,6 +1647,38 @@ export async function createSequentialInterview(
     throw new Error(`Could not start sequential interview (${res.status}): ${body}`);
   }
   return (await res.json()) as SequentialInterviewSession;
+}
+
+/**
+ * Lightweight list shape — no per-stage detail, just enough for the
+ * comparison-page dropdowns to render and let the candidate pick two.
+ */
+export interface SequentialInterviewSummary {
+  id: string;
+  status: SequentialInterviewStatus;
+  difficulty: InterviewDifficulty;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+/**
+ * Fetch all sequential flows for the caller, newest first. Used by
+ * the comparison page to populate dropdowns. Returns empty array on
+ * any error so the page renders an "empty state" instead of crashing.
+ */
+export async function fetchSequentialInterviews(
+  token: string,
+): Promise<SequentialInterviewSummary[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/sequential-interviews`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as SequentialInterviewSummary[];
+  } catch {
+    return [];
+  }
 }
 
 /**

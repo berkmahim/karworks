@@ -412,8 +412,26 @@ export class InterviewsService {
     // Pull the bits the selector needs and let it pick. Errors here are
     // expected (Gemini overload, missing key in dev) — caught + logged
     // + fall through to the deterministic path.
-    const timeBudgetMinutes = 30; // hardcoded for now; Phase C wires
-                                  //  the picker's per-session value through.
+    // Time budget is seniority-derived: a STAFF candidate breezing
+    // through INTERN-tier problems isn't getting much signal from 30
+    // minutes, so we give them a 45-min budget which lets the
+    // selector pick 2-3 problems. This is intentionally coarse —
+    // letting the picker UI surface a slider would be the right
+    // long-term fix (Phase C). The selector clamps to [5, 60]
+    // server-side so a bad value here can't blow up.
+    const timeBudgetMinutes = (() => {
+      switch (targetDifficulty) {
+        case InterviewDifficulty.STAFF:
+        case InterviewDifficulty.SENIOR:
+          return 45;
+        case InterviewDifficulty.MID:
+          return 35;
+        case InterviewDifficulty.JUNIOR:
+        case InterviewDifficulty.INTERN:
+        default:
+          return 25;
+      }
+    })();
     try {
       const catalog = await this.problemSelector.loadCatalog();
       if (catalog.length === 0) {
@@ -677,6 +695,63 @@ export class InterviewsService {
       throw new ForbiddenException('You may only view your own interviews');
     }
     return this.toResponseDto(interview);
+  }
+
+  /**
+   * Delete a PENDING or IN_PROGRESS interview the candidate started but
+   * never finished.
+   *
+   * **Why only those two states?** A COMPLETED interview is a permanent
+   * audit-trail entry — the candidate's scorecard, replay, and
+   * contribution to the global average all reference it. Letting a
+   * candidate delete a completed interview after the fact would let
+   * them "edit" their score history, which is a trust break for
+   * recruiter use cases (Phase 4+).
+   *
+   * Cascade is governed by Prisma's `onDelete` rules. Today:
+   *   - CodingSubmission has onDelete: Cascade → submissions go with it.
+   *   - InterviewEvaluation can only exist for COMPLETED rows, so the
+   *     "I'm deleting a half-done interview" case doesn't hit it.
+   *   - SequentialInterview references via the three stage-id columns
+   *     are UNIQUE — a sequential's stages can't be individually
+   *     deleted without breaking the parent. We block that case here
+   *     so the candidate can't half-nuke a sequential flow; they have
+   *     to cancel the whole sequential (separate endpoint, later).
+   */
+  async deleteInterview(
+    interviewId: string,
+    candidateId: string,
+  ): Promise<{ deleted: true }> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+    });
+    if (!interview) {
+      throw new NotFoundException(`Interview ${interviewId} not found`);
+    }
+    if (interview.candidateId !== candidateId) {
+      throw new ForbiddenException('You may only delete your own interviews');
+    }
+    if (
+      interview.status !== InterviewStatus.PENDING &&
+      interview.status !== InterviewStatus.IN_PROGRESS
+    ) {
+      throw new BadRequestException(
+        `Interview is ${interview.status} — only PENDING or IN_PROGRESS ` +
+          'interviews can be deleted. Completed interviews are part of your ' +
+          'permanent history.',
+      );
+    }
+    if (interview.sequentialInterviewId) {
+      throw new BadRequestException(
+        'This interview is part of a sequential pipeline. Cancel the ' +
+          'whole pipeline instead of deleting an individual stage.',
+      );
+    }
+    await this.prisma.interview.delete({ where: { id: interviewId } });
+    this.logger.log(
+      `Interview ${interviewId} (${interview.status}) deleted by candidate ${candidateId}`,
+    );
+    return { deleted: true };
   }
 
   /**
@@ -1225,6 +1300,7 @@ ${transcriptText || '(Transcript was empty — note this in feedback and score i
     dto.sequentialStage =
       (interview.sequentialStage as 'hr' | 'technical' | 'coding' | null) ??
       null;
+    dto.selectedProblemIds = interview.selectedProblemIds;
     dto.createdAt = interview.createdAt;
     return dto;
   }

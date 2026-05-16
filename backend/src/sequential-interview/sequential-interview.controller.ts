@@ -68,6 +68,18 @@ export class SequentialInterviewController {
     return this.sequential.create(req.auth.sub, dto);
   }
 
+  @Get()
+  @ApiOperation({
+    summary: "List the caller's sequential flows (newest first)",
+    description:
+      'Flat shape — no per-stage detail. Used by the side-by-side ' +
+      'comparison page to populate its dropdowns.',
+  })
+  @ApiResponse({ status: 200 })
+  list(@Req() req: AuthenticatedRequest) {
+    return this.sequential.listByCandidate(req.auth.sub);
+  }
+
   @Get(':id')
   @ApiOperation({
     summary: 'Get the current state of a sequential flow',

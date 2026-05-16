@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { createClerkClient, type ClerkClient } from '@clerk/backend';
 import { PDFParse } from 'pdf-parse';
@@ -63,6 +64,51 @@ export class UsersService {
   private readonly clerk: ClerkClient = createClerkClient({
     secretKey: process.env.CLERK_SECRET_KEY,
   });
+
+  /**
+   * In-process dedup map for concurrent CV-analysis calls.
+   *
+   * Keyed by `userId` + a content hash of the CV text (see
+   * `cvAnalysisCacheKey`) — NOT userId alone. If two DIFFERENT CVs
+   * are uploaded back-to-back, each gets its own in-flight promise;
+   * only genuinely-identical re-uploads share one. The value is the
+   * in-flight Gemini promise; the 2nd..nth caller for the same key
+   * attaches to it instead of kicking off a duplicate Gemini call
+   * (which would burn cost + produce a redundant CvAnalysis row).
+   *
+   * Every entry is bounded by `CV_ANALYSIS_TIMEOUT_MS` via
+   * `withTimeout`, so a Gemini call that hangs forever cannot leave a
+   * stale entry behind and lock the user out on this pod.
+   *
+   * In-process map vs Redis: this works for single-instance deploys,
+   * which is what we run today. Multi-instance would need a Redis-
+   * backed lock or a job queue — flagged as a Phase D follow-up if /
+   * when we scale horizontally.
+   */
+  private inFlightCvAnalyses = new Map<
+    string,
+    Promise<CvAnalysisResponseDto>
+  >();
+
+  /**
+   * Minimum gap between two paid Gemini CV-analysis calls for the same
+   * user. A re-upload within this window returns the existing latest
+   * analysis instead of running Gemini again. 15s is short enough that
+   * a candidate doing a "fix typo + re-upload" workflow doesn't notice;
+   * long enough that a panicked double-click can't spawn duplicates.
+   */
+  private static readonly CV_ANALYSIS_DEBOUNCE_MS = 15_000;
+
+  /**
+   * Hard ceiling on a single in-flight CV analysis. If `doAnalyzeCv`
+   * has not settled within this window the dedup promise rejects and
+   * its entry is removed from `inFlightCvAnalyses`. Without this
+   * bound, a Gemini call that never resolves (half-open socket, a
+   * gateway that hangs) would leave the map entry in place forever,
+   * permanently locking that user out of CV analysis on this pod
+   * until a process restart.
+   */
+  private static readonly CV_ANALYSIS_TIMEOUT_MS = 60_000;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -361,6 +407,72 @@ export class UsersService {
     cvText: string,
     userId: string,
   ): Promise<CvAnalysisResponseDto> {
+    // ── Concurrency dedup ──────────────────────────────────────────────
+    // A candidate who re-uploads the SAME CV 5 times in 2 seconds used
+    // to spawn 5 concurrent Gemini analyses. With this dedup, the 2nd-
+    // through-5th calls all attach to the FIRST in-flight promise.
+    //
+    // The key folds in a hash of `cvText`, not just `userId`: a
+    // candidate who uploads the wrong CV and then immediately uploads
+    // the correct one must NOT have the second request attach to the
+    // first CV's promise and silently receive an analysis of the
+    // wrong document.
+    const cacheKey = UsersService.cvAnalysisCacheKey(userId, cvText);
+    const inFlight = this.inFlightCvAnalyses.get(cacheKey);
+    if (inFlight) {
+      this.logger.log(
+        `CV analysis for user ${userId} is already in-flight (same CV), returning existing promise`,
+      );
+      return inFlight;
+    }
+
+    // ── Recency debounce ───────────────────────────────────────────────
+    // Even if no analysis is currently in-flight, returning the last
+    // analysis when it was generated very recently prevents the
+    // "candidate spam-clicks resume upload after Gemini finishes"
+    // scenario from costing us a second analysis.
+    const recent = await this.prisma.cvAnalysis.findFirst({
+      where: {
+        userId,
+        createdAt: {
+          gte: new Date(Date.now() - UsersService.CV_ANALYSIS_DEBOUNCE_MS),
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (recent) {
+      this.logger.log(
+        `Skipping CV analysis for user ${userId} — last analysis was ${Math.round(
+          (Date.now() - recent.createdAt.getTime()) / 1000,
+        )}s ago (within debounce window)`,
+      );
+      return this.toCvAnalysisDto(recent);
+    }
+
+    // ── Cache the promise so concurrent callers can attach ─────────────
+    // `withTimeout` bounds the entry: even if Gemini hangs, the dedup
+    // entry is removed within CV_ANALYSIS_TIMEOUT_MS so the user is
+    // never permanently locked out of CV analysis on this pod.
+    const promise = UsersService.withTimeout(
+      this.doAnalyzeCv(cvText, userId),
+      UsersService.CV_ANALYSIS_TIMEOUT_MS,
+      `CV analysis for user ${userId}`,
+    ).finally(() => {
+      this.inFlightCvAnalyses.delete(cacheKey);
+    });
+    this.inFlightCvAnalyses.set(cacheKey, promise);
+    return promise;
+  }
+
+  /**
+   * The actual analyzer (was previously the body of analyzeCvWithAi).
+   * Extracted so the outer method can wrap it with dedup + debounce
+   * cheaply.
+   */
+  private async doAnalyzeCv(
+    cvText: string,
+    userId: string,
+  ): Promise<CvAnalysisResponseDto> {
     const context = await this.loadCandidateContext(userId);
 
     let analysis: StructuredCvAnalysis;
@@ -425,6 +537,57 @@ export class UsersService {
       );
       throw error;
     }
+  }
+
+  /**
+   * Builds the `inFlightCvAnalyses` dedup-map key.
+   *
+   * Keyed by `userId` AND a content hash of the CV text — never
+   * userId alone. The userId-only key had a correctness bug: a
+   * candidate who uploaded the wrong CV and then, before the first
+   * Gemini call returned, uploaded the correct one would have the
+   * second request attach to the FIRST in-flight promise and
+   * silently receive an analysis of the wrong document. Folding in a
+   * content hash means only genuinely-identical re-uploads share a
+   * promise.
+   *
+   * The hash is truncated to 16 hex chars — 64 bits of SHA-256 is far
+   * more than enough to avoid collisions across one user's concurrent
+   * uploads and keeps the map key compact.
+   */
+  private static cvAnalysisCacheKey(userId: string, cvText: string): string {
+    const hash = createHash('sha256')
+      .update(cvText)
+      .digest('hex')
+      .slice(0, 16);
+    return `${userId}:${hash}`;
+  }
+
+  /**
+   * Races `promise` against a timeout. If `promise` has not settled
+   * within `ms`, the returned promise rejects with a timeout error.
+   *
+   * Used to bound entries in `inFlightCvAnalyses`: a Gemini call that
+   * hangs forever would otherwise leave its dedup entry in the map
+   * permanently, locking the user out of CV analysis on this pod. The
+   * timer is always cleared so a fast-resolving promise leaves no
+   * dangling handle behind.
+   */
+  private static withTimeout<T>(
+    promise: Promise<T>,
+    ms: number,
+    label: string,
+  ): Promise<T> {
+    let timer: ReturnType<typeof setTimeout>;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`${label} timed out after ${ms}ms`)),
+        ms,
+      );
+    });
+    return Promise.race([promise, timeout]).finally(() =>
+      clearTimeout(timer),
+    );
   }
 
   /**

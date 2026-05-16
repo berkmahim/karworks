@@ -727,6 +727,37 @@ describe('InterviewsService', () => {
         ),
       ).rejects.toThrow(InternalServerErrorException);
     });
+
+    // ── Failure-mode regression (S1.5) ──────────────────────────────
+    // Even with structured-output requested, Gemini occasionally
+    // returns text that isn't valid JSON (rare but documented in OSS
+    // deployments). The evaluator must fail loudly with our
+    // InternalServerErrorException, NOT crash the request handler
+    // with a SyntaxError that bubbles past Nest's error filter.
+    it('throws InternalServerErrorException when Gemini returns malformed JSON', async () => {
+      mockPrismaService.interview.findUnique.mockResolvedValue({
+        ...makeMockInterview(),
+        evaluation: null,
+      });
+      mockElevenlabsService.waitForFinalTranscript.mockResolvedValue(
+        sampleConversation,
+      );
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUserWithProfile);
+      // The candidate-facing path: Gemini "succeeds" at the HTTP
+      // level but emits text that breaks JSON.parse. We must not
+      // crash; we must throw a controlled exception.
+      mockGenerateContent.mockResolvedValue({
+        response: { text: () => '{ "cvScore": 80, "missing":' },
+      });
+
+      await expect(
+        service.evaluate(
+          MOCK_INTERVIEW_ID,
+          MOCK_CONVERSATION_ID,
+          MOCK_CANDIDATE_ID,
+        ),
+      ).rejects.toThrow(InternalServerErrorException);
+    });
   });
 
   // ── getEvaluation ───────────────────────────────────────────────────────

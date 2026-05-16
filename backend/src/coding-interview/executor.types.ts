@@ -45,9 +45,49 @@ export const PISTON_LANGUAGE_MAPPING = {
 
 export type CodingLanguage = keyof typeof PISTON_LANGUAGE_MAPPING;
 
-export const SUPPORTED_LANGUAGES: readonly CodingLanguage[] = Object.keys(
+/**
+ * Every language Piston has a runtime for. Use for "could we, in
+ * principle, execute this?" checks. Today these are js / ts / python /
+ * java / go.
+ */
+export const PISTON_RUNTIME_LANGUAGES: readonly CodingLanguage[] = Object.keys(
   PISTON_LANGUAGE_MAPPING,
 ) as CodingLanguage[];
+
+/**
+ * The subset of PISTON_RUNTIME_LANGUAGES that we ACTUALLY support
+ * end-to-end — i.e. we've written a test-runner harness for it that
+ * wraps the candidate's `solution` function, invokes it against each
+ * test case, and emits the JSON-line protocol the submission service
+ * parses.
+ *
+ * Why have TWO constants instead of one?
+ *   - The harness is the bottleneck for typed languages. Java/Go can
+ *     execute fine (`runCode` will happily compile + run them), but
+ *     the harness needs a per-problem typed signature schema to
+ *     deserialise JSON args into concrete types. That's Phase C work.
+ *   - During Phase C, we want the picker UI to start surfacing Java
+ *     as the harnesses light up — but the validator at the API
+ *     boundary must keep rejecting Java submissions until the
+ *     harness ships. Two constants give us a clean flip point.
+ *
+ * **This** is what every external surface (DTO validators, picker UI,
+ * recruiter dashboards) should reference. PISTON_RUNTIME_LANGUAGES is
+ * for internal "would the executor handle this" reasoning only.
+ */
+export const HARNESS_SUPPORTED_LANGUAGES: readonly CodingLanguage[] = [
+  'javascript',
+  'typescript',
+  'python',
+] as const;
+
+/**
+ * @deprecated Re-export for back-compat with callers that imported
+ * `SUPPORTED_LANGUAGES`. New code should pick either
+ * `PISTON_RUNTIME_LANGUAGES` (executor-level) or
+ * `HARNESS_SUPPORTED_LANGUAGES` (user-facing) explicitly.
+ */
+export const SUPPORTED_LANGUAGES = HARNESS_SUPPORTED_LANGUAGES;
 
 /**
  * Per-language source-file name. Piston needs a hint about the file

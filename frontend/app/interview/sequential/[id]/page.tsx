@@ -169,7 +169,17 @@ export default function SequentialOverviewPage() {
         </ol>
 
         {isCompleted && (
-          <div className="mt-8 flex justify-center">
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Button
+              size="lg"
+              variant="outline"
+              className="gap-2"
+              onClick={() =>
+                router.push(`/reports/compare?a=${session.id}`)
+              }
+            >
+              Compare with another pipeline
+            </Button>
             <Button
               size="lg"
               className="gap-2"
@@ -422,6 +432,18 @@ function StageCard({
           >
             {presentation.subtitle}
           </p>
+          {/* Locked-state explainer — without this, candidates read the
+              "Locked" badge as "did I miss a step?". Cheap one-liner that
+              tells them exactly what gates this stage. */}
+          {isLocked && (
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              {stage.stage === "coding"
+                ? "Available after the Technical interview is scored."
+                : stage.stage === "technical"
+                  ? "Available after the HR stage."
+                  : "Waiting for an earlier stage to complete."}
+            </p>
+          )}
         </div>
 
         {/* Action */}

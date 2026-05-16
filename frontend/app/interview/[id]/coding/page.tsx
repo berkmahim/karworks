@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import dynamic from "next/dynamic";
 import {
   ArrowLeft,
   CheckCircle2,
+  Lightbulb,
   Loader2,
   Play,
   Send,
@@ -29,8 +30,12 @@ import { cn } from "@/lib/utils";
 import {
   CODING_LANGUAGE_LABELS,
   fetchCodingProblem,
+  fetchInterviewById,
+  requestCodingHint,
   runCodingSolution,
   submitCodingSolution,
+  type CodingBehaviorEvent,
+  type CodingHint,
   type CodingLanguage,
   type CodingProblem,
   type RunResult,
@@ -84,7 +89,17 @@ export default function CodingInterviewPage() {
   const interviewId = Array.isArray(params.id)
     ? params.id[0]
     : (params.id as string);
-  const problemId = search.get("problemId") ?? "";
+  // `?problemId=` is the explicit form (entry-picker passes it, sequential
+  // overview passes it). When missing, we fall back to resolving from the
+  // Interview row's selectedProblemIds[0] in the effect below — that lets a
+  // URL like /interview/[id]/coding (no query) work for any interview that
+  // has a problem assigned, instead of crashing on the visible `!problemId`
+  // early-return.
+  const problemIdParam = search.get("problemId");
+  const [resolvedProblemId, setResolvedProblemId] = useState<string | null>(
+    problemIdParam,
+  );
+  const problemId = resolvedProblemId ?? "";
   // When the candidate arrived from a sequential pipeline overview,
   // the previous page passed `?sequentialId=...` so Back actions can
   // route them back where they came from. Null for standalone
@@ -106,16 +121,101 @@ export default function CodingInterviewPage() {
     null,
   );
 
-  // Pull the problem on mount. The backend gates access by
-  // (interviewId, problemId, candidateId) so an invalid pair surfaces a
-  // clear error rather than a silent empty state.
+  // ── Multi-problem coding (S3.5) ─────────────────────────────────────
+  // For sessions where the plan-generator assigned multiple problems,
+  // the candidate progresses through them one at a time. We cache the
+  // full list of `selectedProblemIds` from the interview row so we
+  // can show "Problem 2 of 3" and a "Next problem" button after
+  // submit.
+  const [allProblemIds, setAllProblemIds] = useState<string[]>([]);
+
+  // ── Hint button (S2.3) ──────────────────────────────────────────────
+  // Hints are persisted server-side (CodingHint table), counted, and
+  // surfaced both inline ("Hint 2") and on the post-submit results
+  // page. They do NOT automatically penalise the score in v1 — that's
+  // a Phase D recruiter-driven decision. The candidate sees the count
+  // and content so they know what's tracked.
+  const [hints, setHints] = useState<CodingHint[]>([]);
+  const [hintLoading, setHintLoading] = useState(false);
+  const [hintError, setHintError] = useState<string | null>(null);
+
+  // ── Auto-save (S2.2) ────────────────────────────────────────────────
+  // localStorage-keyed by (interviewId, problemId, language). Saves on
+  // every keystroke (debounced), restores on mount if a draft exists
+  // that's newer than the starter code. Two intentional design choices:
+  //   - Client-only: no backend round-trip per keystroke.
+  //   - Per-language: switching language doesn't clobber the prior
+  //     language's draft. Candidate can flip back without losing work.
+  const draftKey = problem
+    ? `karworks:coding-draft:${interviewId}:${problem.id}:${language}`
+    : null;
+  const draftSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Mirror of the latest unsaved draft, kept so the unmount-only flush
+  // effect can persist the candidate's final keystrokes. The debounced
+  // auto-save effect below clears its timer on every re-run, so
+  // without this a candidate who navigates away inside the 500ms
+  // debounce window would lose their last edits. Reset to `null` once
+  // the debounced write has actually landed (nothing left to flush).
+  const pendingDraft = useRef<{ key: string; code: string } | null>(null);
+
+  // ── Behaviour events (S3.7) ─────────────────────────────────────────
+  // We collect paste + window-blur events for the session and ship them
+  // with each run/submit. Use a ref (not state) so updates don't
+  // trigger renders — the events are write-only from the page's
+  // perspective; only the submission flow reads them.
+  const behaviorEvents = useRef<CodingBehaviorEvent[]>([]);
+  const blurStartAt = useRef<number | null>(null);
+
+  // Pull the problem on mount. Two paths:
+  //   1. Explicit `?problemId=` query param (picker / sequential overview) →
+  //      use it directly.
+  //   2. No query param → resolve from Interview.selectedProblemIds[0] via
+  //      `fetchInterviewById`. Lets the URL `/interview/[id]/coding` work
+  //      bare-bones for any interview that already has a problem assigned,
+  //      which makes Phase B's auto-assignment more resilient (no need to
+  //      stuff the id into the URL everywhere).
+  //
+  // The backend still gates access by (interviewId, problemId, candidateId)
+  // so an invalid pair surfaces a clear error rather than a silent empty
+  // state.
   useEffect(() => {
-    if (!isLoaded || !problemId) return;
+    if (!isLoaded) return;
     let cancelled = false;
     (async () => {
       const token = await getToken();
       if (!token || cancelled) return;
-      const result = await fetchCodingProblem(problemId, interviewId, token);
+
+      // Resolve problemId if we don't have one yet + cache the full
+      // selectedProblemIds list for multi-problem progression.
+      let effectiveProblemId = resolvedProblemId;
+      // Always fetch the session so we know whether this interview has
+      // 1 problem or several. Doing it conditionally (only when
+      // problemId is missing) would mean the multi-problem "Next" hint
+      // wouldn't show on a direct ?problemId= URL.
+      const session = await fetchInterviewById(interviewId, token);
+      if (cancelled) return;
+      if (session?.selectedProblemIds && session.selectedProblemIds.length > 0) {
+        setAllProblemIds(session.selectedProblemIds);
+      }
+      if (!effectiveProblemId) {
+        const fromSession = session?.selectedProblemIds?.[0];
+        if (!fromSession) {
+          setProblemError(
+            "No coding problem is assigned to this interview yet. " +
+              "If you came here from the dashboard, go back and click " +
+              "Start coding first.",
+          );
+          return;
+        }
+        effectiveProblemId = fromSession;
+        setResolvedProblemId(fromSession);
+      }
+
+      const result = await fetchCodingProblem(
+        effectiveProblemId,
+        interviewId,
+        token,
+      );
       if (cancelled) return;
       if (!result) {
         setProblemError(
@@ -124,10 +224,24 @@ export default function CodingInterviewPage() {
         return;
       }
       setProblem(result);
-      // Pre-fill the editor with the language's starter code (or a
-      // sensible empty string if the language hasn't been authored for
-      // this problem yet).
-      const starter = result.starterCode[language] ?? "";
+      // Pre-fill the editor with the language's starter code OR a
+      // localStorage draft if one exists for (interview, problem,
+      // language). Drafts are saved on every keystroke; restoring on
+      // mount means a network drop or accidental tab-close doesn't
+      // wipe the candidate's in-progress work.
+      const draftLookupKey = `karworks:coding-draft:${interviewId}:${result.id}:${language}`;
+      let initialCode = result.starterCode[language] ?? "";
+      try {
+        const saved = window.localStorage.getItem(draftLookupKey);
+        if (saved && saved.length > 0) {
+          initialCode = saved;
+        }
+      } catch {
+        // localStorage can throw in private-browsing mode or if the
+        // user has disabled storage. Fall back to starter code —
+        // worst case we don't auto-restore, candidate types again.
+      }
+      const starter = initialCode;
       setCode(starter);
     })();
     return () => {
@@ -138,6 +252,113 @@ export default function CodingInterviewPage() {
     // current code on every effect re-run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, problemId, interviewId, getToken]);
+
+  // ── Auto-save effect (S2.2) ─────────────────────────────────────────
+  // Debounce code writes to localStorage by 500ms. Without the
+  // debounce, every keystroke triggers a sync write, which is fine for
+  // small files but starts to feel laggy past ~5KB. 500ms is short
+  // enough that the candidate effectively never loses more than half a
+  // sentence of typing.
+  useEffect(() => {
+    if (!draftKey) return;
+    // Record the pending write so the unmount flush can pick it up if
+    // the debounce timer never gets a chance to fire.
+    pendingDraft.current = { key: draftKey, code };
+    if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
+    draftSaveTimer.current = setTimeout(() => {
+      try {
+        window.localStorage.setItem(draftKey, code);
+        // Written — nothing left for the unmount flush to do.
+        pendingDraft.current = null;
+      } catch {
+        // Storage quota or private mode — silently drop. The candidate
+        // doesn't lose their in-memory code; they only lose
+        // restorability after a refresh, which is rare and acceptable.
+      }
+    }, 500);
+    return () => {
+      if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
+    };
+  }, [draftKey, code]);
+
+  // Flush a pending draft on unmount. The debounced effect above
+  // clears its timer on every re-run, so a candidate who leaves
+  // within the 500ms debounce window (back button, tab close,
+  // advancing to the next problem) would otherwise lose their final
+  // keystrokes. Empty dep list → the cleanup runs once, on unmount.
+  useEffect(() => {
+    return () => {
+      const pending = pendingDraft.current;
+      if (!pending) return;
+      try {
+        window.localStorage.setItem(pending.key, pending.code);
+      } catch {
+        // Same private-mode / quota best-effort as the debounced save.
+      }
+    };
+  }, []);
+
+  // ── Behaviour-event capture (S3.7) ──────────────────────────────────
+  // Two event sources:
+  //   - `paste` on the window. Monaco's own paste event is harder to
+  //     hook reliably across versions; the window-level listener is
+  //     fired before Monaco processes it, so we get the raw clipboard
+  //     length.
+  //   - `blur`/`focus` on the window. We record start-of-blur and
+  //     compute durationMs on the matching focus.
+  //
+  // No PII captured — chars is a COUNT, not the pasted content. The
+  // recruiter dashboard sees "242 chars pasted at T+8s" not the code
+  // itself.
+  useEffect(() => {
+    if (!problem) return;
+
+    const onPaste = (e: ClipboardEvent) => {
+      // Only count when the editor actually has focus — paste into the
+      // browser's URL bar or a different field shouldn't be recorded.
+      const target = e.target as HTMLElement | null;
+      const inEditor =
+        !!target?.closest?.(".monaco-editor") ||
+        !!document.activeElement?.closest?.(".monaco-editor");
+      if (!inEditor) return;
+      const text = e.clipboardData?.getData("text") ?? "";
+      if (text.length === 0) return;
+      behaviorEvents.current.push({
+        type: "paste",
+        at: Date.now(),
+        chars: text.length,
+        language,
+      });
+    };
+
+    const onBlur = () => {
+      blurStartAt.current = Date.now();
+    };
+    const onFocus = () => {
+      if (blurStartAt.current === null) return;
+      const durationMs = Date.now() - blurStartAt.current;
+      blurStartAt.current = null;
+      // Ignore micro-blurs (<500ms) — they're usually just focus
+      // bouncing between elements (editor → dropdown → editor) and
+      // would generate noise without signal.
+      if (durationMs < 500) return;
+      behaviorEvents.current.push({
+        type: "blur",
+        at: Date.now(),
+        durationMs,
+        language,
+      });
+    };
+
+    window.addEventListener("paste", onPaste);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("paste", onPaste);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [problem, language]);
 
   // Switching language pre-fills the new starter ONLY if the editor still
   // contains the prior starter (or is empty). Once the candidate has
@@ -159,6 +380,29 @@ export default function CodingInterviewPage() {
     [problem, language, code],
   );
 
+  const handleHintRequest = async () => {
+    if (!problem) return;
+    setHintError(null);
+    setHintLoading(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("Not authenticated");
+      const hint = await requestCodingHint(
+        interviewId,
+        { problemId: problem.id, language, code },
+        token,
+      );
+      // Append to in-page state so the candidate can re-read prior
+      // hints + the new one without leaving the editor.
+      setHints((prev) => [...prev, hint]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Hint request failed";
+      setHintError(msg);
+    } finally {
+      setHintLoading(false);
+    }
+  };
+
   const runHandler = async (mode: "run" | "submit") => {
     if (!problem) return;
     const setBusy = mode === "run" ? setRunning : setSubmitting;
@@ -167,13 +411,43 @@ export default function CodingInterviewPage() {
       const token = await getToken();
       if (!token) throw new Error("Not authenticated");
       const fn = mode === "run" ? runCodingSolution : submitCodingSolution;
+      // Snapshot the behaviour events that accumulated since the last
+      // submission, ship them with this one, then reset. The backend
+      // persists each submission's events independently — we don't
+      // need a cumulative-history JSON blob.
+      const eventsSnapshot = behaviorEvents.current.slice();
+      behaviorEvents.current = [];
       const result = await fn(
         interviewId,
-        { problemId: problem.id, language, code },
+        {
+          problemId: problem.id,
+          language,
+          code,
+          behaviorEvents: eventsSnapshot,
+        },
         token,
       );
       setLastResult(result);
       setLastResultMode(mode);
+
+      // On a successful FINAL submission, clear the draft — the
+      // candidate's work is now permanently captured in
+      // CodingSubmission, so localStorage is no longer needed and
+      // hanging on to it would mean a future visit to this URL
+      // pre-fills the editor with the last-submit code instead of
+      // the starter, which is confusing.
+      if (mode === "submit" && draftKey) {
+        // Cancel any pending debounced save and clear the flush ref so
+        // the unmount flush can't resurrect the draft we're
+        // intentionally removing here.
+        if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
+        pendingDraft.current = null;
+        try {
+          window.localStorage.removeItem(draftKey);
+        } catch {
+          // Same private-mode safety as above.
+        }
+      }
     } catch (err) {
       setLastResult({
         submissionId: "error",
@@ -264,6 +538,19 @@ export default function CodingInterviewPage() {
           >
             {problem.difficulty}
           </Badge>
+          {/* Multi-problem progress pill — only shown when the
+              session has 2+ problems assigned. Tells the candidate
+              "you're solving 1 of 2" so they pace themselves. */}
+          {allProblemIds.length > 1 && (
+            <Badge
+              variant="outline"
+              className="border-primary/40 bg-primary/10 text-primary text-[10px] uppercase tracking-wider"
+            >
+              Problem{" "}
+              {Math.max(1, allProblemIds.indexOf(problem.id) + 1)} of{" "}
+              {allProblemIds.length}
+            </Badge>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Select
@@ -281,6 +568,29 @@ export default function CodingInterviewPage() {
               ))}
             </SelectContent>
           </Select>
+          {/* Hint button — calls Gemini for a single calibrated nudge.
+              Recorded server-side; not a score penalty in v1 but the
+              candidate sees the count so they know what's tracked. */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleHintRequest}
+            disabled={hintLoading || running || submitting}
+            className="gap-1.5 text-slate-400 hover:text-amber-300"
+            title="Ask the AI for a one-sentence nudge — recorded for transparency"
+          >
+            {hintLoading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Lightbulb className="h-3.5 w-3.5" />
+            )}
+            Hint
+            {hints.length > 0 && (
+              <span className="ml-0.5 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                {hints.length}
+              </span>
+            )}
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -316,6 +626,38 @@ export default function CodingInterviewPage() {
         {/* Left: problem statement */}
         <aside className="w-[42%] min-w-[360px] max-w-[640px] border-r border-slate-800 overflow-y-auto p-6">
           <ProblemStatement problem={problem} />
+          {/* Hint history — appears below the problem statement once
+              the candidate has asked for at least one hint. Sits in
+              the LEFT pane (with the problem text) rather than the
+              editor pane so it stays visible while the candidate
+              codes; folding it into the editor pane would push test
+              results down. */}
+          {(hints.length > 0 || hintError) && (
+            <section className="mt-6 flex flex-col gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <Lightbulb className="h-3.5 w-3.5" />
+                Hints used ({hints.length})
+              </h3>
+              <ul className="flex flex-col gap-2">
+                {hints.map((h) => (
+                  <li
+                    key={h.hintNumber}
+                    className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs"
+                  >
+                    <div className="font-semibold text-amber-300 mb-0.5">
+                      Hint {h.hintNumber}
+                    </div>
+                    <div className="text-slate-200 leading-relaxed">
+                      {h.content}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {hintError && (
+                <p className="text-xs text-red-400">{hintError}</p>
+              )}
+            </section>
+          )}
         </aside>
 
         {/* Right: editor + results */}
@@ -323,13 +665,12 @@ export default function CodingInterviewPage() {
           <div className="flex-1 min-h-0">
             <MonacoEditor
               height="100%"
-              language={
-                language === "csharp"
-                  ? "csharp"
-                  : language === "typescript"
-                    ? "typescript"
-                    : language
-              }
+              // Our CodingLanguage union currently matches Monaco's own
+              // language ids 1:1 (javascript/typescript/python). The
+              // earlier switch-statement existed to handle "csharp" →
+              // "csharp" (Monaco's id) which is now gone since C# isn't
+              // a supported language. Direct passthrough is correct.
+              language={language}
               theme="vs-dark"
               value={code}
               onChange={(value) => setCode(value ?? "")}
@@ -349,6 +690,31 @@ export default function CodingInterviewPage() {
               mode={lastResultMode}
               sequentialId={sequentialId}
               onReturnToPipeline={() => router.push(backDestination)}
+              nextProblemId={(() => {
+                if (!problem || allProblemIds.length <= 1) return null;
+                const currentIdx = allProblemIds.indexOf(problem.id);
+                if (currentIdx === -1 || currentIdx === allProblemIds.length - 1) {
+                  return null;
+                }
+                return allProblemIds[currentIdx + 1];
+              })()}
+              onNextProblem={(nextId) => {
+                // Preserve the sequentialId query so the candidate
+                // doesn't lose pipeline context when moving between
+                // problems in a sequential coding stage. We push a
+                // new URL (rather than calling fetch directly) so
+                // the page's load effect re-runs cleanly with fresh
+                // starter code / draft / behaviour-event state.
+                const url = new URL(window.location.href);
+                url.searchParams.set("problemId", nextId);
+                router.push(url.pathname + url.search);
+                // Also clear the in-memory problem so the load
+                // effect's idempotency check doesn't short-circuit.
+                setResolvedProblemId(nextId);
+                setProblem(null);
+                setLastResult(null);
+                setLastResultMode(null);
+              }}
             />
           </div>
         </main>
@@ -455,6 +821,8 @@ function TestResultsPanel({
   mode,
   sequentialId,
   onReturnToPipeline,
+  nextProblemId,
+  onNextProblem,
 }: {
   result: RunResult | null;
   mode: "run" | "submit" | null;
@@ -466,6 +834,13 @@ function TestResultsPanel({
    */
   sequentialId: string | null;
   onReturnToPipeline: () => void;
+  /**
+   * Multi-problem progression. When the current session has more
+   * problems assigned, this is the id of the NEXT one — the panel
+   * surfaces a "Next problem" CTA after a successful Submit.
+   */
+  nextProblemId: string | null;
+  onNextProblem: (nextProblemId: string) => void;
 }) {
   if (!result) {
     return (
@@ -533,9 +908,60 @@ function TestResultsPanel({
         </span>
       </div>
 
-      {/* Sequential pipeline progression hint — only after a Submit so the
-          candidate isn't tempted to skip ahead without locking in. */}
-      {mode === "submit" && sequentialId && (
+      {/* Detailed-review CTA — surfaces after every Submit, regardless
+          of how the candidate did. Routes to the new /coding/results
+          page which shows the AI code review + full breakdown. We
+          don't auto-redirect on submit because the candidate's first
+          instinct after Submit is to scan the test-results panel
+          inline; ripping them to a new page would feel jarring. */}
+      {mode === "submit" && (
+        <div className="border-b border-slate-800 bg-primary/5 px-4 py-2.5 flex items-center justify-between gap-3">
+          <span className="text-xs text-slate-300">
+            Want a deeper look? View the AI code review for this
+            submission.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const url = new URL(window.location.href);
+              url.pathname = url.pathname.replace(/\/coding\/?$/, "/coding/results");
+              // Keep ?problemId and ?sequentialId so the results
+              // page can route back the same way.
+              window.location.href = url.toString();
+            }}
+            className="flex-shrink-0 rounded-md border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/15"
+          >
+            View AI code review →
+          </button>
+        </div>
+      )}
+
+      {/* Multi-problem progression hint — only after a Submit, only
+          when there's actually a next problem. Takes precedence over
+          the pipeline hint below because we want the candidate
+          finishing the current SESSION's problems before bouncing
+          back to the sequential overview. */}
+      {mode === "submit" && nextProblemId && (
+        <div className="border-b border-slate-800 bg-primary/5 px-4 py-2.5 flex items-center justify-between gap-3">
+          <span className="text-xs text-slate-300">
+            Submission locked in. Ready for the next problem in this
+            session?
+          </span>
+          <button
+            type="button"
+            onClick={() => onNextProblem(nextProblemId)}
+            className="flex-shrink-0 rounded-md border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/15"
+          >
+            Next problem →
+          </button>
+        </div>
+      )}
+
+      {/* Sequential pipeline progression hint — only after a Submit so
+          the candidate isn't tempted to skip ahead without locking in.
+          Suppressed when there's a next problem in THIS session, since
+          the candidate should finish the session's problems first. */}
+      {mode === "submit" && sequentialId && !nextProblemId && (
         <div className="border-b border-slate-800 bg-primary/5 px-4 py-2.5 flex items-center justify-between gap-3">
           <span className="text-xs text-slate-300">
             Your submission is locked in. Head back to see your combined

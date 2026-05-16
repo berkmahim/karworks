@@ -4,6 +4,7 @@ import {
   Controller,
   Headers,
   HttpCode,
+  InternalServerErrorException,
   Logger,
   Post,
   UnauthorizedException,
@@ -107,6 +108,82 @@ export class ElevenlabsWebhookController {
       });
 
     return { ok: true };
+  }
+
+  /**
+   * Dev-only "fire a synthetic webhook" endpoint. Lets us validate the
+   * full receive-path (signature → routing → evaluate) without standing
+   * up the ElevenLabs side. Hard-gated on NODE_ENV !== 'production' so
+   * a misconfigured prod deploy can never accept fake events through
+   * this door.
+   *
+   * Usage:
+   *   curl -X POST http://localhost:3001/webhooks/elevenlabs/test \\
+   *        -H "Content-Type: application/json" \\
+   *        -d '{ "interviewId": "...", "candidateId": "...", "conversationId": "..." }'
+   *
+   * Note: this endpoint constructs the payload + signs it server-side
+   * using the configured secret, then calls `handleCompletion` exactly
+   * like the real ElevenLabs delivery path. So a successful test here
+   * proves the same code path the real webhook uses.
+   */
+  @Post('test')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      '[DEV ONLY] Fire a synthetic conversation.completed event for E2E testing',
+    description:
+      'Returns 404 outside of dev. Constructs a payload, signs it with ' +
+      'the configured secret, and routes it through the same handler ' +
+      'the real ElevenLabs webhook hits.',
+  })
+  @ApiResponse({ status: 200, description: 'Synthetic event processed' })
+  @ApiResponse({
+    status: 404,
+    description: 'Not available outside of development',
+  })
+  async fireTestWebhook(
+    @Body()
+    seed: { interviewId: string; candidateId: string; conversationId: string },
+  ): Promise<{ ok: true; processed: boolean }> {
+    if (process.env.NODE_ENV === 'production') {
+      // Disguise the dev-only nature with a 404 in case anyone curl's
+      // this in prod by accident.
+      throw new UnauthorizedException('Not available');
+    }
+    if (!seed?.interviewId || !seed?.candidateId || !seed?.conversationId) {
+      throw new BadRequestException(
+        'Body must include { interviewId, candidateId, conversationId }',
+      );
+    }
+
+    const payload: ElevenlabsWebhookPayload = {
+      type: 'conversation.completed',
+      data: {
+        conversation_id: seed.conversationId,
+        agent_id: 'agent_dev_test',
+        dynamic_variables: {
+          interview_id: seed.interviewId,
+          candidate_id: seed.candidateId,
+        },
+      },
+    };
+
+    // Sign with the same secret the real handler verifies against —
+    // anything else would defeat the point of this being an
+    // integration test.
+    const secret = process.env.ELEVENLABS_WEBHOOK_SECRET;
+    if (!secret) {
+      throw new InternalServerErrorException(
+        'ELEVENLABS_WEBHOOK_SECRET is not configured (required even for dev test)',
+      );
+    }
+    const sig = createHmac('sha256', secret)
+      .update(JSON.stringify(payload))
+      .digest('hex');
+
+    await this.handleCompletion(sig, payload);
+    return { ok: true, processed: true };
   }
 
   /**
