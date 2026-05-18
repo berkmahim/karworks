@@ -2,6 +2,25 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PerTestResultDto } from './run-result.dto';
 
 /**
+ * One radar-axis rating for a coding submission. Declared before
+ * `CodeReviewDto` so the `type:` forward reference inside it resolves
+ * at class-decoration time.
+ */
+export class CodingSkillRatingDto {
+  @ApiProperty({ description: 'Competency name.', example: 'Correctness' })
+  skill: string;
+
+  @ApiProperty({ description: '0-100 rating for this competency.', example: 82 })
+  score: number;
+
+  @ApiProperty({
+    description: 'One-sentence, second-person justification for the score.',
+    example: 'Your solution passed every test, including the hidden ones.',
+  })
+  summary: string;
+}
+
+/**
  * AI code-review block. Mirrors the shape produced by
  * `CodingCodeReviewService.reviewCode` so the response is just a typed
  * passthrough.
@@ -39,6 +58,15 @@ export class CodeReviewDto {
     enum: ['excellent', 'good', 'adequate', 'needs_work'],
   })
   codeQualityRating: 'excellent' | 'good' | 'adequate' | 'needs_work';
+
+  @ApiProperty({
+    type: [CodingSkillRatingDto],
+    description:
+      'Per-skill radar ratings for this submission — powers the coding ' +
+      'scorecard radar chart. Empty/absent on reviews cached before this ' +
+      'field existed.',
+  })
+  skillRatings: CodingSkillRatingDto[];
 }
 
 export class HintHistoryItemDto {

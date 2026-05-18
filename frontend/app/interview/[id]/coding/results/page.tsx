@@ -26,6 +26,7 @@ import {
   type CodingCodeReview,
   type CodingResultsResponse,
 } from "@/lib/api";
+import { SkillRadarChart } from "@/components/charts/skill-radar-chart";
 
 /**
  * Monaco lazy-loaded read-only viewer. Sharing the same component the
@@ -225,6 +226,17 @@ export default function CodingResultsPage() {
           loading={reviewLoading}
           error={reviewError}
           onRetry={triggerReview}
+        />
+
+        {/* ── Skill radar ──
+            Appears once the code review (which carries skillRatings) has
+            been generated; renders nothing before then. */}
+        <SkillRadarChart
+          skills={results.codeReview?.skillRatings}
+          title="Skill breakdown"
+          description="How this submission rated across core coding competencies."
+          accentColor="#38bdf8"
+          tone="dark"
         />
 
         {/* ── Per-test breakdown ───────────────────────────────────────── */}

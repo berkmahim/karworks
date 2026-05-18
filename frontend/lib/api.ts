@@ -97,6 +97,17 @@ export interface QuestionFeedback {
   strength: "strong" | "adequate" | "weak";
 }
 
+/**
+ * One per-skill radar rating. The interview category fixes the axis set
+ * (HR, Technical and System Design each have their own), so candidates
+ * in the same category are directly comparable on the radar chart.
+ */
+export interface SkillRating {
+  skill: string;
+  score: number;
+  summary: string;
+}
+
 export interface InterviewEvaluation {
   id: string;
   interviewId: string;
@@ -124,6 +135,12 @@ export interface InterviewEvaluation {
    * legacy rows.
    */
   deliveryMetrics: DeliveryMetrics | null;
+  /**
+   * Per-skill radar ratings — one per fixed competency for the
+   * interview's category. `null` on legacy evaluations; the results
+   * page hides the radar chart when this is null or empty.
+   */
+  skillRatings: SkillRating[] | null;
   createdAt: string;
 }
 
@@ -846,6 +863,11 @@ export interface CodingCodeReview {
   alternativeApproaches: string[];
   bigOAnalysis: string;
   codeQualityRating: "excellent" | "good" | "adequate" | "needs_work";
+  /**
+   * Per-skill radar ratings for the submission. `null`/absent on reviews
+   * cached before this field existed.
+   */
+  skillRatings: SkillRating[] | null;
 }
 
 export interface CodingResultsResponse {

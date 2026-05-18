@@ -96,6 +96,31 @@ export class QuestionFeedbackDto {
 }
 
 /**
+ * One per-skill radar rating. The interview category fixes the set of
+ * skills (HR, Technical and System Design each have their own axes), so
+ * candidates who sat the same category are directly comparable — which
+ * is what makes the radar chart and the future recruiter-side
+ * comparison meaningful.
+ */
+export class SkillRatingDto {
+  @ApiProperty({
+    description: 'Competency name — a fixed label for the category.',
+    example: 'Communication',
+  })
+  skill: string;
+
+  @ApiProperty({ description: '0-100 rating for this competency', example: 78 })
+  score: number;
+
+  @ApiProperty({
+    description: 'One-sentence, second-person justification for the score',
+    example:
+      'You explained your reasoning clearly but tended to over-qualify simple points.',
+  })
+  summary: string;
+}
+
+/**
  * DTO for the Deep Evaluation Scorecard response.
  *
  * This is the signature artefact of the platform — it surfaces not only raw
@@ -178,6 +203,16 @@ export class EvaluationResponseDto {
       'speaking time, and human-readable notes. Null on legacy rows.',
   })
   deliveryMetrics: DeliveryMetricsDto | null;
+
+  @ApiProperty({
+    type: [SkillRatingDto],
+    nullable: true,
+    description:
+      'Per-skill radar ratings — one entry per fixed competency for the ' +
+      "interview's category. Powers the skill radar chart on the " +
+      'scorecard. Null on legacy rows produced before this field existed.',
+  })
+  skillRatings: SkillRatingDto[] | null;
 
   @ApiProperty({ example: '2026-04-16T12:00:00.000Z' })
   createdAt: Date;

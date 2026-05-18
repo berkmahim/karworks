@@ -107,6 +107,21 @@ export interface QuestionFeedback {
 }
 
 /**
+ * One per-skill radar rating produced by the evaluator. Each interview
+ * category is scored against a FIXED set of competencies (see
+ * `SKILL_RUBRIC_BY_CATEGORY`) so the candidate radar chart — and the
+ * future recruiter-side comparison — always have consistent axes.
+ */
+interface SkillRating {
+  /** Competency name — one of the fixed labels for the category. */
+  skill: string;
+  /** 0-100 rating for this competency. */
+  score: number;
+  /** One-sentence, second-person justification for the score. */
+  summary: string;
+}
+
+/**
  * Shape of the JSON the Gemini evaluator returns. Enforced via Structured
  * Outputs (`responseSchema`) so the parsed JSON is safe to persist directly.
  */
@@ -120,6 +135,7 @@ interface EvaluatorResult {
   hiddenStrengths: string[];
   detailedFeedback: string;
   questionFeedback: QuestionFeedback[];
+  skillRatings: SkillRating[];
 }
 
 /**
@@ -143,6 +159,18 @@ const EVALUATION_RESPONSE_SCHEMA: Schema = {
       items: { type: SchemaType.STRING },
     },
     detailedFeedback: { type: SchemaType.STRING },
+    skillRatings: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          skill: { type: SchemaType.STRING },
+          score: { type: SchemaType.INTEGER },
+          summary: { type: SchemaType.STRING },
+        },
+        required: ['skill', 'score', 'summary'],
+      },
+    },
     questionFeedback: {
       type: SchemaType.ARRAY,
       items: {
@@ -182,9 +210,122 @@ const EVALUATION_RESPONSE_SCHEMA: Schema = {
     'cvDiscrepancies',
     'hiddenStrengths',
     'detailedFeedback',
+    'skillRatings',
     'questionFeedback',
   ],
 };
+
+/**
+ * Fixed radar axes per interview category. The evaluator scores EVERY
+ * skill in the list for the interview's category, so two candidates who
+ * sat the same category are always directly comparable on the radar
+ * chart. LIVE_CODING is absent — coding sessions are scored by
+ * `CodingCodeReviewService`, not this transcript evaluator.
+ */
+const SKILL_RUBRIC_BY_CATEGORY: Partial<
+  Record<
+    InterviewCategory,
+    ReadonlyArray<{ skill: string; description: string }>
+  >
+> = {
+  [InterviewCategory.HR]: [
+    {
+      skill: 'Communication',
+      description: 'clarity, concision and structure of spoken answers',
+    },
+    {
+      skill: 'Storytelling',
+      description:
+        'answers grounded in specific situations and shaped like STAR (Situation, Task, Action, Result)',
+    },
+    {
+      skill: 'Ownership',
+      description:
+        'initiative and personal accountability for outcomes — "I" rather than "we"',
+    },
+    {
+      skill: 'Collaboration',
+      description:
+        'working with others, seeking and acting on feedback, building trust',
+    },
+    {
+      skill: 'Adaptability',
+      description:
+        'handling ambiguity, conflict and setbacks without losing momentum',
+    },
+    {
+      skill: 'Self-Awareness',
+      description:
+        'honest reflection on mistakes and a genuine growth mindset',
+    },
+  ],
+  [InterviewCategory.TECHNICAL]: [
+    {
+      skill: 'Technical Depth',
+      description:
+        'genuine understanding below the surface, not just definitions',
+    },
+    {
+      skill: 'Problem Solving',
+      description: 'decomposing problems and reasoning toward a solution',
+    },
+    {
+      skill: 'Communication',
+      description: 'explaining technical ideas clearly and precisely',
+    },
+    {
+      skill: 'Trade-off Reasoning',
+      description: 'weighing alternatives and justifying decisions',
+    },
+    {
+      skill: 'Practical Experience',
+      description:
+        'concrete, hands-on production stories rather than pure theory',
+    },
+    {
+      skill: 'Fundamentals',
+      description: 'command of the core fundamentals the role assumes',
+    },
+  ],
+  [InterviewCategory.SYSTEM_DESIGN]: [
+    {
+      skill: 'Requirements Framing',
+      description:
+        'clarifying scope, constraints and success criteria up front',
+    },
+    {
+      skill: 'High-Level Design',
+      description: 'a coherent architecture with sensible component boundaries',
+    },
+    {
+      skill: 'Data Modelling',
+      description: 'storage choices, schema design and access patterns',
+    },
+    {
+      skill: 'Scalability',
+      description: 'reasoning about load, bottlenecks and horizontal scaling',
+    },
+    {
+      skill: 'Trade-off Reasoning',
+      description: 'weighing alternatives and justifying decisions',
+    },
+    {
+      skill: 'Failure Modes',
+      description:
+        'anticipating failure, degradation and operational concerns',
+    },
+  ],
+};
+
+/** Resolve the skill rubric for a category, defaulting to TECHNICAL. */
+function skillRubricFor(
+  category: InterviewCategory | null,
+): ReadonlyArray<{ skill: string; description: string }> {
+  return (
+    (category && SKILL_RUBRIC_BY_CATEGORY[category]) ??
+    SKILL_RUBRIC_BY_CATEGORY[InterviewCategory.TECHNICAL]!
+  );
+}
 
 /**
  * InterviewsService handles all business logic for interview session lifecycle,
@@ -995,8 +1136,10 @@ export class InterviewsService {
           hiddenStrengths: result.hiddenStrengths,
           detailedFeedback: result.detailedFeedback,
           // Cast through unknown because Prisma's `Json` input type is the
-          // generic `Prisma.InputJsonValue`; our `QuestionFeedback[]`
-          // satisfies it structurally but the compiler can't see that.
+          // generic `Prisma.InputJsonValue`; our typed arrays satisfy it
+          // structurally but the compiler can't see that.
+          skillRatings:
+            result.skillRatings as unknown as Prisma.InputJsonValue,
           questionFeedback:
             result.questionFeedback as unknown as Prisma.InputJsonValue,
           deliveryScore: deliveryMetrics.score,
@@ -1191,6 +1334,15 @@ export class InterviewsService {
           ? '\nThis was a SYSTEM-DESIGN interview. Score interviewScore on requirements gathering, architectural reasoning, trade-off analysis, and handling of scale and failure modes — not on coding minutiae or trivia recall.'
           : '';
 
+    // Per-category skill rubric — the fixed radar axes the evaluator
+    // must score. Listed in the prompt so Gemini uses the exact labels.
+    const skillRubric = skillRubricFor(sessionContext.category);
+    const seniorityWord =
+      sessionContext.difficulty?.toLowerCase() ?? 'expected';
+    const skillRatingsBlock = `SKILL RATINGS (the skillRatings array):
+Rate the candidate on EVERY one of these ${skillRubric.length} competencies from 0-100, then give a one-sentence, second-person \`summary\` for each. Use the exact \`skill\` label shown. Score against the ${seniorityWord} bar — a genuinely strong answer at that level sits around 75-90; reserve 90+ for exceptional, and score low when a competency was barely shown.
+${skillRubric.map((r) => `  - ${r.skill}: ${r.description}`).join('\n')}`;
+
     const prompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.${sessionFraming}${jdFraming}${categoryScoringLens}
 Your job is to synthesize ${sessionContext.targetJobDescription ? 'four' : 'three'} independent signals into a single scorecard:
   1. The candidate's declared PROFILE (self-reported: target role, tech stack, experience)
@@ -1205,6 +1357,8 @@ Scoring guidance (0-100):
   - cvScore: strength of the CV alone (relevance, clarity, depth)
   - interviewScore: the candidate's in-interview performance (communication, technical depth, problem-solving)
   - overallScore: weighted blend; penalise hard for major CV discrepancies
+
+${skillRatingsBlock}
 
 Per-question coaching (questionFeedback array — THIS IS THE MOST IMPORTANT SECTION):
   Walk the transcript turn-by-turn. For each substantive INTERVIEWER question
@@ -1340,6 +1494,11 @@ ${transcriptText || '(Transcript was empty — note this in feedback and score i
     dto.deliveryScore = evalRow.deliveryScore ?? null;
     dto.deliveryMetrics = (evalRow.deliveryMetrics ??
       null) as DeliveryMetrics | null;
+    // Per-skill radar ratings — null on legacy rows; the frontend hides
+    // the radar chart when this is null or empty.
+    dto.skillRatings = (evalRow.skillRatings ?? null) as
+      | SkillRating[]
+      | null;
     dto.createdAt = evalRow.createdAt;
     return dto;
   }

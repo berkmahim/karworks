@@ -41,6 +41,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { TopNav } from "@/components/layout/top-nav";
 import { LinkedInShareButton } from "@/components/interview/linkedin-share-button";
+import { SkillRadarChart } from "@/components/charts/skill-radar-chart";
 import { cn } from "@/lib/utils";
 
 function scoreColor(score: number): string {
@@ -234,6 +235,14 @@ export default function InterviewResultsPage() {
           )}
           <ScoreRadial label="Overall" value={evaluation.overallScore} description="Weighted synthesis of both signals." highlight />
         </div>
+
+        {/* ── Skill radar ──
+            Renders nothing for legacy evaluations with no skillRatings. */}
+        <SkillRadarChart
+          skills={evaluation.skillRatings}
+          title="Skill breakdown"
+          description="Your rating across the core competencies for this interview type."
+        />
 
         {/* Delivery breakdown — shown only when we have metrics */}
         {evaluation.deliveryMetrics && (

@@ -91,6 +91,22 @@ const SAMPLE_QUESTION_FEEDBACK = [
   },
 ];
 
+// Per-skill radar ratings fixture — shared by the persisted-row fixture
+// and the simulated Gemini response so the test asserts the same shape
+// the service sees end-to-end.
+const SAMPLE_SKILL_RATINGS = [
+  {
+    skill: 'Technical Depth',
+    score: 72,
+    summary: 'You were solid but rarely went below the surface.',
+  },
+  {
+    skill: 'Communication',
+    score: 78,
+    summary: 'You explained your reasoning clearly and at a good pace.',
+  },
+];
+
 function makeMockEvaluation(
   overrides: Partial<InterviewEvaluation> = {},
 ): InterviewEvaluation {
@@ -109,6 +125,8 @@ function makeMockEvaluation(
     detailedFeedback: 'Overall a promising candidate with some gaps...',
     questionFeedback:
       SAMPLE_QUESTION_FEEDBACK as unknown as InterviewEvaluation['questionFeedback'],
+    skillRatings:
+      SAMPLE_SKILL_RATINGS as unknown as InterviewEvaluation['skillRatings'],
     createdAt: new Date('2026-04-16T12:00:00Z'),
     ...overrides,
   };
@@ -126,6 +144,7 @@ const SAMPLE_EVALUATOR_JSON = {
   hiddenStrengths: ['Strong ability to structure ambiguous problems'],
   detailedFeedback: 'Overall a promising candidate with some gaps...',
   questionFeedback: SAMPLE_QUESTION_FEEDBACK,
+  skillRatings: SAMPLE_SKILL_RATINGS,
 };
 
 // ---------------------------------------------------------------------------
@@ -598,6 +617,7 @@ describe('InterviewsService', () => {
             interviewId: MOCK_INTERVIEW_ID,
             overallScore: 74,
             questionFeedback: SAMPLE_QUESTION_FEEDBACK,
+            skillRatings: SAMPLE_SKILL_RATINGS,
           }),
         },
       );
@@ -612,6 +632,7 @@ describe('InterviewsService', () => {
       });
       expect(result.overallScore).toBe(74);
       expect(result.pros).toContain('Clear communicator');
+      expect(result.skillRatings).toEqual(SAMPLE_SKILL_RATINGS);
       expect(result.questionFeedback).toEqual(SAMPLE_QUESTION_FEEDBACK);
     });
 

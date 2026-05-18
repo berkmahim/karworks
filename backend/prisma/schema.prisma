@@ -390,6 +390,14 @@ model InterviewEvaluation {
   /// the UI can render the breakdown without re-deriving.
   deliveryMetrics   Json?
 
+  /// Per-skill radar ratings. Array of `{ skill, score (0-100), summary }`
+  /// objects — one per fixed competency for the interview's category
+  /// (see `SKILL_RUBRIC_BY_CATEGORY` in interviews.service.ts; HR,
+  /// TECHNICAL and SYSTEM_DESIGN each have their own axis set). Powers
+  /// the candidate-facing skill radar chart and, later, recruiter-side
+  /// skill comparison. Null on legacy rows produced before this column.
+  skillRatings      Json?
+
   createdAt         DateTime @default(now())
 
   interview         Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)

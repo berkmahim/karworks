@@ -41,7 +41,61 @@ export interface CodingCodeReview {
   bigOAnalysis: string;
   /** Overall quality rating — drives the colour of the rating badge. */
   codeQualityRating: 'excellent' | 'good' | 'adequate' | 'needs_work';
+
+  /**
+   * Per-skill radar ratings — one entry per competency in
+   * `CODING_SKILL_RUBRIC`. Powers the skill radar chart on the coding
+   * scorecard and the future recruiter-side comparison.
+   */
+  skillRatings: CodingSkillRating[];
 }
+
+/** One radar-axis rating for a coding submission. */
+export interface CodingSkillRating {
+  /** Competency name — one of the fixed `CODING_SKILL_RUBRIC` labels. */
+  skill: string;
+  /** 0-100 rating for this competency. */
+  score: number;
+  /** One-sentence, second-person justification. */
+  summary: string;
+}
+
+/**
+ * Fixed radar axes for a live-coding submission. The reviewer scores
+ * every one of these, so submissions are directly comparable on the
+ * radar chart (and later for the recruiter side).
+ */
+const CODING_SKILL_RUBRIC: ReadonlyArray<{
+  skill: string;
+  description: string;
+}> = [
+  {
+    skill: 'Correctness',
+    description:
+      'does the solution actually work — anchor this to the test pass rate',
+  },
+  {
+    skill: 'Problem Solving',
+    description:
+      'soundness of the chosen approach and how the problem was decomposed',
+  },
+  {
+    skill: 'Code Quality',
+    description: 'structure, naming and idiomatic use of the language',
+  },
+  {
+    skill: 'Efficiency',
+    description: 'time and space complexity relative to the optimal solution',
+  },
+  {
+    skill: 'Readability',
+    description: 'how easily a teammate could follow and maintain the code',
+  },
+  {
+    skill: 'Edge-Case Handling',
+    description: 'robustness against boundary conditions and invalid input',
+  },
+];
 
 /**
  * Gemini structured-output schema. Mirrors `CodingCodeReview` field
@@ -70,6 +124,18 @@ const REVIEW_SCHEMA: Schema = {
       format: 'enum',
       enum: ['excellent', 'good', 'adequate', 'needs_work'],
     },
+    skillRatings: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          skill: { type: SchemaType.STRING },
+          score: { type: SchemaType.INTEGER },
+          summary: { type: SchemaType.STRING },
+        },
+        required: ['skill', 'score', 'summary'],
+      },
+    },
   },
   required: [
     'summary',
@@ -78,6 +144,7 @@ const REVIEW_SCHEMA: Schema = {
     'alternativeApproaches',
     'bigOAnalysis',
     'codeQualityRating',
+    'skillRatings',
   ],
 };
 
@@ -226,6 +293,8 @@ ${testFailureCitations || '(All tests passed.)'}${hintHint}
 - alternativeApproaches: 1-3 items. Concrete swaps ("instead of two nested loops, build a frequency map first"), not abstract advice.
 - bigOAnalysis: One paragraph in plain English. State the time + space complexity and what dominates. If complexity is unclear from the code, say so.
 - codeQualityRating: pick ONE of "excellent" / "good" / "adequate" / "needs_work". Default to "adequate" when you genuinely can't tell.
+- skillRatings: rate the candidate on EVERY one of these ${CODING_SKILL_RUBRIC.length} competencies from 0-100, each with a one-sentence SECOND-PERSON summary. Use the exact \`skill\` label. Anchor "Correctness" to the test pass rate above; a genuinely strong submission sits around 75-90, reserve 90+ for exceptional:
+${CODING_SKILL_RUBRIC.map((r) => `    - ${r.skill}: ${r.description}`).join('\n')}
 
 Return ONLY the JSON object defined by the response schema.`;
   }
