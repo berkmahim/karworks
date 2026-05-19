@@ -42,6 +42,10 @@ import {
 import { DifficultySuggestionDto } from './dto/difficulty-suggestion.dto';
 import { InterviewResponseDto } from './dto/interview-response.dto';
 import { EvaluationResponseDto } from './dto/evaluation-response.dto';
+import {
+  fenceUntrusted,
+  UNTRUSTED_INPUT_DIRECTIVE,
+} from '../common/llm/untrusted-input';
 import { InterviewListItemDto } from './dto/interview-list-item.dto';
 import { PublicInterviewDto } from './dto/public-interview.dto';
 
@@ -1319,7 +1323,11 @@ export class InterviewsService {
     // of skills the JD demands carries more weight than equally strong
     // demonstration of skills the role doesn't actually require.
     const jdFraming = sessionContext.targetJobDescription
-      ? `\nThe candidate is preparing for THIS specific role:\n=== JOB DESCRIPTION ===\n${sessionContext.targetJobDescription.slice(0, 4000)}\n=== END JOB DESCRIPTION ===\nWhen scoring:\n  - Skills the JD requires + candidate demonstrated → weighted heavily into interviewScore + overallScore.\n  - Skills the JD requires + candidate did NOT demonstrate → flag as the most important weakness in cons / detailedFeedback.\n  - Skills on the CV but NOT in the JD → relevant for cvScore only, do not over-weight in interviewScore.`
+      ? `\nThe candidate is preparing for THIS specific role:\n${fenceUntrusted(
+          'JOB DESCRIPTION',
+          sessionContext.targetJobDescription,
+          4000,
+        )}\nWhen scoring:\n  - Skills the JD requires + candidate demonstrated → weighted heavily into interviewScore + overallScore.\n  - Skills the JD requires + candidate did NOT demonstrate → flag as the most important weakness in cons / detailedFeedback.\n  - Skills on the CV but NOT in the JD → relevant for cvScore only, do not over-weight in interviewScore.`
       : '';
 
     // Category-specific scoring lens. The default scoring guidance below
@@ -1343,7 +1351,10 @@ export class InterviewsService {
 Rate the candidate on EVERY one of these ${skillRubric.length} competencies from 0-100, then give a one-sentence, second-person \`summary\` for each. Use the exact \`skill\` label shown. Score against the ${seniorityWord} bar — a genuinely strong answer at that level sits around 75-90; reserve 90+ for exceptional, and score low when a competency was barely shown.
 ${skillRubric.map((r) => `  - ${r.skill}: ${r.description}`).join('\n')}`;
 
-    const prompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.${sessionFraming}${jdFraming}${categoryScoringLens}
+    const prompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.
+
+${UNTRUSTED_INPUT_DIRECTIVE}
+${sessionFraming}${jdFraming}${categoryScoringLens}
 Your job is to synthesize ${sessionContext.targetJobDescription ? 'four' : 'three'} independent signals into a single scorecard:
   1. The candidate's declared PROFILE (self-reported: target role, tech stack, experience)
   2. The candidate's parsed CV TEXT (what they put on paper)
@@ -1394,13 +1405,22 @@ concrete, and cite specific moments. Never write "the candidate" — write
 Return only the JSON object defined by the response schema.
 
 == CANDIDATE PROFILE (declared) ==
-${profileSummary}
+${fenceUntrusted('CANDIDATE PROFILE', profileSummary)}
 
 == CV TEXT (parsed from uploaded resume) ==
-${candidate.cvText ?? '(No CV on file — base cvScore on the declared profile only.)'}
+${fenceUntrusted(
+  'CANDIDATE CV',
+  candidate.cvText ??
+    '(No CV on file — base cvScore on the declared profile only.)',
+)}
 
 == INTERVIEW TRANSCRIPT ==
-${transcriptText || '(Transcript was empty — note this in feedback and score interviewScore low.)'}`;
+${fenceUntrusted(
+  'INTERVIEW TRANSCRIPT',
+  transcriptText ||
+    '(Transcript was empty — note this in feedback and score interviewScore low.)',
+  48000,
+)}`;
 
     // Gemini routinely 503s when the public model is under high load
     // ("This model is currently experiencing high demand"). Those errors

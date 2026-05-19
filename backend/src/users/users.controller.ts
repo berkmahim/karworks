@@ -9,10 +9,13 @@ import {
   Post,
   Req,
   UploadedFile,
+  UseFilters,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { FileFilterCallback } from 'multer';
+import { MulterExceptionFilter } from '../common/filters/multer-exception.filter';
 import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
@@ -35,6 +38,31 @@ import { NotFoundException } from '@nestjs/common';
 
 // 10 MB cap — generous for a resume, tight enough to prevent abuse
 const RESUME_MAX_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Multer options for the resume upload.
+ *
+ * `limits.fileSize` is the load-bearing setting: it makes Multer abort
+ * the stream the moment the cap is exceeded, so a malicious 500 MB
+ * "resume" is never buffered into memory. Checking `file.size` only in
+ * the route handler (as the code did before) is too late — by then the
+ * whole file is already in memory, which is the DoS the cap prevents.
+ * `fileFilter` rejects non-PDF uploads before any buffering happens.
+ */
+const RESUME_UPLOAD_OPTIONS = {
+  limits: { fileSize: RESUME_MAX_BYTES, files: 1 },
+  fileFilter: (
+    _req: unknown,
+    file: Express.Multer.File,
+    cb: FileFilterCallback,
+  ): void => {
+    if (file.mimetype === 'application/pdf') {
+      cb(null, true);
+    } else {
+      cb(new BadRequestException('Only PDF resumes are supported.'));
+    }
+  },
+};
 
 /**
  * UsersController exposes REST endpoints for user registration and lookup.
@@ -94,7 +122,9 @@ export class UsersController {
   // Each upload runs PDF parsing + a Gemini call. Cap at 5/min per IP to
   // bound both compute cost and our Gemini bill against accidental abuse.
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', RESUME_UPLOAD_OPTIONS))
+  // Translates Multer's LIMIT_FILE_SIZE abort into a clean 413.
+  @UseFilters(MulterExceptionFilter)
   @ApiOperation({
     summary: "Upload and parse the authenticated user's resume",
     description:

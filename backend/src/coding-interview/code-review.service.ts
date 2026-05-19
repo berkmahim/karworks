@@ -9,6 +9,10 @@ import {
   type GenerativeModel,
   type Schema,
 } from '@google/generative-ai';
+import {
+  fenceUntrusted,
+  UNTRUSTED_INPUT_DIRECTIVE,
+} from '../common/llm/untrusted-input';
 
 /**
  * Structured AI code-review output. Mirrors what we ask Gemini to
@@ -275,12 +279,14 @@ export class CodingCodeReviewService {
   3. Write in the SECOND PERSON. "You used X" not "the candidate used X".
   4. Avoid recommending complete rewrites unless the code is fundamentally wrong. Most reviews should celebrate what's there + show ONE concrete next step.
 
+${UNTRUSTED_INPUT_DIRECTIVE}
+
 == PROBLEM ==
 ${input.problemTitle}
 ${input.problemDescription.slice(0, 1500)}
 
 == CANDIDATE SUBMISSION (${input.language}) ==
-${input.code.slice(0, 5000)}
+${fenceUntrusted('SUBMITTED CODE', input.code, 5000)}
 
 == TEST RESULTS ==
 ${input.passedCount} / ${input.totalCount} passed (${Math.round(passRate * 100)}%)

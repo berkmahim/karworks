@@ -15,6 +15,10 @@ import {
   InterviewDifficulty,
   Specialization,
 } from '@prisma/client';
+import {
+  fenceUntrusted,
+  UNTRUSTED_INPUT_DIRECTIVE,
+} from '../common/llm/untrusted-input';
 
 /**
  * One subarea on the generated outline. Same shape as the legacy static
@@ -279,14 +283,24 @@ export class PlanGeneratorService {
         : '';
 
     const jdBlock = input.jobDescription
-      ? `=== JOB DESCRIPTION (the role the candidate is preparing for) ===\n${input.jobDescription.slice(0, 4000)}\n\nWhen the JD and CV emphasise different stacks, the JD wins for "what to test" — the candidate must demonstrate skills the role demands. Use the CV to gauge depth on overlapping topics and to find weaknesses worth probing.`
+      ? `=== JOB DESCRIPTION (the role the candidate is preparing for) ===\n${fenceUntrusted(
+          'JOB DESCRIPTION',
+          input.jobDescription,
+          4000,
+        )}\n\nWhen the JD and CV emphasise different stacks, the JD wins for "what to test" — the candidate must demonstrate skills the role demands. Use the CV to gauge depth on overlapping topics and to find weaknesses worth probing.`
       : '=== JOB DESCRIPTION ===\n(none provided — fall back to the candidate\'s declared target role and CV)';
 
     const cvBlock = input.cvText
-      ? `=== CANDIDATE CV (verbatim, PII-redacted) ===\n${input.cvText.slice(0, 4000)}`
+      ? `=== CANDIDATE CV (verbatim, PII-redacted) ===\n${fenceUntrusted(
+          'CANDIDATE CV',
+          input.cvText,
+          4000,
+        )}`
       : '=== CANDIDATE CV ===\n(no CV on file — base the plan on the JD only)';
 
     return `You are a senior engineering hiring manager designing the OUTLINE for one technical interview. You are NOT writing the questions — only the topic outline. The agent will phrase the actual questions during the live session.
+
+${UNTRUSTED_INPUT_DIRECTIVE}
 
 ${categoryFraming}
 
