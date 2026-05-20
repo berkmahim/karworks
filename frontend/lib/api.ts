@@ -1631,6 +1631,12 @@ export interface SequentialInterviewSession {
   status: SequentialInterviewStatus;
   targetJobDescription: string | null;
   difficulty: InterviewDifficulty;
+  /**
+   * Preferred programming language for the coding stage, captured on
+   * the setup page. The overview page passes this through as `?lang=`
+   * when routing to the coding room. `null` falls back to JavaScript.
+   */
+  codingLanguage: string | null;
   createdAt: string;
   completedAt: string | null;
   /** Arithmetic mean of scored stages, or null when nothing's scored. */
@@ -1651,6 +1657,17 @@ export interface SequentialInterviewSession {
 export interface CreateSequentialInterviewConfig {
   difficulty: InterviewDifficulty;
   targetJobDescription?: string;
+  /**
+   * Spoken language for every voice stage (HR + Technical). Stored as
+   * `languageOverride` on each voice child Interview so the agent
+   * speaks the chosen language.
+   */
+  languageOverride?: string;
+  /**
+   * Preferred programming language for the coding stage. The editor
+   * opens in this language when the candidate enters the coding room.
+   */
+  codingLanguage?: CodingLanguage;
   /** Optional technical-stage discipline hint for the plan generator. */
   discipline?: Discipline;
   /** Optional technical-stage specialization hint for the plan generator. */

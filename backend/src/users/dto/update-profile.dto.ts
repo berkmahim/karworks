@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsString,
   IsUrl,
+  IsUUID,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -13,7 +14,22 @@ import { Type } from 'class-transformer';
 // Nested item DTOs
 // ---------------------------------------------------------------------------
 
+/**
+ * Optional row id shared by every relational profile item. Present when
+ * the client is editing a row that already exists in the database;
+ * omitted for a brand-new row. The server reconciles by id — it keeps
+ * and updates rows whose id it recognises, creates rows with no id, and
+ * deletes rows the client no longer sends. This preserves row ids across
+ * saves instead of churning them with a delete-all + recreate.
+ */
 export class EducationItemDto {
+  @ApiPropertyOptional({
+    description: 'Existing row id; omit for a new entry.',
+  })
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
   @ApiProperty({ example: 'Kocaeli University' })
   @IsString()
   @MaxLength(200)
@@ -58,6 +74,13 @@ export class EducationItemDto {
 }
 
 export class ExperienceItemDto {
+  @ApiPropertyOptional({
+    description: 'Existing row id; omit for a new entry.',
+  })
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
   @ApiProperty({ example: 'Acme Corp' })
   @IsString()
   @MaxLength(200)
@@ -94,6 +117,13 @@ export class ExperienceItemDto {
 }
 
 export class ProjectItemDto {
+  @ApiPropertyOptional({
+    description: 'Existing row id; omit for a new entry.',
+  })
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
   @ApiProperty({ example: 'Karworks' })
   @IsString()
   @MaxLength(200)
@@ -126,9 +156,11 @@ export class ProjectItemDto {
 /**
  * DTO for updating a candidate's progressive profile.
  * All fields are optional — the client can submit any subset.
- * Providing `education`, `experiences`, or `projects` replaces the full
- * collection for that section (delete-all + re-create pattern).
- * The `id` is sourced from the authenticated JWT — never the request body.
+ * Providing `education`, `experiences`, or `projects` reconciles that
+ * section by row id: items with a known id are updated in place, items
+ * with no id are created, and previously-stored rows the client no
+ * longer sends are deleted. The user id is sourced from the
+ * authenticated JWT — never the request body.
  */
 export class UpdateProfileDto {
   // ── Scalar fields ─────────────────────────────────────────────────────────

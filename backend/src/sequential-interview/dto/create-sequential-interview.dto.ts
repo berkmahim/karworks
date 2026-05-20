@@ -6,6 +6,7 @@ import {
 } from '@prisma/client';
 import {
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   MaxLength,
@@ -45,6 +46,32 @@ export class CreateSequentialInterviewDto {
   @IsString()
   @MaxLength(8000)
   targetJobDescription?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Spoken language to conduct every voice stage in (HR + ' +
+      'Technical). Persisted as `languageOverride` on each voice ' +
+      "child Interview. Falls back to the candidate's profile " +
+      'interviewLanguage when omitted.',
+    example: 'Turkish',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  languageOverride?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Preferred programming language for the coding stage. The ' +
+      'editor opens in this language when the candidate enters the ' +
+      'coding room. Falls back to JavaScript when omitted.',
+    enum: ['javascript', 'typescript', 'python'],
+    example: 'python',
+  })
+  @IsOptional()
+  @IsString()
+  @IsIn(['javascript', 'typescript', 'python'])
+  codingLanguage?: string;
 
   // Optional per-stage hints for the technical stage. Power-user knobs;
   // skip them and the plan generator picks topics from JD + CV.

@@ -81,6 +81,12 @@ export class SequentialInterviewService {
       // the schema's NOT NULL constraints on the parent's stage-id
       // columns honest — there's never a window where the parent
       // exists with a NULL stage id.
+      // Spoken language for the voice stages. The coding stage has no
+      // voice, so `languageOverride` is intentionally not set on the
+      // LIVE_CODING child — its programming language lives on the
+      // parent (`codingLanguage`) instead.
+      const spokenLanguageOverride = dto.languageOverride?.trim() || null;
+
       const hr = await tx.interview.create({
         data: {
           candidateId,
@@ -91,6 +97,7 @@ export class SequentialInterviewService {
           category: InterviewCategory.HR,
           difficulty: dto.difficulty,
           targetJobDescription: trimmedJd,
+          languageOverride: spokenLanguageOverride,
           sequentialStage: 'hr',
         },
       });
@@ -104,6 +111,7 @@ export class SequentialInterviewService {
           specialization: dto.specialization ?? null,
           difficulty: dto.difficulty,
           targetJobDescription: trimmedJd,
+          languageOverride: spokenLanguageOverride,
           sequentialStage: 'technical',
         },
       });
@@ -128,6 +136,7 @@ export class SequentialInterviewService {
           codingInterviewId: coding.id,
           targetJobDescription: trimmedJd,
           difficulty: dto.difficulty,
+          codingLanguage: dto.codingLanguage ?? null,
         },
       });
 
@@ -293,6 +302,7 @@ export class SequentialInterviewService {
       status: parent.status,
       targetJobDescription: parent.targetJobDescription,
       difficulty: parent.difficulty,
+      codingLanguage: parent.codingLanguage,
       createdAt: parent.createdAt,
       completedAt: parent.completedAt,
       combinedScore,

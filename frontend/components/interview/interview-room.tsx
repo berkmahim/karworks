@@ -406,11 +406,33 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
             )}
           </div>
 
-          {/* Error */}
-          {(startError || evaluateError || status === "error") && (
-            <p className="text-xs text-red-400 bg-red-950/30 border border-red-900/40 rounded-lg px-3 py-2">
-              {evaluateError ?? startError ?? "Connection error"}
-            </p>
+          {/* Error — evaluation failures get an explicit Retry button so
+              a transient Gemini 503 doesn't leave the candidate stranded
+              on a dead screen. The conversationId is still in ref so the
+              retry hits the same idempotent /evaluate endpoint with the
+              same payload. */}
+          {evaluateError ? (
+            <div className="flex flex-col gap-2 rounded-lg border border-red-900/40 bg-red-950/30 px-3 py-2 text-xs text-red-400">
+              <p>{evaluateError}</p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1.5 self-start border-red-800 bg-red-950/40 text-xs text-red-200 hover:bg-red-950/60"
+                onClick={() => runEvaluation(conversationIdRef.current)}
+                disabled={isEvaluating}
+              >
+                {isEvaluating && (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                )}
+                Retry evaluation
+              </Button>
+            </div>
+          ) : (
+            (startError || status === "error") && (
+              <p className="rounded-lg border border-red-900/40 bg-red-950/30 px-3 py-2 text-xs text-red-400">
+                {startError ?? "Connection error"}
+              </p>
+            )
           )}
 
           {/* Evaluation in progress — post-session loader */}

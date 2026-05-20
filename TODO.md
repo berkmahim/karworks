@@ -293,3 +293,27 @@
 ### Infrastructure
 - [x] Run `prisma migrate dev --name init` — migration `20260414171124_init` applied ✓
 - [x] Set real Clerk keys in `.env.local` and backend `.env` ✓
+
+## 📌 Pending follow-ups
+
+- [ ] **Typed-mock migration for spec files (reviewer's 3A, done properly).**
+  `npx eslint src/**/*.spec.ts` currently reports ~47 `no-unsafe-*`
+  warnings (and 3 `require-await`) — all from implicit `any` flowing
+  through untyped `jest.fn()` mocks, NOT explicit `as any`. The
+  auto-fixable formatting issues have already been cleared. The right
+  fix is the reviewer's own suggestion: migrate to `jest-mock-extended`'s
+  `mockDeep<PrismaService>()` (and similar for the other service mocks).
+  Worth doing as a focused pass — scattering 47 inline casts or
+  `eslint-disable` comments would not genuinely improve type safety.
+  `nest build` already typechecks `src/` (non-spec), so a schema change
+  that breaks the implementation IS caught at build today; this is real
+  but lower-severity test-infra debt.
+
+- [ ] **Resilient evaluation pipeline (Gemini 503 retry path).**
+  A "Retry evaluation" button now recovers from a single failed call,
+  but if Gemini stays overloaded across retries the candidate is still
+  stuck on the live session page. The architectural fix is detached
+  evaluation: persist the conversationId on the Interview row as soon
+  as the SDK disconnects, push evaluation onto a background queue with
+  generous retries, and have the results page poll for it. That's
+  bigger than a one-turn change and worth its own design pass.

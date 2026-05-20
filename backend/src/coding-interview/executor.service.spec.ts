@@ -35,9 +35,9 @@ describe('ExecutorService — failure modes', () => {
   });
 
   it('throws InternalServerErrorException when Piston returns 503', async () => {
-    global.fetch = jest.fn().mockResolvedValue(
-      new Response('Service overloaded', { status: 503 }),
-    );
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue(new Response('Service overloaded', { status: 503 }));
 
     await expect(
       executor.runCode('javascript', 'console.log("hi")'),
@@ -58,12 +58,14 @@ describe('ExecutorService — failure modes', () => {
     // The "node-20.11.1 runtime is unknown" mistake we hit during
     // the Judge0→Piston migration. Production code must surface a
     // controlled exception so the candidate sees a useful message.
-    global.fetch = jest.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({ message: 'node-20.11.1 runtime is unknown' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } },
-      ),
-    );
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ message: 'node-20.11.1 runtime is unknown' }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
 
     await expect(
       executor.runCode('javascript', 'console.log("hi")'),

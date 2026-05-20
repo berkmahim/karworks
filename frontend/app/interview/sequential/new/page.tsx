@@ -21,11 +21,21 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { getUserRole } from "@/lib/user";
 import {
+  CODING_LANGUAGE_LABELS,
   createSequentialInterview,
+  fetchUserProfile,
   INTERVIEW_DIFFICULTY_LABELS,
+  type CodingLanguage,
   type InterviewDifficulty,
 } from "@/lib/api";
 
@@ -117,6 +127,24 @@ const DIFFICULTY_OPTIONS: DifficultyOption[] = [
   },
 ];
 
+// Spoken languages the voice agent can run a stage in. The chosen value
+// becomes `languageOverride` on the HR + Technical child Interview rows.
+const LANGUAGE_OPTIONS = [
+  "English",
+  "Turkish",
+  "German",
+  "French",
+  "Spanish",
+] as const;
+
+// Programming languages the coding stage's editor can open in. Matches
+// the 3-language harness support (see CodingLanguage in lib/api).
+const CODING_LANGUAGE_OPTIONS: CodingLanguage[] = [
+  "javascript",
+  "typescript",
+  "python",
+];
+
 export default function NewSequentialInterviewPage() {
   const router = useRouter();
   const { user, isLoaded } = useUser();
@@ -126,6 +154,17 @@ export default function NewSequentialInterviewPage() {
     null,
   );
   const [jobDescription, setJobDescription] = useState("");
+  // Spoken language for the voice stages (HR + Technical). Pre-filled
+  // from the candidate's profile and sent to the backend as
+  // `languageOverride` only when it differs from the profile default,
+  // so the per-pipeline override stays meaningful.
+  const [language, setLanguage] = useState("");
+  const [profileLanguage, setProfileLanguage] = useState<string | null>(null);
+  // Preferred programming language for the coding stage. Persisted on
+  // the parent SequentialInterview row so the overview page can pass it
+  // through to the coding room.
+  const [codingLanguage, setCodingLanguage] =
+    useState<CodingLanguage>("javascript");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -134,6 +173,24 @@ export default function NewSequentialInterviewPage() {
     if (!isLoaded) return;
     if (getUserRole(user) === "RECRUITER") router.replace("/recruiter");
   }, [isLoaded, user, router]);
+
+  // Pre-fill the spoken-language picker from the candidate's profile.
+  useEffect(() => {
+    if (!isLoaded || !user) return;
+    let cancelled = false;
+    (async () => {
+      const token = await getToken();
+      if (!token) return;
+      const profile = await fetchUserProfile(user.id, token);
+      if (cancelled || !profile) return;
+      const fromProfile = profile.interviewLanguage ?? "English";
+      setProfileLanguage(fromProfile);
+      setLanguage(fromProfile);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, user, getToken]);
 
   const canSubmit = difficulty !== null && !submitting;
 
@@ -145,8 +202,19 @@ export default function NewSequentialInterviewPage() {
       const token = await getToken();
       if (!token) throw new Error("Not authenticated");
       const trimmedJd = jobDescription.trim();
+      // Only send `languageOverride` when it differs from the profile
+      // default — otherwise let the agent fall back to the profile value
+      // (sending an identical override would still work, but null keeps
+      // the data tidier).
+      const languageOverride =
+        language.trim() &&
+        language.trim() !== (profileLanguage ?? "").trim()
+          ? language.trim()
+          : undefined;
       const created = await createSequentialInterview(token, {
         difficulty,
+        codingLanguage,
+        ...(languageOverride ? { languageOverride } : {}),
         ...(trimmedJd ? { targetJobDescription: trimmedJd } : {}),
       });
       router.push(`/interview/sequential/${created.id}`);
@@ -307,6 +375,68 @@ export default function NewSequentialInterviewPage() {
             rows={8}
             className="w-full resize-y rounded-lg border border-slate-800 bg-slate-900 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-600 focus:border-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-700"
           />
+        </section>
+
+        {/* Step 3 — Spoken language */}
+        <section className="mb-10">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 className="text-lg font-medium text-slate-200">
+              3. Spoken language
+            </h2>
+            {language && (
+              <span className="text-xs text-slate-500">{language}</span>
+            )}
+          </div>
+          <p className="mb-3 text-xs text-slate-400">
+            The agent speaks and listens in this language for both voice
+            stages (HR + Technical). Pre-filled from your profile.
+          </p>
+          <Label htmlFor="spoken-language" className="sr-only">
+            Spoken language
+          </Label>
+          <Select value={language} onValueChange={setLanguage}>
+            <SelectTrigger
+              id="spoken-language"
+              className="w-full max-w-xs border-slate-800 bg-slate-900 text-slate-100"
+            >
+              <SelectValue placeholder="Choose language" />
+            </SelectTrigger>
+            <SelectContent>
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <SelectItem key={opt} value={opt}>
+                  {opt}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </section>
+
+        {/* Step 4 — Preferred coding language */}
+        <section className="mb-10">
+          <h2 className="mb-2 text-lg font-medium text-slate-200">
+            4. Preferred coding language
+          </h2>
+          <p className="mb-4 text-xs text-slate-400">
+            Opens the editor in this language when you reach the coding
+            stage. You can still switch languages inside the editor.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {CODING_LANGUAGE_OPTIONS.map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                onClick={() => setCodingLanguage(lang)}
+                className={cn(
+                  "rounded-lg border px-4 py-2 text-sm font-medium transition",
+                  codingLanguage === lang
+                    ? "border-primary/60 bg-primary/10 text-primary"
+                    : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700",
+                )}
+              >
+                {CODING_LANGUAGE_LABELS[lang]}
+              </button>
+            ))}
+          </div>
         </section>
 
         {/* Submit */}

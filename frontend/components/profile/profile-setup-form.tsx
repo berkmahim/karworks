@@ -49,7 +49,12 @@ const STEP_LABELS = [
 // Sub-types
 // ---------------------------------------------------------------------------
 
+// `id` is present on entries hydrated from the DB and absent on entries
+// the user just added. Sending it back lets the server reconcile by row
+// id (update in place) instead of churning ids with delete-all+recreate.
+
 interface ExperienceEntry {
+  id?: string;
   company: string;
   role: string;
   startDate: string;
@@ -58,6 +63,7 @@ interface ExperienceEntry {
 }
 
 interface ProjectEntry {
+  id?: string;
   name: string;
   role: string;
   description: string;
@@ -65,6 +71,7 @@ interface ProjectEntry {
 }
 
 interface EducationEntry {
+  id?: string;
   school: string;
   degree: string;
   fieldOfStudy: string;
@@ -225,6 +232,7 @@ export function ProfileSetupForm() {
       if (profile.experiences?.length) {
         setExperiences(
           profile.experiences.map((e: Record<string, string>) => ({
+            id: e.id,
             company: e.company ?? "",
             role: e.role ?? "",
             startDate: e.startDate ?? "",
@@ -236,6 +244,7 @@ export function ProfileSetupForm() {
       if (profile.projects?.length) {
         setProjects(
           profile.projects.map((p: Record<string, string>) => ({
+            id: p.id,
             name: p.name ?? "",
             role: p.role ?? "",
             description: p.description ?? "",
@@ -246,6 +255,7 @@ export function ProfileSetupForm() {
       if (profile.education?.length) {
         setEducationList(
           profile.education.map((e: Record<string, string>) => ({
+            id: e.id,
             school: e.school ?? "",
             degree: e.degree ?? "",
             fieldOfStudy: e.fieldOfStudy ?? "",

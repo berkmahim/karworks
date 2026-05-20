@@ -340,9 +340,7 @@ describe('ElevenlabsService', () => {
       mockFetch
         .mockResolvedValueOnce(mockError(404, 'Not Found'))
         .mockResolvedValueOnce(
-          mockOk(
-            makeSummary('done', [{ role: 'user', message: 'Hello' }]),
-          ),
+          mockOk(makeSummary('done', [{ role: 'user', message: 'Hello' }])),
         );
 
       const result = await service.waitForFinalTranscript(CONVERSATION_ID);

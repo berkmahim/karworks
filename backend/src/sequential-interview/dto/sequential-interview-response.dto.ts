@@ -63,6 +63,16 @@ export class SequentialInterviewResponseDto {
   @ApiProperty({ enum: InterviewDifficulty })
   difficulty: InterviewDifficulty;
 
+  @ApiPropertyOptional({
+    description:
+      'Preferred programming language for the coding stage. The ' +
+      'overview page passes this through to the coding room as ' +
+      '`?lang=` so the editor opens in the candidate-chosen language. ' +
+      'Null falls back to JavaScript.',
+    enum: ['javascript', 'typescript', 'python'],
+  })
+  codingLanguage: string | null;
+
   @ApiProperty()
   createdAt: Date;
 

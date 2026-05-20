@@ -679,6 +679,13 @@ model SequentialInterview {
   targetJobDescription String?                   @db.Text
   difficulty           InterviewDifficulty
 
+  /// Preferred programming language for the coding stage — the editor
+  /// opens in this language when the candidate enters the coding room.
+  /// Null falls back to JavaScript. Stored on the parent (not the child
+  /// Interview row) because it is a one-time pipeline-level choice, not
+  /// a property of the LIVE_CODING interview itself.
+  codingLanguage       String?
+
   createdAt            DateTime                  @default(now())
   completedAt          DateTime?
 

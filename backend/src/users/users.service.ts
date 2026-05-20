@@ -199,6 +199,58 @@ export class UsersService {
   }
 
   /**
+   * Apply a Clerk `user.created` / `user.updated` webhook by upserting
+   * the platform user row so it mirrors Clerk. This is the PRIMARY way
+   * the DB stays in sync with Clerk auth; `ensureUserExists` remains
+   * only as a request-time fallback for the brief window before a
+   * webhook lands.
+   *
+   * `role` is written on update ONLY when the webhook actually carried
+   * one (Clerk `publicMetadata.role`), so a `user.updated` event for a
+   * user who has not picked a role yet never clobbers an existing role.
+   */
+  async upsertFromClerk(input: {
+    id: string;
+    email: string;
+    role?: UserRole;
+  }): Promise<void> {
+    await this.prisma.user.upsert({
+      where: { id: input.id },
+      create: {
+        id: input.id,
+        email: input.email,
+        role: input.role ?? UserRole.CANDIDATE,
+      },
+      update: {
+        email: input.email,
+        ...(input.role ? { role: input.role } : {}),
+      },
+    });
+    this.logger.log(`Synced user ${input.id} from a Clerk webhook`);
+  }
+
+  /**
+   * Apply a Clerk `user.deleted` webhook by removing the platform user
+   * row. FK cascades drop the user's interviews, evaluations, etc. A
+   * missing row is a no-op so the webhook stays idempotent under
+   * Clerk's at-least-once delivery.
+   */
+  async deleteFromClerk(clerkUserId: string): Promise<void> {
+    try {
+      await this.prisma.user.delete({ where: { id: clerkUserId } });
+      this.logger.log(`Deleted user ${clerkUserId} from a Clerk webhook`);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        return; // already gone — idempotent
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Updates only the role of an existing user.
    * Throws NotFoundException if no record exists.
    */
@@ -224,13 +276,55 @@ export class UsersService {
   }
 
   /**
+   * Reconcile one relational profile section against the incoming array
+   * using a diff strategy instead of delete-all + recreate:
+   *   - an item whose `id` the user already owns → UPDATE in place, so
+   *     the row id is preserved across the save
+   *   - an item with no id (or an id the user does NOT own) → CREATE
+   *   - an owned row the client no longer sends → DELETE
+   *
+   * Ownership safety: a client could send an `id` belonging to another
+   * user's row. We only ever update/keep ids present in `ownedIds` (the
+   * caller's own rows); an unrecognised id falls through to CREATE, so a
+   * forged id can never mutate or reveal another user's data.
+   *
+   * The Prisma operations are injected as `ops` so one implementation
+   * serves education, experiences and projects without `any`-typed
+   * delegate indexing.
+   */
+  private async reconcileProfileSection<TItem extends { id?: string }>(
+    ownedIds: ReadonlySet<string>,
+    incoming: readonly TItem[],
+    ops: {
+      update: (rowId: string, data: Omit<TItem, 'id'>) => Promise<unknown>;
+      create: (data: Omit<TItem, 'id'>) => Promise<unknown>;
+      deleteMany: (rowIds: string[]) => Promise<unknown>;
+    },
+  ): Promise<void> {
+    const keptIds = new Set<string>();
+    for (const item of incoming) {
+      const { id: rowId, ...data } = item;
+      if (rowId && ownedIds.has(rowId)) {
+        keptIds.add(rowId);
+        await ops.update(rowId, data);
+      } else {
+        await ops.create(data);
+      }
+    }
+    const toDelete = [...ownedIds].filter((rowId) => !keptIds.has(rowId));
+    if (toDelete.length > 0) await ops.deleteMany(toDelete);
+  }
+
+  /**
    * Updates the candidate profile for the authenticated user.
    *
    * Scalar fields (bio, targetRole, etc.) are updated in-place.
-   * Relational fields (education, experiences, projects) use a replace strategy:
-   * when a section is present in the DTO (even as []), all existing records for
-   * that section are deleted and the new entries are created atomically inside a
-   * Prisma transaction.
+   * Relational fields (education, experiences, projects) are reconciled
+   * by row id inside a transaction (see `reconcileProfileSection`): items
+   * with a known id are updated in place so row ids survive the save,
+   * items with no id are created, and previously-stored rows the client
+   * no longer sends are deleted. This replaces the old delete-all +
+   * recreate, which churned every row id on each save.
    *
    * Absent relational sections are left unchanged, enabling per-step wizard
    * submissions without clobbering sections the user hasn't touched yet.
@@ -249,32 +343,70 @@ export class UsersService {
       }
 
       const user = await this.prisma.$transaction(async (tx) => {
-        // Replace relational sections only when the key is explicitly provided
+        // Reconcile relational sections only when the key is explicitly
+        // provided. Each section is diffed by row id (see
+        // `reconcileProfileSection`) so ids stay stable across saves.
         if (dto.education !== undefined) {
-          await tx.education.deleteMany({ where: { userId: id } });
-          if (dto.education.length > 0) {
-            await tx.education.createMany({
-              data: dto.education.map((e) => ({ ...e, userId: id })),
-            });
-          }
+          const owned = await tx.education.findMany({
+            where: { userId: id },
+            select: { id: true },
+          });
+          await this.reconcileProfileSection(
+            new Set(owned.map((r) => r.id)),
+            dto.education,
+            {
+              update: (rowId, data) =>
+                tx.education.update({ where: { id: rowId }, data }),
+              create: (data) =>
+                tx.education.create({ data: { ...data, userId: id } }),
+              deleteMany: (rowIds) =>
+                tx.education.deleteMany({
+                  where: { id: { in: rowIds }, userId: id },
+                }),
+            },
+          );
         }
 
         if (dto.experiences !== undefined) {
-          await tx.experience.deleteMany({ where: { userId: id } });
-          if (dto.experiences.length > 0) {
-            await tx.experience.createMany({
-              data: dto.experiences.map((e) => ({ ...e, userId: id })),
-            });
-          }
+          const owned = await tx.experience.findMany({
+            where: { userId: id },
+            select: { id: true },
+          });
+          await this.reconcileProfileSection(
+            new Set(owned.map((r) => r.id)),
+            dto.experiences,
+            {
+              update: (rowId, data) =>
+                tx.experience.update({ where: { id: rowId }, data }),
+              create: (data) =>
+                tx.experience.create({ data: { ...data, userId: id } }),
+              deleteMany: (rowIds) =>
+                tx.experience.deleteMany({
+                  where: { id: { in: rowIds }, userId: id },
+                }),
+            },
+          );
         }
 
         if (dto.projects !== undefined) {
-          await tx.project.deleteMany({ where: { userId: id } });
-          if (dto.projects.length > 0) {
-            await tx.project.createMany({
-              data: dto.projects.map((p) => ({ ...p, userId: id })),
-            });
-          }
+          const owned = await tx.project.findMany({
+            where: { userId: id },
+            select: { id: true },
+          });
+          await this.reconcileProfileSection(
+            new Set(owned.map((r) => r.id)),
+            dto.projects,
+            {
+              update: (rowId, data) =>
+                tx.project.update({ where: { id: rowId }, data }),
+              create: (data) =>
+                tx.project.create({ data: { ...data, userId: id } }),
+              deleteMany: (rowIds) =>
+                tx.project.deleteMany({
+                  where: { id: { in: rowIds }, userId: id },
+                }),
+            },
+          );
         }
 
         // Update scalar fields (undefined values are excluded by Prisma automatically)
@@ -701,8 +833,12 @@ export class UsersService {
    * create a minimal platform record. Role defaults to CANDIDATE, overridden
    * by `publicMetadata.role` if the user already picked a role in Clerk.
    *
-   * This keeps any authenticated endpoint (resume upload, profile update…)
-   * self-healing against users who skipped onboarding.
+   * This is a request-time FALLBACK, not the primary sync path. The Clerk
+   * webhook (`ClerkWebhookController` → `upsertFromClerk`) keeps the User
+   * table in sync proactively; this self-heal only covers the brief race
+   * window before a `user.created` webhook lands (or a dropped webhook),
+   * keeping authenticated endpoints (resume upload, profile update…)
+   * working for a user who skipped onboarding.
    */
   private async ensureUserExists(userId: string): Promise<void> {
     const existing = await this.prisma.user.findUnique({

@@ -1,14 +1,17 @@
 import { Module } from '@nestjs/common';
 import { InterviewsModule } from '../interviews/interviews.module';
+import { UsersModule } from '../users/users.module';
 import { ElevenlabsWebhookController } from './elevenlabs-webhook.controller';
+import { ClerkWebhookController } from './clerk-webhook.controller';
 
 /**
- * Inbound webhooks module — currently only ElevenLabs. Public (no Clerk
- * guard) because callers are external services; per-route signature
- * verification handles authentication.
+ * Inbound webhooks module — ElevenLabs (conversation transcripts) and
+ * Clerk (user lifecycle sync). Public (no Clerk guard) because callers
+ * are external services; per-route signature verification handles
+ * authentication.
  */
 @Module({
-  imports: [InterviewsModule],
-  controllers: [ElevenlabsWebhookController],
+  imports: [InterviewsModule, UsersModule],
+  controllers: [ElevenlabsWebhookController, ClerkWebhookController],
 })
 export class WebhooksModule {}

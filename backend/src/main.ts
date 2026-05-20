@@ -31,7 +31,10 @@ function assertProductionEnv(logger: Logger): void {
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
   assertProductionEnv(logger);
-  const app = await NestFactory.create(AppModule);
+  // `rawBody: true` captures the unparsed request body alongside the
+  // parsed one — the Clerk webhook needs the exact signed bytes to
+  // verify its signature (see ClerkWebhookController).
+  const app = await NestFactory.create(AppModule, { rawBody: true });
 
   // Global validation pipe — enforces class-validator decorators on all DTOs
   app.useGlobalPipes(

@@ -153,18 +153,21 @@ export default function SequentialOverviewPage() {
             stageIndex={1}
             isNext={session.nextStage === "hr"}
             sequentialId={session.id}
+            codingLanguage={session.codingLanguage}
           />
           <StageCard
             stage={session.stages.technical}
             stageIndex={2}
             isNext={session.nextStage === "technical"}
             sequentialId={session.id}
+            codingLanguage={session.codingLanguage}
           />
           <StageCard
             stage={session.stages.coding}
             stageIndex={3}
             isNext={session.nextStage === "coding"}
             sequentialId={session.id}
+            codingLanguage={session.codingLanguage}
           />
         </ol>
 
@@ -268,17 +271,27 @@ function StageCard({
   stageIndex,
   isNext,
   sequentialId,
+  codingLanguage,
 }: {
   stage: SequentialStage;
   stageIndex: number;
   isNext: boolean;
   sequentialId: string;
+  /**
+   * Preferred coding language captured at pipeline setup. Passed through
+   * to the coding room as `?lang=` so the editor opens in the language
+   * the candidate chose. `null` falls back to the page's default (JS).
+   */
+  codingLanguage: string | null;
 }) {
   const router = useRouter();
   const { getToken } = useAuth();
   const [advancing, setAdvancing] = useState(false);
   const presentation = STAGE_PRESENTATION[stage.stage];
   const Icon = presentation.Icon;
+  // `&lang=` suffix for the coding room URL — empty when there's no
+  // pipeline-level language preference.
+  const langSuffix = codingLanguage ? `&lang=${codingLanguage}` : "";
 
   const isScored = stage.score !== null;
   const isLocked = !isNext && !isScored;
@@ -329,7 +342,7 @@ function StageCard({
           );
         }
         router.push(
-          `/interview/${stage.interviewId}/coding?problemId=${encodeURIComponent(problemIds[0])}&sequentialId=${sequentialId}`,
+          `/interview/${stage.interviewId}/coding?problemId=${encodeURIComponent(problemIds[0])}&sequentialId=${sequentialId}${langSuffix}`,
         );
       } catch (err) {
         // Surface the error inline rather than navigating into a
@@ -350,7 +363,7 @@ function StageCard({
       // shows the final submission. Route back to it; the candidate
       // sees their last result if they want to review.
       router.push(
-        `/interview/${stage.interviewId}/coding?from=sequential&sequentialId=${sequentialId}`,
+        `/interview/${stage.interviewId}/coding?from=sequential&sequentialId=${sequentialId}${langSuffix}`,
       );
     }
   };

@@ -45,7 +45,7 @@ describe('computeCodingScore', () => {
     expect(computeCodingScore(subs)).toBe(90);
   });
 
-  it('ignores Run submissions even when they\'re newer than the latest final', () => {
+  it("ignores Run submissions even when they're newer than the latest final", () => {
     // Candidate submitted a working solution, then experimented with a
     // refactor that broke it (Run) without re-submitting. Score stays
     // at the last good submit.
@@ -62,7 +62,7 @@ describe('computeCodingScore', () => {
     // picking the higher-test-count problem.
     const subs = [
       t('p1', 10, 10, true, new Date('2026-05-12T00:00:00Z')), // 100%
-      t('p2', 2, 4, true, new Date('2026-05-12T00:05:00Z')),   // 50%
+      t('p2', 2, 4, true, new Date('2026-05-12T00:05:00Z')), // 50%
     ];
     expect(computeCodingScore(subs)).toBe(75);
   });

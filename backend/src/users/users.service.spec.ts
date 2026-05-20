@@ -7,7 +7,7 @@ import {
 import { UsersService } from './users.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeminiAnalysisService } from './gemini-analysis.service';
-import { UserRole } from '@prisma/client';
+import { Prisma, UserRole } from '@prisma/client';
 import type { User, Education, Experience, Project } from '@prisma/client';
 
 // ---------------------------------------------------------------------------
@@ -96,6 +96,7 @@ const mockPrismaService = {
     create: jest.fn(),
     update: jest.fn(),
     upsert: jest.fn(),
+    delete: jest.fn(),
   },
   education: {
     deleteMany: jest.fn(),
@@ -266,16 +267,109 @@ describe('UsersService', () => {
     });
   });
 
+  // ── Clerk webhook sync ───────────────────────────────────────────────────
+
+  describe('upsertFromClerk', () => {
+    it('upserts the user, writing the role on both create and update', async () => {
+      mockPrismaService.user.upsert.mockResolvedValue(mockUser);
+
+      await service.upsertFromClerk({
+        id: 'user_abc123',
+        email: 'test@example.com',
+        role: UserRole.RECRUITER,
+      });
+
+      expect(mockPrismaService.user.upsert).toHaveBeenCalledWith({
+        where: { id: 'user_abc123' },
+        create: {
+          id: 'user_abc123',
+          email: 'test@example.com',
+          role: UserRole.RECRUITER,
+        },
+        update: { email: 'test@example.com', role: UserRole.RECRUITER },
+      });
+    });
+
+    it('omits role from the update when the webhook carried no role', async () => {
+      // A user.updated event for someone who has not picked a role must
+      // not clobber an existing role — only email is touched on update.
+      mockPrismaService.user.upsert.mockResolvedValue(mockUser);
+
+      await service.upsertFromClerk({
+        id: 'user_abc123',
+        email: 'new@example.com',
+      });
+
+      expect(mockPrismaService.user.upsert).toHaveBeenCalledWith({
+        where: { id: 'user_abc123' },
+        create: {
+          id: 'user_abc123',
+          email: 'new@example.com',
+          role: UserRole.CANDIDATE,
+        },
+        update: { email: 'new@example.com' },
+      });
+    });
+  });
+
+  describe('deleteFromClerk', () => {
+    it('deletes the platform user row', async () => {
+      mockPrismaService.user.delete.mockResolvedValue(mockUser);
+
+      await service.deleteFromClerk('user_abc123');
+
+      expect(mockPrismaService.user.delete).toHaveBeenCalledWith({
+        where: { id: 'user_abc123' },
+      });
+    });
+
+    it('is idempotent — a missing row (P2025) is swallowed', async () => {
+      const notFound = new Prisma.PrismaClientKnownRequestError(
+        'Record to delete does not exist',
+        { code: 'P2025', clientVersion: '5.22.0' },
+      );
+      mockPrismaService.user.delete.mockRejectedValue(notFound);
+
+      await expect(
+        service.deleteFromClerk('user_already_gone'),
+      ).resolves.toBeUndefined();
+    });
+
+    it('rethrows non-P2025 Prisma errors', async () => {
+      mockPrismaService.user.delete.mockRejectedValue(new Error('db down'));
+
+      await expect(service.deleteFromClerk('user_abc123')).rejects.toThrow(
+        'db down',
+      );
+    });
+  });
+
   // ── updateProfile ────────────────────────────────────────────────────────
 
   describe('updateProfile', () => {
-    // Helper: sets up the $transaction mock to execute the callback with a
-    // transaction client that mirrors the top-level mock
-    const setupTransaction = (userResult: unknown) => {
+    // Builds a mock $transaction client. Each relational section exposes
+    // the four methods the diff-based reconcile uses — findMany (the
+    // owned rows it diffs against), update, create, deleteMany. The
+    // `existing` arg seeds what findMany returns so a test can exercise
+    // the update-vs-create-vs-delete paths.
+    const setupTransaction = (
+      userResult: unknown,
+      existing: {
+        education?: { id: string }[];
+        experience?: { id: string }[];
+        project?: { id: string }[];
+      } = {},
+    ) => {
+      const section = (rows: { id: string }[] = []) => ({
+        findMany: jest.fn().mockResolvedValue(rows),
+        update: jest.fn(),
+        create: jest.fn(),
+        deleteMany: jest.fn(),
+      });
       const txClient = {
-        education: { deleteMany: jest.fn(), createMany: jest.fn() },
-        experience: { deleteMany: jest.fn(), createMany: jest.fn() },
-        project: { deleteMany: jest.fn(), createMany: jest.fn() },
+        education: section(existing.education),
+        experience: section(existing.experience),
+        project: section(existing.project),
         user: { update: jest.fn().mockResolvedValue(userResult) },
       };
       mockTransaction.mockImplementation(
@@ -347,14 +441,17 @@ describe('UsersService', () => {
       expect(result.interviewType).toBe('Behavioral');
     });
 
-    it('replaces education when the section is provided', async () => {
+    it('creates entries with no id and deletes prior rows the client dropped', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      const tx = setupTransaction({
-        ...mockUser,
-        education: [mockEducation],
-        experiences: [],
-        projects: [],
-      });
+      const tx = setupTransaction(
+        {
+          ...mockUser,
+          education: [mockEducation],
+          experiences: [],
+          projects: [],
+        },
+        { education: [{ id: 'edu_old' }] },
+      );
 
       await service.updateProfile('user_abc123', {
         education: [
@@ -369,59 +466,109 @@ describe('UsersService', () => {
         ],
       });
 
-      expect(tx.education.deleteMany).toHaveBeenCalledWith({
-        where: { userId: 'user_abc123' },
+      // No id on the incoming entry → CREATE, never update.
+      expect(tx.education.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          school: 'Kocaeli University',
+          userId: 'user_abc123',
+        }),
       });
-      expect(tx.education.createMany).toHaveBeenCalledWith({
-        data: expect.arrayContaining([
-          expect.objectContaining({
-            school: 'Kocaeli University',
-            userId: 'user_abc123',
-          }),
-        ]),
+      expect(tx.education.update).not.toHaveBeenCalled();
+      // The pre-existing row the client no longer sends → DELETE.
+      expect(tx.education.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: ['edu_old'] }, userId: 'user_abc123' },
       });
     });
 
-    it('clears education when an empty array is provided', async () => {
+    it('updates an owned entry in place, preserving its row id', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      const tx = setupTransaction({
-        ...mockUser,
-        education: [],
-        experiences: [],
-        projects: [],
+      const tx = setupTransaction(
+        {
+          ...mockUser,
+          education: [mockEducation],
+          experiences: [],
+          projects: [],
+        },
+        { education: [{ id: 'edu_1' }] },
+      );
+
+      await service.updateProfile('user_abc123', {
+        education: [{ id: 'edu_1', school: 'Kocaeli University (renamed)' }],
       });
+
+      // id is recognised as owned → UPDATE in place; nothing created or
+      // deleted, so the row id survives the save.
+      expect(tx.education.update).toHaveBeenCalledWith({
+        where: { id: 'edu_1' },
+        data: expect.objectContaining({
+          school: 'Kocaeli University (renamed)',
+        }),
+      });
+      expect(tx.education.create).not.toHaveBeenCalled();
+      expect(tx.education.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('treats an unknown / non-owned id as a new row — never updates it', async () => {
+      // A forged id the user does not own must not mutate another user's
+      // row; it falls through to CREATE.
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+      const tx = setupTransaction(
+        { ...mockUser, education: [], experiences: [], projects: [] },
+        { education: [] },
+      );
+
+      await service.updateProfile('user_abc123', {
+        education: [{ id: 'edu_belongs_to_someone_else', school: 'Foo' }],
+      });
+
+      expect(tx.education.update).not.toHaveBeenCalled();
+      expect(tx.education.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ school: 'Foo', userId: 'user_abc123' }),
+      });
+    });
+
+    it('clears a section when an empty array is provided', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+      const tx = setupTransaction(
+        { ...mockUser, education: [], experiences: [], projects: [] },
+        { education: [{ id: 'edu_old' }] },
+      );
 
       await service.updateProfile('user_abc123', { education: [] });
 
       expect(tx.education.deleteMany).toHaveBeenCalledWith({
-        where: { userId: 'user_abc123' },
+        where: { id: { in: ['edu_old'] }, userId: 'user_abc123' },
       });
-      expect(tx.education.createMany).not.toHaveBeenCalled();
+      expect(tx.education.create).not.toHaveBeenCalled();
+      expect(tx.education.update).not.toHaveBeenCalled();
     });
 
-    it('does NOT touch education when the key is absent from the DTO', async () => {
+    it('does NOT touch a section when its key is absent from the DTO', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      const tx = setupTransaction({
-        ...mockUser,
-        education: [],
-        experiences: [],
-        projects: [],
-      });
+      const tx = setupTransaction(
+        { ...mockUser, education: [], experiences: [], projects: [] },
+        { education: [{ id: 'edu_old' }] },
+      );
 
       await service.updateProfile('user_abc123', { targetRole: 'Engineer' });
 
+      expect(tx.education.findMany).not.toHaveBeenCalled();
       expect(tx.education.deleteMany).not.toHaveBeenCalled();
-      expect(tx.education.createMany).not.toHaveBeenCalled();
+      expect(tx.education.create).not.toHaveBeenCalled();
+      expect(tx.education.update).not.toHaveBeenCalled();
     });
 
-    it('replaces experiences when the section is provided', async () => {
+    it('reconciles the experiences section by id', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      const tx = setupTransaction({
-        ...mockUser,
-        education: [],
-        experiences: [mockExperience],
-        projects: [],
-      });
+      const tx = setupTransaction(
+        {
+          ...mockUser,
+          education: [],
+          experiences: [mockExperience],
+          projects: [],
+        },
+        { experience: [] },
+      );
 
       await service.updateProfile('user_abc123', {
         experiences: [
@@ -433,27 +580,25 @@ describe('UsersService', () => {
         ],
       });
 
-      expect(tx.experience.deleteMany).toHaveBeenCalledWith({
-        where: { userId: 'user_abc123' },
-      });
-      expect(tx.experience.createMany).toHaveBeenCalledWith({
-        data: expect.arrayContaining([
-          expect.objectContaining({
-            company: 'Acme Corp',
-            userId: 'user_abc123',
-          }),
-        ]),
+      expect(tx.experience.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          company: 'Acme Corp',
+          userId: 'user_abc123',
+        }),
       });
     });
 
-    it('replaces projects when the section is provided', async () => {
+    it('reconciles the projects section by id', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      const tx = setupTransaction({
-        ...mockUser,
-        education: [],
-        experiences: [],
-        projects: [mockProject],
-      });
+      const tx = setupTransaction(
+        {
+          ...mockUser,
+          education: [],
+          experiences: [],
+          projects: [mockProject],
+        },
+        { project: [] },
+      );
 
       await service.updateProfile('user_abc123', {
         projects: [
@@ -465,13 +610,11 @@ describe('UsersService', () => {
         ],
       });
 
-      expect(tx.project.deleteMany).toHaveBeenCalledWith({
-        where: { userId: 'user_abc123' },
-      });
-      expect(tx.project.createMany).toHaveBeenCalledWith({
-        data: expect.arrayContaining([
-          expect.objectContaining({ name: 'Karworks', userId: 'user_abc123' }),
-        ]),
+      expect(tx.project.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          name: 'Karworks',
+          userId: 'user_abc123',
+        }),
       });
     });
 

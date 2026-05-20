@@ -81,8 +81,7 @@ const SAMPLE_QUESTION_FEEDBACK = [
   {
     question: 'Tell me about yourself',
     candidateAnswer: 'You introduced yourself as a backend engineer.',
-    feedback:
-      'Solid hook but lacked concrete impact or scale signals.',
+    feedback: 'Solid hook but lacked concrete impact or scale signals.',
     suggestedAnswer:
       'Lead with the role, then anchor it with one quantitative scale signal — RPS, team size, or revenue impact — before pivoting to the stack.',
     exampleToStandOut:
@@ -608,9 +607,9 @@ describe('InterviewsService', () => {
         MOCK_CANDIDATE_ID,
       );
 
-      expect(
-        mockElevenlabsService.waitForFinalTranscript,
-      ).toHaveBeenCalledWith(MOCK_CONVERSATION_ID);
+      expect(mockElevenlabsService.waitForFinalTranscript).toHaveBeenCalledWith(
+        MOCK_CONVERSATION_ID,
+      );
       expect(mockPrismaService.interviewEvaluation.create).toHaveBeenCalledWith(
         {
           data: expect.objectContaining({
