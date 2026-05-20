@@ -354,17 +354,37 @@ function StageCard({
     }
   };
 
-  const handleViewResults = () => {
+  const handleViewResults = async () => {
     if (stage.stage === "hr" || stage.stage === "technical") {
       // HR and Technical both produce an InterviewEvaluation scorecard.
       router.push(`/interview/${stage.interviewId}/results`);
-    } else if (stage.stage === "coding") {
-      // No dedicated coding results page in v1 — the coding-page itself
-      // shows the final submission. Route back to it; the candidate
-      // sees their last result if they want to review.
-      router.push(
-        `/interview/${stage.interviewId}/coding?from=sequential&sequentialId=${sequentialId}${langSuffix}`,
-      );
+      return;
+    }
+    if (stage.stage === "coding") {
+      // Route to the dedicated /coding/results scorecard (the editor
+      // page is for taking the interview, not viewing it). We need the
+      // problemId in the URL; autoAssignCodingProblems is idempotent
+      // and returns the existing assignment for a completed stage, so
+      // calling it again is safe + cheap.
+      setAdvancing(true);
+      try {
+        const token = await getToken();
+        if (!token) throw new Error("Not authenticated");
+        const { problemIds } = await autoAssignCodingProblems(
+          stage.interviewId,
+          token,
+        );
+        if (problemIds.length === 0) {
+          throw new Error("Coding stage has no assigned problem.");
+        }
+        router.push(
+          `/interview/${stage.interviewId}/coding/results?problemId=${encodeURIComponent(problemIds[0])}&sequentialId=${sequentialId}`,
+        );
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error("Coding view-results route failed:", err);
+        setAdvancing(false);
+      }
     }
   };
 

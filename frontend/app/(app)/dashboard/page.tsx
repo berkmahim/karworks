@@ -11,6 +11,7 @@ import {
   ArrowRight,
   BarChart3,
   Layers,
+  PlayCircle,
 } from "lucide-react";
 import { StartInterviewButton } from "@/components/dashboard/start-interview-button";
 import { ProfileBanner } from "@/components/dashboard/profile-banner";
@@ -21,6 +22,7 @@ import {
   fetchUserProfile,
   fetchInterviews,
   fetchGlobalReport,
+  INTERVIEW_CATEGORY_LABELS,
   type InterviewListItem,
 } from "@/lib/api";
 
@@ -51,6 +53,15 @@ export default async function CandidateDashboardPage() {
   const scored = interviews.filter(
     (i) => i.hasEvaluation && i.overallScore != null,
   );
+
+  // First unfinished row (newest first — `fetchInterviews` already sorts).
+  // Powers the "Resume your interview" CTA above the KPI cards. Hidden
+  // entirely when nothing is unfinished so the dashboard isn't cluttered.
+  const nextUnfinished = interviews.find(
+    (i) =>
+      !i.hasEvaluation &&
+      (i.status === "PENDING" || i.status === "IN_PROGRESS"),
+  );
   const completedCount = scored.length;
   const averageScore =
     completedCount > 0
@@ -76,6 +87,46 @@ export default async function CandidateDashboardPage() {
           Here&apos;s your career preparation overview.
         </p>
       </div>
+
+      {/* Resume in-progress interview — only shown when there's one to
+          resume. Sits above the KPI cards so the candidate's most
+          immediate action is the most prominent thing on the page. */}
+      {nextUnfinished && (
+        <Card className="border-primary/40 bg-primary/5">
+          <CardContent className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <PlayCircle className="h-5 w-5 text-primary" />
+              <div>
+                <div className="text-sm font-medium text-foreground">
+                  Resume your
+                  {nextUnfinished.category
+                    ? ` ${INTERVIEW_CATEGORY_LABELS[nextUnfinished.category]}`
+                    : ""}{" "}
+                  interview
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Started{" "}
+                  {new Date(nextUnfinished.createdAt).toLocaleDateString(
+                    undefined,
+                    { month: "short", day: "numeric" },
+                  )}
+                  {" — pick up where you left off."}
+                </div>
+              </div>
+            </div>
+            <Link
+              href={
+                nextUnfinished.category === "LIVE_CODING"
+                  ? `/interview/${nextUnfinished.id}/coding`
+                  : `/interview/${nextUnfinished.id}`
+              }
+              className="inline-flex items-center gap-1.5 self-start rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 sm:self-auto"
+            >
+              Resume <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </CardContent>
+        </Card>
+      )}
 
       {/* KPI Cards */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -1351,6 +1351,26 @@ export class InterviewsService {
 Rate the candidate on EVERY one of these ${skillRubric.length} competencies from 0-100, then give a one-sentence, second-person \`summary\` for each. Use the exact \`skill\` label shown. Score against the ${seniorityWord} bar — a genuinely strong answer at that level sits around 75-90; reserve 90+ for exceptional, and score low when a competency was barely shown.
 ${skillRubric.map((r) => `  - ${r.skill}: ${r.description}`).join('\n')}`;
 
+    // Category-specific reframing for the per-question fields. The
+    // generic descriptions below the `Per-question coaching` block are
+    // written in technical-interview terms ("cause → effect, trade-off,
+    // example") which read awkward on a behavioural transcript. This
+    // override is inlined right after those descriptions so the model
+    // reads it before it starts generating, and it leaves the schema
+    // shape untouched (same fields, different semantics per category).
+    const questionFeedbackCategoryNote =
+      sessionContext.category === InterviewCategory.HR
+        ? `\n\nFOR THIS BEHAVIOURAL (HR) INTERVIEW, reframe the per-question fields as follows (the field names stay the same, but the semantics change):
+    - suggestedAnswer: a STAR-shaped rewrite — Situation, Task, Action, Result. A concrete situation, what THE CANDIDATE personally did (not what "the team" did), and the measurable outcome. NEVER a code or architecture rewrite — this is a behavioural answer.
+    - exampleToStandOut: a specific real-life situation from the candidate's CV experiences (a project, a conflict, a leadership moment, mentoring) they could have referenced. Empty string when nothing obvious from their CV maps to the question.
+    - feedback: comment on storytelling structure (was it STAR-shaped?), ownership ("I" vs "we"), specificity vs hypotheticals ("I would usually…"), and self-awareness — never on technical correctness.`
+        : sessionContext.category === InterviewCategory.SYSTEM_DESIGN
+          ? `\n\nFOR THIS SYSTEM-DESIGN INTERVIEW, reframe the per-question fields as follows:
+    - suggestedAnswer: an architectural rewrite — components, data flow, scaling boundaries, trade-offs, failure modes. Not code-level details.
+    - exampleToStandOut: a system or design pattern from the candidate's CV projects that maps to the question.
+    - feedback: comment on requirements framing, trade-off reasoning, and failure-mode anticipation.`
+          : '';
+
     const prompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.
 
 ${UNTRUSTED_INPUT_DIRECTIVE}
@@ -1395,7 +1415,7 @@ Per-question coaching (questionFeedback array — THIS IS THE MOST IMPORTANT SEC
       X..."). Empty string "" if nothing obvious applies.
     - strength: "strong" if the answer was solid, "adequate" if it passed
       but was unremarkable, "weak" if it missed the mark or revealed a
-      knowledge gap.
+      knowledge gap.${questionFeedbackCategoryNote}
 
 All feedback (top-level and per-question) must be written directly to the
 candidate in the second person ("you said…", "you could have…"), be

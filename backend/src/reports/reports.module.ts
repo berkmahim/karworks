@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ReportsController } from './reports.controller';
 import { CompositeService } from './composite.service';
+import { SkillRadarHistoryService } from './skill-radar-history.service';
 import { CodingInterviewModule } from '../coding-interview/coding-interview.module';
 
 /**
@@ -11,6 +12,6 @@ import { CodingInterviewModule } from '../coding-interview/coding-interview.modu
 @Module({
   imports: [CodingInterviewModule],
   controllers: [ReportsController],
-  providers: [CompositeService],
+  providers: [CompositeService, SkillRadarHistoryService],
 })
 export class ReportsModule {}

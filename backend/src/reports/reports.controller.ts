@@ -8,14 +8,19 @@ import {
 import { ClerkAuthGuard } from '../common/guards/clerk-auth.guard';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { CompositeService } from './composite.service';
+import { SkillRadarHistoryService } from './skill-radar-history.service';
 import { GlobalReportResponseDto } from './dto/global-report-response.dto';
+import { SkillRadarHistoryResponseDto } from './dto/skill-radar-history-response.dto';
 
 @ApiTags('reports')
 @ApiBearerAuth('clerk-jwt')
 @UseGuards(ClerkAuthGuard)
 @Controller('reports')
 export class ReportsController {
-  constructor(private readonly compositeService: CompositeService) {}
+  constructor(
+    private readonly compositeService: CompositeService,
+    private readonly skillRadarHistory: SkillRadarHistoryService,
+  ) {}
 
   @Get('global')
   @ApiOperation({
@@ -51,5 +56,24 @@ export class ReportsController {
   })
   generate(@Req() req: AuthenticatedRequest): Promise<GlobalReportResponseDto> {
     return this.compositeService.generateGlobalReport(req.auth.sub);
+  }
+
+  @Get('skill-radars')
+  @ApiOperation({
+    summary:
+      "Career-level skill radars — per-category averages of every " +
+      "skillRating across the candidate's interview history.",
+    description:
+      'Aggregates `InterviewEvaluation.skillRatings` (voice categories) ' +
+      'and `CodingSubmission.codeReview.skillRatings` (coding) into one ' +
+      'radar per category. Empty arrays for categories the candidate ' +
+      'has never sat — the frontend hides empty radars.',
+  })
+  @ApiResponse({ status: 200, type: SkillRadarHistoryResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  getSkillRadars(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<SkillRadarHistoryResponseDto> {
+    return this.skillRadarHistory.getHistory(req.auth.sub);
   }
 }

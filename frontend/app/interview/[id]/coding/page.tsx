@@ -165,6 +165,19 @@ export default function CodingInterviewPage() {
   // the debounced write has actually landed (nothing left to flush).
   const pendingDraft = useRef<{ key: string; code: string } | null>(null);
 
+  // "Saved" affordance for the auto-save flow. `idle` = no write has
+  // happened yet (initial mount, before the starter even lands).
+  // `saving` = debounce window is open. `saved` = the latest edit has
+  // been persisted to localStorage.
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">(
+    "idle",
+  );
+
+  // Tracks whether the candidate has run their code since the last edit.
+  // Used by the Submit button to warn before locking in untested code —
+  // the most common own-goal we see in live sessions.
+  const [hasRunSinceEdit, setHasRunSinceEdit] = useState(false);
+
   // ── Behaviour events (S3.7) ─────────────────────────────────────────
   // We collect paste + window-blur events for the session and ship them
   // with each run/submit. Use a ref (not state) so updates don't
@@ -271,12 +284,14 @@ export default function CodingInterviewPage() {
     // Record the pending write so the unmount flush can pick it up if
     // the debounce timer never gets a chance to fire.
     pendingDraft.current = { key: draftKey, code };
+    setSaveStatus("saving");
     if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
     draftSaveTimer.current = setTimeout(() => {
       try {
         window.localStorage.setItem(draftKey, code);
         // Written — nothing left for the unmount flush to do.
         pendingDraft.current = null;
+        setSaveStatus("saved");
       } catch {
         // Storage quota or private mode — silently drop. The candidate
         // doesn't lose their in-memory code; they only lose
@@ -436,6 +451,10 @@ export default function CodingInterviewPage() {
       );
       setLastResult(result);
       setLastResultMode(mode);
+      // The candidate just got real feedback on their current code —
+      // suppress the "you haven't run this" Submit warning until they
+      // edit again.
+      setHasRunSinceEdit(true);
 
       // On a successful FINAL submission, clear the draft — the
       // candidate's work is now permanently captured in
@@ -560,6 +579,16 @@ export default function CodingInterviewPage() {
           )}
         </div>
         <div className="flex items-center gap-2">
+          {/* Auto-save affordance. Hidden until the first write so the
+              header isn't cluttered before the candidate has typed. */}
+          {saveStatus !== "idle" && (
+            <span
+              className="text-[10px] text-slate-500 tabular-nums"
+              aria-live="polite"
+            >
+              {saveStatus === "saving" ? "Saving…" : "Saved"}
+            </span>
+          )}
           <Select
             value={language}
             onValueChange={(v) => handleLanguageChange(v as CodingLanguage)}
@@ -614,7 +643,21 @@ export default function CodingInterviewPage() {
           </Button>
           <Button
             size="sm"
-            onClick={() => runHandler("submit")}
+            onClick={() => {
+              // Nudge the candidate when they're about to lock in code
+              // they haven't tested. A single confirm is less intrusive
+              // than blocking the button and easy to dismiss when the
+              // candidate genuinely doesn't need to run (e.g. a trivial
+              // one-liner). hasRunSinceEdit was true after their last
+              // run; any edit since then flips it back to false.
+              if (!hasRunSinceEdit) {
+                const ok = window.confirm(
+                  "You haven't run your code since the last edit. Submitting locks it in — continue anyway?",
+                );
+                if (!ok) return;
+              }
+              runHandler("submit");
+            }}
             disabled={running || submitting}
             className="gap-1.5"
           >
@@ -680,7 +723,12 @@ export default function CodingInterviewPage() {
               language={language}
               theme="vs-dark"
               value={code}
-              onChange={(value) => setCode(value ?? "")}
+              onChange={(value) => {
+                setCode(value ?? "");
+                // Any edit invalidates the "you ran this code already"
+                // signal — the next Submit will re-prompt.
+                setHasRunSinceEdit(false);
+              }}
               options={{
                 fontSize: 14,
                 minimap: { enabled: false },

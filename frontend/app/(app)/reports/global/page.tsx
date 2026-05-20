@@ -21,10 +21,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   fetchGlobalReport,
+  fetchSkillRadarHistory,
   generateGlobalReport,
   type GlobalReport,
   type SkillMatrixEntry,
+  type SkillRadarAxis,
+  type SkillRadarHistory,
 } from "@/lib/api";
+import { SkillRadarChart } from "@/components/charts/skill-radar-chart";
 
 function statusIcon(status: string) {
   switch (status) {
@@ -55,6 +59,13 @@ export default function GlobalReportPage() {
   const { getToken, isLoaded } = useAuth();
 
   const [report, setReport] = useState<GlobalReport | null>(null);
+  // Career-level skill radars are computed deterministically server-side
+  // (no Gemini call) so they load alongside the Gemini-generated report
+  // and show even before the report has been regenerated to include
+  // recent sessions.
+  const [radarHistory, setRadarHistory] = useState<SkillRadarHistory | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,8 +73,12 @@ export default function GlobalReportPage() {
   const loadReport = useCallback(async () => {
     const token = await getToken();
     if (!token) return;
-    const r = await fetchGlobalReport(token);
+    const [r, radar] = await Promise.all([
+      fetchGlobalReport(token),
+      fetchSkillRadarHistory(token),
+    ]);
     setReport(r);
+    setRadarHistory(radar);
     setLoading(false);
   }, [getToken]);
 
@@ -212,6 +227,58 @@ export default function GlobalReportPage() {
         </CardContent>
       </Card>
 
+      {/* Career-level skill radars — averages every per-interview
+          skillRating across the candidate's history, bucketed by
+          category. Empty categories are hidden; the whole section
+          is hidden when no category has enough data to plot. */}
+      {radarHistory &&
+        (radarHistory.technical.length >= 3 ||
+          radarHistory.hr.length >= 3 ||
+          radarHistory.coding.length >= 3 ||
+          radarHistory.systemDesign.length >= 3) && (
+          <section className="flex flex-col gap-4">
+            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+              <Sparkles className="h-4 w-4 text-primary" />
+              Career-level skill radars
+              <span className="text-xs font-normal text-muted-foreground">
+                · averaged across every interview you&apos;ve completed
+              </span>
+            </div>
+            {radarHistory.technical.length >= 3 && (
+              <SkillRadarChart
+                skills={toRadarDatums(radarHistory.technical)}
+                title="Technical interviews"
+                description={`Average across ${maxSessions(radarHistory.technical)} Technical voice session${maxSessions(radarHistory.technical) === 1 ? "" : "s"}.`}
+                accentColor="#34d399"
+              />
+            )}
+            {radarHistory.hr.length >= 3 && (
+              <SkillRadarChart
+                skills={toRadarDatums(radarHistory.hr)}
+                title="HR / behavioural interviews"
+                description={`Average across ${maxSessions(radarHistory.hr)} behavioural session${maxSessions(radarHistory.hr) === 1 ? "" : "s"}.`}
+                accentColor="#e879f9"
+              />
+            )}
+            {radarHistory.coding.length >= 3 && (
+              <SkillRadarChart
+                skills={toRadarDatums(radarHistory.coding)}
+                title="Live coding sessions"
+                description={`Average across ${maxSessions(radarHistory.coding)} coding submission${maxSessions(radarHistory.coding) === 1 ? "" : "s"}.`}
+                accentColor="#38bdf8"
+              />
+            )}
+            {radarHistory.systemDesign.length >= 3 && (
+              <SkillRadarChart
+                skills={toRadarDatums(radarHistory.systemDesign)}
+                title="System Design interviews"
+                description={`Average across ${maxSessions(radarHistory.systemDesign)} design session${maxSessions(radarHistory.systemDesign) === 1 ? "" : "s"}.`}
+                accentColor="#a78bfa"
+              />
+            )}
+          </section>
+        )}
+
       {/* Growth Gap */}
       {report.growthGap.length > 0 && (
         <Card className="bg-card border-border">
@@ -279,6 +346,20 @@ export default function GlobalReportPage() {
       </div>
     </div>
   );
+}
+
+/** Adapter from the career-history axis shape to what SkillRadarChart wants. */
+function toRadarDatums(axes: SkillRadarAxis[]) {
+  return axes.map((a) => ({
+    skill: a.skill,
+    score: a.averageScore,
+    summary: `Across ${a.sessionCount} session${a.sessionCount === 1 ? "" : "s"}`,
+  }));
+}
+
+/** Highest sessionCount among a radar's axes — used in the subtitle. */
+function maxSessions(axes: SkillRadarAxis[]): number {
+  return axes.reduce((max, a) => Math.max(max, a.sessionCount), 0);
 }
 
 function ScorePill({

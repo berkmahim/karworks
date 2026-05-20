@@ -10,6 +10,7 @@ import {
   type InterviewListItem,
   type InterviewStatus,
 } from "@/lib/api";
+import { DeleteInterviewButton } from "./delete-interview-button";
 
 /**
  * The dashboard cell shows the most specific label available — specialization
@@ -120,6 +121,26 @@ function Row({ interview }: { interview: InterviewListItem }) {
           >
             <ArrowRight className="h-4 w-4" />
           </Link>
+        ) : interview.status === "PENDING" ||
+          interview.status === "IN_PROGRESS" ? (
+          // Unfinished row — give the candidate a clear way back in
+          // (Resume), and a way out (Delete). Routes by category since
+          // LIVE_CODING uses the editor page, not the voice room.
+          <div className="flex items-center justify-end gap-3">
+            <Link
+              href={
+                interview.category === "LIVE_CODING"
+                  ? `/interview/${interview.id}/coding`
+                  : `/interview/${interview.id}`
+              }
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              aria-label="Resume interview"
+            >
+              Resume
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+            <DeleteInterviewButton interviewId={interview.id} />
+          </div>
         ) : null}
       </Td>
     </tr>

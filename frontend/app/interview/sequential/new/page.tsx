@@ -13,6 +13,7 @@ import {
   Layers,
   Loader2,
   MessagesSquare,
+  SlidersHorizontal,
   Sparkles,
   Target,
   Wrench,
@@ -33,10 +34,15 @@ import { getUserRole } from "@/lib/user";
 import {
   CODING_LANGUAGE_LABELS,
   createSequentialInterview,
+  DISCIPLINE_LABELS,
   fetchUserProfile,
   INTERVIEW_DIFFICULTY_LABELS,
+  SPECIALIZATIONS_BY_DISCIPLINE,
+  SPECIALIZATION_LABELS,
   type CodingLanguage,
+  type Discipline,
   type InterviewDifficulty,
+  type Specialization,
 } from "@/lib/api";
 
 /**
@@ -145,6 +151,17 @@ const CODING_LANGUAGE_OPTIONS: CodingLanguage[] = [
   "python",
 ];
 
+// Disciplines surfaced inside the Advanced disclosure. Order matches
+// the standalone Technical setup screen for consistency.
+const DISCIPLINES: Discipline[] = [
+  "FRONTEND",
+  "BACKEND",
+  "FULLSTACK",
+  "MOBILE",
+  "DEVOPS",
+  "DATA",
+];
+
 export default function NewSequentialInterviewPage() {
   const router = useRouter();
   const { user, isLoaded } = useUser();
@@ -165,6 +182,16 @@ export default function NewSequentialInterviewPage() {
   // through to the coding room.
   const [codingLanguage, setCodingLanguage] =
     useState<CodingLanguage>("javascript");
+  // Optional Technical-stage track hints. The pipeline-setup keeps
+  // these behind an "Advanced" disclosure — the dynamic plan generator
+  // infers topics from the CV + JD in the common case, but a power
+  // user might want to force a specific track (e.g. JD is full-stack
+  // but the candidate wants to drill backend).
+  const [discipline, setDiscipline] = useState<Discipline | null>(null);
+  const [specialization, setSpecialization] = useState<Specialization | null>(
+    null,
+  );
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -216,6 +243,13 @@ export default function NewSequentialInterviewPage() {
         codingLanguage,
         ...(languageOverride ? { languageOverride } : {}),
         ...(trimmedJd ? { targetJobDescription: trimmedJd } : {}),
+        // Discipline + specialization are technical-stage power-user
+        // hints. Only send when BOTH are chosen — a discipline without
+        // a specialization is the same as no hint to the plan
+        // generator and confuses the prompt.
+        ...(discipline && specialization
+          ? { discipline, specialization }
+          : {}),
       });
       router.push(`/interview/sequential/${created.id}`);
     } catch (err) {
@@ -437,6 +471,110 @@ export default function NewSequentialInterviewPage() {
               </button>
             ))}
           </div>
+        </section>
+
+        {/* Advanced — pick a Technical-stage track explicitly. Mirrors the
+            standalone Technical setup; behind a disclosure because the
+            dynamic plan generator infers topics from JD + CV in 95% of
+            cases. */}
+        <section className="mb-10">
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            {showAdvanced ? "Hide" : "Show"} advanced settings
+            <span className="text-xs text-slate-600">
+              · force a specific track for the Technical stage
+            </span>
+          </button>
+
+          {showAdvanced && (
+            <div className="mt-5 flex flex-col gap-6">
+              <div>
+                <div className="mb-3 flex items-baseline justify-between">
+                  <h3 className="text-sm font-medium text-slate-300">
+                    Discipline (optional)
+                  </h3>
+                  {discipline && (
+                    <span className="text-xs text-slate-500">
+                      {DISCIPLINE_LABELS[discipline]}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {DISCIPLINES.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => {
+                        setDiscipline(d);
+                        // Specialization belongs to a discipline; clearing
+                        // it when the discipline flips avoids "React under
+                        // Backend" combos.
+                        if (d !== discipline) setSpecialization(null);
+                      }}
+                      className={cn(
+                        "rounded-lg border px-3 py-1.5 text-xs font-medium transition",
+                        discipline === d
+                          ? "border-primary/60 bg-primary/10 text-primary"
+                          : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700",
+                      )}
+                    >
+                      {DISCIPLINE_LABELS[d]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {discipline && (
+                <div>
+                  <div className="mb-3 flex items-baseline justify-between">
+                    <h3 className="text-sm font-medium text-slate-300">
+                      Specialization (optional)
+                    </h3>
+                    {specialization && (
+                      <span className="text-xs text-slate-500">
+                        {SPECIALIZATION_LABELS[specialization]}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {SPECIALIZATIONS_BY_DISCIPLINE[discipline].map((spec) => {
+                      const selected = specialization === spec;
+                      const isGeneral = spec.startsWith("GENERAL_");
+                      return (
+                        <button
+                          key={spec}
+                          type="button"
+                          onClick={() => setSpecialization(spec)}
+                          className={cn(
+                            "rounded-lg border bg-slate-900 p-3 text-left text-sm transition",
+                            "border-slate-800 hover:border-slate-700",
+                            selected &&
+                              "border-primary/60 bg-primary/10 ring-1 ring-primary/40",
+                            isGeneral && !selected && "border-dashed",
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="font-medium text-slate-100">
+                              {SPECIALIZATION_LABELS[spec]}
+                            </span>
+                            {isGeneral && (
+                              <span className="text-[10px] uppercase tracking-wider text-slate-500">
+                                generic
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </section>
 
         {/* Submit */}

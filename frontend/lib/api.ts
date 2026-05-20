@@ -1243,6 +1243,50 @@ export async function fetchGlobalReport(
   }
 }
 
+/**
+ * One axis of a career-level skill radar. `averageScore` is the
+ * cross-session mean for this competency; `sessionCount` is how many
+ * sessions contributed (surfaced as the "Average of N sessions"
+ * tooltip on the radar).
+ */
+export interface SkillRadarAxis {
+  skill: string;
+  averageScore: number;
+  sessionCount: number;
+}
+
+/**
+ * Career-level skill radars, one per interview category. Empty arrays
+ * mean the candidate has never sat that category; the UI hides empty
+ * radars rather than rendering them flat.
+ */
+export interface SkillRadarHistory {
+  hr: SkillRadarAxis[];
+  technical: SkillRadarAxis[];
+  systemDesign: SkillRadarAxis[];
+  coding: SkillRadarAxis[];
+}
+
+/**
+ * Fetch the candidate's career-level skill radars. Cheap deterministic
+ * aggregation server-side; safe to call on every /reports/global mount.
+ * Returns null on any error so the page can render its other sections.
+ */
+export async function fetchSkillRadarHistory(
+  token: string,
+): Promise<SkillRadarHistory | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/reports/skill-radars`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as SkillRadarHistory;
+  } catch {
+    return null;
+  }
+}
+
 export async function generateGlobalReport(
   token: string,
 ): Promise<GlobalReport> {
