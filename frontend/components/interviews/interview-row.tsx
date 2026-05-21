@@ -8,16 +8,9 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ScoreToken } from "@/components/ui/data-display";
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { InterviewListItem } from "@/lib/api";
-
-function scoreColor(v: number | null | undefined): string {
-  if (v == null) return "text-muted-foreground";
-  if (v >= 80) return "text-emerald-600 dark:text-emerald-400";
-  if (v >= 60) return "text-blue-600 dark:text-blue-400";
-  if (v >= 40) return "text-amber-600 dark:text-amber-400";
-  return "text-red-600 dark:text-red-400";
-}
 
 /**
  * One row in the interview history table. Whole row is clickable when an
@@ -43,15 +36,15 @@ export function InterviewRow({ interview }: { interview: InterviewListItem }) {
   });
 
   const statusBadge = interview.hasEvaluation ? (
-    <Badge className="gap-1 border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+    <Badge className="gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] text-emerald-400">
       <CheckCircle2 className="h-3 w-3" /> Evaluated
     </Badge>
   ) : interview.status === "PENDING" || interview.status === "IN_PROGRESS" ? (
-    <Badge className="gap-1 border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+    <Badge className="gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] text-amber-400">
       <Clock className="h-3 w-3" /> In progress
     </Badge>
   ) : (
-    <Badge className="gap-1 border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400">
+    <Badge className="gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[10px] text-red-400">
       <AlertCircle className="h-3 w-3" /> {interview.status}
     </Badge>
   );
@@ -66,11 +59,11 @@ export function InterviewRow({ interview }: { interview: InterviewListItem }) {
 
   return (
     <TableRow
-      className={`border-border ${
+      className={
         clickable
-          ? "cursor-pointer hover:bg-muted/50 focus-visible:bg-muted/50 outline-none"
+          ? "cursor-pointer focus-visible:bg-white/[0.035] outline-none"
           : ""
-      }`}
+      }
       role={clickable ? "link" : undefined}
       tabIndex={clickable ? 0 : undefined}
       aria-label={
@@ -87,25 +80,21 @@ export function InterviewRow({ interview }: { interview: InterviewListItem }) {
         }
       }}
     >
-      <TableCell className="text-sm text-foreground">{date}</TableCell>
+      <TableCell className="text-muted-foreground">{date}</TableCell>
       <TableCell>{statusBadge}</TableCell>
-      <TableCell
-        className={`text-center font-semibold tabular-nums ${scoreColor(interview.cvScore)}`}
-      >
-        {interview.cvScore ?? "—"}
+      <TableCell className="text-center">
+        <ScoreToken value={interview.cvScore} />
       </TableCell>
-      <TableCell
-        className={`text-center font-semibold tabular-nums ${scoreColor(interview.interviewScore)}`}
-      >
-        {interview.interviewScore ?? "—"}
+      <TableCell className="text-center">
+        <ScoreToken value={interview.interviewScore} />
       </TableCell>
-      <TableCell
-        className={`text-center font-semibold tabular-nums ${scoreColor(interview.overallScore)}`}
-      >
-        {interview.overallScore ?? "—"}
+      <TableCell className="text-center">
+        <ScoreToken value={interview.overallScore} strong />
       </TableCell>
       <TableCell className="text-right">
-        {clickable && <ArrowRight className="h-4 w-4 text-muted-foreground" />}
+        {clickable && (
+          <ArrowRight className="ml-auto h-4 w-4 text-muted-foreground" />
+        )}
       </TableCell>
     </TableRow>
   );

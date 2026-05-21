@@ -89,13 +89,12 @@ export function DailyChallengeCard() {
   if (!status) return null;
 
   return (
-    <Card className="relative overflow-hidden border-amber-500/30 bg-gradient-to-br from-amber-500/5 via-card to-card">
-      {/* Decorative ember in the corner — pure ornament */}
-      <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-amber-500/10 blur-2xl" />
+    <Card className="relative overflow-hidden border-primary/25 bg-card/80">
+      <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-primary/10 blur-2xl" />
 
       <CardContent className="relative flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
             <Flame className="h-3.5 w-3.5" />
             Daily challenge · {status.date}
           </div>

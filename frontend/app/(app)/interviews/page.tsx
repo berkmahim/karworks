@@ -1,6 +1,12 @@
 import { auth } from "@clerk/nextjs/server";
 import { fetchInterviews } from "@/lib/api";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  DataEmptyState,
+  DataMetric,
+  DataPanel,
+  DataPanelHeader,
+  DataPanelTitle,
+} from "@/components/ui/data-display";
 import {
   Table,
   TableBody,
@@ -8,7 +14,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Mic } from "lucide-react";
 import { InterviewRow } from "@/components/interviews/interview-row";
 
 export default async function InterviewHistoryPage() {
@@ -26,22 +31,28 @@ export default async function InterviewHistoryPage() {
       </div>
 
       {interviews.length === 0 ? (
-        <Card className="bg-card border-border">
-          <CardContent className="pt-8 pb-8 flex flex-col items-center gap-3 text-center">
-            <Mic className="h-8 w-8 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">No interviews yet. Start your first one from the dashboard.</p>
-          </CardContent>
-        </Card>
+        <DataEmptyState
+          title="No interviews yet"
+          description="Start your first one from the dashboard to populate this history table."
+        />
       ) : (
-        <Card className="bg-card border-border overflow-hidden">
+        <DataPanel>
+          <DataPanelHeader>
+            <DataPanelTitle
+              eyebrow="History"
+              title="All interviews"
+              description="A complete timeline of your sessions and evaluation scores."
+            />
+            <DataMetric label="Rows" value={interviews.length} />
+          </DataPanelHeader>
           <Table>
             <TableHeader>
-              <TableRow className="border-border hover:bg-transparent">
-                <TableHead className="text-muted-foreground">Date</TableHead>
-                <TableHead className="text-muted-foreground">Status</TableHead>
-                <TableHead className="text-muted-foreground text-center">CV</TableHead>
-                <TableHead className="text-muted-foreground text-center">Interview</TableHead>
-                <TableHead className="text-muted-foreground text-center">Overall</TableHead>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Date</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-center">CV</TableHead>
+                <TableHead className="text-center">Interview</TableHead>
+                <TableHead className="text-center">Overall</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -51,7 +62,7 @@ export default async function InterviewHistoryPage() {
               ))}
             </TableBody>
           </Table>
-        </Card>
+        </DataPanel>
       )}
     </div>
   );

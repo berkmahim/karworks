@@ -2,6 +2,7 @@
 
 import { type ReactNode } from "react";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { AppFooter } from "@/components/layout/app-footer";
 import { TopHeader } from "@/components/layout/top-header";
 import { SidebarProvider, useSidebar } from "@/components/layout/sidebar-context";
 
@@ -9,15 +10,23 @@ function ShellInner({ children }: { children: ReactNode }) {
   const { collapsed } = useSidebar();
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="relative flex min-h-screen overflow-hidden bg-zinc-950 text-zinc-50">
+      <div className="pointer-events-none fixed inset-0">
+        <div className="absolute -left-32 top-20 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
+        <div className="absolute bottom-10 right-10 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
+        <div className="absolute inset-0 kw-grid-bg opacity-80" />
+      </div>
       <AppSidebar />
       <div
-        className="flex flex-1 flex-col transition-[padding] duration-200"
+        className="relative z-10 flex flex-1 flex-col transition-[padding] duration-200"
         style={{ paddingLeft: collapsed ? 68 : 240 }}
       >
         <TopHeader />
-        <main className="flex-1 px-6 py-6">
-          {children}
+        <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8">
+          <div className="mx-auto flex w-full max-w-[1480px] flex-col gap-6">
+            {children}
+            <AppFooter />
+          </div>
         </main>
       </div>
     </div>

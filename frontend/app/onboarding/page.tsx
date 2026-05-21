@@ -1,7 +1,15 @@
 "use client";
 
 import { useTransition } from "react";
-import { BrainCircuit, Briefcase, UserCheck } from "lucide-react";
+import {
+  ArrowRight,
+  BrainCircuit,
+  Briefcase,
+  CheckCircle2,
+  FileText,
+  Radio,
+  UserCheck,
+} from "lucide-react";
 import { setUserRole } from "@/app/actions/onboarding";
 
 export default function OnboardingPage() {
@@ -14,82 +22,167 @@ export default function OnboardingPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background flex flex-col items-center justify-center px-4">
+    <main className="relative min-h-screen overflow-hidden bg-background px-4 py-6 text-foreground sm:px-6 lg:px-10">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.03]"
-        style={{
-          backgroundImage: "radial-gradient(circle, currentColor 1px, transparent 1px)",
-          backgroundSize: "32px 32px",
-        }}
+        className="kw-grid-bg pointer-events-none absolute inset-0"
       />
+      <div className="pointer-events-none absolute left-[-10%] top-10 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl" />
+      <div className="pointer-events-none absolute bottom-10 right-[-8%] h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
 
-      <div className="relative z-10 flex flex-col items-center gap-10 w-full max-w-2xl">
-        {/* Header */}
-        <div className="flex flex-col items-center gap-3 text-center">
-          <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 border border-primary/20">
-            <BrainCircuit className="w-6 h-6 text-primary" />
+      <div className="relative z-10 mx-auto grid min-h-[calc(100vh-3rem)] w-full max-w-6xl overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/55 shadow-[0_28px_120px_rgb(0_0_0_/_0.32)] lg:grid-cols-[0.9fr_1.1fr]">
+        <section className="relative hidden flex-col justify-between border-r border-white/10 p-8 lg:flex">
+          <div>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+                <BrainCircuit className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-foreground">
+                  karworks
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Identity setup
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-16 max-w-md">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-muted-foreground">
+                <Radio className="h-3.5 w-3.5 text-primary" />
+                One route, two workspaces
+              </div>
+              <h1 className="text-5xl font-semibold leading-[0.96] tracking-tight">
+                Choose the workspace that matches your job to be done.
+              </h1>
+              <p className="mt-6 text-sm leading-6 text-muted-foreground">
+                Karworks separates candidate practice from recruiter review so
+                every dashboard, report, and call to action starts with the
+                right context.
+              </p>
+            </div>
           </div>
-          <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-            Welcome to AI Interview
-          </h1>
-          <p className="text-muted-foreground text-base max-w-sm">
-            Tell us how you&apos;ll be using the platform. You can&apos;t change this later.
-          </p>
-        </div>
 
-        {/* Role cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
-          <button
-            onClick={() => handleSelect("CANDIDATE")}
-            disabled={isPending}
-            className="group relative flex flex-col items-start gap-4 rounded-2xl border border-border bg-card/60 p-7 text-left transition-all duration-200 hover:border-primary/60 hover:bg-card hover:shadow-lg hover:shadow-primary/5 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 group-hover:bg-primary/15 transition-colors">
-              <UserCheck className="w-5 h-5 text-primary" />
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-foreground font-semibold text-lg">
-                I&apos;m a Candidate
-              </span>
-              <span className="text-muted-foreground text-sm leading-relaxed">
-                Practice AI-powered interviews, get real-time feedback, and
-                sharpen your skills for your next role.
-              </span>
-            </div>
-            <span className="mt-auto text-xs font-medium text-primary group-hover:text-primary/80 transition-colors">
-              Practice Interviews &rarr;
-            </span>
-          </button>
+          <div className="grid gap-3">
+            {[
+              ["Profile", "Role-specific setup and routing"],
+              ["Evaluation", "Relevant interviews and reports"],
+              ["Workspace", "Focused navigation after sign-in"],
+            ].map(([label, text]) => (
+              <div
+                key={label}
+                className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.035] p-4"
+              >
+                <CheckCircle2 className="mt-0.5 h-4 w-4 text-primary" />
+                <div>
+                  <p className="text-sm font-medium">{label}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{text}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
 
-          <button
-            onClick={() => handleSelect("RECRUITER")}
-            disabled={isPending}
-            className="group relative flex flex-col items-start gap-4 rounded-2xl border border-border bg-card/60 p-7 text-left transition-all duration-200 hover:border-violet-500/60 hover:bg-card hover:shadow-lg hover:shadow-violet-500/5 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
-          >
-            <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-violet-500/10 border border-violet-500/20 group-hover:bg-violet-500/15 transition-colors">
-              <Briefcase className="w-5 h-5 text-violet-500" />
+        <section className="flex flex-col justify-center p-5 sm:p-8 lg:p-10">
+          <div className="mx-auto w-full max-w-2xl">
+            <div className="mb-8 lg:hidden">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 shadow-[0_0_40px_rgb(52_211_153_/_0.16)]">
+                <BrainCircuit className="w-6 h-6 text-primary" />
+              </div>
             </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-foreground font-semibold text-lg">
-                I&apos;m a Recruiter
-              </span>
-              <span className="text-muted-foreground text-sm leading-relaxed">
-                Post roles, let the AI screen candidates autonomously, and
-                review ranked scorecards at your pace.
-              </span>
-            </div>
-            <span className="mt-auto text-xs font-medium text-violet-500 group-hover:text-violet-500/80 transition-colors">
-              Find Talent &rarr;
-            </span>
-          </button>
-        </div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+              Account mode
+            </p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+              Welcome to karworks
+            </h2>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
+              Tell us how you&apos;ll be using the platform. This decides your
+              first dashboard, onboarding checklist, and interview/reporting
+              defaults.
+            </p>
 
-        {isPending && (
-          <p className="text-muted-foreground text-sm animate-pulse">
-            Setting up your account...
-          </p>
-        )}
+            <div className="mt-8 grid gap-4">
+              <button
+                onClick={() => handleSelect("CANDIDATE")}
+                disabled={isPending}
+                className="group relative grid gap-5 rounded-xl border border-primary/30 bg-primary/10 p-5 text-left shadow-[0_24px_80px_rgb(0_0_0_/_0.18)] transition-all duration-200 hover:border-primary/60 hover:bg-primary/[0.14] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:grid-cols-[auto_1fr_auto]"
+              >
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 transition-colors group-hover:bg-primary/15">
+                  <UserCheck className="w-5 h-5 text-primary" />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-lg font-semibold text-foreground">
+                    I&apos;m a Candidate
+                  </span>
+                  <span className="text-sm leading-relaxed text-muted-foreground">
+                    Practice AI-powered interviews, get real-time feedback, and
+                    sharpen your skills for your next role.
+                  </span>
+                  <div className="mt-4 grid gap-2 text-xs text-muted-foreground sm:grid-cols-3">
+                    <span className="rounded-md border border-white/10 bg-black/20 px-2 py-1">
+                      AI practice
+                    </span>
+                    <span className="rounded-md border border-white/10 bg-black/20 px-2 py-1">
+                      CV review
+                    </span>
+                    <span className="rounded-md border border-white/10 bg-black/20 px-2 py-1">
+                      Scorecards
+                    </span>
+                  </div>
+                </div>
+                <ArrowRight className="hidden h-5 w-5 self-center text-primary transition group-hover:translate-x-0.5 sm:block" />
+              </button>
+
+              <button
+                onClick={() => handleSelect("RECRUITER")}
+                disabled={isPending}
+                className="group relative grid gap-5 rounded-xl border border-white/10 bg-card/70 p-5 text-left shadow-[0_24px_80px_rgb(0_0_0_/_0.18)] transition-all duration-200 hover:border-blue-400/45 hover:bg-card disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70 sm:grid-cols-[auto_1fr_auto]"
+              >
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-blue-400/20 bg-blue-500/10 transition-colors group-hover:bg-blue-500/15">
+                  <Briefcase className="w-5 h-5 text-blue-300" />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-lg font-semibold text-foreground">
+                    I&apos;m a Recruiter
+                  </span>
+                  <span className="text-sm leading-relaxed text-muted-foreground">
+                    Post roles, let the AI screen candidates autonomously, and
+                    review ranked scorecards at your pace.
+                  </span>
+                  <div className="mt-4 grid gap-2 text-xs text-muted-foreground sm:grid-cols-3">
+                    <span className="rounded-md border border-white/10 bg-black/20 px-2 py-1">
+                      Job briefs
+                    </span>
+                    <span className="rounded-md border border-white/10 bg-black/20 px-2 py-1">
+                      Talent pool
+                    </span>
+                    <span className="rounded-md border border-white/10 bg-black/20 px-2 py-1">
+                      Reports
+                    </span>
+                  </div>
+                </div>
+                <ArrowRight className="hidden h-5 w-5 self-center text-blue-300 transition group-hover:translate-x-0.5 sm:block" />
+              </button>
+            </div>
+
+            <div className="mt-6 rounded-xl border border-white/10 bg-black/20 p-4">
+              <div className="flex items-start gap-3">
+                <FileText className="mt-0.5 h-4 w-4 text-primary" />
+                <p className="text-xs leading-5 text-muted-foreground">
+                  You can update profile details later. The selected account
+                  mode controls protected routing and dashboard permissions.
+                </p>
+              </div>
+            </div>
+
+            {isPending && (
+              <p className="mt-5 text-sm text-muted-foreground animate-pulse">
+                Setting up your account...
+              </p>
+            )}
+          </div>
+        </section>
       </div>
     </main>
   );

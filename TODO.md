@@ -8,6 +8,17 @@
 
 ## ✅ Done
 
+- [x] Clerk auth forms polished — sign-in/sign-up text contrast, secondary links, validation text, input styling, and card spacing aligned with the dark design language
+- [x] Homepage visual rhythm refined — repetitive card/table grids replaced with a cohesive hero signal preview, proof rail, narrative platform panel, timeline, and score-bar report section
+- [x] Homepage command-center panel removed — landing page converted to a full-width content layout with no empty right column
+- [x] Homepage login form removed — index page now routes auth actions to dedicated `/sign-up` and `/sign-in` pages while retaining a professional SaaS content panel
+- [x] Homepage upgraded into a full SaaS landing page — professional content sections added and broken custom login panel replaced with the Clerk sign-up form used by `/sign-up`
+- [x] Shared authenticated footer added — reusable `AppFooter` wired into candidate app shell and recruiter layout with Karworks design language styling
+- [x] App-wide UI design language applied from `Login.html` — global dark/emerald tokens, shared UI primitives, app shell/navigation, split onboarding decision surface, dashboard command-center layout, sign-in/sign-up surfaces, and README design guide updated
+- [x] Profile page fixed — sidebar label changed to `Profile`, saved profile data now hydrates into an edit workspace, persistent save action added, and page styling aligned with the new design language
+- [x] Core data-display components created — reusable chart/table panel shell, metrics, empty states, score tokens, refreshed shared table primitives, and dashboard chart/history migrated to the pattern
+- [x] Homepage redesigned from `Login.html` reference — split B2B-style landing/auth screen with evidence-led hero, trust badges, provider actions, email CTA, and production build verified ✓
+- [x] Homepage auth panel wired to Clerk OAuth — LinkedIn + Google sign-in use Clerk redirect flow with `/sso-callback`; sign-up page restyled to match `Login.html` design language; frontend build verified ✓
 - [x] Root project structure established (`frontend/`, `backend/`, `docs/`)
 - [x] `CLAUDE.md` finalized with tech stack, Backend Strict Rules, and Vibecoding standards
 - [x] `docs/architecture.md` created — full system diagram, data flows, module structure

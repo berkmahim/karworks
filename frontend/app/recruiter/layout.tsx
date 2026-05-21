@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@clerk/nextjs/server";
 import { getUserRole } from "@/lib/user";
+import { AppFooter } from "@/components/layout/app-footer";
 import { TopNav } from "@/components/layout/top-nav";
 
 /**
@@ -27,6 +28,7 @@ export default async function RecruiterLayout({
       <TopNav />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
         {children}
+        <AppFooter />
       </main>
     </div>
   );

@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth, useUser } from "@clerk/nextjs";
+import type { UserProfile } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,10 +26,13 @@ import {
   ArrowRight,
   ArrowLeft,
   CheckCircle2,
+  CheckCircle,
   UploadCloud,
   FileText,
   AlertCircle,
   Mic,
+  Gauge,
+  UserCog,
 } from "lucide-react";
 // ---------------------------------------------------------------------------
 // Constants
@@ -44,6 +48,39 @@ const STEP_LABELS = [
   "Experience & Projects",
   "Education & Social",
 ] as const;
+
+type ProfileRelation = {
+  id?: string;
+};
+
+const hasProfileData = (profile: UserProfile): boolean =>
+  Boolean(
+    profile.targetRole ||
+      profile.experienceLevel ||
+      profile.techStack?.length ||
+      profile.bio ||
+      profile.githubUrl ||
+      profile.hasResume ||
+      profile.experiences?.length ||
+      profile.projects?.length ||
+      profile.education?.length,
+  );
+
+function stripBlankRelationFields<T extends ProfileRelation>(
+  entry: T,
+): Partial<T> {
+  const cleaned: Partial<T> = {};
+  for (const key of Object.keys(entry) as Array<keyof T>) {
+    const value = entry[key];
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (trimmed) cleaned[key] = trimmed as T[keyof T];
+    } else if (value !== undefined) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
+}
 
 // ---------------------------------------------------------------------------
 // Sub-types
@@ -178,6 +215,8 @@ export function ProfileSetupForm() {
 
   const [step, setStep] = useState(1);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [hasSavedProfile, setHasSavedProfile] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
 
   // ── Step 1 — Core Identity ─────────────────────────────────────────────
 
@@ -204,13 +243,63 @@ export function ProfileSetupForm() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState(false);
 
   // ── Hydrate from DB when editing an existing profile ──────────────────
 
+  const applyProfile = useCallback((profile: UserProfile) => {
+    setTargetRole(profile.targetRole ?? "");
+    setExperienceLevel(profile.experienceLevel ?? "Junior");
+    setTechStack(profile.techStack ?? []);
+    setInterviewType(profile.interviewType ?? "Technical");
+    setInterviewLanguage(profile.interviewLanguage ?? "English");
+    setBio(profile.bio ?? "");
+    setGithubUrl(profile.githubUrl ?? "");
+    setLastSavedAt(profile.updatedAt ?? null);
+    setHasSavedProfile(hasProfileData(profile));
+
+    setExperiences(
+      (profile.experiences ?? []).map((e) => ({
+        id: e.id,
+        company: e.company ?? "",
+        role: e.role ?? "",
+        startDate: e.startDate ?? "",
+        endDate: e.endDate ?? "",
+        description: e.description ?? "",
+      })),
+    );
+    setProjects(
+      (profile.projects ?? []).map((p) => ({
+        id: p.id,
+        name: p.name ?? "",
+        role: p.role ?? "",
+        description: p.description ?? "",
+        url: p.url ?? "",
+      })),
+    );
+    setEducationList(
+      (profile.education ?? []).map((e) => ({
+        id: e.id,
+        school: e.school ?? "",
+        degree: e.degree ?? "",
+        fieldOfStudy: e.fieldOfStudy ?? "",
+        startDate: e.startDate ?? "",
+        endDate: e.endDate ?? "",
+        activities: e.activities ?? "",
+      })),
+    );
+  }, []);
+
   const hydrateFromBackend = useCallback(async () => {
-    if (!user) return;
+    if (!user) {
+      setIsHydrated(true);
+      return;
+    }
     const token = await getToken();
-    if (!token) return;
+    if (!token) {
+      setIsHydrated(true);
+      return;
+    }
 
     const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
     try {
@@ -219,58 +308,13 @@ export function ProfileSetupForm() {
         cache: "no-store",
       });
       if (!res.ok) return;
-      const profile = await res.json();
-
-      if (profile.targetRole) setTargetRole(profile.targetRole);
-      if (profile.experienceLevel) setExperienceLevel(profile.experienceLevel);
-      if (profile.techStack?.length) setTechStack(profile.techStack);
-      if (profile.interviewType) setInterviewType(profile.interviewType);
-      if (profile.interviewLanguage) setInterviewLanguage(profile.interviewLanguage);
-      if (profile.bio) setBio(profile.bio);
-      if (profile.githubUrl) setGithubUrl(profile.githubUrl);
-
-      if (profile.experiences?.length) {
-        setExperiences(
-          profile.experiences.map((e: Record<string, string>) => ({
-            id: e.id,
-            company: e.company ?? "",
-            role: e.role ?? "",
-            startDate: e.startDate ?? "",
-            endDate: e.endDate ?? "",
-            description: e.description ?? "",
-          })),
-        );
-      }
-      if (profile.projects?.length) {
-        setProjects(
-          profile.projects.map((p: Record<string, string>) => ({
-            id: p.id,
-            name: p.name ?? "",
-            role: p.role ?? "",
-            description: p.description ?? "",
-            url: p.url ?? "",
-          })),
-        );
-      }
-      if (profile.education?.length) {
-        setEducationList(
-          profile.education.map((e: Record<string, string>) => ({
-            id: e.id,
-            school: e.school ?? "",
-            degree: e.degree ?? "",
-            fieldOfStudy: e.fieldOfStudy ?? "",
-            startDate: e.startDate ?? "",
-            endDate: e.endDate ?? "",
-            activities: e.activities ?? "",
-          })),
-        );
-      }
+      applyProfile((await res.json()) as UserProfile);
     } catch {
       // best-effort: new users without a DB record just see blank defaults
     } finally {
       setIsHydrated(true);
     }
-  }, [user, getToken]);
+  }, [applyProfile, user, getToken]);
 
   useEffect(() => {
     void hydrateFromBackend();
@@ -320,6 +364,7 @@ export function ProfileSetupForm() {
   const handleSubmit = async () => {
     setIsSubmitting(true);
     setError(null);
+    setSaveSuccess(false);
 
     try {
       const token = await getToken();
@@ -327,20 +372,27 @@ export function ProfileSetupForm() {
 
       const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
 
-      // Build payload — only include non-empty values
+      // Build payload. Profile fields are intentionally sent on every save so
+      // returning users can edit values instead of only filling blanks.
       const payload: Record<string, unknown> = {};
-      if (targetRole.trim())     payload.targetRole      = targetRole.trim();
+      payload.targetRole         = targetRole.trim();
       if (experienceLevel)       payload.experienceLevel = experienceLevel;
-      if (techStack.length > 0)  payload.techStack       = techStack;
+      payload.techStack          = techStack;
       if (interviewType)         payload.interviewType   = interviewType;
       if (interviewLanguage)     payload.interviewLanguage = interviewLanguage;
-      if (bio.trim())            payload.bio             = bio.trim();
+      payload.bio                = bio.trim();
       if (githubUrl.trim())      payload.githubUrl       = githubUrl.trim();
 
       // Relational sections — always send (empty array clears the section)
-      payload.education   = educationList.filter((e) => e.school.trim());
-      payload.experiences = experiences.filter((e) => e.company.trim() && e.role.trim());
-      payload.projects    = projects.filter((p) => p.name.trim());
+      payload.education = educationList
+        .filter((e) => e.school.trim())
+        .map(stripBlankRelationFields);
+      payload.experiences = experiences
+        .filter((e) => e.company.trim() && e.role.trim())
+        .map(stripBlankRelationFields);
+      payload.projects = projects
+        .filter((p) => p.name.trim())
+        .map(stripBlankRelationFields);
 
       const res = await fetch(`${backendUrl}/users/profile`, {
         method: "PATCH",
@@ -356,7 +408,10 @@ export function ProfileSetupForm() {
         throw new Error(`Server error ${res.status}: ${text}`);
       }
 
-      router.push("/dashboard");
+      applyProfile((await res.json()) as UserProfile);
+      setHasSavedProfile(true);
+      setSaveSuccess(true);
+      setIsSubmitting(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setIsSubmitting(false);
@@ -368,6 +423,16 @@ export function ProfileSetupForm() {
   const goNext = () => setStep((s) => Math.min(s + 1, TOTAL_STEPS));
   const goBack = () => setStep((s) => Math.max(s - 1, 1));
   const handleSkipAll = () => router.push("/dashboard");
+  const profileCompletion =
+    [
+      targetRole.trim(),
+      techStack.length > 0,
+      bio.trim(),
+      githubUrl.trim(),
+      experiences.length > 0,
+      projects.length > 0,
+      educationList.length > 0,
+    ].filter(Boolean).length * 14 + (techStack.length > 0 ? 2 : 0);
 
   // ── Render ─────────────────────────────────────────────────────────────
 
@@ -381,24 +446,103 @@ export function ProfileSetupForm() {
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      {/* Header */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <BrainCircuit className="w-5 h-5 text-primary" />
-          <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            Interview Preparation Wizard
-          </span>
+    <div className="grid gap-6 xl:grid-cols-[360px_1fr]">
+      <aside className="grid content-start gap-4">
+        <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-card/80 p-6 shadow-[0_28px_120px_rgb(0_0_0_/_0.24)]">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
+          <div className="relative">
+            <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+              <UserCog className="h-5 w-5" />
+            </div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+              {hasSavedProfile ? "Profile" : "Initial setup"}
+            </p>
+            <h1 className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
+              {hasSavedProfile ? "Edit your profile" : "Build your candidate profile"}
+            </h1>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">
+              {hasSavedProfile
+                ? "Your saved information is loaded below. Update any section and save changes when you are done."
+                : "The AI uses this profile to tailor questions and compare interview performance against your background."}
+            </p>
+          </div>
         </div>
-        <h1 className="text-2xl font-semibold text-foreground tracking-tight">
-          Build your candidate profile
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          The AI uses your profile to tailor interview questions and provide
-          personalised feedback. You can update this anytime.
-        </p>
-        <StepIndicator current={step} />
-      </div>
+
+        <div className="rounded-2xl border border-white/10 bg-card/70 p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              Completion
+            </span>
+            <span className="text-sm font-semibold text-foreground">
+              {Math.min(profileCompletion, 100)}%
+            </span>
+          </div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-primary"
+              style={{ width: `${Math.min(profileCompletion, 100)}%` }}
+            />
+          </div>
+          <div className="mt-5 grid gap-3">
+            <ProfileSignal label="Target role" done={Boolean(targetRole.trim())} />
+            <ProfileSignal label="Tech stack" done={techStack.length > 0} />
+            <ProfileSignal label="Experience" done={experiences.length > 0} />
+            <ProfileSignal label="Portfolio" done={projects.length > 0} />
+            <ProfileSignal label="Education" done={educationList.length > 0} />
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
+          <div className="flex items-start gap-3">
+            <Gauge className="mt-0.5 h-4 w-4 text-primary" />
+            <div>
+              <p className="text-sm font-medium text-foreground">
+                Saved state
+              </p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                {lastSavedAt
+                  ? `Last saved ${new Date(lastSavedAt).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}.`
+                  : "No saved profile data found yet."}
+              </p>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <section className="rounded-2xl border border-white/10 bg-card/80 p-5 shadow-[0_28px_120px_rgb(0_0_0_/_0.22)] sm:p-6">
+        <div className="mb-8 flex flex-col gap-4 border-b border-white/10 pb-6 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <BrainCircuit className="h-5 w-5 text-primary" />
+              <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                {hasSavedProfile ? "Editable candidate profile" : "Interview preparation setup"}
+              </span>
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Step through each section. All fields are editable after save.
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <StepIndicator current={step} />
+            <Button
+              type="button"
+              onClick={handleSubmit}
+              disabled={isSubmitting}
+              className="gap-2"
+            >
+              {isSubmitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" />
+              )}
+              {isSubmitting ? "Saving…" : "Save changes"}
+            </Button>
+          </div>
+        </div>
 
       {/* ── Step 1: Core Identity ── */}
       {step === 1 && (
@@ -787,6 +931,13 @@ export function ProfileSetupForm() {
         </p>
       )}
 
+      {saveSuccess && (
+        <div className="flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/10 px-4 py-3 text-sm text-primary">
+          <CheckCircle className="h-4 w-4" />
+          Profile saved. Your latest information will load here next time.
+        </div>
+      )}
+
       {/* Navigation */}
       <div className="flex items-center justify-between gap-3 pt-2 border-t border-border">
         <div className="flex items-center gap-2">
@@ -808,7 +959,7 @@ export function ProfileSetupForm() {
               disabled={isSubmitting}
               className="text-muted-foreground/60 hover:text-muted-foreground"
             >
-              Skip for now
+              {hasSavedProfile ? "Back to dashboard" : "Skip for now"}
             </Button>
           )}
         </div>
@@ -856,12 +1007,17 @@ export function ProfileSetupForm() {
                 ) : (
                   <CheckCircle2 className="w-4 h-4" />
                 )}
-                {isSubmitting ? "Saving…" : "Save & Finish"}
+                {isSubmitting
+                  ? "Saving…"
+                  : hasSavedProfile
+                    ? "Save profile"
+                    : "Save profile"}
               </Button>
             </>
           )}
         </div>
       </div>
+      </section>
     </div>
   );
 }
@@ -876,6 +1032,25 @@ const selectTriggerCls =
   "bg-muted/50 border-border text-foreground focus:ring-primary/50";
 const selectContentCls = "bg-popover border-border text-popover-foreground";
 const selectItemCls    = "focus:bg-accent focus:text-accent-foreground";
+
+function ProfileSignal({ label, done }: { label: string; done: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-3 text-sm">
+      <span className={done ? "text-foreground" : "text-muted-foreground"}>
+        {label}
+      </span>
+      <span
+        className={
+          done
+            ? "flex h-6 w-6 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary"
+            : "flex h-6 w-6 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-muted-foreground"
+        }
+      >
+        <CheckCircle2 className="h-3.5 w-3.5" />
+      </span>
+    </div>
+  );
+}
 
 function SectionHeading({
   step,
@@ -922,7 +1097,7 @@ function RelationCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-muted/50/50 p-4 flex flex-col gap-3">
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between mb-1">
         <span className="text-sm font-medium text-foreground truncate max-w-[200px]">
           {label}
@@ -943,7 +1118,7 @@ function RelationCard({
 
 function EmptySlot({ label }: { label: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-border py-6 flex items-center justify-center">
+    <div className="rounded-xl border border-dashed border-white/10 bg-black/10 py-6 flex items-center justify-center">
       <p className="text-sm text-muted-foreground/60">{label}</p>
     </div>
   );

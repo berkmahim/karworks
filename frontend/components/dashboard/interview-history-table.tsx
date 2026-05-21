@@ -1,7 +1,22 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Clock, AlertCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import {
+  DataEmptyState,
+  DataMetric,
+  DataPanel,
+  DataPanelHeader,
+  DataPanelTitle,
+  ScoreToken,
+} from "@/components/ui/data-display";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   DISCIPLINE_LABELS,
   INTERVIEW_CATEGORY_LABELS,
@@ -44,36 +59,73 @@ export function InterviewHistoryTable({
 }) {
   if (interviews.length === 0) {
     return (
-      <Card className="bg-card border-border p-8 text-center text-sm text-muted-foreground">
-        No interviews yet. Start one to see your history here.
-      </Card>
+      <DataEmptyState
+        title="No interview history yet"
+        description="Start an interview to build a timeline of evaluated sessions and scorecards."
+      />
     );
   }
+  const scoredInterviews = interviews.filter(
+    (interview) => interview.hasEvaluation && interview.overallScore != null,
+  );
+  const evaluatedCount = scoredInterviews.length;
+  const averageOverall =
+    evaluatedCount > 0
+      ? Math.round(
+          scoredInterviews.reduce(
+            (sum, interview) => sum + (interview.overallScore ?? 0),
+            0,
+          ) / evaluatedCount,
+        )
+      : null;
 
   return (
-    <Card className="bg-card border-border overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
-            <tr>
-              <Th>Date</Th>
-              <Th>Topic</Th>
-              <Th>Level</Th>
-              <Th>Status</Th>
-              <Th align="right">CV</Th>
-              <Th align="right">Interview</Th>
-              <Th align="right">Overall</Th>
-              <Th align="right" className="w-10" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
+    <DataPanel>
+      <DataPanelHeader>
+        <DataPanelTitle
+          eyebrow="History"
+          title="Interview scorecards"
+          description="Every session, status, and score in one consistent table pattern."
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <DataMetric label="Rows" value={interviews.length} />
+          <DataMetric
+            label="Average"
+            value={averageOverall ?? "—"}
+            tone={
+              averageOverall == null
+                ? "default"
+                : averageOverall >= 80
+                  ? "success"
+                  : averageOverall >= 60
+                    ? "primary"
+                    : averageOverall >= 40
+                      ? "warning"
+                      : "danger"
+            }
+          />
+        </div>
+      </DataPanelHeader>
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Date</TableHead>
+            <TableHead>Topic</TableHead>
+            <TableHead>Level</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead className="text-right">CV</TableHead>
+            <TableHead className="text-right">Interview</TableHead>
+            <TableHead className="text-right">Overall</TableHead>
+            <TableHead className="w-12 text-right">Open</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
             {interviews.map((interview) => (
               <Row key={interview.id} interview={interview} />
             ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
+        </TableBody>
+      </Table>
+    </DataPanel>
   );
 }
 
@@ -85,38 +137,40 @@ function Row({ interview }: { interview: InterviewListItem }) {
   });
 
   return (
-    <tr
+    <TableRow
       className={
-        interview.hasEvaluation ? "transition-colors hover:bg-muted/40" : ""
+        interview.hasEvaluation
+          ? "group"
+          : "group bg-amber-400/[0.025]"
       }
     >
-      <Td className="text-muted-foreground">{created}</Td>
-      <Td>{topicCellLabel(interview)}</Td>
-      <Td>
+      <TableCell className="text-muted-foreground">{created}</TableCell>
+      <TableCell className="font-medium">{topicCellLabel(interview)}</TableCell>
+      <TableCell className="text-muted-foreground">
         {interview.difficulty
           ? INTERVIEW_DIFFICULTY_LABELS[interview.difficulty]
           : "—"}
-      </Td>
-      <Td>
+      </TableCell>
+      <TableCell>
         <StatusBadge
           status={interview.status}
           hasEvaluation={interview.hasEvaluation}
         />
-      </Td>
-      <Td align="right">
-        <Score value={interview.cvScore} />
-      </Td>
-      <Td align="right">
-        <Score value={interview.interviewScore} />
-      </Td>
-      <Td align="right">
-        <Score value={interview.overallScore} bold />
-      </Td>
-      <Td align="right">
+      </TableCell>
+      <TableCell className="text-right">
+        <ScoreToken value={interview.cvScore} />
+      </TableCell>
+      <TableCell className="text-right">
+        <ScoreToken value={interview.interviewScore} />
+      </TableCell>
+      <TableCell className="text-right">
+        <ScoreToken value={interview.overallScore} strong />
+      </TableCell>
+      <TableCell className="text-right">
         {interview.hasEvaluation ? (
           <Link
             href={`/interview/${interview.id}/results`}
-            className="inline-flex items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/10 hover:text-primary"
             aria-label="View scorecard"
           >
             <ArrowRight className="h-4 w-4" />
@@ -133,7 +187,7 @@ function Row({ interview }: { interview: InterviewListItem }) {
                   ? `/interview/${interview.id}/coding`
                   : `/interview/${interview.id}`
               }
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/15"
               aria-label="Resume interview"
             >
               Resume
@@ -142,8 +196,8 @@ function Row({ interview }: { interview: InterviewListItem }) {
             <DeleteInterviewButton interviewId={interview.id} />
           </div>
         ) : null}
-      </Td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -156,88 +210,21 @@ function StatusBadge({
 }) {
   if (hasEvaluation) {
     return (
-      <Badge className="gap-1 border border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-600 dark:text-emerald-400">
+      <Badge className="gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] text-emerald-400">
         <CheckCircle2 className="h-3 w-3" /> Evaluated
       </Badge>
     );
   }
   if (status === "PENDING" || status === "IN_PROGRESS") {
     return (
-      <Badge className="gap-1 border border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-600 dark:text-amber-400">
+      <Badge className="gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] text-amber-400">
         <Clock className="h-3 w-3" /> In progress
       </Badge>
     );
   }
   return (
-    <Badge className="gap-1 border border-red-500/30 bg-red-500/10 text-[10px] text-red-600 dark:text-red-400">
+    <Badge className="gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[10px] text-red-400">
       <AlertCircle className="h-3 w-3" /> {status}
     </Badge>
-  );
-}
-
-function Score({
-  value,
-  bold = false,
-}: {
-  value?: number | null;
-  bold?: boolean;
-}) {
-  const color =
-    value == null
-      ? "text-muted-foreground"
-      : value >= 80
-      ? "text-emerald-600 dark:text-emerald-400"
-      : value >= 60
-      ? "text-blue-600 dark:text-blue-400"
-      : value >= 40
-      ? "text-amber-600 dark:text-amber-400"
-      : "text-red-600 dark:text-red-400";
-
-  return (
-    <span
-      className={`tabular-nums ${bold ? "font-bold" : "font-medium"} ${color}`}
-    >
-      {value ?? "—"}
-    </span>
-  );
-}
-
-function Th({
-  children,
-  align = "left",
-  className = "",
-}: {
-  children?: React.ReactNode;
-  align?: "left" | "right";
-  className?: string;
-}) {
-  return (
-    <th
-      className={`px-4 py-2.5 font-medium ${
-        align === "right" ? "text-right" : "text-left"
-      } ${className}`}
-    >
-      {children}
-    </th>
-  );
-}
-
-function Td({
-  children,
-  align = "left",
-  className = "",
-}: {
-  children?: React.ReactNode;
-  align?: "left" | "right";
-  className?: string;
-}) {
-  return (
-    <td
-      className={`px-4 py-3 ${
-        align === "right" ? "text-right" : "text-left"
-      } ${className}`}
-    >
-      {children}
-    </td>
   );
 }

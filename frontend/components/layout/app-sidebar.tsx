@@ -5,13 +5,14 @@ import { usePathname } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
 import {
   LayoutDashboard,
-  FileText,
   History,
   BrainCircuit,
   CreditCard,
   ChevronLeft,
   ChevronRight,
   FileSearch,
+  Sparkles,
+  UserCog,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -32,9 +33,15 @@ const NAV_ITEMS: NavItem[] = [
     matchPrefix: "/dashboard",
   },
   {
-    label: "My Resumes",
+    label: "Start Interview",
+    href: "/start",
+    icon: <Sparkles className="h-[18px] w-[18px]" />,
+    matchPrefix: "/start",
+  },
+  {
+    label: "Profile",
     href: "/profile/setup",
-    icon: <FileText className="h-[18px] w-[18px]" />,
+    icon: <UserCog className="h-[18px] w-[18px]" />,
     matchPrefix: "/profile",
   },
   {
@@ -69,19 +76,19 @@ export function AppSidebar() {
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border bg-card transition-[width] duration-200 ${
+      className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-white/10 bg-zinc-950/92 shadow-2xl shadow-black/40 backdrop-blur-xl transition-[width] duration-200 ${
         collapsed ? "w-[68px]" : "w-[240px]"
       }`}
     >
       {/* Logo */}
-      <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
+      <div className="flex h-14 items-center gap-2.5 border-b border-white/10 px-4">
         <Link href="/dashboard" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.06] text-emerald-300 shadow-[0_0_24px_-12px] shadow-emerald-300">
             <BrainCircuit className="h-[18px] w-[18px]" />
           </div>
           {!collapsed && (
-            <span className="text-sm font-bold tracking-tight text-foreground whitespace-nowrap">
-              AI Interview
+            <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-white">
+              karworks
             </span>
           )}
         </Link>
@@ -98,8 +105,8 @@ export function AppSidebar() {
                   href={item.href}
                   className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                     active
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      ? "border border-emerald-400/20 bg-emerald-400/10 text-emerald-200"
+                      : "border border-transparent text-zinc-500 hover:border-white/10 hover:bg-white/[0.04] hover:text-zinc-100"
                   }`}
                   title={collapsed ? item.label : undefined}
                 >
@@ -113,11 +120,11 @@ export function AppSidebar() {
       </nav>
 
       {/* Bottom controls */}
-      <div className="border-t border-border p-3 flex flex-col gap-2">
+      <div className="flex flex-col gap-2 border-t border-white/10 p-3">
         <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between"}`}>
           <UserButton
             appearance={{
-              elements: { avatarBox: "h-8 w-8 ring-2 ring-border" },
+              elements: { avatarBox: "h-8 w-8 ring-2 ring-white/10" },
             }}
           />
           {!collapsed && <ThemeToggle />}
@@ -126,7 +133,7 @@ export function AppSidebar() {
           variant="ghost"
           size="sm"
           onClick={toggle}
-          className="w-full justify-center text-muted-foreground hover:text-foreground"
+          className="w-full justify-center text-zinc-500 hover:text-zinc-100"
         >
           {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           {!collapsed && <span className="ml-2 text-xs">Collapse</span>}

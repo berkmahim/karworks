@@ -8,6 +8,44 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Mic, MicOff, PhoneOff, Loader2 } from "lucide-react";
 
+// Substrings (lowercase) that flag an agent message as its closing line.
+// When any of these matches, we start a short grace timer and force-end
+// the session if the candidate doesn't pick the conversation back up —
+// because the agent doesn't always invoke the `end_call` tool reliably
+// after delivering its closing line, and an open session keeps burning
+// tokens. English entries are the canonical phrases we pin in the
+// `closing_instruction` dynamic variable; Turkish entries cover the
+// most-used non-English language. Patterns are deliberately specific
+// ("wraps up our interview", not bare "wraps up") to avoid catching
+// transitional language mid-conversation.
+const CLOSING_PHRASES: ReadonlyArray<string> = [
+  "wraps up our interview",
+  "end of our interview",
+  "end of the interview",
+  "end of today's interview",
+  "that's all for today",
+  "thanks for your time",
+  "thank you for your time",
+  "best of luck",
+  "görüşme sona",
+  "görüşmemiz sona",
+  "vakit ayırdığınız için teşekkür",
+  "ayırdığınız için teşekkür",
+  "iyi şanslar",
+];
+
+const isClosingMessage = (msg: string): boolean => {
+  const lower = msg.toLowerCase();
+  return CLOSING_PHRASES.some((p) => lower.includes(p));
+};
+
+/** Grace window between detecting the agent's closing line and force-ending. */
+const CLOSING_GRACE_MS = 15_000;
+/** Inactivity ceiling — no message from either side for this long → force end. */
+const INACTIVITY_TIMEOUT_MS = 90_000;
+/** Hard session ceiling. Catches stuck sessions that never reach a closing line. */
+const SESSION_HARD_LIMIT_MS = 90 * 60 * 1000;
+
 interface InterviewRoomProps {
   interviewId: string;
   /** Candidate context injected into the ElevenLabs agent prompt at session start. */
@@ -18,13 +56,19 @@ interface InterviewRoomProps {
  * InterviewRoom is the full interactive UI for a live AI interview session.
  *
  * Session lifecycle:
- *  1. User clicks "Start Interview"
- *  2. A 15-second countdown begins — giving the user time to prepare
- *  3. At zero the SDK connects: mic permission is requested and the signed
- *     WebSocket URL is passed to startSession()
+ *  1. User clicks "Start Interview" → we probe microphone permission up
+ *     front. A denial cancels the flow here, before any session exists,
+ *     so the agent never starts speaking into a one-way pipe.
+ *  2. A 15-second countdown begins — giving the user time to prepare.
+ *  3. At zero the SDK connects with the signed WebSocket URL.
  *  4. AI speaks  → blue orb glow + sound-wave bars   (isSpeaking)
  *  5. User speaks → green orb glow + mic-wave bars   (mode === "listening")
- *  6. User clicks "End Interview" → endSession() → navigate to /dashboard
+ *  6. The agent finishes its closing line → the auto-end safety net
+ *     (closing-phrase detection / inactivity / hard ceiling) tears down
+ *     the session if `end_call` isn't invoked, so token consumption
+ *     stops the moment the interview is actually over. The candidate
+ *     can also click "End Interview" to short-circuit any of this.
+ *  7. onDisconnect → runEvaluation → navigate to results.
  *
  * Must be rendered inside <ConversationProvider> (see page.tsx).
  */
@@ -56,14 +100,123 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
   // hook always invokes the latest closure.
   const handleAutoEndRef = useRef<() => void>(() => {});
 
+  // ── Auto-end safety net ──────────────────────────────────────────────
+  // Three layers that all converge on the same `conversation.endSession()`
+  // call so token consumption stops the moment the interview is over:
+  //   - `closingGraceTimer`  → started when the agent says its closing
+  //                            line; cancelled if the candidate replies.
+  //   - `inactivityTimer`    → reset on every message; fires after a long
+  //                            stretch with no traffic from either side.
+  //   - `sessionDeadlineTimer` → hard ceiling at SESSION_HARD_LIMIT_MS.
+  // All three share `forceEndSessionRef` so the SDK is torn down via the
+  // same path; `onDisconnect` then clears the rest of the timers.
+  const closingGraceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const sessionDeadlineTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const forceEndSessionRef = useRef<() => void>(() => {});
+  const onMessageRef = useRef<
+    (props: { message: string; source: "user" | "ai" }) => void
+  >(() => {});
+
+  const clearAutoEndTimers = useCallback(() => {
+    if (closingGraceTimerRef.current) {
+      clearTimeout(closingGraceTimerRef.current);
+      closingGraceTimerRef.current = null;
+    }
+    if (inactivityTimerRef.current) {
+      clearTimeout(inactivityTimerRef.current);
+      inactivityTimerRef.current = null;
+    }
+    if (sessionDeadlineTimerRef.current) {
+      clearTimeout(sessionDeadlineTimerRef.current);
+      sessionDeadlineTimerRef.current = null;
+    }
+  }, []);
+
+  const resetInactivityTimer = useCallback(() => {
+    if (inactivityTimerRef.current) {
+      clearTimeout(inactivityTimerRef.current);
+    }
+    inactivityTimerRef.current = setTimeout(() => {
+      forceEndSessionRef.current();
+    }, INACTIVITY_TIMEOUT_MS);
+  }, []);
+
   const conversation = useConversation({
     onConnect: ({ conversationId }: { conversationId: string }) => {
       conversationIdRef.current = conversationId;
+      // Hard ceiling — fires even if the agent gets stuck or the user
+      // abandons the tab. 90 min is well beyond any expected interview.
+      sessionDeadlineTimerRef.current = setTimeout(() => {
+        forceEndSessionRef.current();
+      }, SESSION_HARD_LIMIT_MS);
+      resetInactivityTimer();
     },
     onDisconnect: () => {
+      clearAutoEndTimers();
       handleAutoEndRef.current();
     },
+    onMessage: (props: { message: string; source: "user" | "ai" }) => {
+      onMessageRef.current(props);
+    },
   });
+
+  // The actual onMessage logic, kept in a ref so the inline callback
+  // above can stay stable while still picking up the latest
+  // `conversation` reference (for endSession via forceEndSessionRef).
+  useEffect(() => {
+    forceEndSessionRef.current = () => {
+      try {
+        // The SDK's endSession is fire-and-forget — any teardown
+        // error here is fine to swallow; onDisconnect still runs via
+        // the SDK's own lifecycle and triggers evaluation.
+        conversation.endSession();
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [conversation]);
+
+  useEffect(() => {
+    onMessageRef.current = ({ message, source }) => {
+      // Any message from either side resets the inactivity ceiling.
+      resetInactivityTimer();
+      if (source === "ai") {
+        if (isClosingMessage(message)) {
+          // Closing line detected. Give the agent ~15s to invoke the
+          // end_call tool itself; if it doesn't, we end from this
+          // side so the session stops consuming tokens.
+          if (closingGraceTimerRef.current) {
+            clearTimeout(closingGraceTimerRef.current);
+          }
+          closingGraceTimerRef.current = setTimeout(() => {
+            forceEndSessionRef.current();
+          }, CLOSING_GRACE_MS);
+        }
+      } else if (source === "user") {
+        // The candidate has more to say — cancel any pending auto-end.
+        if (closingGraceTimerRef.current) {
+          clearTimeout(closingGraceTimerRef.current);
+          closingGraceTimerRef.current = null;
+        }
+      }
+    };
+  }, [resetInactivityTimer]);
+
+  // Defensive cleanup if the component unmounts mid-session (route
+  // change, parent re-render). Prevents the timers from firing against
+  // a torn-down conversation handle.
+  useEffect(() => {
+    return () => {
+      clearAutoEndTimers();
+    };
+  }, [clearAutoEndTimers]);
 
   const status = conversation.status;
   const isSpeaking = conversation.isSpeaking;
@@ -106,6 +259,32 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
     setStartError(null);
 
     try {
+      // Probe microphone permission BEFORE doing anything else. The SDK
+      // happily connects WebRTC even when the user denies mic access —
+      // the agent then starts speaking into a one-way pipe (burning
+      // tokens, can't be heard back). Asking up front means a denied
+      // permission cancels the flow before any session exists.
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.mediaDevices?.getUserMedia
+      ) {
+        throw new Error(
+          "This browser does not expose microphone access. Use a recent Chromium-based browser, Firefox, or Safari.",
+        );
+      }
+      let probe: MediaStream;
+      try {
+        probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch {
+        throw new Error(
+          "Microphone access is required for the live interview. Allow microphone access in your browser, then click Start Interview again.",
+        );
+      }
+      // Release the probe tracks — the SDK reacquires them when it
+      // calls startSession(). Browsers cache the permission decision,
+      // so the user is not re-prompted.
+      probe.getTracks().forEach((t) => t.stop());
+
       const token = await getToken();
       if (!token) throw new Error("Not authenticated — please sign in again.");
 

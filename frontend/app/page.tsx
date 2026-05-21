@@ -1,302 +1,422 @@
-"use client";
-
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
-  BrainCircuit,
   ArrowRight,
-  Mic,
   BarChart3,
-  Shield,
-  Zap,
-  Globe,
+  BrainCircuit,
+  BriefcaseBusiness,
+  Code2,
+  FileText,
+  Gauge,
+  Mic,
+  PlayCircle,
+  Sparkles,
+  Target,
   Users,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { TopNav } from "@/components/layout/top-nav";
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 24 },
-  visible: (i: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: { delay: i * 0.1, duration: 0.5, ease: "easeOut" as const },
-  }),
-};
-
-const features = [
+const proofPoints = [
   {
     icon: Mic,
-    title: "Voice-First AI Interview",
-    description:
-      "Real-time conversational AI — no typing, no awkward pauses. Just speak naturally while the AI adapts.",
+    label: "Live AI interviews",
+    text: "Candidates answer role-specific technical prompts in a voice-first interview flow.",
+  },
+  {
+    icon: FileText,
+    label: "CV claim verification",
+    text: "The platform compares resume claims against real answers and interview evidence.",
   },
   {
     icon: BarChart3,
-    title: "Deep Evaluation Scorecard",
-    description:
-      "CV cross-referenced against your live performance. See strengths, gaps, and hidden signals.",
-  },
-  {
-    icon: Shield,
-    title: "Privacy by Design",
-    description:
-      "Your data stays yours. Interviews are evaluated, not stored. No recordings leave the session.",
-  },
-  {
-    icon: Zap,
-    title: "Instant Feedback",
-    description:
-      "Get a detailed scorecard within seconds of finishing your interview. No waiting for human reviewers.",
-  },
-  {
-    icon: Globe,
-    title: "Multi-Language Support",
-    description:
-      "Interview in English, Turkish, German, French, or Spanish. The AI adapts to your preferred language.",
-  },
-  {
-    icon: Users,
-    title: "Talent Pool for Recruiters",
-    description:
-      "Browse AI-vetted candidates scored on real performance, not just what they wrote on their CV.",
+    label: "Decision-ready reports",
+    text: "Scorecards, skill radar, growth gaps, and summaries are structured for action.",
   },
 ];
 
+const metrics = [
+  { label: "Interview modes", value: "4" },
+  { label: "Score dimensions", value: "12+" },
+  { label: "Setup time", value: "<5m" },
+];
+
+const workflow = [
+  {
+    icon: FileText,
+    title: "Profile and CV context",
+    text: "Candidates define target roles, tech stack, project history, and upload a resume for analysis.",
+  },
+  {
+    icon: BrainCircuit,
+    title: "Adaptive interview session",
+    text: "Karworks generates questions around the candidate's background, seniority, and selected interview mode.",
+  },
+  {
+    icon: Gauge,
+    title: "Evidence scorecard",
+    text: "Results turn into clear CV, interview, delivery, skill, and overall signals.",
+  },
+];
+
+const productModules = [
+  {
+    icon: Code2,
+    title: "Technical and live coding",
+    text: "Run focused technical rounds or coding sessions with structured post-interview feedback.",
+  },
+  {
+    icon: Target,
+    title: "Career readiness dashboard",
+    text: "Track profile completeness, resume quality, interview history, and score progression.",
+  },
+  {
+    icon: BriefcaseBusiness,
+    title: "Recruiter-grade evaluation",
+    text: "Translate candidate sessions into defensible scorecards teams can review quickly.",
+  },
+  {
+    icon: Users,
+    title: "Candidate and company flows",
+    text: "Separate onboarding paths keep practice workflows and hiring workflows clean.",
+  },
+];
+
+const reportRows = [
+  ["CV strength", "82", "Verified"],
+  ["Interview signal", "76", "Strong"],
+  ["Delivery", "68", "Developing"],
+  ["Overall readiness", "79", "Hireable"],
+] as const;
+
 export default function LandingPage() {
   return (
-    <div className="relative min-h-screen bg-background overflow-hidden">
-      <TopNav />
-
-      {/* ── Decorative background ── */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        {/* Large glow orb */}
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 h-[600px] w-[600px] rounded-full bg-primary/8 blur-[120px] animate-glow-pulse" />
-        {/* Secondary orb */}
-        <div className="absolute top-1/3 -right-40 h-[400px] w-[400px] rounded-full bg-chart-3/6 blur-[100px] animate-glow-pulse" style={{ animationDelay: "1.5s" }} />
-        {/* Grid pattern */}
-        <div
-          className="absolute inset-0 opacity-[0.03] dark:opacity-[0.04]"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)",
-            backgroundSize: "60px 60px",
-          }}
-        />
+    <main className="min-h-screen overflow-hidden bg-zinc-950 text-zinc-50">
+      <div className="pointer-events-none fixed inset-0">
+        <div className="absolute -left-32 top-20 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl" />
+        <div className="absolute right-[-10%] top-1/3 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl" />
+        <div className="absolute inset-0 kw-grid-bg opacity-70" />
       </div>
 
-      {/* ── Floating shapes ── */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute top-32 left-[10%] h-3 w-3 rounded-full bg-primary/30 animate-float" />
-        <div className="absolute top-48 right-[15%] h-2 w-2 rounded-full bg-chart-3/30 animate-float-delay" />
-        <div className="absolute top-[60%] left-[20%] h-4 w-4 rounded-full bg-primary/20 animate-float-slow" />
-        <div className="absolute top-[40%] right-[25%] h-2.5 w-2.5 rounded-full bg-chart-5/25 animate-float" style={{ animationDelay: "3s" }} />
-      </div>
-
-      {/* ── Hero ── */}
-      <section className="relative z-10 flex flex-col items-center px-4 pt-24 pb-20 sm:pt-32 sm:pb-28">
-        <motion.div
-          className="flex max-w-3xl flex-col items-center gap-8 text-center"
-          initial="hidden"
-          animate="visible"
-          variants={{ visible: { transition: { staggerChildren: 0.1 } } }}
-        >
-          {/* Badge */}
-          <motion.div
-            variants={fadeUp}
-            custom={0}
-            className="flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-xs font-semibold text-primary"
-          >
-            <BrainCircuit className="h-3.5 w-3.5" />
-            AI-Powered Technical Interviews
-          </motion.div>
-
-          {/* Headline */}
-          <motion.h1
-            variants={fadeUp}
-            custom={1}
-            className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl"
-          >
-            Interview smarter.{" "}
-            <span className="gradient-text">Hire faster.</span>
-          </motion.h1>
-
-          {/* Subtitle */}
-          <motion.p
-            variants={fadeUp}
-            custom={2}
-            className="max-w-lg text-base text-muted-foreground sm:text-lg leading-relaxed"
-          >
-            Zero-latency voice AI interviews for candidates. Objective, scored talent
-            discovery for recruiters. No scheduling. No bias.
-          </motion.p>
-
-          {/* CTA buttons */}
-          <motion.div variants={fadeUp} custom={3} className="flex flex-col gap-3 sm:flex-row">
-            <Button asChild size="lg" className="gap-2 px-6 text-base h-11 shadow-lg shadow-primary/20">
-              <Link href="/sign-up">
-                Get started free
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-            <Button asChild size="lg" variant="outline" className="gap-2 px-6 text-base h-11">
-              <Link href="/sign-in">Sign in</Link>
-            </Button>
-          </motion.div>
-
-          {/* Social proof line */}
-          <motion.div
-            variants={fadeUp}
-            custom={4}
-            className="mt-2 flex items-center gap-3 text-xs text-muted-foreground"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Free for candidates — no credit card required
-          </motion.div>
-        </motion.div>
-      </section>
-
-      {/* ── Preview mock ── */}
-      <section className="relative z-10 mx-auto max-w-5xl px-4 pb-20">
-        <motion.div
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
-          className="relative rounded-2xl border border-border/60 bg-card/80 p-1.5 shadow-2xl shadow-primary/5 glass overflow-hidden"
-        >
-          {/* Fake browser chrome */}
-          <div className="flex items-center gap-2 px-4 py-3 border-b border-border/40">
-            <div className="flex gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-red-400/60" />
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-400/60" />
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/60" />
+      <div className="relative mx-auto flex min-h-screen w-full max-w-[1500px] flex-col px-4 py-6 sm:px-6 lg:px-8">
+        <header className="flex items-center justify-between rounded-2xl border border-white/10 bg-zinc-950/70 px-4 py-3 shadow-[0_24px_90px_rgb(0_0_0_/_0.24)] backdrop-blur-xl">
+          <Link href="/" className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-emerald-300">
+              <BrainCircuit className="h-5 w-5" />
             </div>
-            <div className="flex-1 flex justify-center">
-              <div className="rounded-md bg-muted/50 px-8 py-1 text-[10px] text-muted-foreground font-mono">
-                ai-interview.app/interview/session
+            <span className="text-base font-semibold tracking-tight">
+              karworks
+            </span>
+          </Link>
+
+          <nav className="hidden items-center gap-6 text-sm text-zinc-400 md:flex">
+            <a href="#platform" className="transition-colors hover:text-white">
+              Platform
+            </a>
+            <a href="#workflow" className="transition-colors hover:text-white">
+              Workflow
+            </a>
+            <a href="#reports" className="transition-colors hover:text-white">
+              Reports
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href="/sign-in"
+              className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-400 transition-colors hover:bg-white/[0.05] hover:text-white"
+            >
+              Sign in
+            </Link>
+            <Link
+              href="/sign-up"
+              className="hidden rounded-lg bg-emerald-400 px-3 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 sm:inline-flex"
+            >
+              Get started
+            </Link>
+          </div>
+        </header>
+
+        <section className="flex flex-1 flex-col py-12 lg:py-16">
+          <div className="grid gap-12 lg:grid-cols-[minmax(0,1.04fr)_minmax(420px,0.72fr)] lg:items-center">
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-300">
+                <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
+                AI interview intelligence for candidates and hiring teams
+              </div>
+
+              <h1 className="mt-7 max-w-6xl text-5xl font-semibold leading-[0.95] tracking-tight text-white sm:text-6xl lg:text-7xl">
+                Turn technical interviews into{" "}
+                <span className="text-emerald-300">usable evidence.</span>
+              </h1>
+
+              <p className="mt-7 max-w-3xl text-base leading-7 text-zinc-400 sm:text-lg">
+                Karworks connects profile context, CV claims, live answers, and
+                post-interview scoring into one clean review flow. Candidates
+                practise with purpose; teams get a signal they can actually use.
+              </p>
+
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <Link
+                  href="/sign-up"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
+                >
+                  Create free workspace
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  href="/sign-in"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-5 text-sm font-semibold text-zinc-100 transition hover:bg-white/[0.07]"
+                >
+                  <PlayCircle className="h-4 w-4" />
+                  Continue to dashboard
+                </Link>
               </div>
             </div>
-          </div>
-          {/* Mock interview UI */}
-          <div className="p-8 sm:p-12 flex flex-col items-center gap-6 bg-gradient-to-b from-background/50 to-background/80">
+
             <div className="relative">
-              <div className="h-24 w-24 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
-                <div className="h-16 w-16 rounded-full bg-gradient-to-br from-primary/40 to-primary/10 flex items-center justify-center animate-pulse">
-                  <BrainCircuit className="h-8 w-8 text-primary" />
+              <div className="absolute inset-x-8 -top-8 h-28 rounded-full bg-emerald-400/15 blur-3xl" />
+              <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-zinc-900/80 p-5 shadow-[0_32px_140px_rgb(0_0_0_/_0.38)] backdrop-blur-xl">
+                <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-[0.18em] text-zinc-500">
+                      Session signal
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-white">
+                      Frontend engineer interview
+                    </p>
+                  </div>
+                  <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                    Ready
+                  </span>
+                </div>
+
+                <div className="grid gap-5 py-6 sm:grid-cols-[180px_1fr] sm:items-center">
+                  <div className="mx-auto flex h-40 w-40 items-center justify-center rounded-full border border-emerald-400/20 bg-[radial-gradient(circle_at_center,rgba(52,211,153,0.22),rgba(24,24,27,0.2)_58%,rgba(24,24,27,0.72))]">
+                    <div className="text-center">
+                      <p className="text-5xl font-semibold tracking-tight text-white">
+                        79
+                      </p>
+                      <p className="mt-1 text-xs uppercase tracking-[0.18em] text-emerald-300">
+                        overall
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-4">
+                    {reportRows.slice(0, 3).map(([label, score, status]) => (
+                      <div key={label}>
+                        <div className="mb-2 flex items-center justify-between gap-4">
+                          <span className="text-sm text-zinc-300">
+                            {label}
+                          </span>
+                          <span className="text-xs text-zinc-500">
+                            {score} · {status}
+                          </span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
+                          <div
+                            className="h-full rounded-full bg-emerald-300"
+                            style={{ width: `${score}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                  <p className="text-sm font-medium text-white">
+                    Recommended next step
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-zinc-400">
+                    Re-run the React round with more system design depth and
+                    stronger examples around production debugging.
+                  </p>
                 </div>
               </div>
-              <div className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-emerald-500 border-2 border-background flex items-center justify-center">
-                <Mic className="h-2.5 w-2.5 text-white" />
+            </div>
+          </div>
+
+          <div className="mt-12 rounded-2xl border border-white/10 bg-white/[0.035] px-5 py-4">
+            <div className="grid gap-5 md:grid-cols-3 md:divide-x md:divide-white/10">
+              {proofPoints.map((point) => (
+                <div key={point.label} className="flex gap-3 md:px-3">
+                  <point.icon className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
+                  <div>
+                    <p className="text-sm font-semibold text-white">
+                      {point.label}
+                    </p>
+                    <p className="mt-1 text-sm leading-6 text-zinc-500">
+                      {point.text}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <section
+            id="platform"
+            className="mt-20 grid gap-8 lg:grid-cols-[0.82fr_1.18fr] lg:items-start"
+          >
+            <SectionHeading
+              eyebrow="Platform"
+              title="A quieter workspace for higher-confidence decisions"
+              text="The product is organized around the work that happens before, during, and after the interview. Fewer surfaces, clearer signals, and no generic chat clutter."
+            />
+            <div className="rounded-3xl border border-white/10 bg-card/70 p-2">
+              <div className="grid gap-1 md:grid-cols-2">
+                {productModules.map((module) => (
+                  <div
+                    key={module.title}
+                    className="group rounded-2xl p-5 transition hover:bg-white/[0.035]"
+                  >
+                    <div className="flex items-start gap-4">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-emerald-400/20 bg-emerald-400/10 text-emerald-300">
+                        <module.icon className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-base font-semibold text-white">
+                          {module.title}
+                        </p>
+                        <p className="mt-2 text-sm leading-6 text-zinc-400">
+                          {module.text}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-            <div className="text-center">
-              <p className="text-sm font-medium text-foreground">AI Interviewer is listening...</p>
-              <p className="text-xs text-muted-foreground mt-1">Tell me about your experience with distributed systems</p>
-            </div>
-            {/* Fake waveform */}
-            <div className="flex items-end gap-1 h-8">
-              {[0.4, 0.7, 1, 0.8, 0.5, 0.9, 0.6, 0.3, 0.7, 1, 0.5, 0.8, 0.4, 0.6, 0.9].map(
-                (h, i) => (
-                  <div
-                    key={i}
-                    className="w-1 rounded-full bg-primary/40"
-                    style={{
-                      height: `${h * 32}px`,
-                      animation: `float ${1.5 + (i % 3) * 0.3}s ease-in-out ${i * 0.1}s infinite`,
-                    }}
-                  />
-                ),
-              )}
-            </div>
-          </div>
-        </motion.div>
-      </section>
+          </section>
 
-      {/* ── Features grid ── */}
-      <section className="relative z-10 mx-auto max-w-6xl px-4 pb-24">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-60px" }}
-          transition={{ duration: 0.5 }}
-          className="text-center mb-12"
-        >
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Everything you need to{" "}
-            <span className="gradient-text">ace your next interview</span>
-          </h2>
-          <p className="mt-3 text-muted-foreground max-w-xl mx-auto">
-            A complete interview preparation platform powered by conversational AI and deep evaluation.
-          </p>
-        </motion.div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map((feature, i) => (
-            <motion.div
-              key={feature.title}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-40px" }}
-              transition={{ delay: i * 0.08, duration: 0.4 }}
-            >
-              <Card className="h-full bg-card/60 border-border/50 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300 group">
-                <CardContent className="pt-6 flex flex-col gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary group-hover:bg-primary/15 transition-colors">
-                    <feature.icon className="h-5 w-5" />
+          <section
+            id="workflow"
+            className="mt-20 rounded-3xl border border-white/10 bg-zinc-900/55 p-6 sm:p-8"
+          >
+            <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
+              <SectionHeading
+                eyebrow="Workflow"
+                title="One continuous path from context to coaching"
+                text="The experience avoids switching between separate tools. Each step adds context that makes the next one more useful."
+              />
+              <div className="relative grid gap-6 md:grid-cols-3">
+                <div className="absolute left-6 right-6 top-5 hidden h-px bg-white/10 md:block" />
+                {workflow.map((step, index) => (
+                  <div key={step.title} className="relative">
+                    <div className="mb-5 flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-zinc-950 text-emerald-300">
+                      <step.icon className="h-5 w-5" />
+                    </div>
+                    <span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-600">
+                      Step 0{index + 1}
+                    </span>
+                    <p className="mt-3 text-base font-semibold text-white">
+                      {step.title}
+                    </p>
+                    <p className="mt-2 text-sm leading-6 text-zinc-400">
+                      {step.text}
+                    </p>
                   </div>
-                  <h3 className="text-sm font-semibold text-foreground">{feature.title}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    {feature.description}
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section
+            id="reports"
+            className="mt-20 grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center"
+          >
+            <div className="rounded-3xl border border-white/10 bg-card/80 p-6 shadow-[0_28px_120px_rgb(0_0_0_/_0.24)] sm:p-8">
+              <div className="mb-8 flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-sm font-semibold text-white">
+                    Readiness snapshot
                   </p>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
-      </section>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Structured output for candidates and reviewers
+                  </p>
+                </div>
+                <BarChart3 className="h-5 w-5 text-emerald-300" />
+              </div>
+              <div className="space-y-5">
+                {reportRows.map(([label, score, status]) => (
+                  <div key={label}>
+                    <div className="mb-2 flex items-center justify-between gap-4">
+                      <span className="text-sm text-zinc-300">{label}</span>
+                      <span className="text-xs text-zinc-500">
+                        {score} · {status}
+                      </span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
+                      <div
+                        className="h-full rounded-full bg-emerald-300"
+                        style={{ width: `${score}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <SectionHeading
+              eyebrow="Reporting"
+              title="Scorecards that explain the signal"
+              text="Each report separates resume quality, demonstrated interview strength, communication, and overall readiness so the next action is obvious."
+            />
+          </section>
 
-      {/* ── CTA banner ── */}
-      <section className="relative z-10 mx-auto max-w-5xl px-4 pb-24">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
-          className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 p-8 sm:p-12 text-center"
-        >
-          <div className="absolute inset-0 bg-grid-pattern opacity-[0.02]" />
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Ready to practise?
-          </h2>
-          <p className="mt-3 text-muted-foreground max-w-md mx-auto">
-            Start a free AI interview in under 30 seconds. No scheduling, no waiting,
-            no awkward small talk.
-          </p>
-          <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Button asChild size="lg" className="gap-2 px-6 h-11 shadow-lg shadow-primary/20">
-              <Link href="/sign-up">
-                Start your first interview
-                <ArrowRight className="h-4 w-4" />
+          <div className="mt-16 grid gap-4 border-y border-white/10 py-8 sm:grid-cols-3">
+            {metrics.map((metric) => (
+              <div key={metric.label}>
+                <p className="text-4xl font-semibold tracking-tight text-white">
+                  {metric.value}
+                </p>
+                <p className="mt-2 text-xs uppercase tracking-[0.18em] text-zinc-500">
+                  {metric.label}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <footer className="border-t border-white/10 py-6 text-xs text-zinc-500">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>© 2026 Karworks Labs</span>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link href="/sign-up" className="hover:text-zinc-300">
+                Get started
               </Link>
-            </Button>
+              <Link href="/sign-in" className="hover:text-zinc-300">
+                Sign in
+              </Link>
+              <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                All systems operational
+              </span>
+            </div>
           </div>
-        </motion.div>
-      </section>
+        </footer>
+      </div>
+    </main>
+  );
+}
 
-      {/* ── Footer ── */}
-      <footer className="relative z-10 border-t border-border/40 py-8">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <BrainCircuit className="h-4 w-4 text-primary" />
-            <span>AI Interview Platform</span>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            B2C for candidates &middot; B2B for recruiters
-          </p>
-        </div>
-      </footer>
+function SectionHeading({
+  eyebrow,
+  title,
+  text,
+}: {
+  eyebrow: string;
+  title: string;
+  text: string;
+}) {
+  return (
+    <div>
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300">
+        {eyebrow}
+      </p>
+      <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+        {title}
+      </h2>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">
+        {text}
+      </p>
     </div>
   );
 }

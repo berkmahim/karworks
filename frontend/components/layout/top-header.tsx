@@ -40,18 +40,18 @@ export function TopHeader({ credits = 5 }: { credits?: number }) {
   const crumbs = buildBreadcrumbs(pathname);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/80 backdrop-blur-sm px-6">
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/10 bg-zinc-950/72 px-6 backdrop-blur-xl">
       {/* Breadcrumbs */}
       <nav className="flex items-center gap-1.5 text-sm">
         {crumbs.map((crumb, i) => (
           <span key={crumb.href} className="flex items-center gap-1.5">
-            {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50" />}
+            {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-zinc-600" />}
             {i === crumbs.length - 1 ? (
-              <span className="font-medium text-foreground">{crumb.label}</span>
+              <span className="font-medium text-zinc-100">{crumb.label}</span>
             ) : (
               <Link
                 href={crumb.href}
-                className="text-muted-foreground hover:text-foreground transition-colors"
+                className="text-zinc-500 transition-colors hover:text-zinc-200"
               >
                 {crumb.label}
               </Link>
@@ -61,7 +61,7 @@ export function TopHeader({ credits = 5 }: { credits?: number }) {
       </nav>
 
       {/* Credits pill */}
-      <div className="flex items-center gap-2 rounded-full border border-amber-500/30 bg-gradient-to-r from-amber-500/10 to-yellow-500/10 px-3.5 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 shadow-[0_0_12px_-3px] shadow-amber-500/20">
+      <div className="flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-200 shadow-[0_0_18px_-8px] shadow-emerald-300">
         <Zap className="h-3.5 w-3.5" />
         <span>{credits} Credits</span>
       </div>

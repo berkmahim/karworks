@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getDisplayName, getUserRole } from "@/lib/user";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +13,9 @@ import {
   BarChart3,
   Layers,
   PlayCircle,
+  CheckCircle2,
+  Clock3,
+  Gauge,
 } from "lucide-react";
 import { StartInterviewButton } from "@/components/dashboard/start-interview-button";
 import { ProfileBanner } from "@/components/dashboard/profile-banner";
@@ -73,67 +77,91 @@ export default async function CandidateDashboardPage() {
 
   const hasResume = !!profile?.hasResume;
   const cvStrength = globalReport?.averageCvScore ?? null;
+  const profileCompletion =
+    [hasTargetRole, hasTechStack, hasResume].filter(Boolean).length * 33 +
+    (hasTargetRole && hasTechStack && hasResume ? 1 : 0);
+  const latestScore = scored[0]?.overallScore ?? null;
+  const latestInterview = interviews[0] ?? null;
 
   return (
     <div className="flex flex-col gap-6">
       {showProfileBanner && <ProfileBanner />}
 
-      {/* Greeting */}
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Welcome back, {displayName}
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Here&apos;s your career preparation overview.
-        </p>
-      </div>
-
-      {/* Resume in-progress interview — only shown when there's one to
-          resume. Sits above the KPI cards so the candidate's most
-          immediate action is the most prominent thing on the page. */}
-      {nextUnfinished && (
-        <Card className="border-primary/40 bg-primary/5">
-          <CardContent className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <PlayCircle className="h-5 w-5 text-primary" />
-              <div>
-                <div className="text-sm font-medium text-foreground">
-                  Resume your
-                  {nextUnfinished.category
-                    ? ` ${INTERVIEW_CATEGORY_LABELS[nextUnfinished.category]}`
-                    : ""}{" "}
-                  interview
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  Started{" "}
-                  {new Date(nextUnfinished.createdAt).toLocaleDateString(
-                    undefined,
-                    { month: "short", day: "numeric" },
-                  )}
-                  {" — pick up where you left off."}
-                </div>
+      <section className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
+        <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-card/80 p-6 shadow-[0_28px_120px_rgb(0_0_0_/_0.28)] sm:p-8">
+          <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
+          <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-muted-foreground">
+                <Gauge className="h-3.5 w-3.5 text-primary" />
+                Candidate command center
               </div>
+              <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+                Welcome back, {displayName}
+              </h1>
+              <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
+                Your workspace is organized around the next highest-signal
+                action: profile quality, current interview state, and career
+                evidence from completed evaluations.
+              </p>
             </div>
-            <Link
-              href={
-                nextUnfinished.category === "LIVE_CODING"
-                  ? `/interview/${nextUnfinished.id}/coding`
-                  : `/interview/${nextUnfinished.id}`
-              }
-              className="inline-flex items-center gap-1.5 self-start rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 sm:self-auto"
-            >
-              Resume <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </CardContent>
-        </Card>
+            <div className="grid min-w-[280px] gap-3 rounded-xl border border-white/10 bg-black/20 p-4">
+              <StatusRow
+                icon={<UserCog className="h-4 w-4" />}
+                label="Profile readiness"
+                value={`${profileCompletion}%`}
+                active={profileCompletion === 100}
+              />
+              <StatusRow
+                icon={<Mic className="h-4 w-4" />}
+                label="Latest session"
+                value={
+                  latestInterview
+                    ? new Date(latestInterview.createdAt).toLocaleDateString(
+                        undefined,
+                        { month: "short", day: "numeric" },
+                      )
+                    : "Not started"
+                }
+                active={!!latestInterview}
+              />
+              <StatusRow
+                icon={<BarChart3 className="h-4 w-4" />}
+                label="Latest score"
+                value={latestScore != null ? `${latestScore}/100` : "Pending"}
+                active={latestScore != null}
+              />
+            </div>
+          </div>
+        </div>
+
+        <aside className="grid gap-3 rounded-2xl border border-white/10 bg-card/70 p-5 shadow-[0_28px_120px_rgb(0_0_0_/_0.2)]">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            Readiness
+          </p>
+          <div className="space-y-3">
+            <ReadinessStep done={hasTargetRole} label="Target role selected" />
+            <ReadinessStep done={hasTechStack} label="Tech stack calibrated" />
+            <ReadinessStep done={hasResume} label="CV uploaded for analysis" />
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-primary transition-all"
+              style={{ width: `${profileCompletion}%` }}
+            />
+          </div>
+        </aside>
+      </section>
+
+      {nextUnfinished && (
+        <ResumeInterviewBanner interview={nextUnfinished} />
       )}
 
-      {/* KPI Cards */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           icon={<Mic className="h-4 w-4" />}
-          iconBg="bg-blue-500/10 text-blue-500"
-          label="Interviews Completed"
+          iconBg="bg-primary/10 text-primary"
+          label="Completed"
           value={String(completedCount)}
           sub={completedCount > 0 ? `${interviews.length} total sessions` : "Start your first"}
         />
@@ -147,119 +175,218 @@ export default async function CandidateDashboardPage() {
         <KpiCard
           icon={<Zap className="h-4 w-4" />}
           iconBg="bg-amber-500/10 text-amber-500"
-          label="Credits Remaining"
+          label="Credits"
           value="5"
           sub="Free plan"
         />
         <KpiCard
           icon={<FileText className="h-4 w-4" />}
-          iconBg="bg-violet-500/10 text-violet-500"
+          iconBg="bg-blue-500/10 text-blue-300"
           label="CV Strength"
           value={cvStrength != null ? String(cvStrength) : hasResume ? "Pending" : "—"}
           sub={cvStrength != null ? "out of 100" : hasResume ? "Generate report to see" : "Upload CV first"}
         />
       </section>
 
-      {/* Split: Quick Actions + Recent Activity */}
-      <section className="grid gap-6 lg:grid-cols-5">
-        {/* Quick Actions */}
-        <div className="lg:col-span-2 flex flex-col gap-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            Quick Actions
-          </h2>
-
-          {/* Daily challenge — top of stack so habit-formers see it first */}
-          <DailyChallengeCard />
-
-          {/* Sequential pipeline — the "full job interview simulation" path.
-              Surfaced ahead of the single-stage StartInterviewButton because
-              it's a higher-commitment, higher-signal experience. */}
-          <Link
-            href="/interview/sequential/new"
-            className="group flex items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4 transition-colors hover:border-primary/60 hover:bg-primary/10"
-          >
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/15 text-primary">
-              <Layers className="h-5 w-5" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-medium text-foreground">
-                Run a full pipeline
-              </p>
-              <p className="text-xs text-muted-foreground">
-                HR &rarr; Technical &rarr; Live Coding &mdash; in one sitting
-              </p>
-            </div>
-            <ArrowRight className="h-4 w-4 text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
-          </Link>
-
+      <section className="grid gap-6 xl:grid-cols-[420px_1fr]">
+        <div className="grid gap-4">
+          <SectionHeader
+            label="Action cockpit"
+            text="Primary work starts here."
+          />
           <StartInterviewButton />
-
-          <Link
+          <DailyChallengeCard />
+          <ActionTile
+            href="/interview/sequential/new"
+            icon={<Layers className="h-5 w-5" />}
+            title="Run a full pipeline"
+            text="HR, technical, and live coding in one sitting."
+            accent="primary"
+          />
+          <ActionTile
             href="/profile/setup"
-            className="group flex items-center gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-muted/50"
-          >
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary transition-colors">
-              <UserCog className="h-5 w-5" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-medium text-foreground">Update Profile</p>
-              <p className="text-xs text-muted-foreground">Edit your skills, experience & CV</p>
-            </div>
-            <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-          </Link>
-
+            icon={<UserCog className="h-5 w-5" />}
+            title="Update profile"
+            text="Tune skills, experience, target role, and CV."
+          />
           {hasResume && (
-            <Link
+            <ActionTile
               href="/resume-analysis"
-              className="group flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 transition-colors hover:border-primary/40"
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <FileText className="h-5 w-5" />
-              </div>
-              <div className="flex-1">
-                <p className="text-sm font-medium text-foreground">View CV Analysis</p>
-                <p className="text-xs text-muted-foreground">Deep insight report &middot; strengths, weaknesses, strategy</p>
-              </div>
-              <ArrowRight className="h-4 w-4 text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
-            </Link>
+              icon={<FileText className="h-5 w-5" />}
+              title="View CV analysis"
+              text="Deep insight report, strengths, gaps, and strategy."
+            />
           )}
-
           {globalReport ? (
-            <Link
+            <ActionTile
               href="/reports/global"
-              className="group flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 transition-colors hover:border-emerald-500/40"
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500">
-                <TrendingUp className="h-5 w-5" />
-              </div>
-              <div className="flex-1">
-                <p className="text-sm font-medium text-foreground">Career Analysis</p>
-                <p className="text-xs text-muted-foreground">
-                  {globalReport.technicalIdentity}
-                </p>
-              </div>
-              <ArrowRight className="h-4 w-4 text-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity" />
-            </Link>
+              icon={<TrendingUp className="h-5 w-5" />}
+              title="Career analysis"
+              text={globalReport.technicalIdentity}
+              accent="primary"
+            />
           ) : null}
         </div>
 
-        {/* Progress chart */}
-        <div className="lg:col-span-3 flex flex-col gap-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            Progress
-          </h2>
+        <div className="grid gap-4">
+          <SectionHeader
+            label="Performance"
+            text="Trend line and detailed history."
+          />
           <ProgressChart interviews={interviews} />
+          <InterviewHistoryTable interviews={interviews} />
         </div>
       </section>
-
-      {/* Full interview history */}
-      <section className="flex flex-col gap-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-          Interview History
-        </h2>
-        <InterviewHistoryTable interviews={interviews} />
-      </section>
     </div>
+  );
+}
+
+function ResumeInterviewBanner({
+  interview,
+}: {
+  interview: InterviewListItem;
+}) {
+  return (
+    <Card className="overflow-hidden border-primary/40 bg-primary/5">
+      <CardContent className="grid gap-4 p-5 md:grid-cols-[auto_1fr_auto] md:items-center">
+        <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+          <PlayCircle className="h-5 w-5" />
+        </div>
+        <div>
+          <div className="text-sm font-medium text-foreground">
+            Resume your
+            {interview.category
+              ? ` ${INTERVIEW_CATEGORY_LABELS[interview.category]}`
+              : ""}{" "}
+            interview
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <Clock3 className="h-3.5 w-3.5" />
+              Started{" "}
+              {new Date(interview.createdAt).toLocaleDateString(undefined, {
+                month: "short",
+                day: "numeric",
+              })}
+            </span>
+            <span>Pick up where you left off.</span>
+          </div>
+        </div>
+        <Link
+          href={
+            interview.category === "LIVE_CODING"
+              ? `/interview/${interview.id}/coding`
+              : `/interview/${interview.id}`
+          }
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+        >
+          Resume <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SectionHeader({ label, text }: { label: string; text: string }) {
+  return (
+    <div>
+      <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+        {label}
+      </h2>
+      <p className="mt-1 text-xs text-muted-foreground">{text}</p>
+    </div>
+  );
+}
+
+function StatusRow({
+  icon,
+  label,
+  value,
+  active,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  active: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span className={active ? "text-primary" : "text-muted-foreground"}>
+          {icon}
+        </span>
+        {label}
+      </div>
+      <span className="text-sm font-semibold text-foreground">{value}</span>
+    </div>
+  );
+}
+
+function ReadinessStep({ done, label }: { done: boolean; label: string }) {
+  return (
+    <div className="flex items-center gap-3 text-sm">
+      <span
+        className={
+          done
+            ? "flex h-6 w-6 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary"
+            : "flex h-6 w-6 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-muted-foreground"
+        }
+      >
+        <CheckCircle2 className="h-3.5 w-3.5" />
+      </span>
+      <span className={done ? "text-foreground" : "text-muted-foreground"}>
+        {label}
+      </span>
+    </div>
+  );
+}
+
+function ActionTile({
+  href,
+  icon,
+  title,
+  text,
+  accent = "muted",
+}: {
+  href: string;
+  icon: ReactNode;
+  title: string;
+  text: string;
+  accent?: "muted" | "primary";
+}) {
+  const active = accent === "primary";
+  return (
+    <Link
+      href={href}
+      className={
+        active
+          ? "group flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 transition hover:border-primary/50 hover:bg-primary/10"
+          : "group flex items-center gap-3 rounded-xl border border-white/10 bg-card/75 p-4 transition hover:border-white/15 hover:bg-white/[0.05]"
+      }
+    >
+      <div
+        className={
+          active
+            ? "flex h-10 w-10 items-center justify-center rounded-lg bg-primary/15 text-primary"
+            : "flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-muted-foreground group-hover:text-foreground"
+        }
+      >
+        {icon}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-muted-foreground">
+          {text}
+        </p>
+      </div>
+      <ArrowRight
+        className={
+          active
+            ? "h-4 w-4 text-primary opacity-70 transition group-hover:translate-x-0.5 group-hover:opacity-100"
+            : "h-4 w-4 text-muted-foreground opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100"
+        }
+      />
+    </Link>
   );
 }
 
@@ -270,14 +397,14 @@ function KpiCard({
   value,
   sub,
 }: {
-  icon: React.ReactNode;
+  icon: ReactNode;
   iconBg: string;
   label: string;
   value: string;
   sub: string;
 }) {
   return (
-    <Card className="bg-card border-border">
+    <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-xs font-medium text-muted-foreground">
           {label}
@@ -295,4 +422,3 @@ function KpiCard({
     </Card>
   );
 }
-

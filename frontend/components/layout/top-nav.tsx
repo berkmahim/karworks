@@ -24,8 +24,8 @@ export function TopNav() {
   const navLinkCls = (href: string) =>
     `relative rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
       isActive(href)
-        ? "text-primary bg-primary/10"
-        : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+        ? "border border-emerald-400/20 bg-emerald-400/10 text-emerald-200"
+        : "border border-transparent text-zinc-500 hover:border-white/10 hover:bg-white/[0.04] hover:text-zinc-100"
     }`;
 
   const navLinks = (
@@ -42,17 +42,17 @@ export function TopNav() {
   );
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/70 glass">
+    <header className="sticky top-0 z-50 w-full border-b border-white/10 bg-zinc-950/78 glass">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Logo */}
         <Link
           href={isSignedIn ? dashboardHref : "/"}
-          className="flex items-center gap-2.5 text-sm font-bold tracking-tight text-foreground"
+          className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-white"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <div className="flex h-8 w-8 items-center justify-center rounded-md border border-white/10 bg-white/[0.06] text-emerald-300 shadow-[0_0_24px_-12px] shadow-emerald-300">
             <BrainCircuit className="h-4.5 w-4.5" />
           </div>
-          <span>AI Interview</span>
+          <span>karworks</span>
         </Link>
 
         {isSignedIn ? (
@@ -67,7 +67,7 @@ export function TopNav() {
               <ThemeToggle />
               <UserButton
                 appearance={{
-                  elements: { avatarBox: "h-8 w-8 ring-2 ring-border" },
+                  elements: { avatarBox: "h-8 w-8 ring-2 ring-white/10" },
                 }}
               />
               {/* Mobile hamburger */}
@@ -84,7 +84,7 @@ export function TopNav() {
 
             {/* Mobile drawer */}
             {mobileOpen && (
-              <div className="absolute inset-x-0 top-14 z-40 border-b border-border bg-background/95 glass p-4 sm:hidden">
+              <div className="absolute inset-x-0 top-14 z-40 border-b border-white/10 bg-zinc-950/95 p-4 glass sm:hidden">
                 <nav className="flex flex-col gap-2">
                   {navLinks}
                 </nav>

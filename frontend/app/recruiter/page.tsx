@@ -3,6 +3,11 @@ import { getDisplayName } from "@/lib/user";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  DataPanel,
+  DataPanelHeader,
+  DataPanelTitle,
+} from "@/components/ui/data-display";
+import {
   Table,
   TableBody,
   TableCell,
@@ -74,16 +79,23 @@ export default async function RecruiterDashboardPage() {
           Interviewed Candidates
         </h2>
 
-        <Card className="bg-card border-border">
+        <DataPanel>
+          <DataPanelHeader>
+            <DataPanelTitle
+              eyebrow="Talent"
+              title="Interviewed candidates"
+              description="Reusable table surface for candidate evaluation data."
+            />
+          </DataPanelHeader>
           <Table>
             <TableHeader>
-              <TableRow className="border-border hover:bg-transparent">
-                <TableHead className="text-muted-foreground">Candidate</TableHead>
-                <TableHead className="text-muted-foreground">Role Applied</TableHead>
-                <TableHead className="text-muted-foreground">Technical</TableHead>
-                <TableHead className="text-muted-foreground">Communication</TableHead>
-                <TableHead className="text-muted-foreground">Overall</TableHead>
-                <TableHead className="text-muted-foreground">Date</TableHead>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Candidate</TableHead>
+                <TableHead>Role Applied</TableHead>
+                <TableHead>Technical</TableHead>
+                <TableHead>Communication</TableHead>
+                <TableHead>Overall</TableHead>
+                <TableHead>Date</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -94,12 +106,12 @@ export default async function RecruiterDashboardPage() {
             </TableBody>
           </Table>
 
-          <div className="border-t border-border px-4 py-6 text-center">
+          <div className="border-t border-white/10 px-4 py-6 text-center">
             <p className="text-sm text-muted-foreground">
               No candidates yet — create a job posting to start receiving AI interviews.
             </p>
           </div>
-        </Card>
+        </DataPanel>
       </section>
     </div>
   );
@@ -135,7 +147,7 @@ function StatCard({
 
 function TableRowSkeleton() {
   return (
-    <TableRow className="animate-pulse border-border hover:bg-transparent">
+    <TableRow className="animate-pulse hover:bg-transparent">
       {Array.from({ length: 7 }).map((_, i) => (
         <TableCell key={i}>
           <div className="h-3 w-full max-w-[80px] rounded bg-muted" />

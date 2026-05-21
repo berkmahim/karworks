@@ -2,16 +2,23 @@
 
 import { useMemo } from "react";
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  DataEmptyState,
+  DataMetric,
+  DataPanel,
+  DataPanelBody,
+  DataPanelHeader,
+  DataPanelTitle,
+} from "@/components/ui/data-display";
 import {
   DISCIPLINE_LABELS,
   INTERVIEW_CATEGORY_LABELS,
@@ -73,18 +80,14 @@ export function ProgressChart({
 
   if (data.length < 2) {
     return (
-      <Card className="bg-card border-border">
-        <CardContent className="flex h-56 flex-col items-center justify-center gap-2 text-center">
-          <p className="text-sm text-muted-foreground">
-            Take at least two interviews to see your progress curve.
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {data.length === 0
-              ? "No evaluations yet."
-              : "One evaluation so far."}
-          </p>
-        </CardContent>
-      </Card>
+      <DataEmptyState
+        title="Progress curve needs more data"
+        description={
+          data.length === 0
+            ? "No evaluated interviews yet. Complete two sessions to unlock the trend view."
+            : "One evaluation so far. Complete one more session to compare progress over time."
+        }
+      />
     );
   }
 
@@ -105,63 +108,80 @@ export function ProgressChart({
       : delta < 0
       ? `${delta} vs first session — recent dip to address.`
       : "Holding steady vs your first session.";
+  const latest = data[data.length - 1].overall;
+  const best = Math.max(...data.map((point) => point.overall));
 
   return (
-    <Card className="bg-card border-border">
-      <CardContent className="flex flex-col gap-4 pt-6">
-        <div className="flex items-baseline justify-between">
-          <div>
-            <p className="text-sm font-medium text-foreground">
-              Score progression
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Overall score across {data.length} evaluated sessions
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+    <DataPanel>
+      <DataPanelHeader>
+        <DataPanelTitle
+          eyebrow="Performance"
+          title="Score progression"
+          description={`Overall score across ${data.length} evaluated sessions`}
+        />
+        <div className="grid grid-cols-3 gap-2">
+          <DataMetric label="Latest" value={latest} tone={latest >= 80 ? "success" : latest >= 60 ? "primary" : latest >= 40 ? "warning" : "danger"} />
+          <DataMetric label="Best" value={best} tone={best >= 80 ? "success" : best >= 60 ? "primary" : best >= 40 ? "warning" : "danger"} />
+          <DataMetric label="Delta" value={delta > 0 ? `+${delta}` : delta} tone={delta > 0 ? "success" : delta < 0 ? "danger" : "default"} />
+        </div>
+      </DataPanelHeader>
+      <DataPanelBody className="flex flex-col gap-4">
+        <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs text-muted-foreground">
             {trendIcon}
             <span>{trendLabel}</span>
-          </div>
         </div>
 
-        <div className="h-56 w-full">
+        <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart
+            <AreaChart
               data={data}
-              margin={{ top: 6, right: 12, left: -16, bottom: 0 }}
+              margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
             >
+              <defs>
+                <linearGradient id="scoreProgressFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="rgb(52 211 153)" stopOpacity={0.26} />
+                  <stop offset="72%" stopColor="rgb(52 211 153)" stopOpacity={0.04} />
+                </linearGradient>
+              </defs>
               <CartesianGrid
-                strokeDasharray="3 3"
+                vertical={false}
+                strokeDasharray="4 8"
                 stroke="currentColor"
-                className="text-border"
+                className="text-white/10"
               />
               <XAxis
                 dataKey="label"
-                tick={{ fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                tick={{ fontSize: 11, fill: "rgb(161 161 170)" }}
                 stroke="currentColor"
-                className="text-muted-foreground"
+                className="text-transparent"
+                dy={8}
               />
               <YAxis
                 domain={[0, 100]}
-                tick={{ fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                tick={{ fontSize: 11, fill: "rgb(161 161 170)" }}
                 stroke="currentColor"
-                className="text-muted-foreground"
+                className="text-transparent"
               />
               <Tooltip content={<ChartTooltip />} />
-              <Line
+              <Area
                 type="monotone"
                 dataKey="overall"
-                stroke="#60a5fa"
-                strokeWidth={2.5}
-                dot={{ r: 4, fill: "#60a5fa" }}
-                activeDot={{ r: 6 }}
+                stroke="rgb(52 211 153)"
+                strokeWidth={3}
+                fill="url(#scoreProgressFill)"
+                dot={{ r: 5, fill: "rgb(9 9 11)", stroke: "rgb(52 211 153)", strokeWidth: 2 }}
+                activeDot={{ r: 7, fill: "rgb(52 211 153)", stroke: "rgb(9 9 11)", strokeWidth: 3 }}
                 isAnimationActive={false}
               />
-            </LineChart>
+            </AreaChart>
           </ResponsiveContainer>
         </div>
-      </CardContent>
-    </Card>
+      </DataPanelBody>
+    </DataPanel>
   );
 }
 
@@ -174,7 +194,7 @@ function ChartTooltip({ active, payload }: ChartTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
   const point = payload[0].payload;
   return (
-    <div className="rounded-md border border-border bg-popover px-3 py-2 text-xs shadow-md">
+    <div className="rounded-xl border border-white/10 bg-zinc-950/95 px-3 py-2 text-xs shadow-2xl shadow-black/40">
       <p className="font-medium text-foreground">
         {point.topic} · {point.difficulty}
       </p>
