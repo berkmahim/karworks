@@ -2,6 +2,11 @@ import {
   fetchUserProfile,
   fetchCvAnalysis,
   buildDynamicVariables,
+  fetchCalibration,
+  fetchLearningPlan,
+  fetchBenchmarks,
+  fetchPortfolioPreview,
+  fetchReplayInsights,
 } from '@/lib/api';
 import type { UserProfile, CvAnalysis } from '@/lib/api';
 
@@ -158,6 +163,112 @@ describe('fetchCvAnalysis', () => {
 
     const result = await fetchCvAnalysis('mock-token');
     expect(result).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// candidate-insights fetchers
+// ---------------------------------------------------------------------------
+
+describe('candidate insight fetchers', () => {
+  it('fetches calibration metadata with the Clerk token', async () => {
+    const payload = {
+      defaults: {
+        category: 'TECHNICAL',
+        discipline: 'FRONTEND',
+        specialization: 'REACT',
+        difficulty: 'MID',
+        targetRole: 'Frontend Engineer',
+        seniority: 'Mid',
+        techStack: ['React'],
+        language: 'English',
+      },
+      categories: [],
+      difficulties: [],
+      rationale: ['Based on your profile.'],
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchCalibration('mock-token')).resolves.toEqual(payload);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/candidate-insights/calibration'),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer mock-token' },
+        cache: 'no-store',
+      }),
+    );
+  });
+
+  it('fetches a learning plan for an evaluated interview', async () => {
+    const payload = {
+      interviewId: 'int_1',
+      title: 'Technical improvement sprint',
+      summary: 'Seven-day plan.',
+      priorityAreas: ['System design'],
+      days: [],
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchLearningPlan('int_1', 'mock-token')).resolves.toEqual(
+      payload,
+    );
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/candidate-insights/interviews/int_1/learning-plan'),
+      expect.any(Object),
+    );
+  });
+
+  it('fetches benchmark, portfolio, and replay payloads', async () => {
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          category: 'TECHNICAL',
+          difficulty: 'MID',
+          metrics: [],
+          insights: [],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidateId: 'user_1',
+          headline: 'Frontend Engineer',
+          summary: 'Builds product UI.',
+          skills: ['React'],
+          projects: [],
+          scores: [],
+          strengths: [],
+          publishable: false,
+          sharingNote: 'Preview only.',
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          interviewId: 'int_1',
+          summary: 'Replay summary.',
+          moments: [],
+          deliveryNotes: [],
+          practicePrompts: [],
+        }),
+      });
+
+    await expect(fetchBenchmarks('mock-token')).resolves.toMatchObject({
+      category: 'TECHNICAL',
+    });
+    await expect(fetchPortfolioPreview('mock-token')).resolves.toMatchObject({
+      candidateId: 'user_1',
+    });
+    await expect(fetchReplayInsights('int_1', 'mock-token')).resolves.toMatchObject({
+      interviewId: 'int_1',
+    });
+  });
+
+  it('returns null when a candidate insight request fails', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 500 });
+
+    await expect(fetchBenchmarks('mock-token')).resolves.toBeNull();
   });
 });
 

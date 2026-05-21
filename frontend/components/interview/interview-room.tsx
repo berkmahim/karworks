@@ -7,6 +7,10 @@ import { useConversation } from "@elevenlabs/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Mic, MicOff, PhoneOff, Loader2 } from "lucide-react";
+import { InterviewerAvatar, PERSONAS } from "./avatar";
+import type { AvatarMode } from "./avatar";
+import { amplitudeFromChunk } from "./avatar/audio-amplitude";
+import type { InterviewCategory } from "@/lib/api";
 
 // Substrings (lowercase) that flag an agent message as its closing line.
 // When any of these matches, we start a short grace timer and force-end
@@ -48,6 +52,12 @@ const SESSION_HARD_LIMIT_MS = 90 * 60 * 1000;
 
 interface InterviewRoomProps {
   interviewId: string;
+  /**
+   * Interview category — drives which persona renders on the avatar
+   * (HR → Layla, Technical → Aydın, System Design → Mira). Defaults
+   * to TECHNICAL if absent.
+   */
+  category?: InterviewCategory;
   /** Candidate context injected into the ElevenLabs agent prompt at session start. */
   dynamicVariables?: Record<string, string | number | boolean>;
 }
@@ -72,7 +82,16 @@ interface InterviewRoomProps {
  *
  * Must be rendered inside <ConversationProvider> (see page.tsx).
  */
-export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomProps) {
+export function InterviewRoom({
+  interviewId,
+  category,
+  dynamicVariables,
+}: InterviewRoomProps) {
+  // Pick the persona by category; default to Technical when the caller
+  // hasn't passed one (legacy callers or LIVE_CODING URLs that
+  // accidentally land here).
+  const avatarCategory: InterviewCategory = category ?? "TECHNICAL";
+  const persona = PERSONAS[avatarCategory];
   const router = useRouter();
   const { getToken } = useAuth();
 
@@ -124,6 +143,15 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
     (props: { message: string; source: "user" | "ai" }) => void
   >(() => {});
 
+  // ── Avatar mouth amplitude ───────────────────────────────────────
+  // The parent rAF loop writes a 0..1 smoothed value to `--amplitude`
+  // directly on the avatar's DOM node, keeping the high-frequency
+  // audio-chunk path entirely off React's render path. The avatar's
+  // CSS reads the variable to scale the mouth in real time.
+  const avatarRef = useRef<HTMLDivElement>(null);
+  const amplitudeRef = useRef(0);
+  const onAudioRef = useRef<(base64: string) => void>(() => {});
+
   const clearAutoEndTimers = useCallback(() => {
     if (closingGraceTimerRef.current) {
       clearTimeout(closingGraceTimerRef.current);
@@ -164,6 +192,9 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
     },
     onMessage: (props: { message: string; source: "user" | "ai" }) => {
       onMessageRef.current(props);
+    },
+    onAudio: (base64: string) => {
+      onAudioRef.current(base64);
     },
   });
 
@@ -217,6 +248,42 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
       clearAutoEndTimers();
     };
   }, [clearAutoEndTimers]);
+
+  // Audio chunk → amplitude. Max-merge into the ref so a louder chunk
+  // doesn't get squashed by ongoing decay; the rAF loop below smooths
+  // it back down between chunks.
+  useEffect(() => {
+    onAudioRef.current = (base64) => {
+      const next = amplitudeFromChunk(base64);
+      if (next > amplitudeRef.current) {
+        amplitudeRef.current = next;
+      }
+    };
+  }, []);
+
+  // rAF loop: decay the amplitude toward 0 and write it to the
+  // `--amplitude` CSS variable on the avatar root. This is the ONLY
+  // animation path for the mouth — staying off React state keeps
+  // 50 audio chunks/sec from triggering 50 re-renders.
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    const loop = (now: number) => {
+      const dt = Math.min(100, now - last);
+      last = now;
+      // ~15% decay per frame at 60fps → mouth returns to rest in ~250ms
+      // once audio stops. Frame-rate independent via dt.
+      amplitudeRef.current *= Math.pow(0.85, dt / 16);
+      if (amplitudeRef.current < 0.002) amplitudeRef.current = 0;
+      avatarRef.current?.style.setProperty(
+        "--amplitude",
+        amplitudeRef.current.toFixed(3),
+      );
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   const status = conversation.status;
   const isSpeaking = conversation.isSpeaking;
@@ -408,7 +475,10 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
   const statusLabel: Record<string, string> = {
     disconnected: "Ready",
     connecting: "Connecting…",
-    connected: mode === "speaking" ? "AI is speaking…" : "Listening to you…",
+    connected:
+      mode === "speaking"
+        ? `${persona.name} is speaking…`
+        : `${persona.name} is listening…`,
     error: "Connection error",
   };
 
@@ -421,128 +491,36 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
 
   const isCountingDown = countdown !== null;
 
+  // Translate the SDK + countdown state into the avatar's visual mode.
+  // The avatar consumes only this enum — both Path A (stylized) and
+  // the future Path C (streaming) implement against the same contract.
+  const avatarMode: AvatarMode = isCountingDown
+    ? "countdown"
+    : status === "connecting"
+      ? "connecting"
+      : isSpeaking
+        ? "speaking"
+        : isUserTurn
+          ? "listening"
+          : "idle";
+
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
     <div className="min-h-screen bg-black flex flex-col items-center justify-center gap-10 px-4">
 
-      {/* ── Visualizer orb ── */}
+      {/* ── Interviewer avatar ──
+          Replaces the previous abstract orb with a category-specific
+          stylized character. The mouth scales from the SDK's audio
+          stream via a CSS variable on the avatar root — no React
+          re-renders per audio chunk. */}
       <div className="flex flex-col items-center gap-6">
-        <div className="relative flex items-center justify-center w-48 h-48">
-
-          {/* AI speaking — outermost slow ping (blue) */}
-          {isSpeaking && (
-            <div className="absolute inset-0 rounded-full border border-blue-500/20 animate-ping" />
-          )}
-
-          {/* User turn — outermost slow ping (green) */}
-          {isUserTurn && !isSpeaking && (
-            <div className="absolute inset-0 rounded-full border border-emerald-500/20 animate-ping" />
-          )}
-
-          {/* Countdown — outer ring pulse */}
-          {isCountingDown && (
-            <div className="absolute inset-0 rounded-full border-2 border-amber-400/30 animate-pulse" />
-          )}
-
-          {/* Mid pulse ring — AI speaking (blue) */}
-          <div
-            className={[
-              "absolute rounded-full border-2 transition-all duration-500",
-              isSpeaking
-                ? "inset-4 border-blue-400/50 animate-ping"
-                : "inset-8 border-zinc-700/30 opacity-0",
-            ].join(" ")}
-          />
-
-          {/* Mid pulse ring — user turn (green) */}
-          <div
-            className={[
-              "absolute rounded-full border-2 transition-all duration-500",
-              isUserTurn && !isSpeaking
-                ? "inset-4 border-emerald-400/50 animate-ping"
-                : "inset-8 border-transparent opacity-0",
-            ].join(" ")}
-          />
-
-          {/* Sound-wave bars — AI speaking (blue) */}
-          {isSpeaking && (
-            <div className="absolute flex items-end gap-1 h-12">
-              {[0.6, 1, 0.8, 1.2, 0.7, 1, 0.5].map((h, i) => (
-                <div
-                  key={i}
-                  className="w-1.5 rounded-full bg-blue-400/70"
-                  style={{
-                    height: `${h * 100}%`,
-                    animation: `soundBar 0.${6 + i}s ease-in-out infinite alternate`,
-                  }}
-                />
-              ))}
-            </div>
-          )}
-
-          {/* Mic-wave bars — user turn (green) */}
-          {isUserTurn && !isSpeaking && (
-            <div className="absolute flex items-end gap-1 h-12">
-              {[0.5, 0.9, 1.1, 0.7, 1.2, 0.8, 0.6].map((h, i) => (
-                <div
-                  key={i}
-                  className="w-1.5 rounded-full bg-emerald-400/70"
-                  style={{
-                    height: `${h * 100}%`,
-                    animation: `soundBar 0.${5 + i}s ease-in-out infinite alternate`,
-                    animationDelay: `${i * 0.07}s`,
-                  }}
-                />
-              ))}
-            </div>
-          )}
-
-          {/* Core orb */}
-          <div
-            className={[
-              "w-32 h-32 rounded-full flex items-center justify-center transition-all duration-700",
-              isSpeaking
-                ? "bg-blue-700/40 shadow-[0_0_60px_rgba(59,130,246,0.6)] border-2 border-blue-400/60 scale-110"
-                : isUserTurn
-                ? "bg-emerald-700/30 shadow-[0_0_50px_rgba(52,211,153,0.45)] border-2 border-emerald-400/50 scale-105"
-                : isCountingDown
-                ? "bg-amber-900/30 border-2 border-amber-500/40 scale-100"
-                : isConnected
-                ? "bg-zinc-800/80 border border-zinc-600 scale-100"
-                : "bg-zinc-900 border border-zinc-700/60 scale-95",
-            ].join(" ")}
-          >
-            {/* Countdown number overlay */}
-            {isCountingDown ? (
-              <span className="text-4xl font-bold text-amber-300 tabular-nums leading-none select-none">
-                {countdown}
-              </span>
-            ) : status === "connecting" ? (
-              <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
-            ) : (
-              <svg
-                viewBox="0 0 40 40"
-                className={[
-                  "w-10 h-10 transition-all duration-500",
-                  isSpeaking
-                    ? "text-blue-300"
-                    : isUserTurn
-                    ? "text-emerald-300"
-                    : "text-zinc-500",
-                ].join(" ")}
-                fill="currentColor"
-              >
-                {/* Waveform icon */}
-                <rect x="4"  y="16" width="4" height="8"  rx="2" opacity={isSpeaking || isUserTurn ? "1" : "0.4"} />
-                <rect x="11" y="10" width="4" height="20" rx="2" opacity={isSpeaking || isUserTurn ? "1" : "0.4"} />
-                <rect x="18" y="6"  width="4" height="28" rx="2" />
-                <rect x="25" y="10" width="4" height="20" rx="2" opacity={isSpeaking || isUserTurn ? "1" : "0.4"} />
-                <rect x="32" y="16" width="4" height="8"  rx="2" opacity={isSpeaking || isUserTurn ? "1" : "0.4"} />
-              </svg>
-            )}
-          </div>
-        </div>
+        <InterviewerAvatar
+          ref={avatarRef}
+          category={avatarCategory}
+          mode={avatarMode}
+          countdownSeconds={countdown}
+        />
 
         {/* Status label */}
         <div className="text-center">
@@ -695,14 +673,6 @@ export function InterviewRoom({ interviewId, dynamicVariables }: InterviewRoomPr
           )}
         </CardContent>
       </Card>
-
-      {/* Keyframe animation for sound bars */}
-      <style>{`
-        @keyframes soundBar {
-          from { transform: scaleY(0.4); }
-          to   { transform: scaleY(1.0); }
-        }
-      `}</style>
     </div>
   );
 }

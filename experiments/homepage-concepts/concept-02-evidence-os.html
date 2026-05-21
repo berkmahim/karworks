@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Karworks Concept 02 - Evidence OS</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #f5f3ee;
+        --muted: #a9a49b;
+        --bg: #0b0c0b;
+        --paper: #171815;
+        --line: rgba(245, 243, 238, 0.12);
+        --green: #4cf2b0;
+        --red: #ff6c6c;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background:
+          radial-gradient(circle at 85% 8%, rgba(76, 242, 176, 0.12), transparent 28rem),
+          linear-gradient(180deg, #0b0c0b 0%, #10110f 100%);
+        color: var(--ink);
+        font-family: Georgia, "Times New Roman", serif;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      .page {
+        width: min(1320px, calc(100% - 40px));
+        margin: 0 auto;
+        padding: 30px 0 70px;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-decoration: none;
+      }
+
+      .brand-mark {
+        display: grid;
+        width: 36px;
+        height: 36px;
+        place-items: center;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        color: var(--green);
+        font-weight: 900;
+      }
+
+      nav {
+        display: flex;
+        gap: 26px;
+      }
+
+      nav a {
+        color: var(--muted);
+        font-size: 14px;
+        text-decoration: none;
+      }
+
+      .login {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 10px 14px;
+        color: var(--ink);
+        font-size: 14px;
+        text-decoration: none;
+      }
+
+      .hero {
+        display: grid;
+        grid-template-columns: 1fr 360px;
+        gap: 56px;
+        align-items: end;
+        border-bottom: 1px solid var(--line);
+        padding: 98px 0 54px;
+      }
+
+      .kicker {
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        color: var(--green);
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        max-width: 970px;
+        margin: 22px 0 0;
+        font-size: clamp(58px, 8.4vw, 128px);
+        line-height: 0.88;
+        letter-spacing: -0.075em;
+      }
+
+      .dek {
+        color: var(--muted);
+        font-size: 22px;
+        line-height: 1.55;
+      }
+
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 30px;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+      }
+
+      .button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0 18px;
+        text-decoration: none;
+        font-size: 14px;
+        font-weight: 800;
+      }
+
+      .button.primary {
+        border-color: transparent;
+        background: var(--ink);
+        color: #0b0c0b;
+      }
+
+      .side-note {
+        border-left: 1px solid var(--line);
+        padding-left: 24px;
+        color: var(--muted);
+        font-size: 17px;
+        line-height: 1.7;
+      }
+
+      .folio {
+        display: grid;
+        grid-template-columns: 0.72fr 1.28fr;
+        gap: 34px;
+        margin-top: 34px;
+      }
+
+      .panel {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 34px;
+        background: rgba(23, 24, 21, 0.82);
+      }
+
+      .panel.large {
+        min-height: 560px;
+      }
+
+      .panel-pad {
+        padding: 30px;
+      }
+
+      .metric {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+        padding: 22px 0;
+      }
+
+      .metric:first-child {
+        padding-top: 0;
+      }
+
+      .metric strong {
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        font-size: 48px;
+        letter-spacing: -0.06em;
+      }
+
+      .metric span {
+        color: var(--muted);
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      .report-title {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        border-bottom: 1px solid var(--line);
+        padding: 26px 30px;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+      }
+
+      .report-title p {
+        margin: 6px 0 0;
+        color: var(--muted);
+      }
+
+      .report-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1px;
+        background: var(--line);
+      }
+
+      .report-cell {
+        min-height: 210px;
+        padding: 28px;
+        background: var(--paper);
+      }
+
+      .report-cell h3 {
+        margin: 0;
+        font-size: 28px;
+        letter-spacing: -0.04em;
+      }
+
+      .report-cell p {
+        color: var(--muted);
+        line-height: 1.65;
+      }
+
+      .scoreline {
+        display: flex;
+        gap: 8px;
+        margin-top: 30px;
+      }
+
+      .scoreline i {
+        flex: 1;
+        height: 8px;
+        border-radius: 999px;
+        background: rgba(245, 243, 238, 0.12);
+      }
+
+      .scoreline i.on {
+        background: var(--green);
+      }
+
+      .quote {
+        margin-top: 34px;
+        border: 1px solid var(--line);
+        border-radius: 34px;
+        padding: 40px;
+        background: rgba(245, 243, 238, 0.04);
+      }
+
+      .quote p {
+        max-width: 1000px;
+        margin: 0;
+        font-size: clamp(32px, 4.8vw, 72px);
+        line-height: 1;
+        letter-spacing: -0.06em;
+      }
+
+      @media (max-width: 900px) {
+        nav {
+          display: none;
+        }
+
+        .hero,
+        .folio {
+          grid-template-columns: 1fr;
+        }
+
+        .side-note {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+          padding: 20px 0 0;
+        }
+      }
+
+      @media (max-width: 620px) {
+        .page {
+          width: min(100% - 24px, 1320px);
+        }
+
+        .report-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="brand" href="./index.html">
+          <span class="brand-mark">K</span>
+          <strong>karworks</strong>
+        </a>
+        <nav>
+          <a href="#product">Product</a>
+          <a href="#evidence">Evidence</a>
+          <a href="#review">Review</a>
+        </nav>
+        <a class="login" href="#">Sign in</a>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div>
+            <div class="kicker">Evidence operating system</div>
+            <h1>Interview intelligence without the noise.</h1>
+          </div>
+          <aside>
+            <p class="dek">
+              A calmer product direction for Karworks: editorial spacing,
+              polished evidence previews, and an executive SaaS tone that feels
+              less generic.
+            </p>
+            <div class="cta-row">
+              <a class="button primary" href="#">Start free</a>
+              <a class="button" href="#">Read the sample</a>
+            </div>
+          </aside>
+        </section>
+
+        <section class="folio" id="product">
+          <aside class="panel">
+            <div class="panel-pad">
+              <div class="metric">
+                <span>Interview modes</span>
+                <strong>4</strong>
+              </div>
+              <div class="metric">
+                <span>Signal dimensions</span>
+                <strong>12</strong>
+              </div>
+              <div class="metric">
+                <span>Setup time</span>
+                <strong>5m</strong>
+              </div>
+              <p class="side-note">
+                Designed for repeated practice and structured hiring review,
+                not one-off chatbot sessions.
+              </p>
+            </div>
+          </aside>
+
+          <section class="panel large" id="evidence">
+            <div class="report-title">
+              <div>
+                <strong>Readiness report</strong>
+                <p>React frontend · Junior-to-mid signal</p>
+              </div>
+              <div class="kicker">Evaluated</div>
+            </div>
+            <div class="report-grid">
+              <article class="report-cell">
+                <h3>CV proof</h3>
+                <p>
+                  Claims around React and component architecture are mostly
+                  supported by live examples.
+                </p>
+                <div class="scoreline"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+              </article>
+              <article class="report-cell">
+                <h3>Technical depth</h3>
+                <p>
+                  Good fundamentals. Needs clearer tradeoff language for data
+                  fetching and performance failures.
+                </p>
+                <div class="scoreline"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+              </article>
+              <article class="report-cell">
+                <h3>Communication</h3>
+                <p>
+                  Direct answers, reasonable structure, and strong debugging
+                  framing.
+                </p>
+                <div class="scoreline"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+              </article>
+              <article class="report-cell">
+                <h3>Next action</h3>
+                <p>
+                  Repeat the technical round with deeper system design probes
+                  and fewer implementation-only answers.
+                </p>
+                <div class="scoreline"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+              </article>
+            </div>
+          </section>
+        </section>
+
+        <section class="quote" id="review">
+          <p>
+            Karworks should feel like a professional evidence product, not an AI
+            toy with dashboards attached.
+          </p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

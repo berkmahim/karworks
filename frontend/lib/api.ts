@@ -175,6 +175,192 @@ export async function fetchEvaluation(
 }
 
 // ---------------------------------------------------------------------------
+// Candidate intelligence surfaces
+// ---------------------------------------------------------------------------
+
+export interface CalibrationOption {
+  value: string;
+  label: string;
+  description: string;
+}
+
+export interface CalibrationDefaults {
+  category: InterviewCategory;
+  discipline: Discipline | null;
+  specialization: Specialization | null;
+  difficulty: InterviewDifficulty;
+  targetRole: string;
+  seniority: string;
+  techStack: string[];
+  language: string;
+}
+
+export interface CalibrationResponse {
+  defaults: CalibrationDefaults;
+  categories: CalibrationOption[];
+  difficulties: CalibrationOption[];
+  rationale: string[];
+}
+
+export interface LearningPlanTask {
+  title: string;
+  description: string;
+  source: string;
+}
+
+export interface LearningPlanDay {
+  day: number;
+  focus: string;
+  tasks: LearningPlanTask[];
+}
+
+export interface LearningPlanResponse {
+  interviewId: string;
+  title: string;
+  summary: string;
+  priorityAreas: string[];
+  days: LearningPlanDay[];
+}
+
+export interface BenchmarkMetric {
+  label: string;
+  candidateScore: number;
+  cohortAverage: number;
+  percentile: number;
+  cohortSize: number;
+}
+
+export interface BenchmarkResponse {
+  category: InterviewCategory;
+  difficulty: InterviewDifficulty;
+  metrics: BenchmarkMetric[];
+  insights: string[];
+}
+
+export interface PortfolioProject {
+  name: string;
+  role: string | null;
+  description: string | null;
+  url: string | null;
+}
+
+export interface PortfolioScore {
+  label: string;
+  value: number;
+}
+
+export interface PortfolioResponse {
+  candidateId: string;
+  headline: string;
+  summary: string;
+  skills: string[];
+  projects: PortfolioProject[];
+  scores: PortfolioScore[];
+  strengths: string[];
+  publishable: boolean;
+  sharingNote: string;
+}
+
+export interface ReplayMoment {
+  label: string;
+  severity: "strong" | "neutral" | "weak";
+  question: string;
+  observation: string;
+  recommendation: string;
+}
+
+export interface ReplayInsightsResponse {
+  interviewId: string;
+  summary: string;
+  moments: ReplayMoment[];
+  deliveryNotes: string[];
+  practicePrompts: string[];
+}
+
+export async function fetchCalibration(
+  token: string,
+): Promise<CalibrationResponse | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/candidate-insights/calibration`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as CalibrationResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchLearningPlan(
+  interviewId: string,
+  token: string,
+): Promise<LearningPlanResponse | null> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/candidate-insights/interviews/${interviewId}/learning-plan`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as LearningPlanResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchBenchmarks(
+  token: string,
+): Promise<BenchmarkResponse | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/candidate-insights/benchmarks`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as BenchmarkResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchPortfolioPreview(
+  token: string,
+): Promise<PortfolioResponse | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/candidate-insights/portfolio`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as PortfolioResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchReplayInsights(
+  interviewId: string,
+  token: string,
+): Promise<ReplayInsightsResponse | null> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/candidate-insights/interviews/${interviewId}/replay-insights`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as ReplayInsightsResponse;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Interview list (dashboard tiles)
 // ---------------------------------------------------------------------------
 

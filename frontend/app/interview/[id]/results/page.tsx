@@ -12,6 +12,7 @@ import {
 import {
   AlertTriangle,
   ArrowLeft,
+  CalendarDays,
   ChevronDown,
   FileText,
   Gauge,
@@ -31,10 +32,12 @@ import {
   createPracticeRetry,
   fetchEvaluation,
   fetchInterviewById,
+  fetchLearningPlan,
   fetchSuggestedDifficulty,
   type DeliveryMetrics,
   type InterviewEvaluation,
   type InterviewSession,
+  type LearningPlanResponse,
   type QuestionFeedback,
 } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -67,6 +70,9 @@ export default function InterviewResultsPage() {
 
   const [evaluation, setEvaluation] = useState<InterviewEvaluation | null>(null);
   const [session, setSession] = useState<InterviewSession | null>(null);
+  const [learningPlan, setLearningPlan] = useState<LearningPlanResponse | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [practising, setPractising] = useState(false);
@@ -91,6 +97,9 @@ export default function InterviewResultsPage() {
         if (cancelled) return;
         if (result) {
           setEvaluation(result);
+          void fetchLearningPlan(interviewId, token).then((plan) => {
+            if (!cancelled) setLearningPlan(plan);
+          });
           setLoading(false);
           return;
         }
@@ -293,6 +302,8 @@ export default function InterviewResultsPage() {
           />
         ) : null}
 
+        {learningPlan && <LearningPlanCard plan={learningPlan} />}
+
         {/* ── Detailed feedback ── */}
         <Card className="bg-card border-border">
           <CardContent className="pt-6 flex flex-col gap-3">
@@ -494,6 +505,75 @@ function ListCard({
             ))}
           </ul>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function LearningPlanCard({ plan }: { plan: LearningPlanResponse }) {
+  return (
+    <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
+      <CardContent className="p-6">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <CalendarDays className="h-4 w-4 text-primary" />
+                Personal learning plan
+              </div>
+              <h2 className="mt-2 text-xl font-semibold tracking-tight text-foreground">
+                {plan.title}
+              </h2>
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                {plan.summary}
+              </p>
+            </div>
+            {plan.priorityAreas.length > 0 && (
+              <div className="flex max-w-sm flex-wrap gap-1.5">
+                {plan.priorityAreas.slice(0, 4).map((area) => (
+                  <span
+                    key={area}
+                    className="rounded-full border border-primary/25 bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary"
+                  >
+                    {area}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {plan.days.map((day) => (
+              <div
+                key={day.day}
+                className="rounded-xl border border-border/80 bg-background/45 p-4"
+              >
+                <div className="flex items-start gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-sm font-semibold text-primary">
+                    {day.day}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {day.focus}
+                    </h3>
+                    <ul className="mt-2 space-y-2">
+                      {day.tasks.map((task) => (
+                        <li key={`${day.day}-${task.title}`} className="text-sm">
+                          <p className="font-medium text-foreground">
+                            {task.title}
+                          </p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                            {task.description}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Karworks Homepage Concepts</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #08090b;
+        --panel: #111318;
+        --line: rgba(255, 255, 255, 0.11);
+        --text: #f7f7f8;
+        --muted: #9ea1aa;
+        --green: #25e6a7;
+        --blue: #73a7ff;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 16% 12%, rgba(37, 230, 167, 0.14), transparent 30rem),
+          radial-gradient(circle at 82% 18%, rgba(115, 167, 255, 0.13), transparent 32rem),
+          var(--bg);
+        color: var(--text);
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+      }
+
+      main {
+        width: min(1180px, calc(100% - 40px));
+        margin: 0 auto;
+        padding: 56px 0;
+      }
+
+      .eyebrow {
+        width: fit-content;
+        border: 1px solid rgba(37, 230, 167, 0.28);
+        border-radius: 999px;
+        padding: 8px 12px;
+        background: rgba(37, 230, 167, 0.08);
+        color: #96f8d8;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        max-width: 900px;
+        margin: 28px 0 0;
+        font-size: clamp(48px, 8vw, 104px);
+        line-height: 0.9;
+        letter-spacing: -0.06em;
+      }
+
+      .intro {
+        max-width: 720px;
+        margin: 26px 0 0;
+        color: var(--muted);
+        font-size: 18px;
+        line-height: 1.7;
+      }
+
+      .concepts {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+        margin-top: 46px;
+      }
+
+      .concept {
+        position: relative;
+        overflow: hidden;
+        min-height: 420px;
+        border: 1px solid var(--line);
+        border-radius: 30px;
+        padding: 24px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
+        text-decoration: none;
+        color: inherit;
+        transition:
+          transform 180ms ease,
+          border-color 180ms ease,
+          background 180ms ease;
+      }
+
+      .concept:hover {
+        transform: translateY(-4px);
+        border-color: rgba(37, 230, 167, 0.42);
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.035));
+      }
+
+      .number {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: rgba(0, 0, 0, 0.24);
+        color: var(--green);
+        font-weight: 800;
+      }
+
+      .concept h2 {
+        margin: 96px 0 0;
+        font-size: 32px;
+        line-height: 1;
+        letter-spacing: -0.04em;
+      }
+
+      .concept p {
+        margin: 16px 0 0;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .preview {
+        position: absolute;
+        inset: 24px 24px auto auto;
+        width: 148px;
+        height: 116px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background:
+          linear-gradient(90deg, rgba(37, 230, 167, 0.7) 0 34%, transparent 34%),
+          linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.32);
+      }
+
+      .concept:nth-child(2) .preview {
+        background:
+          radial-gradient(circle at 50% 52%, rgba(115, 167, 255, 0.9) 0 18%, transparent 19%),
+          conic-gradient(from 120deg, rgba(37, 230, 167, 0.8), rgba(255, 255, 255, 0.08), rgba(115, 167, 255, 0.8), rgba(37, 230, 167, 0.8));
+      }
+
+      .concept:nth-child(3) .preview {
+        background:
+          linear-gradient(180deg, transparent 0 24%, rgba(37, 230, 167, 0.7) 24% 33%, transparent 33% 48%, rgba(115, 167, 255, 0.7) 48% 57%, transparent 57%),
+          linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+      }
+
+      .note {
+        margin-top: 22px;
+        color: #737782;
+        font-size: 13px;
+      }
+
+      @media (max-width: 860px) {
+        .concepts {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="eyebrow">Karworks experiments</div>
+      <h1>Three standalone homepage directions.</h1>
+      <p class="intro">
+        These are isolated HTML explorations. They do not modify the app UI or
+        replace any existing route. Use them to pick a visual direction before
+        we rebuild the production homepage.
+      </p>
+
+      <section class="concepts" aria-label="Homepage design concepts">
+        <a class="concept" href="./concept-01-signal-studio.html">
+          <span class="number">01</span>
+          <span class="preview" aria-hidden="true"></span>
+          <h2>Signal Studio</h2>
+          <p>
+            Premium dark SaaS with a strong product cockpit, dense evidence
+            surface, and a more confident enterprise rhythm.
+          </p>
+        </a>
+
+        <a class="concept" href="./concept-02-evidence-os.html">
+          <span class="number">02</span>
+          <span class="preview" aria-hidden="true"></span>
+          <h2>Evidence OS</h2>
+          <p>
+            Editorial, spacious, and polished. It feels less like a dashboard
+            and more like a premium product narrative.
+          </p>
+        </a>
+
+        <a class="concept" href="./concept-03-candidate-lab.html">
+          <span class="number">03</span>
+          <span class="preview" aria-hidden="true"></span>
+          <h2>Candidate Lab</h2>
+          <p>
+            A workspace-first direction with a clearer candidate journey,
+            recruiter review lane, and more tangible product moments.
+          </p>
+        </a>
+      </section>
+
+      <p class="note">
+        Open any concept directly in a browser. These files are intentionally
+        plain HTML and CSS for fast iteration.
+      </p>
+    </main>
+  </body>
+</html>

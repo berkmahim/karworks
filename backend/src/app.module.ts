@@ -13,6 +13,7 @@ import { DailyChallengeModule } from './daily-challenge/daily-challenge.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 import { CodingInterviewModule } from './coding-interview/coding-interview.module';
 import { SequentialInterviewModule } from './sequential-interview/sequential-interview.module';
+import { CandidateInsightsModule } from './candidate-insights/candidate-insights.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { SequentialInterviewModule } from './sequential-interview/sequential-int
     WebhooksModule,
     CodingInterviewModule,
     SequentialInterviewModule,
+    CandidateInsightsModule,
   ],
   controllers: [AppController],
   providers: [

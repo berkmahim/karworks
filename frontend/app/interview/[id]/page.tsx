@@ -74,6 +74,7 @@ export default function InterviewRoomPage() {
     <ConversationProvider>
       <InterviewRoom
         interviewId={interviewId}
+        category={session?.category}
         dynamicVariables={dynamicVariables}
       />
     </ConversationProvider>

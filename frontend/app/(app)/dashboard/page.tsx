@@ -26,6 +26,7 @@ import {
   fetchUserProfile,
   fetchInterviews,
   fetchGlobalReport,
+  fetchBenchmarks,
   INTERVIEW_CATEGORY_LABELS,
   type InterviewListItem,
 } from "@/lib/api";
@@ -38,10 +39,11 @@ export default async function CandidateDashboardPage() {
   const isCandidate = role === "CANDIDATE" && !!user;
 
   const token = isCandidate ? await getToken() : null;
-  const [profile, interviews, globalReport] = await Promise.all([
+  const [profile, interviews, globalReport, benchmarks] = await Promise.all([
     token && user ? fetchUserProfile(user.id, token) : Promise.resolve(null),
     token ? fetchInterviews(token) : Promise.resolve<InterviewListItem[]>([]),
     token ? fetchGlobalReport(token) : Promise.resolve(null),
+    token ? fetchBenchmarks(token) : Promise.resolve(null),
   ]);
 
   const hasTargetRole = !!profile?.targetRole;
@@ -82,6 +84,7 @@ export default async function CandidateDashboardPage() {
     (hasTargetRole && hasTechStack && hasResume ? 1 : 0);
   const latestScore = scored[0]?.overallScore ?? null;
   const latestInterview = interviews[0] ?? null;
+  const benchmark = benchmarks?.metrics[0] ?? null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -175,9 +178,13 @@ export default async function CandidateDashboardPage() {
         <KpiCard
           icon={<Zap className="h-4 w-4" />}
           iconBg="bg-amber-500/10 text-amber-500"
-          label="Credits"
-          value="5"
-          sub="Free plan"
+          label="Benchmark"
+          value={benchmark ? `${benchmark.percentile}%` : "—"}
+          sub={
+            benchmark
+              ? `Percentile in ${benchmark.cohortSize} peer sessions`
+              : "Complete an interview to compare"
+          }
         />
         <KpiCard
           icon={<FileText className="h-4 w-4" />}

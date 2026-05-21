@@ -6,9 +6,12 @@ import { useAuth } from "@clerk/nextjs";
 import {
   ArrowLeft,
   Bot,
+  Lightbulb,
   Loader2,
   Pause,
   Play,
+  Sparkles,
+  Target,
   User as UserIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,7 +21,9 @@ import {
   audioUrlFor,
   fetchEvaluation,
   fetchReplay,
+  fetchReplayInsights,
   type InterviewEvaluation,
+  type ReplayInsightsResponse,
   type ReplayResponse,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -57,6 +62,7 @@ export default function ReplayPage() {
   const [evaluation, setEvaluation] = useState<InterviewEvaluation | null>(
     null,
   );
+  const [insights, setInsights] = useState<ReplayInsightsResponse | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -78,9 +84,10 @@ export default function ReplayPage() {
       }
 
       // Pull transcript and evaluation in parallel — both are independent.
-      const [r, e] = await Promise.all([
+      const [r, e, insightPayload] = await Promise.all([
         fetchReplay(interviewId, token),
         fetchEvaluation(interviewId, token),
+        fetchReplayInsights(interviewId, token),
       ]);
       if (cancelled) return;
 
@@ -91,6 +98,7 @@ export default function ReplayPage() {
       }
       setReplay(r);
       setEvaluation(e);
+      setInsights(insightPayload);
       setLoading(false);
 
       // Audio fetch with the Bearer token. We turn the blob into an object
@@ -229,6 +237,8 @@ export default function ReplayPage() {
             to your answers.
           </p>
         </div>
+
+        {insights && <ReplayIntelligencePanel insights={insights} />}
 
         {/* Sticky audio bar */}
         <div className="sticky top-16 z-10 flex flex-col gap-2 rounded-xl border border-border bg-card/95 backdrop-blur p-3">
@@ -384,4 +394,61 @@ function formatTime(secs: number): string {
   const m = Math.floor(secs / 60);
   const s = Math.floor(secs % 60);
   return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+function ReplayIntelligencePanel({
+  insights,
+}: {
+  insights: ReplayInsightsResponse;
+}) {
+  const topMoment = insights.moments[0] ?? null;
+
+  return (
+    <Card className="border-primary/20 bg-primary/5">
+      <CardContent className="grid gap-4 p-4">
+        <div className="flex items-start gap-3">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+            <Sparkles className="h-4 w-4" />
+          </div>
+          <div>
+            <div className="text-sm font-semibold text-foreground">
+              Replay intelligence
+            </div>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              {insights.summary}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          {topMoment && (
+            <div className="rounded-lg border border-border bg-background/50 p-3">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <Target className="h-3.5 w-3.5 text-primary" />
+                Moment to review
+              </div>
+              <p className="mt-2 text-sm font-medium text-foreground">
+                {topMoment.question}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                {topMoment.observation}
+              </p>
+            </div>
+          )}
+
+          {insights.practicePrompts.length > 0 && (
+            <div className="rounded-lg border border-border bg-background/50 p-3">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
+                Next practice prompt
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-foreground">
+                {insights.practicePrompts[0]}
+              </p>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
 }

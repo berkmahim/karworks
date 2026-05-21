@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Karworks Concept 01 - Signal Studio</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #07080a;
+        --panel: #111318;
+        --panel-2: #171a20;
+        --line: rgba(255, 255, 255, 0.11);
+        --text: #f8faf9;
+        --muted: #9da3ad;
+        --soft: #d7dadf;
+        --green: #20e3a2;
+        --blue: #7aa7ff;
+        --amber: #f2c86b;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 16% 10%, rgba(32, 227, 162, 0.16), transparent 34rem),
+          radial-gradient(circle at 86% 18%, rgba(122, 167, 255, 0.16), transparent 34rem),
+          linear-gradient(180deg, #07080a 0%, #0a0c10 54%, #07080a 100%);
+        color: var(--text);
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+      }
+
+      body::before {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        content: "";
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+        background-size: 76px 76px;
+        mask-image: linear-gradient(to bottom, black, transparent 82%);
+      }
+
+      .shell {
+        position: relative;
+        width: min(1440px, calc(100% - 40px));
+        margin: 0 auto;
+        padding: 26px 0 50px;
+      }
+
+      nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        padding: 12px 14px;
+        background: rgba(13, 15, 19, 0.72);
+        backdrop-filter: blur(22px);
+      }
+
+      .brand,
+      .links,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .mark {
+        display: grid;
+        width: 38px;
+        height: 38px;
+        place-items: center;
+        border: 1px solid rgba(32, 227, 162, 0.24);
+        border-radius: 14px;
+        background: rgba(32, 227, 162, 0.1);
+        color: var(--green);
+        font-weight: 900;
+      }
+
+      .brand strong {
+        font-size: 15px;
+      }
+
+      .links a,
+      .actions a {
+        color: var(--muted);
+        font-size: 14px;
+        text-decoration: none;
+      }
+
+      .actions .primary {
+        border-radius: 14px;
+        padding: 10px 14px;
+        background: var(--green);
+        color: #06110d;
+        font-weight: 800;
+      }
+
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(440px, 0.72fr);
+        gap: 42px;
+        align-items: center;
+        padding: 82px 0 54px;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid rgba(32, 227, 162, 0.26);
+        border-radius: 999px;
+        padding: 8px 12px;
+        background: rgba(32, 227, 162, 0.08);
+        color: #a7f7dc;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        max-width: 850px;
+        margin: 26px 0 0;
+        font-size: clamp(54px, 7.4vw, 112px);
+        line-height: 0.88;
+        letter-spacing: -0.075em;
+      }
+
+      .hero p {
+        max-width: 660px;
+        margin: 28px 0 0;
+        color: var(--muted);
+        font-size: 18px;
+        line-height: 1.72;
+      }
+
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 34px;
+      }
+
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 48px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 0 18px;
+        color: var(--text);
+        font-size: 14px;
+        font-weight: 800;
+        text-decoration: none;
+      }
+
+      .button.primary {
+        border-color: transparent;
+        background: var(--green);
+        color: #05110d;
+      }
+
+      .console {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 34px;
+        background: rgba(17, 19, 24, 0.86);
+        box-shadow: 0 34px 140px rgba(0, 0, 0, 0.46);
+      }
+
+      .console-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+        padding: 18px 20px;
+      }
+
+      .status {
+        border: 1px solid rgba(32, 227, 162, 0.26);
+        border-radius: 999px;
+        padding: 7px 10px;
+        color: #a7f7dc;
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .console-body {
+        padding: 22px;
+      }
+
+      .score-band {
+        display: grid;
+        grid-template-columns: 160px 1fr;
+        gap: 22px;
+        align-items: center;
+      }
+
+      .dial {
+        display: grid;
+        width: 156px;
+        height: 156px;
+        place-items: center;
+        border: 1px solid rgba(32, 227, 162, 0.28);
+        border-radius: 50%;
+        background:
+          radial-gradient(circle, rgba(32, 227, 162, 0.24), transparent 62%),
+          conic-gradient(var(--green) 0 79%, rgba(255, 255, 255, 0.08) 79% 100%);
+      }
+
+      .dial-inner {
+        display: grid;
+        width: 116px;
+        height: 116px;
+        place-items: center;
+        border-radius: 50%;
+        background: #111318;
+        text-align: center;
+      }
+
+      .dial strong {
+        display: block;
+        font-size: 46px;
+        letter-spacing: -0.06em;
+      }
+
+      .dial span {
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+      }
+
+      .bars {
+        display: grid;
+        gap: 16px;
+      }
+
+      .bar-label {
+        display: flex;
+        justify-content: space-between;
+        color: var(--soft);
+        font-size: 13px;
+      }
+
+      .track {
+        height: 9px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.07);
+      }
+
+      .fill {
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, var(--green), var(--blue));
+      }
+
+      .transcript {
+        margin-top: 24px;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        padding: 18px;
+        background: rgba(0, 0, 0, 0.18);
+      }
+
+      .transcript p {
+        margin: 10px 0 0;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 28px;
+        background: var(--line);
+      }
+
+      .strip article {
+        min-height: 180px;
+        padding: 24px;
+        background: rgba(17, 19, 24, 0.74);
+      }
+
+      .strip span {
+        color: var(--green);
+        font-size: 13px;
+        font-weight: 900;
+      }
+
+      .strip h3 {
+        margin: 34px 0 10px;
+        font-size: 18px;
+      }
+
+      .strip p {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .closing {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 30px;
+        align-items: end;
+        margin-top: 76px;
+        border-top: 1px solid var(--line);
+        padding-top: 34px;
+      }
+
+      .closing h2 {
+        max-width: 760px;
+        margin: 0;
+        font-size: clamp(34px, 5vw, 70px);
+        line-height: 0.95;
+        letter-spacing: -0.055em;
+      }
+
+      @media (max-width: 980px) {
+        .hero,
+        .closing {
+          grid-template-columns: 1fr;
+        }
+
+        .links {
+          display: none;
+        }
+
+        .strip {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .shell {
+          width: min(100% - 24px, 1440px);
+        }
+
+        .hero {
+          padding-top: 46px;
+        }
+
+        .console {
+          border-radius: 24px;
+        }
+
+        .score-band,
+        .strip {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <nav>
+        <a class="brand" href="./index.html" aria-label="Back to concepts">
+          <span class="mark">K</span>
+          <strong>karworks</strong>
+        </a>
+        <div class="links">
+          <a href="#signal">Signal</a>
+          <a href="#workflow">Workflow</a>
+          <a href="#reports">Reports</a>
+        </div>
+        <div class="actions">
+          <a href="#">Sign in</a>
+          <a class="primary" href="#">Get started</a>
+        </div>
+      </nav>
+
+      <main>
+        <section class="hero" id="signal">
+          <div>
+            <div class="eyebrow">Interview signal studio</div>
+            <h1>Evidence you can actually defend.</h1>
+            <p>
+              Karworks turns technical interviews into a living signal system:
+              profile context, CV claims, live answers, coding judgement, and
+              next-step coaching in one premium workspace.
+            </p>
+            <div class="hero-actions">
+              <a class="button primary" href="#">Create workspace</a>
+              <a class="button" href="#">View sample report</a>
+            </div>
+          </div>
+
+          <aside class="console" aria-label="Product preview">
+            <div class="console-head">
+              <strong>Senior frontend round</strong>
+              <span class="status">Evaluated</span>
+            </div>
+            <div class="console-body">
+              <div class="score-band">
+                <div class="dial">
+                  <div class="dial-inner">
+                    <div>
+                      <strong>79</strong>
+                      <span>ready</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="bars">
+                  <div>
+                    <div class="bar-label"><span>React depth</span><b>84</b></div>
+                    <div class="track"><div class="fill" style="width: 84%"></div></div>
+                  </div>
+                  <div>
+                    <div class="bar-label"><span>System reasoning</span><b>72</b></div>
+                    <div class="track"><div class="fill" style="width: 72%"></div></div>
+                  </div>
+                  <div>
+                    <div class="bar-label"><span>Communication</span><b>81</b></div>
+                    <div class="track"><div class="fill" style="width: 81%"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="transcript">
+                <strong>Signal note</strong>
+                <p>
+                  Strong implementation instincts. Needs more precise tradeoff
+                  language around caching, hydration, and observable failures.
+                </p>
+              </div>
+            </div>
+          </aside>
+        </section>
+
+        <section class="strip" id="workflow">
+          <article>
+            <span>01</span>
+            <h3>Profile context</h3>
+            <p>Target role, seniority, stack, CV, and project claims.</p>
+          </article>
+          <article>
+            <span>02</span>
+            <h3>Adaptive interview</h3>
+            <p>Voice, technical, coding, and HR flows tuned to the candidate.</p>
+          </article>
+          <article>
+            <span>03</span>
+            <h3>Evidence report</h3>
+            <p>Score dimensions, transcript notes, and recruiter-ready summary.</p>
+          </article>
+          <article>
+            <span>04</span>
+            <h3>Next practice</h3>
+            <p>Specific coaching loops instead of vague “try again” feedback.</p>
+          </article>
+        </section>
+
+        <section class="closing" id="reports">
+          <h2>A calmer system for hiring decisions and career readiness.</h2>
+          <a class="button primary" href="#">Explore Karworks</a>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

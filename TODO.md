@@ -8,6 +8,8 @@
 
 ## ✅ Done
 
+- [x] Candidate insights foundation implemented — protected backend endpoints for interview calibration mode, personal learning plans, authenticated portfolio preview, replay intelligence, and benchmarking; dashboard benchmark tile, result-page learning plan, replay intelligence panel, typed frontend API clients, service tests, and module docs added
+- [x] Standalone homepage design experiments added — three isolated HTML concepts created under `experiments/homepage-concepts/` without changing the live app routes
 - [x] Clerk auth forms polished — sign-in/sign-up text contrast, secondary links, validation text, input styling, and card spacing aligned with the dark design language
 - [x] Homepage visual rhythm refined — repetitive card/table grids replaced with a cohesive hero signal preview, proof rail, narrative platform panel, timeline, and score-bar report section
 - [x] Homepage command-center panel removed — landing page converted to a full-width content layout with no empty right column
