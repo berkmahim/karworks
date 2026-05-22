@@ -23,6 +23,7 @@ import {
   autoAssignCodingProblems,
   fetchSequentialInterview,
   INTERVIEW_DIFFICULTY_LABELS,
+  type InterviewCategory,
   type SequentialInterviewSession,
   type SequentialStage,
 } from "@/lib/api";
@@ -110,6 +111,11 @@ export default function SequentialOverviewPage() {
   }
 
   const isCompleted = session.status === "COMPLETED";
+  const configuredStageCards = [
+    session.stages.hr,
+    session.stages.technical,
+    session.stages.coding,
+  ].filter((stage) => hasConfiguredStage(session.configuredStages, stage));
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 px-4 py-10 text-slate-100">
@@ -146,29 +152,18 @@ export default function SequentialOverviewPage() {
           <CombinedScoreCard score={session.combinedScore} isCompleted={isCompleted} />
         )}
 
-        {/* Three stage cards */}
+        {/* Configured stage cards */}
         <ol className="mt-6 flex flex-col gap-3">
-          <StageCard
-            stage={session.stages.hr}
-            stageIndex={1}
-            isNext={session.nextStage === "hr"}
-            sequentialId={session.id}
-            codingLanguage={session.codingLanguage}
-          />
-          <StageCard
-            stage={session.stages.technical}
-            stageIndex={2}
-            isNext={session.nextStage === "technical"}
-            sequentialId={session.id}
-            codingLanguage={session.codingLanguage}
-          />
-          <StageCard
-            stage={session.stages.coding}
-            stageIndex={3}
-            isNext={session.nextStage === "coding"}
-            sequentialId={session.id}
-            codingLanguage={session.codingLanguage}
-          />
+          {configuredStageCards.map((stage, index) => (
+            <StageCard
+              key={stage.stage}
+              stage={stage}
+              stageIndex={index + 1}
+              isNext={session.nextStage === stage.stage}
+              sequentialId={session.id}
+              codingLanguage={session.codingLanguage}
+            />
+          ))}
         </ol>
 
         {isCompleted && (
@@ -199,6 +194,15 @@ export default function SequentialOverviewPage() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+
+function hasConfiguredStage(
+  configuredStages: InterviewCategory[],
+  stage: SequentialStage,
+): boolean {
+  if (stage.stage === "hr") return configuredStages.includes("HR");
+  if (stage.stage === "technical") return configuredStages.includes("TECHNICAL");
+  return configuredStages.includes("LIVE_CODING");
+}
 
 /**
  * Top-level summary card showing the combined score once at least one

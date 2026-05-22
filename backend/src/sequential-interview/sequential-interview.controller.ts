@@ -19,6 +19,7 @@ import { ClerkAuthGuard } from '../common/guards/clerk-auth.guard';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { SequentialInterviewService } from './sequential-interview.service';
 import { CreateSequentialInterviewDto } from './dto/create-sequential-interview.dto';
+import { CreateFromJobDto } from './dto/create-from-job.dto';
 import { SequentialInterviewResponseDto } from './dto/sequential-interview-response.dto';
 
 /**
@@ -65,6 +66,29 @@ export class SequentialInterviewController {
     @Body() dto: CreateSequentialInterviewDto,
   ): Promise<SequentialInterviewResponseDto> {
     return this.sequential.create(req.auth.sub, dto);
+  }
+
+  @Post('from-job')
+  @ApiOperation({
+    summary: 'Start the pipeline a recruiter configured on a job posting',
+    description:
+      'Magic-link entry point. The candidate is authenticated (Clerk ' +
+      'sign-in) and the JobPosting supplies the stage subset, seniority, ' +
+      'JD and track hints. The new flow is tagged with the posting + org ' +
+      'so it rolls up on the recruiter dashboard.',
+  })
+  @ApiResponse({
+    status: 201,
+    type: SequentialInterviewResponseDto,
+    description: 'The new flow with the configured stages populated.',
+  })
+  @ApiResponse({ status: 403, description: 'Posting closed or has no stages' })
+  @ApiResponse({ status: 404, description: 'Job posting not found' })
+  createFromJob(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: CreateFromJobDto,
+  ): Promise<SequentialInterviewResponseDto> {
+    return this.sequential.createFromJob(req.auth.sub, dto.jobId);
   }
 
   @Get()

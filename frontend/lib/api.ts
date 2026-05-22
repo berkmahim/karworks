@@ -1871,6 +1871,14 @@ export interface SequentialInterviewSession {
   completedAt: string | null;
   /** Arithmetic mean of scored stages, or null when nothing's scored. */
   combinedScore: number | null;
+  /** Recruiter magic-link flows carry the source JobPosting id; null otherwise. */
+  jobId: string | null;
+  /**
+   * The stages this flow actually runs, in order. Full self-serve flows list
+   * all three; recruiter flows list the configured subset. A keyed slot in
+   * `stages` not present here is a placeholder — don't link to it.
+   */
+  configuredStages: InterviewCategory[];
   stages: {
     hr: SequentialStage;
     technical: SequentialStage;
@@ -1928,6 +1936,258 @@ export async function createSequentialInterview(
     throw new Error(`Could not start sequential interview (${res.status}): ${body}`);
   }
   return (await res.json()) as SequentialInterviewSession;
+}
+
+/**
+ * Magic-link entry point: start the pipeline a recruiter configured on a job
+ * posting. The candidate is already signed in; the backend reads the stage
+ * subset / seniority / JD from the posting and tags the new flow with the
+ * job + org so it rolls up on the recruiter dashboard.
+ */
+export async function createSequentialInterviewFromJob(
+  token: string,
+  jobId: string,
+): Promise<SequentialInterviewSession> {
+  const res = await fetch(`${BACKEND_URL}/sequential-interviews/from-job`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ jobId }),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not start interview for this job (${res.status}): ${body}`);
+  }
+  return (await res.json()) as SequentialInterviewSession;
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// RECRUITER — JOB POSTINGS
+// ───────────────────────────────────────────────────────────────────────────
+
+/** Interview stages a recruiter may put on a posting (subset of categories). */
+export type JobStage = "HR" | "TECHNICAL" | "LIVE_CODING";
+
+/** Full job posting shape returned to the owning recruiter. */
+export interface JobPosting {
+  id: string;
+  clerkOrgId: string;
+  createdByUserId: string;
+  title: string;
+  description: string;
+  seniority: InterviewDifficulty;
+  stages: JobStage[];
+  discipline: Discipline | null;
+  specialization: Specialization | null;
+  codingLanguage: string | null;
+  language: string | null;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Candidate-facing projection returned by the public magic-link endpoint. */
+export interface PublicJob {
+  id: string;
+  title: string;
+  description: string;
+  seniority: InterviewDifficulty;
+  stages: JobStage[];
+  language: string | null;
+  codingLanguage: string | null;
+  open: boolean;
+}
+
+export interface RecruiterCandidateStage {
+  category: InterviewCategory;
+  status: InterviewStatus;
+  score: number | null;
+  interviewId: string | null;
+}
+
+export interface RecruiterCandidateRow {
+  sequentialInterviewId: string;
+  candidateId: string;
+  candidateLabel: string;
+  targetRole: string | null;
+  jobId: string | null;
+  jobTitle: string | null;
+  status: SequentialInterviewStatus;
+  difficulty: InterviewDifficulty;
+  overallScore: number | null;
+  stages: RecruiterCandidateStage[];
+  startedAt: string;
+  completedAt: string | null;
+}
+
+export interface RecruiterRadarAxis {
+  skill: string;
+  score: number;
+}
+
+export interface RecruiterRadarCandidate {
+  sequentialInterviewId: string;
+  candidateId: string;
+  candidateLabel: string;
+  axes: RecruiterRadarAxis[];
+}
+
+export interface RecruiterRadarResponse {
+  skills: string[];
+  candidates: RecruiterRadarCandidate[];
+}
+
+export interface CreateJobInput {
+  title: string;
+  description: string;
+  seniority: InterviewDifficulty;
+  stages: JobStage[];
+  discipline?: Discipline;
+  specialization?: Specialization;
+  codingLanguage?: CodingLanguage;
+  language?: string;
+}
+
+/** List the active organization's job postings (recruiter, newest first). */
+export async function fetchJobs(token: string): Promise<JobPosting[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/jobs`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as JobPosting[];
+  } catch {
+    return [];
+  }
+}
+
+/** Fetch a single posting owned by the caller's org. Null on any failure. */
+export async function fetchJob(
+  id: string,
+  token: string,
+): Promise<JobPosting | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/jobs/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as JobPosting;
+  } catch {
+    return null;
+  }
+}
+
+/** Create a job posting in the caller's active organization. */
+export async function createJob(
+  token: string,
+  input: CreateJobInput,
+): Promise<JobPosting> {
+  const res = await fetch(`${BACKEND_URL}/jobs`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not create job posting (${res.status}): ${body}`);
+  }
+  return (await res.json()) as JobPosting;
+}
+
+/** Update a posting (partial) or toggle its status. */
+export async function updateJob(
+  token: string,
+  id: string,
+  input: Partial<CreateJobInput> & { status?: string },
+): Promise<JobPosting> {
+  const res = await fetch(`${BACKEND_URL}/jobs/${id}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update job posting (${res.status}): ${body}`);
+  }
+  return (await res.json()) as JobPosting;
+}
+
+/** Delete a posting owned by the caller's org. */
+export async function deleteJob(token: string, id: string): Promise<void> {
+  const res = await fetch(`${BACKEND_URL}/jobs/${id}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok && res.status !== 204) {
+    const body = await res.text();
+    throw new Error(`Could not delete job posting (${res.status}): ${body}`);
+  }
+}
+
+/**
+ * Public, unauthenticated read for the magic-link landing. No token — the
+ * link itself is the bearer of intent. Null when the posting is missing.
+ */
+export async function fetchPublicJob(id: string): Promise<PublicJob | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/public/jobs/${id}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as PublicJob;
+  } catch {
+    return null;
+  }
+}
+
+/** Org-scoped recruiter leaderboard, optionally filtered to one posting. */
+export async function fetchRecruiterCandidates(
+  token: string,
+  jobId?: string,
+): Promise<RecruiterCandidateRow[]> {
+  try {
+    const params = jobId ? `?jobId=${encodeURIComponent(jobId)}` : "";
+    const res = await fetch(`${BACKEND_URL}/recruiter/candidates${params}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as RecruiterCandidateRow[];
+  } catch {
+    return [];
+  }
+}
+
+/** Compare 2-3 selected recruiter candidate flows on shared radar axes. */
+export async function fetchRecruiterRadarComparison(
+  token: string,
+  sequentialInterviewIds: string[],
+): Promise<RecruiterRadarResponse | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/recruiter/candidates/radar`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      cache: "no-store",
+      body: JSON.stringify({ sequentialInterviewIds }),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as RecruiterRadarResponse;
+  } catch {
+    return null;
+  }
 }
 
 /**

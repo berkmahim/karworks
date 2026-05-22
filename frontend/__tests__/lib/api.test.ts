@@ -7,6 +7,12 @@ import {
   fetchBenchmarks,
   fetchPortfolioPreview,
   fetchReplayInsights,
+  createJob,
+  createSequentialInterviewFromJob,
+  fetchJobs,
+  fetchPublicJob,
+  fetchRecruiterCandidates,
+  fetchRecruiterRadarComparison,
 } from '@/lib/api';
 import type { UserProfile, CvAnalysis } from '@/lib/api';
 
@@ -269,6 +275,175 @@ describe('candidate insight fetchers', () => {
     mockFetch.mockResolvedValue({ ok: false, status: 500 });
 
     await expect(fetchBenchmarks('mock-token')).resolves.toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// recruiter jobs fetchers
+// ---------------------------------------------------------------------------
+
+describe('recruiter job helpers', () => {
+  it('lists recruiter jobs with the Clerk token', async () => {
+    const payload = [
+      {
+        id: 'job_1',
+        clerkOrgId: 'org_1',
+        createdByUserId: 'user_recruiter',
+        title: 'Frontend Engineer',
+        description: 'Build product UI.',
+        seniority: 'MID',
+        stages: ['HR', 'TECHNICAL'],
+        discipline: null,
+        specialization: null,
+        codingLanguage: null,
+        language: 'English',
+        status: 'ACTIVE',
+        createdAt: '2026-05-22T00:00:00Z',
+        updatedAt: '2026-05-22T00:00:00Z',
+      },
+    ];
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchJobs('mock-token')).resolves.toEqual(payload);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/jobs'),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer mock-token' },
+        cache: 'no-store',
+      }),
+    );
+  });
+
+  it('creates a recruiter job with structured stage config', async () => {
+    const payload = { id: 'job_1', title: 'Frontend Engineer' };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      createJob('mock-token', {
+        title: 'Frontend Engineer',
+        description: 'Build product UI.',
+        seniority: 'MID',
+        stages: ['HR', 'TECHNICAL'],
+      }),
+    ).resolves.toEqual(payload);
+
+    const [, options] = mockFetch.mock.calls[0];
+    expect(options).toMatchObject({
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer mock-token',
+      },
+    });
+    expect(JSON.parse(options.body)).toMatchObject({
+      title: 'Frontend Engineer',
+      stages: ['HR', 'TECHNICAL'],
+    });
+  });
+
+  it('fetches public job details without auth', async () => {
+    const payload = {
+      id: 'job_1',
+      title: 'Frontend Engineer',
+      description: 'Build product UI.',
+      seniority: 'MID',
+      stages: ['TECHNICAL'],
+      language: 'English',
+      codingLanguage: null,
+      open: true,
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchPublicJob('job_1')).resolves.toEqual(payload);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/public/jobs/job_1'),
+      { cache: 'no-store' },
+    );
+  });
+
+  it('starts a sequential interview from a recruiter job', async () => {
+    const payload = { id: 'seq_1', jobId: 'job_1' };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      createSequentialInterviewFromJob('mock-token', 'job_1'),
+    ).resolves.toEqual(payload);
+
+    const [, options] = mockFetch.mock.calls[0];
+    expect(options).toMatchObject({
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer mock-token',
+      },
+    });
+    expect(JSON.parse(options.body)).toEqual({ jobId: 'job_1' });
+  });
+
+  it('fetches the org-scoped recruiter leaderboard', async () => {
+    const payload = [
+      {
+        sequentialInterviewId: 'seq_1',
+        candidateId: 'user_1',
+        candidateLabel: 'candidate',
+        targetRole: 'Frontend Engineer',
+        jobId: 'job_1',
+        jobTitle: 'Frontend Engineer',
+        status: 'COMPLETED',
+        difficulty: 'MID',
+        overallScore: 82,
+        stages: [],
+        startedAt: '2026-05-22T00:00:00Z',
+        completedAt: '2026-05-22T01:00:00Z',
+      },
+    ];
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchRecruiterCandidates('mock-token', 'job_1')).resolves.toEqual(
+      payload,
+    );
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/recruiter/candidates?jobId=job_1'),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer mock-token' },
+        cache: 'no-store',
+      }),
+    );
+  });
+
+  it('fetches recruiter radar comparison for selected candidates', async () => {
+    const payload = {
+      skills: ['Communication', 'Ownership'],
+      candidates: [
+        {
+          sequentialInterviewId: 'seq_1',
+          candidateId: 'user_1',
+          candidateLabel: 'candidate',
+          axes: [
+            { skill: 'Communication', score: 80 },
+            { skill: 'Ownership', score: 70 },
+          ],
+        },
+      ],
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      fetchRecruiterRadarComparison('mock-token', ['seq_1', 'seq_2']),
+    ).resolves.toEqual(payload);
+
+    const [, options] = mockFetch.mock.calls[0];
+    expect(options).toMatchObject({
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer mock-token',
+      },
+      cache: 'no-store',
+    });
+    expect(JSON.parse(options.body)).toEqual({
+      sequentialInterviewIds: ['seq_1', 'seq_2'],
+    });
   });
 });
 

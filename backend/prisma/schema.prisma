@@ -219,20 +219,51 @@ model Project {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-/// Job postings created by recruiters. Each posting carries an `aiPrompt`
-/// that instructs the AI interviewer on what to focus on.
+/// Job postings created by recruiters. A posting is the unit a recruiter
+/// shares via a "magic link": candidates who open the link run the
+/// configured interview pipeline, and their results roll up under this
+/// posting on the recruiter dashboard.
+///
+/// Multi-tenancy: `clerkOrgId` is the tenant key. Every recruiter query is
+/// filtered by it so one company can never see another company's postings
+/// or candidates. `createdByUserId` records which recruiter inside the org
+/// authored the posting (for attribution), but isolation is by org, not by
+/// individual recruiter.
 model JobPosting {
-  id          String   @id @default(uuid())
-  companyId   String                         // Clerk org ID or recruiter userId
-  title       String
-  aiPrompt    String   @db.Text
-  status      String   @default("ACTIVE")    // ACTIVE | CLOSED | DRAFT
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id              String   @id @default(uuid())
+  /// Clerk Organization id — the tenant boundary. All recruiter-side reads
+  /// filter on this so company data stays isolated.
+  clerkOrgId      String
+  /// Clerk userId of the recruiter who created the posting (FK to User).
+  createdByUserId String
+  title           String
+  /// Free-text job description. Propagated to every interview stage's
+  /// dynamic variables (the agent prompt reads the first ~1500 chars).
+  description     String   @db.Text
+  /// Seniority bar applied to every configured stage.
+  seniority       InterviewDifficulty
+  /// Which interview stages the candidate runs, in flow order. A subset of
+  /// { HR, TECHNICAL, LIVE_CODING } chosen by the recruiter per posting.
+  stages          InterviewCategory[]
+  /// Optional discipline/specialization hints for the TECHNICAL stage's
+  /// plan generator. Null = let the generator infer from the JD.
+  discipline      Discipline?
+  specialization  Specialization?
+  /// Preferred programming language for the LIVE_CODING stage editor.
+  codingLanguage  String?
+  /// Spoken language for the voice stages (HR + Technical).
+  language        String?
+  status          String   @default("ACTIVE")    // ACTIVE | CLOSED | DRAFT
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   // Relations
-  recruiter   User        @relation("RecruiterJobPostings", fields: [companyId], references: [id])
-  interviews  Interview[]
+  recruiter            User                  @relation("RecruiterJobPostings", fields: [createdByUserId], references: [id])
+  interviews           Interview[]
+  sequentialInterviews SequentialInterview[]
+
+  /// Hot path: list a company's postings, newest-active first.
+  @@index([clerkOrgId, status])
 }
 
 /// Represents a single interview session between a candidate and the AI.
@@ -240,6 +271,11 @@ model Interview {
   id          String          @id @default(uuid())
   candidateId String
   jobId       String?                        // nullable — candidate may do a generic interview
+  /// Tenant key copied from the JobPosting when this interview was started
+  /// via a recruiter magic link. Null on candidate self-practice sessions.
+  /// Denormalized (rather than always joining through jobId) so the
+  /// recruiter leaderboard can filter by org in one indexed query.
+  clerkOrgId  String?
   status      InterviewStatus @default(PENDING)
   transcript  String?         @db.Text
   videoUrl    String?
@@ -343,6 +379,9 @@ model Interview {
   /// Hints the candidate requested across all coding stages of this
   /// interview. See `CodingHint` model.
   codingHints       CodingHint[]
+
+  /// Recruiter leaderboard: filter a tenant's interviews by posting.
+  @@index([clerkOrgId, jobId])
 }
 
 /// Deep Evaluation Scorecard — the signature artefact of the platform.
@@ -664,13 +703,25 @@ model SequentialInterview {
   candidateId          String
   status               SequentialInterviewStatus @default(IN_PROGRESS)
 
-  /// Three stage rows, in flow order. All three are created upfront in a
-  /// single transaction so we never have a half-built parent. The HR
-  /// stage is marked COMPLETED on the same transaction (no scoring) until
-  /// the HR pipeline ships.
-  hrInterviewId        String                    @unique
-  technicalInterviewId String                    @unique
-  codingInterviewId    String                    @unique
+  /// Which stages this flow runs, in execution order. A subset of
+  /// { HR, TECHNICAL, LIVE_CODING }. Self-serve flows from
+  /// /interview/sequential/new use all three; recruiter magic-link flows
+  /// use the subset configured on the JobPosting. The matching
+  /// `*InterviewId` column is null for any stage NOT in this list.
+  stages               InterviewCategory[]
+
+  /// Stage rows, created upfront in a single transaction so we never have
+  /// a half-built parent. Each is nullable because a flow may omit a stage
+  /// (see `stages`). A non-null id means that stage exists for this flow.
+  hrInterviewId        String?                   @unique
+  technicalInterviewId String?                   @unique
+  codingInterviewId    String?                   @unique
+
+  /// Recruiter magic-link context. Null on candidate self-serve flows.
+  /// `jobId` links the flow (and its rolled-up score) to the posting;
+  /// `clerkOrgId` is the tenant key for recruiter-side isolation.
+  jobId                String?
+  clerkOrgId           String?
 
   /// Shared context that propagates to all three stages at creation time.
   /// Storing on the parent gives us a single source of truth for "what
@@ -690,8 +741,11 @@ model SequentialInterview {
   completedAt          DateTime?
 
   candidate            User                      @relation(fields: [candidateId], references: [id])
+  job                  JobPosting?               @relation(fields: [jobId], references: [id])
 
   @@index([candidateId, status])
+  /// Recruiter leaderboard: list a posting's candidate flows within a tenant.
+  @@index([clerkOrgId, jobId])
 }
 
 /// A single hint the candidate requested during a live-coding session.

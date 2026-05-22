@@ -1,0 +1,211 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { auth } from "@clerk/nextjs/server";
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  CalendarClock,
+  PlusCircle,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  DataPanel,
+  DataPanelHeader,
+  DataPanelTitle,
+} from "@/components/ui/data-display";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { CopyLinkButton } from "@/components/recruiter/copy-link-button";
+import {
+  fetchJobs,
+  INTERVIEW_CATEGORY_LABELS,
+  INTERVIEW_DIFFICULTY_LABELS,
+  type JobPosting,
+} from "@/lib/api";
+
+/**
+ * `/recruiter/jobs` — organization-scoped posting list. The backend enforces
+ * recruiter role + active Clerk org; this page only renders the returned rows.
+ */
+export default async function RecruiterJobsPage() {
+  const { getToken } = await auth();
+  const token = await getToken();
+  const jobs = token ? await fetchJobs(token) : [];
+  const activeCount = jobs.filter((job) => job.status === "ACTIVE").length;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <section className="flex flex-col gap-4 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            Recruiter jobs
+          </p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-foreground">
+            Job pipelines
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+            Create a posting, configure the interview stages, then share the
+            candidate link. Every applicant started from that link is tagged to
+            this organization and posting.
+          </p>
+        </div>
+        <Button size="lg" className="gap-2 self-start sm:self-auto" asChild>
+          <Link href="/recruiter/jobs/new">
+            <PlusCircle className="h-4 w-4" />
+            New posting
+          </Link>
+        </Button>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-3">
+        <SummaryCard
+          label="Total postings"
+          value={String(jobs.length)}
+          icon={<BriefcaseBusiness className="h-4 w-4" />}
+        />
+        <SummaryCard
+          label="Active links"
+          value={String(activeCount)}
+          icon={<ArrowRight className="h-4 w-4" />}
+        />
+        <SummaryCard
+          label="Newest posting"
+          value={
+            jobs[0]
+              ? new Date(jobs[0].createdAt).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                })
+              : "—"
+          }
+          icon={<CalendarClock className="h-4 w-4" />}
+        />
+      </section>
+
+      <DataPanel>
+        <DataPanelHeader>
+          <DataPanelTitle
+            eyebrow="Postings"
+            title="Configured interview links"
+            description="Each row owns a candidate-facing pipeline link."
+          />
+        </DataPanelHeader>
+
+        {jobs.length === 0 ? (
+          <div className="grid min-h-[260px] place-items-center border-t border-white/10 px-6 py-12 text-center">
+            <div className="max-w-md">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+                <BriefcaseBusiness className="h-5 w-5" />
+              </div>
+              <h2 className="mt-4 text-lg font-semibold text-foreground">
+                No postings yet
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Create the first posting for this organization to generate a
+                candidate interview link.
+              </p>
+              <Button className="mt-5 gap-2" asChild>
+                <Link href="/recruiter/jobs/new">
+                  <PlusCircle className="h-4 w-4" />
+                  Create posting
+                </Link>
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Role</TableHead>
+                <TableHead>Seniority</TableHead>
+                <TableHead>Stages</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Created</TableHead>
+                <TableHead className="text-right">Link</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {jobs.map((job) => (
+                <JobRow key={job.id} job={job} />
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </DataPanel>
+    </div>
+  );
+}
+
+function SummaryCard({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: string;
+  icon: ReactNode;
+}) {
+  return (
+    <Card className="border-border bg-card">
+      <CardContent className="flex items-center justify-between p-5">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            {label}
+          </p>
+          <p className="mt-1 text-2xl font-semibold text-foreground">{value}</p>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-primary">
+          {icon}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function JobRow({ job }: { job: JobPosting }) {
+  return (
+    <TableRow>
+      <TableCell>
+        <div className="font-medium text-foreground">{job.title}</div>
+        <div className="mt-1 max-w-md truncate text-xs text-muted-foreground">
+          {job.description}
+        </div>
+      </TableCell>
+      <TableCell>{INTERVIEW_DIFFICULTY_LABELS[job.seniority]}</TableCell>
+      <TableCell>
+        <div className="flex flex-wrap gap-1.5">
+          {job.stages.map((stage) => (
+            <span
+              key={stage}
+              className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-muted-foreground"
+            >
+              {INTERVIEW_CATEGORY_LABELS[stage]}
+            </span>
+          ))}
+        </div>
+      </TableCell>
+      <TableCell>
+        <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-0.5 text-xs font-medium text-emerald-300">
+          {job.status}
+        </span>
+      </TableCell>
+      <TableCell>
+        {new Date(job.createdAt).toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })}
+      </TableCell>
+      <TableCell className="text-right">
+        <CopyLinkButton jobId={job.id} />
+      </TableCell>
+    </TableRow>
+  );
+}

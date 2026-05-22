@@ -36,8 +36,24 @@ export class ClerkAuthGuard implements CanActivate {
       const payload = await verifyToken(token, {
         secretKey: process.env.CLERK_SECRET_KEY,
       });
+      // Normalize Clerk's organization claims. Clerk has shipped two shapes:
+      // the legacy flat claims (`org_id` / `org_role`) and the newer compact
+      // `o` object (`{ id, rol, slg }`). Read both so the guard keeps working
+      // across token-template versions.
+      const p = payload as Record<string, unknown> & {
+        o?: { id?: string; rol?: string };
+      };
+      const orgId =
+        (p.org_id as string | undefined) ?? p.o?.id ?? undefined;
+      const orgRole =
+        (p.org_role as string | undefined) ?? p.o?.rol ?? undefined;
+
       // Attach decoded auth context to the request for downstream use
-      (request as Request & { auth: typeof payload }).auth = payload;
+      (request as Request & { auth: Record<string, unknown> }).auth = {
+        ...payload,
+        orgId,
+        orgRole,
+      };
       return true;
     } catch (error) {
       this.logger.error('Clerk token verification failed', error);

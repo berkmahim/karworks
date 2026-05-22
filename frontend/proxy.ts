@@ -22,8 +22,12 @@ const isProtectedRoute = createRouteMatcher([
   "/resume-analysis(.*)",
 ]);
 
+const isPublicApplyRoute = createRouteMatcher([
+  "/interview/sequential/setup",
+]);
+
 export const proxy = clerkMiddleware(async (auth, request) => {
-  if (isProtectedRoute(request)) {
+  if (isProtectedRoute(request) && !isPublicApplyRoute(request)) {
     await auth.protect();
   }
 });

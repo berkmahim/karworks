@@ -8,6 +8,8 @@
 
 ## ✅ Done
 
+- [x] Recruiter panel Phase 2 implemented — org-scoped candidate leaderboard endpoint/UI, stage score badges, recruiter dashboard stats, and batch comparison radar endpoint/UI with tests and docs
+- [x] Recruiter panel Phase 1 implemented — Clerk Organization tenancy claims, recruiter guard, org-scoped jobs API, public job magic-link landing, tagged sequential pipeline creation, recruiter job list/create UI, migration, tests, and docs added
 - [x] Candidate insights foundation implemented — protected backend endpoints for interview calibration mode, personal learning plans, authenticated portfolio preview, replay intelligence, and benchmarking; dashboard benchmark tile, result-page learning plan, replay intelligence panel, typed frontend API clients, service tests, and module docs added
 - [x] Standalone homepage design experiments added — three isolated HTML concepts created under `experiments/homepage-concepts/` without changing the live app routes
 - [x] Clerk auth forms polished — sign-in/sign-up text contrast, secondary links, validation text, input styling, and card spacing aligned with the dark design language
@@ -149,11 +151,12 @@
 - [ ] Transcript persistence — write `response.audio_transcript.done` to `Interview.transcript`
 - [ ] `end_interview` → commit_audio_buffer + response.create flow
 
-### Phase 6 — Job Postings Module
-- [ ] Define `CreateJobPostingDto`, `JobPostingResponseDto`
-- [ ] Implement `JobsModule` (Controller + Service)
-- [ ] Wire Prisma `JobPosting` model into service
-- [ ] Swagger docs on all endpoints
+### Phase 6 — Job Postings Module ✅
+- [x] Define structured job DTOs (`CreateJobDto`, `UpdateJobDto`, `JobResponseDto`, `PublicJobResponseDto`) with validation + Swagger
+- [x] Implement `JobsModule` (recruiter controller, public controller, service)
+- [x] Wire redesigned Prisma `JobPosting` model into org-scoped service queries
+- [x] Swagger docs on all job and public-job endpoints
+- [x] Public magic-link flow starts a tagged sequential interview from a job posting
 
 ### Phase 7 — AI Analysis & Scorecard
 - [ ] Define `ScorecardDto` (structured JSON output)

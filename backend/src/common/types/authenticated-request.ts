@@ -13,5 +13,18 @@ export interface AuthenticatedRequest extends Request {
     sid?: string;
     /** Token expiry epoch. */
     exp?: number;
+    /**
+     * Active Clerk Organization id, when the session has one selected. The
+     * tenant boundary for the recruiter panel — every recruiter-side query
+     * filters on it. Undefined for candidates and for recruiters who have
+     * not selected an organization yet.
+     */
+    orgId?: string;
+    /**
+     * The caller's role within the active organization (e.g. "org:admin",
+     * "org:member"). Surfaced for future per-org permissioning; the platform
+     * RECRUITER/CANDIDATE role still lives on the User record.
+     */
+    orgRole?: string;
   };
 }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { UserButton, useUser, useAuth } from "@clerk/nextjs";
+import { OrganizationSwitcher, UserButton, useUser, useAuth } from "@clerk/nextjs";
 import { BrainCircuit, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -33,7 +33,11 @@ export function TopNav() {
       <Link href={dashboardHref} className={navLinkCls(dashboardHref)} onClick={() => setMobileOpen(false)}>
         {dashboardLabel}
       </Link>
-      {role !== "RECRUITER" && (
+      {role === "RECRUITER" ? (
+        <Link href="/recruiter/jobs" className={navLinkCls("/recruiter/jobs")} onClick={() => setMobileOpen(false)}>
+          Jobs
+        </Link>
+      ) : (
         <Link href="/profile/setup" className={navLinkCls("/profile")} onClick={() => setMobileOpen(false)}>
           Profile
         </Link>
@@ -64,6 +68,23 @@ export function TopNav() {
 
             {/* Right side */}
             <div className="flex items-center gap-2">
+              {role === "RECRUITER" && (
+                <div className="hidden sm:block">
+                  <OrganizationSwitcher
+                    hidePersonal
+                    afterCreateOrganizationUrl="/recruiter"
+                    afterSelectOrganizationUrl="/recruiter"
+                    appearance={{
+                      elements: {
+                        rootBox: "flex items-center",
+                        organizationSwitcherTrigger:
+                          "rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-zinc-100 hover:bg-white/[0.08]",
+                        organizationPreviewMainIdentifier: "text-zinc-100",
+                      },
+                    }}
+                  />
+                </div>
+              )}
               <ThemeToggle />
               <UserButton
                 appearance={{

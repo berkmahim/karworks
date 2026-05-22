@@ -28,6 +28,9 @@ const mockPrisma = {
   interview: {
     findMany: jest.fn(),
   },
+  jobPosting: {
+    findUnique: jest.fn(),
+  },
   $transaction: jest.fn(),
 };
 
@@ -57,11 +60,19 @@ const parentRow = {
   status: SequentialInterviewStatus.IN_PROGRESS,
   targetJobDescription: null,
   difficulty: InterviewDifficulty.MID,
+  codingLanguage: null,
   createdAt: new Date('2026-05-17T00:00:00Z'),
   completedAt: null,
+  stages: [
+    InterviewCategory.HR,
+    InterviewCategory.TECHNICAL,
+    InterviewCategory.LIVE_CODING,
+  ],
   hrInterviewId: 'iv_hr',
   technicalInterviewId: 'iv_tech',
   codingInterviewId: 'iv_code',
+  jobId: null,
+  clerkOrgId: null,
 };
 
 /**
@@ -198,6 +209,123 @@ describe('SequentialInterviewService', () => {
       const result = await service.findOne('seq_1', CANDIDATE);
 
       expect(result.status).toBe(SequentialInterviewStatus.ABANDONED);
+    });
+
+    it('completes a recruiter subset (HR + Technical) without waiting on an absent coding stage', async () => {
+      // Coding stage was not configured → its id column is null.
+      mockPrisma.sequentialInterview.findUnique.mockResolvedValue({
+        ...parentRow,
+        stages: [InterviewCategory.HR, InterviewCategory.TECHNICAL],
+        codingInterviewId: null,
+        jobId: 'job_1',
+        clerkOrgId: 'org_a',
+      });
+      mockPrisma.interview.findMany.mockResolvedValue([
+        stageRow('iv_hr', 'hr', InterviewCategory.HR, 90),
+        stageRow('iv_tech', 'technical', InterviewCategory.TECHNICAL, 80),
+      ]);
+      mockPrisma.sequentialInterview.update.mockResolvedValue({});
+
+      const result = await service.findOne('seq_1', CANDIDATE);
+
+      // Only the two configured stages gate completion.
+      expect(result.configuredStages).toEqual([
+        InterviewCategory.HR,
+        InterviewCategory.TECHNICAL,
+      ]);
+      expect(result.status).toBe(SequentialInterviewStatus.COMPLETED);
+      expect(result.nextStage).toBeNull();
+      expect(result.combinedScore).toBe(85); // (90+80)/2
+      expect(result.jobId).toBe('job_1');
+      // Coding only queried CodingSubmission for present stages — never called.
+      expect(
+        mockCodingSubmissions.getInterviewCodingScore,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── createFromJob ────────────────────────────────────────────────────────────
+
+  describe('createFromJob', () => {
+    const job = {
+      id: 'job_1',
+      clerkOrgId: 'org_a',
+      createdByUserId: 'user_recruiter',
+      title: 'Backend Engineer',
+      description: 'Build APIs.',
+      seniority: InterviewDifficulty.SENIOR,
+      stages: [InterviewCategory.HR, InterviewCategory.TECHNICAL],
+      discipline: null,
+      specialization: null,
+      codingLanguage: null,
+      language: 'English',
+      status: 'ACTIVE',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    it('creates only the configured stages, tagged with job + org', async () => {
+      mockPrisma.jobPosting.findUnique.mockResolvedValue(job);
+      txClient.interview.create.mockImplementation(
+        async ({ data }: { data: { sequentialStage: string } }) => ({
+          id: `iv_${data.sequentialStage}`,
+          ...data,
+        }),
+      );
+      txClient.sequentialInterview.create.mockResolvedValue({
+        ...parentRow,
+        stages: job.stages,
+        codingInterviewId: null,
+        jobId: 'job_1',
+        clerkOrgId: 'org_a',
+      });
+      txClient.interview.updateMany.mockResolvedValue({ count: 2 });
+      mockPrisma.$transaction.mockImplementation(
+        async (cb: (tx: typeof txClient) => Promise<unknown>) => cb(txClient),
+      );
+      // findOne response after creation.
+      mockPrisma.sequentialInterview.findUnique.mockResolvedValue({
+        ...parentRow,
+        stages: job.stages,
+        codingInterviewId: null,
+        jobId: 'job_1',
+        clerkOrgId: 'org_a',
+      });
+      mockPrisma.interview.findMany.mockResolvedValue([
+        stageRow('iv_hr', 'hr', InterviewCategory.HR, null),
+        stageRow('iv_tech', 'technical', InterviewCategory.TECHNICAL, null),
+      ]);
+
+      const result = await service.createFromJob(CANDIDATE, 'job_1');
+
+      // Exactly two child interviews created (no coding stage).
+      expect(txClient.interview.create).toHaveBeenCalledTimes(2);
+      // Every child is tagged with the posting's org + job.
+      for (const call of txClient.interview.create.mock.calls) {
+        const data = (
+          call[0] as { data: { jobId: string; clerkOrgId: string } }
+        ).data;
+        expect(data.jobId).toBe('job_1');
+        expect(data.clerkOrgId).toBe('org_a');
+      }
+      expect(result.jobId).toBe('job_1');
+    });
+
+    it('404s when the posting is missing', async () => {
+      mockPrisma.jobPosting.findUnique.mockResolvedValue(null);
+      await expect(service.createFromJob(CANDIDATE, 'missing')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('refuses a closed posting', async () => {
+      mockPrisma.jobPosting.findUnique.mockResolvedValue({
+        ...job,
+        status: 'CLOSED',
+      });
+      await expect(service.createFromJob(CANDIDATE, 'job_1')).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 

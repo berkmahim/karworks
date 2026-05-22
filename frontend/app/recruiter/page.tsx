@@ -1,21 +1,15 @@
-import { currentUser } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
+import Link from "next/link";
 import { getDisplayName } from "@/lib/user";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  DataPanel,
-  DataPanelHeader,
-  DataPanelTitle,
-} from "@/components/ui/data-display";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { PlusCircle, Users, Star, Briefcase } from "lucide-react";
+import { TalentComparison } from "@/components/recruiter/talent-comparison";
+import {
+  fetchJobs,
+  fetchRecruiterCandidates,
+  fetchRecruiterRadarComparison,
+} from "@/lib/api";
 
 /**
  * RecruiterDashboard — landing page for authenticated recruiters/companies.
@@ -23,8 +17,32 @@ import { PlusCircle, Users, Star, Briefcase } from "lucide-react";
  * data table of candidates who have completed interviews.
  */
 export default async function RecruiterDashboardPage() {
-  const user = await currentUser();
+  const [user, { getToken }] = await Promise.all([currentUser(), auth()]);
   const displayName = getDisplayName(user);
+  const token = await getToken();
+  const [jobs, candidates] = await Promise.all([
+    token ? fetchJobs(token) : Promise.resolve([]),
+    token ? fetchRecruiterCandidates(token) : Promise.resolve([]),
+  ]);
+  const radarIds = candidates
+    .filter((candidate) => candidate.overallScore !== null)
+    .slice(0, 2)
+    .map((candidate) => candidate.sequentialInterviewId);
+  const radar =
+    token && radarIds.length >= 2
+      ? await fetchRecruiterRadarComparison(token, radarIds)
+      : null;
+  const activeJobs = jobs.filter((job) => job.status === "ACTIVE").length;
+  const scoredCandidates = candidates.filter((c) => c.overallScore !== null);
+  const averageScore =
+    scoredCandidates.length > 0
+      ? Math.round(
+          scoredCandidates.reduce(
+            (sum, candidate) => sum + (candidate.overallScore ?? 0),
+            0,
+          ) / scoredCandidates.length,
+        )
+      : null;
 
   return (
     <div className="flex flex-col gap-10">
@@ -43,14 +61,11 @@ export default async function RecruiterDashboardPage() {
         </div>
 
         {/* Primary CTA */}
-        <Button
-          size="lg"
-          className="gap-2 self-start sm:self-auto"
-          disabled
-          title="Coming in Phase 4"
-        >
-          <PlusCircle className="h-4 w-4" />
-          Create Job Posting
+        <Button size="lg" className="gap-2 self-start sm:self-auto" asChild>
+          <Link href="/recruiter/jobs/new">
+            <PlusCircle className="h-4 w-4" />
+            Create Job Posting
+          </Link>
         </Button>
       </section>
 
@@ -59,59 +74,26 @@ export default async function RecruiterDashboardPage() {
         <StatCard
           icon={<Briefcase className="h-4 w-4 text-muted-foreground" />}
           label="Active Job Postings"
-          value="0"
+          value={String(activeJobs)}
         />
         <StatCard
           icon={<Users className="h-4 w-4 text-muted-foreground" />}
           label="Candidates in Pool"
-          value="0"
+          value={String(candidates.length)}
         />
         <StatCard
           icon={<Star className="h-4 w-4 text-muted-foreground" />}
           label="Avg. Candidate Score"
-          value="—"
+          value={averageScore !== null ? String(averageScore) : "—"}
         />
       </section>
 
-      {/* ── Candidate table ── */}
       <section>
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-          Interviewed Candidates
-        </h2>
-
-        <DataPanel>
-          <DataPanelHeader>
-            <DataPanelTitle
-              eyebrow="Talent"
-              title="Interviewed candidates"
-              description="Reusable table surface for candidate evaluation data."
-            />
-          </DataPanelHeader>
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead>Candidate</TableHead>
-                <TableHead>Role Applied</TableHead>
-                <TableHead>Technical</TableHead>
-                <TableHead>Communication</TableHead>
-                <TableHead>Overall</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {Array.from({ length: 5 }).map((_, i) => (
-                <TableRowSkeleton key={i} />
-              ))}
-            </TableBody>
-          </Table>
-
-          <div className="border-t border-white/10 px-4 py-6 text-center">
-            <p className="text-sm text-muted-foreground">
-              No candidates yet — create a job posting to start receiving AI interviews.
-            </p>
-          </div>
-        </DataPanel>
+        <TalentComparison
+          candidates={candidates}
+          initialRadar={radar}
+          initialSelectedIds={radarIds}
+        />
       </section>
     </div>
   );
@@ -142,17 +124,5 @@ function StatCard({
         </p>
       </CardContent>
     </Card>
-  );
-}
-
-function TableRowSkeleton() {
-  return (
-    <TableRow className="animate-pulse hover:bg-transparent">
-      {Array.from({ length: 7 }).map((_, i) => (
-        <TableCell key={i}>
-          <div className="h-3 w-full max-w-[80px] rounded bg-muted" />
-        </TableCell>
-      ))}
-    </TableRow>
   );
 }

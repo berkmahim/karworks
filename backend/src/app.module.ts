@@ -14,6 +14,7 @@ import { WebhooksModule } from './webhooks/webhooks.module';
 import { CodingInterviewModule } from './coding-interview/coding-interview.module';
 import { SequentialInterviewModule } from './sequential-interview/sequential-interview.module';
 import { CandidateInsightsModule } from './candidate-insights/candidate-insights.module';
+import { JobsModule } from './jobs/jobs.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { CandidateInsightsModule } from './candidate-insights/candidate-insights
     CodingInterviewModule,
     SequentialInterviewModule,
     CandidateInsightsModule,
+    JobsModule,
   ],
   controllers: [AppController],
   providers: [

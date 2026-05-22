@@ -1,0 +1,52 @@
+"use server";
+
+import { auth } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/cache";
+import {
+  createJob,
+  deleteJob,
+  updateJob,
+  type CreateJobInput,
+  type JobPosting,
+} from "@/lib/api";
+
+/**
+ * Server actions for recruiter job-posting management. Each reads the Clerk
+ * session token server-side (never trusting the client for identity) and
+ * delegates to the backend, which enforces the RECRUITER role + active org.
+ * The backend derives `clerkOrgId` from the same session, so we don't pass it.
+ */
+
+async function requireToken(): Promise<string> {
+  const { getToken } = await auth();
+  const token = await getToken();
+  if (!token) {
+    throw new Error("Not authenticated — please sign in again.");
+  }
+  return token;
+}
+
+export async function createJobAction(
+  input: CreateJobInput,
+): Promise<JobPosting> {
+  const token = await requireToken();
+  const job = await createJob(token, input);
+  revalidatePath("/recruiter/jobs");
+  return job;
+}
+
+export async function updateJobAction(
+  id: string,
+  input: Partial<CreateJobInput> & { status?: string },
+): Promise<JobPosting> {
+  const token = await requireToken();
+  const job = await updateJob(token, id, input);
+  revalidatePath("/recruiter/jobs");
+  return job;
+}
+
+export async function deleteJobAction(id: string): Promise<void> {
+  const token = await requireToken();
+  await deleteJob(token, id);
+  revalidatePath("/recruiter/jobs");
+}

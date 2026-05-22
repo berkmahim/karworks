@@ -92,11 +92,29 @@ export class SequentialInterviewResponseDto {
   })
   combinedScore: number | null;
 
+  @ApiPropertyOptional({
+    description:
+      'Set on recruiter magic-link flows — the JobPosting this pipeline ' +
+      'belongs to. Null on candidate self-serve flows.',
+  })
+  jobId: string | null;
+
+  @ApiProperty({
+    enum: InterviewCategory,
+    isArray: true,
+    description:
+      'The stages this flow actually runs, in execution order. Full ' +
+      'self-serve flows list all three; recruiter flows list the subset ' +
+      'the posting configured. Use this to know which of the keyed ' +
+      '`stages` slots below are real vs. placeholder.',
+  })
+  configuredStages: InterviewCategory[];
+
   @ApiProperty({
     description:
-      'The three stages, keyed by name so the frontend can render ' +
-      'them directly. We could have used an array but the keyed shape ' +
-      'reads more naturally on the receiving side.',
+      'Stage slots keyed by name so the frontend can render them ' +
+      'directly. A slot NOT in `configuredStages` is a placeholder ' +
+      '(empty interviewId, PENDING) — do not link to it.',
   })
   stages: {
     hr: SequentialStageDto;

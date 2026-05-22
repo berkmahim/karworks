@@ -5,11 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  Discipline,
   InterviewCategory,
   InterviewDifficulty,
   InterviewStatus,
   Prisma,
   SequentialInterviewStatus,
+  Specialization,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
@@ -26,6 +28,51 @@ import {
  */
 const STAGE_ORDER = ['hr', 'technical', 'coding'] as const;
 type SequentialStage = (typeof STAGE_ORDER)[number];
+
+/** Map a stage slot to the InterviewCategory it runs. */
+const CATEGORY_BY_STAGE: Record<SequentialStage, InterviewCategory> = {
+  hr: InterviewCategory.HR,
+  technical: InterviewCategory.TECHNICAL,
+  coding: InterviewCategory.LIVE_CODING,
+};
+
+/** Inverse of CATEGORY_BY_STAGE — resolve a configured category to its slot. */
+const STAGE_BY_CATEGORY: Partial<Record<InterviewCategory, SequentialStage>> = {
+  [InterviewCategory.HR]: 'hr',
+  [InterviewCategory.TECHNICAL]: 'technical',
+  [InterviewCategory.LIVE_CODING]: 'coding',
+};
+
+/** The full self-serve pipeline: all three stages, in canonical order. */
+const ALL_STAGES: InterviewCategory[] = [
+  InterviewCategory.HR,
+  InterviewCategory.TECHNICAL,
+  InterviewCategory.LIVE_CODING,
+];
+
+/**
+ * Normalize an arbitrary set of categories to the canonical execution order
+ * (HR → Technical → Coding), dropping anything unsupported and de-duping.
+ */
+function orderStages(stages: InterviewCategory[]): SequentialStage[] {
+  return STAGE_ORDER.filter((slot) =>
+    stages.some((c) => STAGE_BY_CATEGORY[c] === slot),
+  );
+}
+
+/** Shared, normalized inputs for building a sequential flow. */
+interface FlowConfig {
+  candidateId: string;
+  stages: SequentialStage[];
+  difficulty: InterviewDifficulty;
+  targetJobDescription: string | null;
+  languageOverride: string | null;
+  codingLanguage: string | null;
+  discipline: Discipline | null;
+  specialization: Specialization | null;
+  jobId: string | null;
+  clerkOrgId: string | null;
+}
 
 /**
  * Orchestrator for the "do HR → technical → coding in order" flow.
@@ -62,9 +109,8 @@ export class SequentialInterviewService {
   ) {}
 
   /**
-   * Create a new sequential flow + its three child Interview rows in a
-   * single transaction. All three stages start PENDING — the candidate
-   * works through HR → technical → coding in order.
+   * Self-serve entry point. Creates a full HR → Technical → Coding flow
+   * from the candidate-facing setup page. No job/org tagging.
    *
    * @throws never on validation — DTO guards already ran at the
    * controller boundary.
@@ -73,88 +119,141 @@ export class SequentialInterviewService {
     candidateId: string,
     dto: CreateSequentialInterviewDto,
   ): Promise<SequentialInterviewResponseDto> {
-    const trimmedJd = dto.targetJobDescription?.trim() || null;
+    return this.createFlow({
+      candidateId,
+      stages: orderStages(ALL_STAGES),
+      difficulty: dto.difficulty,
+      targetJobDescription: dto.targetJobDescription?.trim() || null,
+      languageOverride: dto.languageOverride?.trim() || null,
+      codingLanguage: dto.codingLanguage ?? null,
+      discipline: dto.discipline ?? null,
+      specialization: dto.specialization ?? null,
+      jobId: null,
+      clerkOrgId: null,
+    });
+  }
+
+  /**
+   * Magic-link entry point. A candidate who opened a recruiter's posting
+   * link starts the pipeline the recruiter configured: the JobPosting
+   * supplies the stage subset, seniority, JD and track hints, and the
+   * resulting flow is tagged with `jobId` + `clerkOrgId` so it rolls up
+   * under the posting on the recruiter dashboard.
+   *
+   * @throws NotFoundException when the posting is missing.
+   * @throws ForbiddenException when the posting is closed or has no stages.
+   */
+  async createFromJob(
+    candidateId: string,
+    jobId: string,
+  ): Promise<SequentialInterviewResponseDto> {
+    const job = await this.prisma.jobPosting.findUnique({
+      where: { id: jobId },
+    });
+    if (!job) {
+      throw new NotFoundException(`Job posting ${jobId} not found`);
+    }
+    if (job.status !== 'ACTIVE') {
+      throw new ForbiddenException('This job posting is no longer accepting candidates');
+    }
+
+    const stages = orderStages(job.stages);
+    if (stages.length === 0) {
+      throw new ForbiddenException('This job posting has no interview stages configured');
+    }
+
+    return this.createFlow({
+      candidateId,
+      stages,
+      difficulty: job.seniority,
+      targetJobDescription: job.description?.trim() || null,
+      languageOverride: job.language?.trim() || null,
+      codingLanguage: job.codingLanguage ?? null,
+      discipline: job.discipline ?? null,
+      specialization: job.specialization ?? null,
+      jobId: job.id,
+      clerkOrgId: job.clerkOrgId,
+    });
+  }
+
+  /**
+   * Shared builder: creates the parent + only the configured child stage
+   * rows in a single transaction. The `*InterviewId` column for any stage
+   * NOT in `config.stages` stays null; everything else (tags, shared
+   * context) propagates uniformly to whichever stages are present.
+   */
+  private async createFlow(
+    config: FlowConfig,
+  ): Promise<SequentialInterviewResponseDto> {
+    const {
+      candidateId,
+      stages,
+      difficulty,
+      targetJobDescription,
+      languageOverride,
+      codingLanguage,
+      discipline,
+      specialization,
+      jobId,
+      clerkOrgId,
+    } = config;
 
     const result = await this.prisma.$transaction(async (tx) => {
-      // Order matters: we create the three child rows first to learn
-      // their ids, then create the parent referencing them. This keeps
-      // the schema's NOT NULL constraints on the parent's stage-id
-      // columns honest — there's never a window where the parent
-      // exists with a NULL stage id.
-      // Spoken language for the voice stages. The coding stage has no
-      // voice, so `languageOverride` is intentionally not set on the
-      // LIVE_CODING child — its programming language lives on the
-      // parent (`codingLanguage`) instead.
-      const spokenLanguageOverride = dto.languageOverride?.trim() || null;
+      // Create only the configured stage rows, learning their ids, then
+      // create the parent referencing whichever stages exist. The coding
+      // stage has no voice, so `languageOverride` is only set on the
+      // voice stages (HR + Technical).
+      const ids: Partial<Record<SequentialStage, string>> = {};
 
-      const hr = await tx.interview.create({
-        data: {
-          candidateId,
-          // HR is the first real stage — a behavioural voice interview
-          // scored through the same InterviewEvaluation pipeline as the
-          // technical stage.
-          status: InterviewStatus.PENDING,
-          category: InterviewCategory.HR,
-          difficulty: dto.difficulty,
-          targetJobDescription: trimmedJd,
-          languageOverride: spokenLanguageOverride,
-          sequentialStage: 'hr',
-        },
-      });
-
-      const technical = await tx.interview.create({
-        data: {
-          candidateId,
-          status: InterviewStatus.PENDING,
-          category: InterviewCategory.TECHNICAL,
-          discipline: dto.discipline ?? null,
-          specialization: dto.specialization ?? null,
-          difficulty: dto.difficulty,
-          targetJobDescription: trimmedJd,
-          languageOverride: spokenLanguageOverride,
-          sequentialStage: 'technical',
-        },
-      });
-
-      const coding = await tx.interview.create({
-        data: {
-          candidateId,
-          status: InterviewStatus.PENDING,
-          category: InterviewCategory.LIVE_CODING,
-          difficulty: dto.difficulty,
-          targetJobDescription: trimmedJd,
-          sequentialStage: 'coding',
-        },
-      });
+      for (const slot of stages) {
+        const isVoice = slot === 'hr' || slot === 'technical';
+        const row = await tx.interview.create({
+          data: {
+            candidateId,
+            status: InterviewStatus.PENDING,
+            category: CATEGORY_BY_STAGE[slot],
+            difficulty,
+            targetJobDescription,
+            jobId,
+            clerkOrgId,
+            sequentialStage: slot,
+            // Track hints only apply to the technical stage.
+            discipline: slot === 'technical' ? discipline : null,
+            specialization: slot === 'technical' ? specialization : null,
+            languageOverride: isVoice ? languageOverride : null,
+          },
+        });
+        ids[slot] = row.id;
+      }
 
       const parent = await tx.sequentialInterview.create({
         data: {
           candidateId,
           status: SequentialInterviewStatus.IN_PROGRESS,
-          hrInterviewId: hr.id,
-          technicalInterviewId: technical.id,
-          codingInterviewId: coding.id,
-          targetJobDescription: trimmedJd,
-          difficulty: dto.difficulty,
-          codingLanguage: dto.codingLanguage ?? null,
+          stages: stages.map((slot) => CATEGORY_BY_STAGE[slot]),
+          hrInterviewId: ids.hr ?? null,
+          technicalInterviewId: ids.technical ?? null,
+          codingInterviewId: ids.coding ?? null,
+          targetJobDescription,
+          difficulty,
+          codingLanguage,
+          jobId,
+          clerkOrgId,
         },
       });
 
-      // Back-fill the parent id on each child. We could have done this
-      // during creation but Prisma doesn't have a sane way to "create
-      // and reference back" in a single statement; two separate
-      // updates keep the model declarative.
+      const createdIds = Object.values(ids);
       await tx.interview.updateMany({
-        where: { id: { in: [hr.id, technical.id, coding.id] } },
+        where: { id: { in: createdIds } },
         data: { sequentialInterviewId: parent.id },
       });
 
-      return { parent, hrId: hr.id, technicalId: technical.id, codingId: coding.id };
+      return { parent, ids };
     });
 
     this.logger.log(
       `Sequential interview ${result.parent.id} created for ${candidateId} ` +
-        `(hr=${result.hrId} technical=${result.technicalId} coding=${result.codingId})`,
+        `(stages=${stages.join(',')}${jobId ? ` job=${jobId}` : ''})`,
     );
 
     return this.findOne(result.parent.id, candidateId);
@@ -217,17 +316,20 @@ export class SequentialInterviewService {
       );
     }
 
-    // One query, all three stages — saves three round-trips.
+    // Source of truth for which stages this flow runs: a stage exists iff
+    // its `*InterviewId` column is non-null. Robust for both full self-serve
+    // flows and recruiter subsets, and backward-compatible with legacy rows.
+    const slotId: Record<SequentialStage, string | null> = {
+      hr: parent.hrInterviewId,
+      technical: parent.technicalInterviewId,
+      coding: parent.codingInterviewId,
+    };
+    const activeSlots = STAGE_ORDER.filter((slot) => slotId[slot] !== null);
+    const activeIds = activeSlots.map((slot) => slotId[slot] as string);
+
+    // One query for whichever stages exist — saves per-stage round-trips.
     const stages = await this.prisma.interview.findMany({
-      where: {
-        id: {
-          in: [
-            parent.hrInterviewId,
-            parent.technicalInterviewId,
-            parent.codingInterviewId,
-          ],
-        },
-      },
+      where: { id: { in: activeIds } },
       include: { evaluation: true },
     });
 
@@ -260,12 +362,17 @@ export class SequentialInterviewService {
     );
     const codingStage = this.shapeStage(byStage.get('coding'), 'coding', codingScore);
 
-    // Derive parent status from the stages. Single source of truth so
-    // we don't drift between "rows in DB" and "what the UI shows."
+    const scoreBySlot: Record<SequentialStage, number | null> = {
+      hr: hrStage.score,
+      technical: technicalStage.score,
+      coding: codingStage.score,
+    };
+
+    // Derive parent status from the active stages only. Single source of
+    // truth so we don't drift between "rows in DB" and "what the UI shows."
     const derivedStatus = this.deriveStatus({
-      hrScore: hrStage.score,
-      technicalScore: technicalStage.score,
-      codingScore: codingStage.score,
+      scoreBySlot,
+      activeSlots,
       current: parent.status,
     });
     if (derivedStatus !== parent.status) {
@@ -282,19 +389,20 @@ export class SequentialInterviewService {
       parent.status = derivedStatus;
     }
 
-    // Combined score = arithmetic mean of every stage that has a score.
-    // All three stages (HR, technical, coding) feed the average.
-    const scoredValues = [
-      hrStage.score,
-      technicalStage.score,
-      codingStage.score,
-    ].filter((s): s is number => s !== null);
+    // Combined score = arithmetic mean of every active stage that has a score.
+    const scoredValues = activeSlots
+      .map((slot) => scoreBySlot[slot])
+      .filter((s): s is number => s !== null);
     const combinedScore =
       scoredValues.length > 0
         ? Math.round(
             scoredValues.reduce((sum, x) => sum + x, 0) / scoredValues.length,
           )
         : null;
+
+    // Next-stage hint: first active stage (in flow order) still unscored.
+    const nextStage =
+      activeSlots.find((slot) => scoreBySlot[slot] === null) ?? null;
 
     return {
       id: parent.id,
@@ -306,22 +414,14 @@ export class SequentialInterviewService {
       createdAt: parent.createdAt,
       completedAt: parent.completedAt,
       combinedScore,
+      jobId: parent.jobId,
+      configuredStages: activeSlots.map((slot) => CATEGORY_BY_STAGE[slot]),
       stages: {
         hr: hrStage,
         technical: technicalStage,
         coding: codingStage,
       },
-      // Next-stage hint the UI uses to choose which button to highlight.
-      // Returns the first stage (in HR → technical → coding order) that
-      // still has a null score.
-      nextStage:
-        hrStage.score === null
-          ? 'hr'
-          : technicalStage.score === null
-            ? 'technical'
-            : codingStage.score === null
-              ? 'coding'
-              : null,
+      nextStage,
     };
   }
 
@@ -361,14 +461,15 @@ export class SequentialInterviewService {
   }
 
   /**
-   * Pure derivation: a flow is COMPLETED iff all three stages (HR,
-   * technical and coding) have produced a score. Keeps the truth-state
-   * in one place so race conditions can't slip in.
+   * Pure derivation: a flow is COMPLETED iff EVERY active stage has produced
+   * a score. Only the stages this flow actually runs count — a recruiter
+   * subset of { HR, Technical } completes once those two score, with no
+   * coding stage to wait on. Keeps the truth-state in one place so race
+   * conditions can't slip in.
    */
   private deriveStatus(input: {
-    hrScore: number | null;
-    technicalScore: number | null;
-    codingScore: number | null;
+    scoreBySlot: Record<SequentialStage, number | null>;
+    activeSlots: SequentialStage[];
     current: SequentialInterviewStatus;
   }): SequentialInterviewStatus {
     // Never resurrect an ABANDONED flow — the candidate explicitly
@@ -376,13 +477,11 @@ export class SequentialInterviewService {
     if (input.current === SequentialInterviewStatus.ABANDONED) {
       return SequentialInterviewStatus.ABANDONED;
     }
-    if (
-      input.hrScore !== null &&
-      input.technicalScore !== null &&
-      input.codingScore !== null
-    ) {
-      return SequentialInterviewStatus.COMPLETED;
-    }
-    return SequentialInterviewStatus.IN_PROGRESS;
+    const allScored =
+      input.activeSlots.length > 0 &&
+      input.activeSlots.every((slot) => input.scoreBySlot[slot] !== null);
+    return allScored
+      ? SequentialInterviewStatus.COMPLETED
+      : SequentialInterviewStatus.IN_PROGRESS;
   }
 }
