@@ -169,6 +169,24 @@ function SummaryCard({
   );
 }
 
+/**
+ * Status badge palette: ACTIVE reads as "live/accepting" (emerald), CLOSED as
+ * "no longer accepting" (zinc/muted), DRAFT as "not yet live" (amber). Unknown
+ * statuses fall back to the muted style.
+ */
+function statusBadgeClasses(status: string): string {
+  switch (status) {
+    case "ACTIVE":
+      return "border-emerald-400/20 bg-emerald-400/10 text-emerald-300";
+    case "CLOSED":
+      return "border-white/10 bg-white/[0.04] text-muted-foreground";
+    case "DRAFT":
+      return "border-amber-400/20 bg-amber-400/10 text-amber-300";
+    default:
+      return "border-white/10 bg-white/[0.04] text-muted-foreground";
+  }
+}
+
 function JobRow({ job }: { job: JobPosting }) {
   return (
     <TableRow>
@@ -192,7 +210,11 @@ function JobRow({ job }: { job: JobPosting }) {
         </div>
       </TableCell>
       <TableCell>
-        <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-0.5 text-xs font-medium text-emerald-300">
+        <span
+          className={`rounded-full border px-2 py-0.5 text-xs font-medium ${statusBadgeClasses(
+            job.status,
+          )}`}
+        >
           {job.status}
         </span>
       </TableCell>
