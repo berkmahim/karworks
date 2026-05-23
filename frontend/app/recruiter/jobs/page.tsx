@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BriefcaseBusiness,
   CalendarClock,
+  Users,
   PlusCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -194,10 +195,17 @@ function statusBadgeClasses(status: string): string {
 }
 
 function JobRow({ job }: { job: JobPosting }) {
+  const detailsHref = `/recruiter/jobs/${job.id}`;
+
   return (
-    <TableRow>
+    <TableRow className="group">
       <TableCell>
-        <div className="font-medium text-foreground">{job.title}</div>
+        <Link
+          href={detailsHref}
+          className="font-medium text-foreground underline-offset-4 group-hover:text-primary group-hover:underline"
+        >
+          {job.title}
+        </Link>
         <div className="mt-1 max-w-md truncate text-xs text-muted-foreground">
           {job.description}
         </div>
@@ -234,8 +242,21 @@ function JobRow({ job }: { job: JobPosting }) {
       <TableCell className="text-right">
         <CopyLinkButton jobId={job.id} />
       </TableCell>
-      <TableCell className="text-right">
-        <JobRowActions jobId={job.id} status={job.status} />
+      <TableCell>
+        <div className="flex items-center justify-end gap-1.5">
+          <Button
+            asChild
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+            title="View candidates"
+          >
+            <Link href={detailsHref} aria-label={`View candidates for ${job.title}`}>
+              <Users className="h-4 w-4" />
+            </Link>
+          </Button>
+          <JobRowActions jobId={job.id} status={job.status} />
+        </div>
       </TableCell>
     </TableRow>
   );

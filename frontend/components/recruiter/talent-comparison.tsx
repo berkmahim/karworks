@@ -40,10 +40,16 @@ export function TalentComparison({
   candidates,
   initialRadar,
   initialSelectedIds,
+  title = "Candidate leaderboard",
+  description = `Org-scoped, sorted by overall score. Tick ${MIN_SELECTION}-${MAX_SELECTION} scored candidates to compare.`,
+  emptyMessage = "No tagged candidate pipelines yet. Share a job link to populate this leaderboard.",
 }: {
   candidates: RecruiterCandidateRow[];
   initialRadar: RecruiterRadarResponse | null;
   initialSelectedIds: string[];
+  title?: string;
+  description?: string;
+  emptyMessage?: string;
 }) {
   const { getToken } = useAuth();
   const [selected, setSelected] = useState<string[]>(initialSelectedIds);
@@ -99,11 +105,10 @@ export function TalentComparison({
         <div className="flex flex-col gap-2 border-b border-white/10 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-sm font-semibold text-foreground">
-              Candidate leaderboard
+              {title}
             </h2>
             <p className="text-xs text-muted-foreground">
-              Org-scoped, sorted by overall score. Tick {MIN_SELECTION}–
-              {MAX_SELECTION} scored candidates to compare.
+              {description}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -133,8 +138,7 @@ export function TalentComparison({
         {candidates.length === 0 ? (
           <div className="px-4 py-10 text-center">
             <p className="text-sm text-muted-foreground">
-              No tagged candidate pipelines yet. Share a job link to populate
-              this leaderboard.
+              {emptyMessage}
             </p>
           </div>
         ) : (
