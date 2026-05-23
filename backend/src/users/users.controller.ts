@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Param,
   ParseFilePipe,
@@ -95,7 +96,19 @@ export class UsersController {
   })
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
-  sync(@Body() dto: CreateUserDto): Promise<UserResponseDto> {
+  @ApiResponse({
+    status: 403,
+    description: 'Body user id does not match authenticated Clerk user',
+  })
+  sync(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: CreateUserDto,
+  ): Promise<UserResponseDto> {
+    if (dto.id !== req.auth.sub) {
+      throw new ForbiddenException(
+        'Cannot sync a user record for another Clerk account',
+      );
+    }
     return this.usersService.upsertForOnboarding(dto.id, dto.email, dto.role);
   }
 

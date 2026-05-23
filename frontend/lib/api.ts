@@ -58,6 +58,41 @@ export interface UserProfile {
 const BACKEND_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
 
+export type PlatformUserRole = "CANDIDATE" | "RECRUITER";
+
+export interface SyncUserInput {
+  id: string;
+  email: string;
+  role: PlatformUserRole;
+}
+
+/**
+ * Ensures the authenticated Clerk user exists in the platform database.
+ * Public recruiter job links can be opened by brand-new accounts that have
+ * not visited onboarding yet; syncing before pipeline creation prevents
+ * foreign-key failures when Interview rows are created.
+ */
+export async function syncAuthenticatedUser(
+  token: string,
+  input: SyncUserInput,
+): Promise<UserProfile> {
+  const res = await fetch(`${BACKEND_URL}/users/sync`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not sync user (${res.status}): ${body}`);
+  }
+
+  return (await res.json()) as UserProfile;
+}
+
 /**
  * Fetches the platform user record for a given Clerk userId.
  * Returns null if the request fails (e.g. user not yet synced to DB).

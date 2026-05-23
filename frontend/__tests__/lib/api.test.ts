@@ -9,6 +9,7 @@ import {
   fetchReplayInsights,
   createJob,
   createSequentialInterviewFromJob,
+  syncAuthenticatedUser,
   fetchJobs,
   fetchPublicJob,
   fetchRecruiterCandidates,
@@ -381,6 +382,37 @@ describe('recruiter job helpers', () => {
       },
     });
     expect(JSON.parse(options.body)).toEqual({ jobId: 'job_1' });
+  });
+
+  it('syncs the authenticated user before protected flows that require a DB row', async () => {
+    const payload = {
+      id: 'user_1',
+      email: 'candidate@example.com',
+      role: 'CANDIDATE',
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      syncAuthenticatedUser('mock-token', {
+        id: 'user_1',
+        email: 'candidate@example.com',
+        role: 'CANDIDATE',
+      }),
+    ).resolves.toEqual(payload);
+
+    const [, options] = mockFetch.mock.calls[0];
+    expect(options).toMatchObject({
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer mock-token',
+      },
+    });
+    expect(JSON.parse(options.body)).toEqual({
+      id: 'user_1',
+      email: 'candidate@example.com',
+      role: 'CANDIDATE',
+    });
   });
 
   it('fetches the org-scoped recruiter leaderboard', async () => {

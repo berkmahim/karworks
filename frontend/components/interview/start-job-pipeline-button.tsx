@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth, useUser } from "@clerk/nextjs";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { createSequentialInterviewFromJob } from "@/lib/api";
+import {
+  createSequentialInterviewFromJob,
+  syncAuthenticatedUser,
+} from "@/lib/api";
 
 /**
  * Starts the recruiter-configured sequential pipeline for a public job link.
@@ -15,6 +18,7 @@ import { createSequentialInterviewFromJob } from "@/lib/api";
 export function StartJobPipelineButton({ jobId }: { jobId: string }) {
   const router = useRouter();
   const { getToken } = useAuth();
+  const { user } = useUser();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,8 +26,25 @@ export function StartJobPipelineButton({ jobId }: { jobId: string }) {
     setSubmitting(true);
     setError(null);
     try {
-      const token = await getToken();
+      const token = await getToken({ skipCache: true });
       if (!token) throw new Error("Please sign in again.");
+      if (!user) throw new Error("Please sign in again.");
+
+      const primaryEmail =
+        user.emailAddresses.find(
+          (email) => email.id === user.primaryEmailAddressId,
+        )?.emailAddress ?? user.emailAddresses[0]?.emailAddress;
+
+      if (!primaryEmail) {
+        throw new Error("No verified email address found on this account.");
+      }
+
+      await syncAuthenticatedUser(token, {
+        id: user.id,
+        email: primaryEmail,
+        role: "CANDIDATE",
+      });
+
       const session = await createSequentialInterviewFromJob(token, jobId);
       router.push(`/interview/sequential/${session.id}`);
     } catch (err) {
