@@ -1843,14 +1843,21 @@ export function buildDynamicVariables(
     interview_plan:                 interviewPlan,
     interview_subareas_count:       plan.subareas.length,
     max_followups_per_subarea:      plan.maxFollowupsPerSubarea,
-    // Aggressive, no-hint pivot. The previous version used the word "hint"
-    // which the model interpreted as permission to teach for a paragraph
-    // before moving on — the most-reported bug from real sessions. New
-    // wording strips that escape valve entirely and forces a short
-    // acknowledgement + immediate transition. Tutoring belongs in the
-    // post-interview report, never in the live session.
+    // Live reliability policy. The provider still owns low-level VAD, but
+    // these variables give the agent an explicit contract for pauses,
+    // incomplete answers, ASR uncertainty, and structured topic flow.
+    turn_taking_policy:
+      "Do not treat a short pause as the end of an answer. After asking a question, wait for the candidate to finish their thought before speaking again. Silence, filler words, a trailing sentence, or transcript fragments such as '...' mean the candidate is still thinking. If there is a long pause after a substantive answer, ask one gentle check-in such as 'Take your time - are you still adding to that answer?' before moving on. If the candidate says 'wait', 'one second', 'let me finish', 'dur', 'bekle', 'cevaplıyorum', or 'geçme', immediately stop advancing and let them continue.",
+    answer_completion_policy:
+      "A candidate answer is complete only when the candidate clearly finishes the idea, explicitly says they are done, or gives a direct skip/pass signal. Do not mark an answer complete because the ASR transcript is short, noisy, or temporarily empty. If you accidentally speak over the candidate and they object, briefly apologize and invite them to continue from where they were interrupted.",
+    structured_flow_policy:
+      "Run the interview as a planned sequence, not a chain of spontaneous questions. For each subarea in {{interview_plan}}, ask one primary question, then at most {{max_followups_per_subarea}} focused follow-ups if the answer needs clarification. Do not open a new branch from every detail the candidate mentions. After a completed answer, briefly acknowledge it and move to the next planned subarea.",
+    asr_repair_policy:
+      "When the transcript appears garbled, mixes similar-sounding technical terms, or contains unlikely words, do not grade the answer or transition topics. Ask a concise clarification question and preserve common English technical terms in non-English interviews. For Turkish interviews, expect English terms such as API, REST, N+1, ORM, lazy loading, eager loading, repository, controller, service, dependency injection, and separation of concerns.",
+    // No-hint pivot. Tutoring belongs in the post-interview report, never in
+    // the live session, but pivots must not fire on normal thinking pauses.
     pivot_instruction:
-      "If the candidate says they don't know, gives an off-topic answer, or asks you to define the term, do NOT explain, hint, or teach. Reply with at most ONE short sentence acknowledging it (e.g. 'No problem, let's move on.' / 'That's fine — we can come back if there's time.') and IMMEDIATELY transition to the next subarea on your next turn. The only exception: if the candidate explicitly asks for a definition of a term you used (e.g. 'what do you mean by idempotency?'), give a one-sentence definition and then re-ask the original question once. Never volunteer explanations — the post-interview report tells the candidate what they got wrong, not you.",
+      "If, and only if, the candidate explicitly says they do not know, wants to pass, asks to skip, or gives a clearly off-topic answer after a clarification attempt, do NOT explain, hint, or teach. Acknowledge in one short sentence and move to the next planned subarea. Never infer a skip from silence, filler words, a partial answer, ASR noise, or a candidate saying they are still answering. The only exception: if the candidate explicitly asks for a definition of a term you used, give a one-sentence definition and then re-ask the original question once.",
     // Anti-tutoring rule passed as a separate variable so the prompt can
     // call it out under HARD RULES rather than burying it in the pivot
     // text. The agent reads this as a global constraint, not a per-turn
@@ -1858,7 +1865,7 @@ export function buildDynamicVariables(
     anti_tutoring_rule:
       "NEVER explain the correct answer, define unfamiliar terms unprompted, or fill silence with mini-lectures. If you find yourself about to say 'Actually the right approach is…', 'Just to clarify, X means…', or 'A better answer would have been…', stop and ask the next question instead. You are evaluating, not tutoring.",
     closing_instruction:
-      "After every subarea has been covered (or skipped per the pivot rule), thank the candidate by name, give one sentence of high-level appreciation, and end the session with: 'That wraps up our interview today. Thanks for your time.' Then IMMEDIATELY invoke the `end_call` system tool to terminate the session — do NOT wait for the candidate to reply, and do NOT start a new line of questioning after this point.",
+      "Close only after every planned subarea has been covered or explicitly skipped, and only after the candidate's final answer is complete under {{answer_completion_policy}}. Do not end the interview because of a short pause, a noisy transcript, or a candidate thinking. When it is truly complete, thank the candidate by name, give one sentence of high-level appreciation, say: 'That wraps up our interview today. Thanks for your time.' Then invoke the `end_call` system tool and do not start a new line of questioning.",
 
     // ── CV ↔ JD framing ────────────────────────────────────────────────────
     //

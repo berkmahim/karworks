@@ -3,6 +3,7 @@ import './instrument'; // Sentry init — must run before Nest/HTTP modules load
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 /**
@@ -37,6 +38,13 @@ async function bootstrap() {
   // verify its signature (see ClerkWebhookController).
   const app = await NestFactory.create(AppModule, { rawBody: true });
 
+  // Security headers (HSTS, X-Content-Type-Options, frameguard, etc.).
+  // CSP is disabled deliberately: this is a JSON API consumed cross-origin by
+  // the Next frontend via fetch, so a CSP on these responses adds no real
+  // protection (the meaningful CSP is the frontend's). Disabling it also keeps
+  // the Swagger UI usable in non-prod. All other helmet protections stay on.
+  app.use(helmet({ contentSecurityPolicy: false }));
+
   // Global validation pipe — enforces class-validator decorators on all DTOs
   app.useGlobalPipes(
     new ValidationPipe({
@@ -55,36 +63,45 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Swagger API documentation
-  const config = new DocumentBuilder()
-    .setTitle('AI Interview API')
-    .setDescription(
-      'REST & WebSocket API for the AI-Powered Video Interview Platform. ' +
-        'Supports candidate flows (B2C) and recruiter/company flows (B2B).',
-    )
-    .setVersion('1.0')
-    .addBearerAuth(
-      { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
-      'clerk-jwt',
-    )
-    .addTag('auth', 'Authentication & session management')
-    .addTag('users', 'Candidate & company user profiles')
-    .addTag('interviews', 'Interview session lifecycle')
-    .addTag('jobs', 'Job postings and company prompts')
-    .addTag('candidates', 'Talent pool discovery and scoring')
-    .build();
+  // Swagger API documentation — exposes the full API surface, so it's gated:
+  // off in production by default (set ENABLE_SWAGGER=true to opt back in,
+  // e.g. behind an internal network or auth proxy).
+  const enableSwagger =
+    process.env.NODE_ENV !== 'production' ||
+    process.env.ENABLE_SWAGGER === 'true';
+  if (enableSwagger) {
+    const config = new DocumentBuilder()
+      .setTitle('AI Interview API')
+      .setDescription(
+        'REST & WebSocket API for the AI-Powered Video Interview Platform. ' +
+          'Supports candidate flows (B2C) and recruiter/company flows (B2B).',
+      )
+      .setVersion('1.0')
+      .addBearerAuth(
+        { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+        'clerk-jwt',
+      )
+      .addTag('auth', 'Authentication & session management')
+      .addTag('users', 'Candidate & company user profiles')
+      .addTag('interviews', 'Interview session lifecycle')
+      .addTag('jobs', 'Job postings and company prompts')
+      .addTag('candidates', 'Talent pool discovery and scoring')
+      .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document, {
-    swaggerOptions: {
-      persistAuthorization: true,
-    },
-  });
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document, {
+      swaggerOptions: {
+        persistAuthorization: true,
+      },
+    });
+  }
 
   const port = process.env.PORT ?? 3000;
   await app.listen(port);
   logger.log(`Application running on http://localhost:${port}`);
-  logger.log(`Swagger docs available at http://localhost:${port}/api/docs`);
+  if (enableSwagger) {
+    logger.log(`Swagger docs available at http://localhost:${port}/api/docs`);
+  }
 }
 
 bootstrap().catch((err) => {

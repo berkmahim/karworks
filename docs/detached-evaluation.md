@@ -41,13 +41,23 @@ returns early if an evaluation already exists — so recovery re-runs are safe.
 The ElevenLabs webhook (`POST /webhooks/elevenlabs`) uses the same fast
 enqueue, so server-side completion events flow through the identical path.
 
-## Scaling note
+## Queue backend (BullMQ / in-process)
 
-The in-process queue fits a single backend instance. For multi-instance
-deployments, swap `EvaluationQueueService` for a shared broker (BullMQ on the
-Redis already in the stack). The processor contract
-(`registerProcessor(fn)` / `enqueue(id)`) is intentionally broker-agnostic to
-keep that swap local to one file.
+`EvaluationQueueService` has two interchangeable backends behind one contract
+(`registerProcessor(fn)` / `enqueue(id)`):
+
+- **BullMQ on Redis** when `REDIS_URL` is set — the production / multi-instance
+  path. Jobs are durable in Redis and any backend instance's Worker can pick up
+  any job, so evaluation is correct across replicas and survives a crash. Jobs
+  run at `attempts: 1`, de-duped by `jobId = interviewId` (the processor owns
+  its own transient-error retries), `concurrency: 1` per instance so we don't
+  hammer Gemini in parallel.
+- **In-process FIFO** when `REDIS_URL` is unset — single-node, zero-infra. Used
+  by local dev, CI, and tests.
+
+Either way, job *state* lives on the `Interview` row (`evaluationStatus`), and
+`InterviewsService.onModuleInit` re-enqueues rows stuck in `QUEUED`/`PROCESSING`
+on boot — so an interrupted job resumes regardless of backend.
 
 ## Migration
 

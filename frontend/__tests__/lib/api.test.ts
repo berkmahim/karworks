@@ -579,4 +579,15 @@ describe('buildDynamicVariables', () => {
     expect(vars.candidate_target_role).toBe('Staff Engineer');
     expect(vars.candidate_seniority).toBe('Senior');
   });
+
+  it('injects reliability policies that prevent premature topic transitions', () => {
+    const vars = buildDynamicVariables(makeMockProfile());
+
+    expect(vars.turn_taking_policy).toContain('Do not treat a short pause');
+    expect(vars.answer_completion_policy).toContain('clearly finishes');
+    expect(vars.structured_flow_policy).toContain('planned sequence');
+    expect(vars.asr_repair_policy).toContain('garbled');
+    expect(vars.pivot_instruction).toContain('Never infer a skip from silence');
+    expect(vars.closing_instruction).toContain('only after the candidate');
+  });
 });

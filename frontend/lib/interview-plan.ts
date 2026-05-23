@@ -12,7 +12,8 @@ import type {
  *
  * The ElevenLabs agent's system prompt references these via the
  * `{{interview_plan}}`, `{{interview_subareas_count}}`,
- * `{{max_followups_per_subarea}}`, `{{closing_instruction}}` and
+ * `{{max_followups_per_subarea}}`, `{{structured_flow_policy}}`,
+ * `{{answer_completion_policy}}`, `{{closing_instruction}}` and
  * `{{pivot_instruction}}` dynamic variables, which are produced by
  * `buildDynamicVariables()` from a `getInterviewPlan(...)` result.
  *
