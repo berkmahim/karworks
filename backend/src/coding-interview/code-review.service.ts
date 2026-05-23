@@ -255,7 +255,8 @@ export class CodingCodeReviewService {
   }
 
   private buildPrompt(input: ReviewCodeInput): string {
-    const passRate = input.totalCount > 0 ? input.passedCount / input.totalCount : 0;
+    const passRate =
+      input.totalCount > 0 ? input.passedCount / input.totalCount : 0;
     const testFailureCitations = input.perTestSummary
       .filter((t) => !t.passed)
       .map(

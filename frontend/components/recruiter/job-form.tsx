@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { createJobAction } from "@/app/actions/jobs";
+import { createJobAction, updateJobAction } from "@/app/actions/jobs";
 import {
   CODING_LANGUAGE_LABELS,
   DISCIPLINE_LABELS,
@@ -27,6 +27,7 @@ import {
   type CodingLanguage,
   type Discipline,
   type InterviewDifficulty,
+  type JobPosting,
   type JobStage,
   type Specialization,
 } from "@/lib/api";
@@ -55,22 +56,35 @@ const DISCIPLINES: Discipline[] = [
 ];
 
 /**
- * Recruiter form for creating a job posting. Captures the configurable
- * pipeline (which stages to run) plus the shared context (seniority, JD,
- * track hints) the candidate's interview will inherit. On success, routes
- * back to the job list where the magic link can be copied.
+ * Recruiter form for creating OR editing a job posting. Captures the
+ * configurable pipeline (which stages to run) plus the shared context
+ * (seniority, JD, track hints) the candidate's interview will inherit.
+ *
+ * Pass `job` to edit an existing posting (pre-fills fields, PATCHes on save);
+ * omit it to create a new one. On success, routes back to the job list where
+ * the magic link can be copied.
  */
-export function CreateJobForm() {
+export function JobForm({ job }: { job?: JobPosting }) {
   const router = useRouter();
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [seniority, setSeniority] = useState<InterviewDifficulty>("MID");
-  const [stages, setStages] = useState<JobStage[]>(["HR", "TECHNICAL"]);
-  const [language, setLanguage] = useState("English");
-  const [codingLanguage, setCodingLanguage] =
-    useState<CodingLanguage>("javascript");
-  const [discipline, setDiscipline] = useState<Discipline | "">("");
-  const [specialization, setSpecialization] = useState<Specialization | "">("");
+  const isEdit = job !== undefined;
+  const [title, setTitle] = useState(job?.title ?? "");
+  const [description, setDescription] = useState(job?.description ?? "");
+  const [seniority, setSeniority] = useState<InterviewDifficulty>(
+    job?.seniority ?? "MID",
+  );
+  const [stages, setStages] = useState<JobStage[]>(
+    job?.stages ?? ["HR", "TECHNICAL"],
+  );
+  const [language, setLanguage] = useState(job?.language ?? "English");
+  const [codingLanguage, setCodingLanguage] = useState<CodingLanguage>(
+    (job?.codingLanguage as CodingLanguage) ?? "javascript",
+  );
+  const [discipline, setDiscipline] = useState<Discipline | "">(
+    job?.discipline ?? "",
+  );
+  const [specialization, setSpecialization] = useState<Specialization | "">(
+    job?.specialization ?? "",
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,7 +115,11 @@ export function CreateJobForm() {
     setError(null);
     setSubmitting(true);
     try {
-      await createJobAction({
+      // Track hints are only sent when a Technical stage + discipline are
+      // chosen. On edit, dropping the Technical stage just omits them (the
+      // backend leaves prior values untouched) — harmless, since only the
+      // Technical stage ever reads discipline/specialization.
+      const payload = {
         title: title.trim(),
         description: description.trim(),
         seniority,
@@ -112,7 +130,12 @@ export function CreateJobForm() {
         ...(hasTechnical && discipline && specialization
           ? { specialization }
           : {}),
-      });
+      };
+      if (isEdit) {
+        await updateJobAction(job.id, payload);
+      } else {
+        await createJobAction(payload);
+      }
       router.push("/recruiter/jobs");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -318,7 +341,13 @@ export function CreateJobForm() {
           ) : (
             <ArrowRight className="h-4 w-4" />
           )}
-          {submitting ? "Creating…" : "Create posting"}
+          {submitting
+            ? isEdit
+              ? "Saving…"
+              : "Creating…"
+            : isEdit
+              ? "Save changes"
+              : "Create posting"}
         </Button>
       </Card>
     </div>

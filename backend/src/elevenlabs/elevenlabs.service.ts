@@ -12,7 +12,9 @@ interface SignedUrlResponse {
 
 /** One message in the ElevenLabs conversation transcript. */
 export interface ConversationTranscriptMessage {
-  role: 'user' | 'agent' | string;
+  // `string & {}` keeps 'user'/'agent' as autocomplete hints without the union
+  // collapsing to plain `string` (and tripping no-redundant-type-constituents).
+  role: 'user' | 'agent' | (string & {});
   message: string | null;
   time_in_call_secs?: number;
 }
@@ -51,7 +53,8 @@ function readPollConfig() {
     process.env.ELEVENLABS_TRANSCRIPT_POLL_MAX_ATTEMPTS ?? 45,
   );
   return {
-    intervalMs: Number.isFinite(intervalMs) && intervalMs > 0 ? intervalMs : 2000,
+    intervalMs:
+      Number.isFinite(intervalMs) && intervalMs > 0 ? intervalMs : 2000,
     maxAttempts:
       Number.isFinite(maxAttempts) && maxAttempts > 0 ? maxAttempts : 45,
   };

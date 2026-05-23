@@ -85,8 +85,7 @@ export class RunSubmissionDto {
 
   @ApiProperty({
     description: 'Verbatim code from the editor.',
-    example:
-      'function solution(nums, target) {\n  // ... your code here\n}\n',
+    example: 'function solution(nums, target) {\n  // ... your code here\n}\n',
   })
   @IsString()
   // 1 char min so we don't silently submit an empty editor; 50KB cap so

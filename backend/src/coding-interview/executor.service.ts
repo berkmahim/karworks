@@ -136,7 +136,9 @@ export class ExecutorService {
       status,
       stdout: this.truncate(response.run.stdout ?? ''),
       stderr: this.truncate(response.run.stderr ?? ''),
-      compileOutput: this.truncate(response.compile?.stderr ?? response.compile?.stdout ?? ''),
+      compileOutput: this.truncate(
+        response.compile?.stderr ?? response.compile?.stdout ?? '',
+      ),
       // Prefer Piston's reported wall-time when available — it's the
       // nsjail-accounted runtime, not the network roundtrip. Fall back
       // to our manual measurement only when Piston didn't report
@@ -211,10 +213,7 @@ export class ExecutorService {
 
   private truncate(s: string): string {
     if (s.length <= ExecutorService.STDIO_TRUNCATE_BYTES) return s;
-    return (
-      s.slice(0, ExecutorService.STDIO_TRUNCATE_BYTES) +
-      '\n…(truncated)'
-    );
+    return s.slice(0, ExecutorService.STDIO_TRUNCATE_BYTES) + '\n…(truncated)';
   }
 
   private requireEnv(name: string): string {

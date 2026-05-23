@@ -53,8 +53,11 @@ export function sanitizeUntrusted(
   maxChars: number = DEFAULT_MAX_CHARS,
 ): string {
   const fenceStripped = text.split(UNTRUSTED_FENCE).join('');
-  // eslint-disable-next-line no-control-regex
+
   const controlStripped = fenceStripped.replace(
+    // Intentionally matches control characters — this strips them from
+    // untrusted LLM input as a sanitization step.
+    // eslint-disable-next-line no-control-regex
     /[\x00-\x08\x0B\x0C\x0E-\x1F]/g,
     '',
   );

@@ -1,5 +1,6 @@
 import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { JobsService } from './jobs.service';
 import { PublicJobResponseDto } from './dto/job-response.dto';
 
@@ -14,6 +15,10 @@ import { PublicJobResponseDto } from './dto/job-response.dto';
 export class PublicJobsController {
   constructor(private readonly jobs: JobsService) {}
 
+  // Unauthenticated + IP-keyed: tighter than the global 60/min so a scraper
+  // can't enumerate postings, but generous enough for a real candidate landing
+  // (one fetch per page load).
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Get(':id')
   @ApiOperation({ summary: 'Public job posting details for the apply landing' })
   @ApiParam({ name: 'id', description: 'JobPosting UUID' })

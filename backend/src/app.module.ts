@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { SentryGlobalFilter, SentryModule } from '@sentry/nestjs/setup';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -18,6 +19,9 @@ import { JobsModule } from './jobs/jobs.module';
 
 @Module({
   imports: [
+    // Sentry must be the first import so its global hooks wrap everything
+    // downstream. No-op at runtime unless SENTRY_DSN is set (see instrument.ts).
+    SentryModule.forRoot(),
     // Default policy: 60 req/min per IP across the whole API. Tighter
     // per-route caps live next to the routes themselves (see UsersController
     // resume upload + analysis regenerate).
@@ -38,6 +42,9 @@ import { JobsModule } from './jobs/jobs.module';
   controllers: [AppController],
   providers: [
     AppService,
+    // Reports unhandled exceptions to Sentry, then delegates to Nest's
+    // default exception handling (so HTTP responses are unchanged).
+    { provide: APP_FILTER, useClass: SentryGlobalFilter },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })

@@ -3,13 +3,16 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
+import { mockDeep, mockReset } from 'jest-mock-extended';
 import { CompositeService } from './composite.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 
 const mockGenerateContent = jest.fn();
 jest.mock('@google/generative-ai', () => {
-  const actual = jest.requireActual('@google/generative-ai');
+  const actual = jest.requireActual<typeof import('@google/generative-ai')>(
+    '@google/generative-ai',
+  );
   return {
     ...actual,
     GoogleGenerativeAI: jest.fn().mockImplementation(() => ({
@@ -88,12 +91,8 @@ const SAMPLE_REPORT_JSON = {
   executiveSummary: 'You are a strong .NET developer with gaps in caching...',
 };
 
-const mockPrismaService = {
-  user: { findUnique: jest.fn() },
-  interviewEvaluation: { findMany: jest.fn() },
-  interview: { findMany: jest.fn() },
-  globalReport: { findUnique: jest.fn(), upsert: jest.fn() },
-};
+// Typed deep mock — every prisma.<model>.<method> is a typed jest mock.
+const mockPrismaService = mockDeep<PrismaService>();
 
 // CompositeService now pulls live-coding scores via the submission
 // service so it can include them in the overall average. Default the
@@ -123,6 +122,7 @@ describe('CompositeService', () => {
 
     service = module.get<CompositeService>(CompositeService);
     jest.clearAllMocks();
+    mockReset(mockPrismaService);
     // Default the new live-coding query to an empty list so existing
     // voice-only tests don't have to know about it. Tests exercising
     // the LIVE_CODING path override this.

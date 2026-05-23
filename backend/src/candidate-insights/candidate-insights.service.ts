@@ -48,7 +48,6 @@ const INTERVIEW_WITH_EVALUATION_INCLUDE = {
   evaluation: true,
 } satisfies Prisma.InterviewInclude;
 
-type ProfileUser = Prisma.UserGetPayload<{ include: typeof PROFILE_INCLUDE }>;
 type InterviewWithEvaluation = Prisma.InterviewGetPayload<{
   include: typeof INTERVIEW_WITH_EVALUATION_INCLUDE;
 }>;
@@ -134,7 +133,10 @@ export class CandidateInsightsService {
     userId: string,
     interviewId: string,
   ): Promise<LearningPlanResponseDto> {
-    const interview = await this.getOwnedEvaluatedInterview(userId, interviewId);
+    const interview = await this.getOwnedEvaluatedInterview(
+      userId,
+      interviewId,
+    );
     const evaluation = interview.evaluation;
     if (!evaluation) {
       throw new NotFoundException('Interview evaluation not found');
@@ -257,7 +259,11 @@ export class CandidateInsightsService {
     const cohortScores = this.averageEvaluationScores(cohort);
     const metrics = [
       this.benchmarkMetric('Overall score', candidateScores.overall, cohort),
-      this.benchmarkMetric('Interview score', candidateScores.interview, cohort),
+      this.benchmarkMetric(
+        'Interview score',
+        candidateScores.interview,
+        cohort,
+      ),
       this.benchmarkMetric('CV score', candidateScores.cv, cohort),
     ].map((m, index) => ({
       ...m,
@@ -337,7 +343,10 @@ export class CandidateInsightsService {
     userId: string,
     interviewId: string,
   ): Promise<ReplayInsightsResponseDto> {
-    const interview = await this.getOwnedEvaluatedInterview(userId, interviewId);
+    const interview = await this.getOwnedEvaluatedInterview(
+      userId,
+      interviewId,
+    );
     const evaluation = interview.evaluation;
     if (!evaluation) {
       throw new NotFoundException('Interview evaluation not found');
@@ -468,9 +477,7 @@ export class CandidateInsightsService {
 
   private difficultyOptions(): CalibrationOptionDto[] {
     return Object.values(InterviewDifficulty).map((value) => ({
-      label: value
-        .toLowerCase()
-        .replace(/^\w/, (char) => char.toUpperCase()),
+      label: value.toLowerCase().replace(/^\w/, (char) => char.toUpperCase()),
       value,
       description: this.difficultyDescription(value),
     }));
@@ -491,7 +498,9 @@ export class CandidateInsightsService {
     }
   }
 
-  private questionFeedback(value: Prisma.JsonValue | null): QuestionFeedbackShape[] {
+  private questionFeedback(
+    value: Prisma.JsonValue | null,
+  ): QuestionFeedbackShape[] {
     if (!Array.isArray(value)) return [];
     const result: QuestionFeedbackShape[] = [];
     for (const item of value) {
@@ -623,7 +632,9 @@ export class CandidateInsightsService {
           ? 0
           : Math.round(scores.reduce((sum, s) => sum + s, 0) / scores.length),
       percentile:
-        scores.length === 0 ? 0 : Math.round((belowOrEqual / scores.length) * 100),
+        scores.length === 0
+          ? 0
+          : Math.round((belowOrEqual / scores.length) * 100),
       cohortSize: scores.length,
     };
   }

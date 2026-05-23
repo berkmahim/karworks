@@ -53,12 +53,13 @@ export class DeliveryMetricsDto {
 export class QuestionFeedbackDto {
   @ApiProperty({
     description: "The interviewer's question, paraphrased to one sentence",
-    example: 'How do you decide between server and client components in Next.js?',
+    example:
+      'How do you decide between server and client components in Next.js?',
   })
   question: string;
 
   @ApiProperty({
-    description: "Faithful 1-2 sentence summary of what the candidate said",
+    description: 'Faithful 1-2 sentence summary of what the candidate said',
     example:
       'You said server components are for fetching data and client ones are for interactivity, but did not mention rendering boundaries.',
   })
@@ -68,7 +69,7 @@ export class QuestionFeedbackDto {
     description:
       'What was strong, weak, or missing about the answer — written to the candidate',
     example:
-      "Your distinction was directionally right but surface-level. You skipped *why* it matters: bundle size, streaming, and where mutations happen.",
+      'Your distinction was directionally right but surface-level. You skipped *why* it matters: bundle size, streaming, and where mutations happen.',
   })
   feedback: string;
 
@@ -81,7 +82,7 @@ export class QuestionFeedbackDto {
 
   @ApiProperty({
     description:
-      "Optional concrete example the candidate could have invoked, often pulled from their own CV. Empty string when nothing obvious fits.",
+      'Optional concrete example the candidate could have invoked, often pulled from their own CV. Empty string when nothing obvious fits.',
     example:
       "You could have referenced your AvukatJET migration: the legal-document table was a perfect server-component fit because it's read-heavy and the rows never change after render.",
   })

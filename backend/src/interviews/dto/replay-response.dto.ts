@@ -12,7 +12,7 @@ export class ReplayTurnDto {
     description:
       "Which side spoke this turn. 'user' is the candidate; 'agent' is the AI interviewer.",
   })
-  role: 'agent' | 'user' | string;
+  role: 'agent' | 'user' | (string & {});
 
   @ApiPropertyOptional({
     description: 'Spoken text for the turn. Null on rare malformed turns.',
@@ -49,7 +49,7 @@ export class ReplayResponseDto {
 
   @ApiProperty({
     description:
-      "Total seconds in the call (max time_in_call_secs across turns). Used " +
+      'Total seconds in the call (max time_in_call_secs across turns). Used ' +
       "as a fallback when the audio element's `duration` isn't yet known.",
     example: 612,
   })

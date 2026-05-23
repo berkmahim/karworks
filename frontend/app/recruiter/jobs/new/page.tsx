@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { CreateJobForm } from "@/components/recruiter/create-job-form";
+import { JobForm } from "@/components/recruiter/job-form";
 
 /**
  * `/recruiter/jobs/new` — create a job posting. Gated by the recruiter
@@ -31,7 +31,7 @@ export default function NewJobPage() {
         </p>
       </div>
 
-      <CreateJobForm />
+      <JobForm />
     </div>
   );
 }

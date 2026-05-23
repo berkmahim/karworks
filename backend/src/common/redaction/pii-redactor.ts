@@ -42,8 +42,7 @@
  *    because of regex weirdness.
  */
 
-const EMAIL_REGEX =
-  /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi;
+const EMAIL_REGEX = /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi;
 
 // Matches international + local formats with various separators. Tightened
 // to require at least 7 digits to avoid clobbering things like "2 of 3" or
@@ -107,7 +106,7 @@ export function redactPii(input: string): RedactionResult {
     return '[ADDRESS]';
   });
 
-  text = text.replace(POSTAL_REGEX, (match) => {
+  text = text.replace(POSTAL_REGEX, () => {
     // Don't strip purely-numeric tokens that happen to be 5 digits but live
     // in a context that's clearly not an address (e.g. "$10000 budget").
     // We can't know context here, so accept the false positive — postal

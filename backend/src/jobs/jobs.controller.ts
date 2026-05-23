@@ -50,7 +50,9 @@ export class JobsController {
   }
 
   @Get()
-  @ApiOperation({ summary: "List the organization's job postings (newest first)" })
+  @ApiOperation({
+    summary: "List the organization's job postings (newest first)",
+  })
   @ApiResponse({ status: 200, type: [JobResponseDto] })
   list(@Req() req: AuthenticatedRequest): Promise<JobResponseDto[]> {
     return this.jobs.findAllForOrg(req.auth.orgId!);

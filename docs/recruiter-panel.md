@@ -89,6 +89,11 @@ Recruiter routes are protected by `ClerkAuthGuard` and `RecruiterGuard`.
   server-side with the top two scored candidates and refetches on re-selection.
 - `/interview/sequential/setup?jobId=<uuid>` renders the public candidate
   landing and starts the tagged pipeline after sign-in.
+- `/recruiter/candidates/[id]` is the candidate drill-down: leaderboard names
+  link here to show per-stage scorecards (score, strengths, weaknesses,
+  detailed feedback and skill axes), backed by
+  `GET /recruiter/candidates/:sequentialInterviewId` (org-scoped, 404 across
+  tenants).
 
 ## Phase 2 Read Models
 

@@ -26,14 +26,8 @@ import { CodingHintService } from './coding-hint.service';
 import { CodingProblemDto } from './dto/coding-problem.dto';
 import { RunSubmissionDto } from './dto/run-submission.dto';
 import { RunResultDto } from './dto/run-result.dto';
-import {
-  CodingResultsDto,
-  CodeReviewDto,
-} from './dto/coding-results.dto';
-import {
-  HintRequestDto,
-  HintResponseDto,
-} from './dto/hint-request.dto';
+import { CodingResultsDto, CodeReviewDto } from './dto/coding-results.dto';
+import { HintRequestDto, HintResponseDto } from './dto/hint-request.dto';
 import type { CodingLanguage } from './executor.types';
 
 /**
@@ -74,7 +68,7 @@ export class CodingInterviewController {
   @ApiQuery({
     name: 'interviewId',
     description:
-      "UUID of the interview the candidate is currently solving in. " +
+      'UUID of the interview the candidate is currently solving in. ' +
       'Used to authorise that this problem was selected for them.',
   })
   @ApiResponse({ status: 200, type: CodingProblemDto })
@@ -83,7 +77,7 @@ export class CodingInterviewController {
     status: 403,
     description:
       'Interview is not owned by the caller, or the problem was not ' +
-      "selected for this interview",
+      'selected for this interview',
   })
   @ApiResponse({ status: 404, description: 'Interview or problem not found' })
   getProblem(
@@ -103,7 +97,7 @@ export class CodingInterviewController {
     summary: 'Run candidate code against VISIBLE test cases (fast feedback)',
     description:
       "Used by the editor's 'Run' button. Hits visible cases only so " +
-      "iteration stays snappy. Persists a CodingSubmission row with " +
+      'iteration stays snappy. Persists a CodingSubmission row with ' +
       "isFinal=false; doesn't lock anything in for the post-interview " +
       'evaluator.',
   })
@@ -133,7 +127,7 @@ export class CodingInterviewController {
     summary: 'Submit candidate code against ALL test cases (final)',
     description:
       "Used by the editor's 'Submit' button. Hits visible + hidden " +
-      "cases, persists with isFinal=true. The post-interview evaluator " +
+      'cases, persists with isFinal=true. The post-interview evaluator ' +
       'reads only isFinal=true submissions when scoring code work.',
   })
   @ApiParam({ name: 'interviewId', description: 'Interview UUID' })
@@ -156,7 +150,7 @@ export class CodingInterviewController {
 
   @Get('interviews/:interviewId/results/:problemId')
   @ApiOperation({
-    summary: 'Read the candidate\'s final-submission results for a problem',
+    summary: "Read the candidate's final-submission results for a problem",
     description:
       'Returns everything the /interview/[id]/coding/results page needs ' +
       'in one round-trip: final code, per-test breakdown, hint history, ' +
@@ -236,7 +230,7 @@ export class CodingInterviewController {
   @ApiOperation({
     summary: 'Request a one-sentence hint while solving a coding problem',
     description:
-      'Sends the candidate\'s current code + problem to Gemini, gets ' +
+      "Sends the candidate's current code + problem to Gemini, gets " +
       'back a calibrated nudge (never the full solution). Each hint is ' +
       'persisted with hintNumber + codeSnapshot so the recruiter ' +
       'dashboard can later show the hint history. Hint count does NOT ' +

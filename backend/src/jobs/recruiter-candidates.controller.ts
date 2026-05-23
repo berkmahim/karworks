@@ -1,7 +1,18 @@
-import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -11,6 +22,7 @@ import type { AuthenticatedRequest } from '../common/types/authenticated-request
 import { JobsService } from './jobs.service';
 import { RecruiterCandidatesQueryDto } from './dto/recruiter-candidates-query.dto';
 import { RecruiterCandidateRowDto } from './dto/recruiter-candidate-response.dto';
+import { RecruiterCandidateDetailDto } from './dto/recruiter-candidate-detail.dto';
 import {
   RecruiterRadarRequestDto,
   RecruiterRadarResponseDto,
@@ -40,6 +52,24 @@ export class RecruiterCandidatesController {
     @Query() query: RecruiterCandidatesQueryDto,
   ): Promise<RecruiterCandidateRowDto[]> {
     return this.jobs.listRecruiterCandidates(req.auth.orgId!, query.jobId);
+  }
+
+  @Get(':id')
+  @ApiOperation({
+    summary: 'Drill into one candidate pipeline (per-stage scorecards)',
+    description:
+      'Returns the rolled-up header plus a scorecard per stage — scores, ' +
+      'strengths, weaknesses, detailed feedback and skill axes. Org-scoped: a ' +
+      'flow from another tenant returns 404.',
+  })
+  @ApiParam({ name: 'id', description: 'SequentialInterview UUID' })
+  @ApiResponse({ status: 200, type: RecruiterCandidateDetailDto })
+  @ApiResponse({ status: 404, description: 'Not found in this organization' })
+  detail(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<RecruiterCandidateDetailDto> {
+    return this.jobs.getCandidateDetail(req.auth.orgId!, id);
   }
 
   @Post('radar')

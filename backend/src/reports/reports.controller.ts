@@ -61,7 +61,7 @@ export class ReportsController {
   @Get('skill-radars')
   @ApiOperation({
     summary:
-      "Career-level skill radars — per-category averages of every " +
+      'Career-level skill radars — per-category averages of every ' +
       "skillRating across the candidate's interview history.",
     description:
       'Aggregates `InterviewEvaluation.skillRatings` (voice categories) ' +

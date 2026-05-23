@@ -55,7 +55,7 @@ export const DAILY_CHALLENGE_QUESTIONS: DailyChallengeQuestion[] = [
   },
   {
     question:
-      "Tell me about a time you disagreed with a senior engineer about a technical decision. How did you resolve it, and what did you take from the experience?",
+      'Tell me about a time you disagreed with a senior engineer about a technical decision. How did you resolve it, and what did you take from the experience?',
     topic: 'Behavioural — collaboration',
     category: InterviewCategory.HR,
     discipline: null,

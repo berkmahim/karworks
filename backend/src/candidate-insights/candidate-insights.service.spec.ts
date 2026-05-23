@@ -97,12 +97,28 @@ describe('CandidateInsightsService', () => {
     it('compares candidate scores against the matching cohort', async () => {
       prisma.interview.findMany
         .mockResolvedValueOnce([
-          interviewFixture({ overallScore: 80, cvScore: 82, interviewScore: 78 }),
+          interviewFixture({
+            overallScore: 80,
+            cvScore: 82,
+            interviewScore: 78,
+          }),
         ])
         .mockResolvedValueOnce([
-          interviewFixture({ overallScore: 60, cvScore: 62, interviewScore: 58 }),
-          interviewFixture({ overallScore: 80, cvScore: 82, interviewScore: 78 }),
-          interviewFixture({ overallScore: 90, cvScore: 91, interviewScore: 89 }),
+          interviewFixture({
+            overallScore: 60,
+            cvScore: 62,
+            interviewScore: 58,
+          }),
+          interviewFixture({
+            overallScore: 80,
+            cvScore: 82,
+            interviewScore: 78,
+          }),
+          interviewFixture({
+            overallScore: 90,
+            cvScore: 91,
+            interviewScore: 89,
+          }),
         ]);
 
       const result = await service.getBenchmarks('user_1');
@@ -223,7 +239,8 @@ function interviewFixture(
           question: 'How would you structure a large React app?',
           candidateAnswer: 'I would split components.',
           feedback: 'The answer was too implementation-heavy.',
-          suggestedAnswer: 'Explain module boundaries, data ownership, and trade-offs.',
+          suggestedAnswer:
+            'Explain module boundaries, data ownership, and trade-offs.',
           exampleToStandOut: 'Mention a production refactor you led.',
           strength: 'weak',
         },

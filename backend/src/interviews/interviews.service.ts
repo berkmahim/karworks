@@ -5,9 +5,11 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  type OnModuleInit,
 } from '@nestjs/common';
 import {
   Discipline,
+  EvaluationStatus,
   Interview,
   InterviewCategory,
   InterviewDifficulty,
@@ -22,12 +24,16 @@ import {
   type GenerativeModel,
   type Schema,
 } from '@google/generative-ai';
+import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   ElevenlabsService,
   ConversationSummary,
 } from '../elevenlabs/elevenlabs.service';
-import { computeDeliveryMetrics, type DeliveryMetrics } from './delivery-metrics';
+import {
+  computeDeliveryMetrics,
+  type DeliveryMetrics,
+} from './delivery-metrics';
 import {
   PlanGeneratorService,
   type GeneratedInterviewPlan,
@@ -36,18 +42,23 @@ import {
 import { CodingProblemSelectorService } from '../coding-interview/coding-problem-selector.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { CreateInterviewDto } from './dto/create-interview.dto';
-import {
-  GeneratedInterviewPlanDto,
-} from './dto/interview-response.dto';
+import { GeneratedInterviewPlanDto } from './dto/interview-response.dto';
 import { DifficultySuggestionDto } from './dto/difficulty-suggestion.dto';
 import { InterviewResponseDto } from './dto/interview-response.dto';
 import { EvaluationResponseDto } from './dto/evaluation-response.dto';
+import { EvaluationStatusDto } from './dto/evaluation-status.dto';
+import { EvaluationQueueService } from './evaluation-queue.service';
 import {
   fenceUntrusted,
   UNTRUSTED_INPUT_DIRECTIVE,
 } from '../common/llm/untrusted-input';
 import { InterviewListItemDto } from './dto/interview-list-item.dto';
 import { PublicInterviewDto } from './dto/public-interview.dto';
+
+/** How many times the background worker retries a single evaluation. */
+const MAX_EVALUATION_ATTEMPTS = 4;
+/** Base delay for exponential backoff between evaluation attempts (ms). */
+const EVALUATION_RETRY_BASE_MS = 3_000;
 
 // ── Prisma include spec for profile + CV fields used by the evaluator ─────────
 const EVALUATOR_PROFILE_INCLUDE = {
@@ -79,9 +90,7 @@ function formatTaxonomyForPrompt(
     return disciplineLabel || 'software engineering';
   }
   const specLabel = specialization.toLowerCase().replace(/_/g, ' ');
-  return disciplineLabel
-    ? `${specLabel} (${disciplineLabel})`
-    : specLabel;
+  return disciplineLabel ? `${specLabel} (${disciplineLabel})` : specLabel;
 }
 
 /**
@@ -259,8 +268,7 @@ const SKILL_RUBRIC_BY_CATEGORY: Partial<
     },
     {
       skill: 'Self-Awareness',
-      description:
-        'honest reflection on mistakes and a genuine growth mindset',
+      description: 'honest reflection on mistakes and a genuine growth mindset',
     },
   ],
   [InterviewCategory.TECHNICAL]: [
@@ -315,8 +323,7 @@ const SKILL_RUBRIC_BY_CATEGORY: Partial<
     },
     {
       skill: 'Failure Modes',
-      description:
-        'anticipating failure, degradation and operational concerns',
+      description: 'anticipating failure, degradation and operational concerns',
     },
   ],
 };
@@ -337,7 +344,7 @@ function skillRubricFor(
  * and conversation transcript into a structured scorecard.
  */
 @Injectable()
-export class InterviewsService {
+export class InterviewsService implements OnModuleInit {
   private readonly logger = new Logger(InterviewsService.name);
   private readonly evaluatorModel: GenerativeModel | null;
   private readonly evaluatorModelName =
@@ -349,6 +356,7 @@ export class InterviewsService {
     private readonly planGenerator: PlanGeneratorService,
     private readonly problemSelector: CodingProblemSelectorService,
     private readonly codingSubmissions: CodingSubmissionService,
+    private readonly evaluationQueue: EvaluationQueueService,
   ) {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
     if (!apiKey) {
@@ -368,6 +376,39 @@ export class InterviewsService {
       this.logger.log(
         `Gemini interview evaluator ready (model=${this.evaluatorModelName})`,
       );
+    }
+  }
+
+  /**
+   * Wire the background evaluation worker and recover any jobs interrupted by
+   * a restart. A row left in QUEUED or PROCESSING means the previous process
+   * died mid-flight (or before picking the job up), so we re-enqueue it — the
+   * processor is idempotent (returns early if an evaluation already exists).
+   */
+  async onModuleInit(): Promise<void> {
+    this.evaluationQueue.registerProcessor((interviewId) =>
+      this.processEvaluation(interviewId),
+    );
+
+    try {
+      const stuck = await this.prisma.interview.findMany({
+        where: {
+          evaluationStatus: {
+            in: [EvaluationStatus.QUEUED, EvaluationStatus.PROCESSING],
+          },
+          conversationId: { not: null },
+        },
+        select: { id: true },
+      });
+      if (stuck.length > 0) {
+        this.logger.warn(
+          `Recovering ${stuck.length} interrupted evaluation job(s) after restart`,
+        );
+        for (const row of stuck) this.evaluationQueue.enqueue(row.id);
+      }
+    } catch (err) {
+      // Recovery is best-effort — never block boot on it.
+      this.logger.error('Evaluation recovery scan failed', err);
     }
   }
 
@@ -394,8 +435,8 @@ export class InterviewsService {
           jobId: dto.jobId ?? null,
           status: InterviewStatus.PENDING,
           category: dto.category,
-          discipline: isTechnical ? dto.discipline ?? null : null,
-          specialization: isTechnical ? dto.specialization ?? null : null,
+          discipline: isTechnical ? (dto.discipline ?? null) : null,
+          specialization: isTechnical ? (dto.specialization ?? null) : null,
           difficulty: dto.difficulty,
           targetRoleOverride: dto.targetRoleOverride ?? null,
           seniorityOverride: dto.seniorityOverride ?? null,
@@ -689,9 +730,7 @@ export class InterviewsService {
       where: { id: sourceInterviewId },
     });
     if (!source) {
-      throw new NotFoundException(
-        `Interview ${sourceInterviewId} not found`,
-      );
+      throw new NotFoundException(`Interview ${sourceInterviewId} not found`);
     }
     if (source.candidateId !== candidateId) {
       throw new ForbiddenException(
@@ -761,9 +800,7 @@ export class InterviewsService {
       throw new NotFoundException(`Interview ${interviewId} not found`);
     }
     if (interview.candidateId !== candidateId) {
-      throw new ForbiddenException(
-        'You can only replay your own interviews',
-      );
+      throw new ForbiddenException('You can only replay your own interviews');
     }
     if (!interview.conversationId) {
       // Pre-evaluation rows or legacy rows that never went through the new
@@ -783,7 +820,8 @@ export class InterviewsService {
       timeInCallSecs: t.time_in_call_secs ?? null,
     }));
     const durationSecs = turns.reduce(
-      (max, t) => (t.timeInCallSecs && t.timeInCallSecs > max ? t.timeInCallSecs : max),
+      (max, t) =>
+        t.timeInCallSecs && t.timeInCallSecs > max ? t.timeInCallSecs : max,
       0,
     );
 
@@ -945,16 +983,16 @@ export class InterviewsService {
         // "this interview has SOME score" — voice or coding. We keep
         // the field name for backward compatibility with the dashboard
         // components that already read it.
-        hasEvaluation: isCoding
-          ? codingScore !== null
-          : i.evaluation !== null,
+        hasEvaluation: isCoding ? codingScore !== null : i.evaluation !== null,
         overallScore: isCoding
           ? codingScore
-          : i.evaluation?.overallScore ?? null,
+          : (i.evaluation?.overallScore ?? null),
         // cv/interview channels are voice-specific concepts — stay
         // null on coding rows by design.
-        cvScore: isCoding ? null : i.evaluation?.cvScore ?? null,
-        interviewScore: isCoding ? null : i.evaluation?.interviewScore ?? null,
+        cvScore: isCoding ? null : (i.evaluation?.cvScore ?? null),
+        interviewScore: isCoding
+          ? null
+          : (i.evaluation?.interviewScore ?? null),
         category: i.category,
         discipline: i.discipline,
         specialization: i.specialization,
@@ -1014,11 +1052,11 @@ export class InterviewsService {
       };
     }
 
-    const evaluatedRows = recent.filter(
-      (r) => r.evaluation !== null,
-    ) as Array<(typeof recent)[number] & {
-      evaluation: NonNullable<(typeof recent)[number]['evaluation']>;
-    }>;
+    const evaluatedRows = recent.filter((r) => r.evaluation !== null) as Array<
+      (typeof recent)[number] & {
+        evaluation: NonNullable<(typeof recent)[number]['evaluation']>;
+      }
+    >;
 
     const avg =
       evaluatedRows.reduce((s, r) => s + r.evaluation.overallScore, 0) /
@@ -1053,26 +1091,26 @@ export class InterviewsService {
   }
 
   /**
-   * Runs the Deep Evaluation pipeline for a finished interview.
+   * Enqueue the Deep Evaluation pipeline for a finished interview and return
+   * immediately. This is the request-path entry point: it does only cheap work
+   * (authorise, persist the conversationId, flip status to QUEUED) and hands
+   * the slow transcript-fetch + Gemini call to a background worker. The
+   * candidate is never blocked on — or stranded by — an overloaded Gemini.
    *
-   * Flow:
-   *   1. Verify the interview exists and belongs to the caller
-   *   2. Return the existing evaluation if one is already persisted (idempotent)
-   *   3. Fetch the ElevenLabs conversation transcript
-   *   4. Load the candidate's profile + cvText
-   *   5. Call OpenAI with a strict JSON-schema structured output
-   *   6. Persist + return the InterviewEvaluation
+   * Idempotent:
+   *   - already COMPLETED      → returns COMPLETED, no re-enqueue
+   *   - QUEUED / PROCESSING    → returns current status, no duplicate job
+   *   - NOT_STARTED / FAILED   → (re)enqueues and returns QUEUED
    *
-   * @param interviewId   UUID of the interview session
-   * @param conversationId  ElevenLabs conversation ID from the client
-   * @param candidateId   Clerk userId of the authenticated caller
+   * @param interviewId    UUID of the interview session
+   * @param conversationId ElevenLabs conversation ID from the client
+   * @param candidateId    Clerk userId of the authenticated caller
    */
-  async evaluate(
+  async enqueueEvaluation(
     interviewId: string,
-    conversationId: string,
+    conversationId: string | null,
     candidateId: string,
-  ): Promise<EvaluationResponseDto> {
-    // ── 1. Load + authorise ────────────────────────────────────────────────
+  ): Promise<EvaluationStatusDto> {
     const interview = await this.prisma.interview.findUnique({
       where: { id: interviewId },
       include: { evaluation: true },
@@ -1084,34 +1122,182 @@ export class InterviewsService {
       throw new ForbiddenException('You may only evaluate your own interviews');
     }
 
-    // ── 2. Idempotency ─────────────────────────────────────────────────────
+    // Already scored — nothing to do.
     if (interview.evaluation) {
-      this.logger.log(`Evaluation already exists for interview ${interviewId}`);
-      return this.toEvaluationDto(interview.evaluation);
+      return {
+        status: EvaluationStatus.COMPLETED,
+        error: null,
+        attempts: interview.evaluationAttempts,
+      };
     }
 
-    // ── 3. Fetch transcript ────────────────────────────────────────────────
-    // Poll until ElevenLabs has finalised the transcript; calling immediately
-    // after the session ends used to return an empty transcript and
-    // poison the evaluator (interviewScore = 0). See
-    // `waitForFinalTranscript` for the polling contract.
+    // Already in flight — don't double-enqueue.
+    if (
+      interview.evaluationStatus === EvaluationStatus.QUEUED ||
+      interview.evaluationStatus === EvaluationStatus.PROCESSING
+    ) {
+      return {
+        status: interview.evaluationStatus,
+        error: null,
+        attempts: interview.evaluationAttempts,
+      };
+    }
+
+    // First attempt sends the conversationId; the retry path omits it, so fall
+    // back to the value persisted on the first try.
+    const effectiveConversationId = conversationId ?? interview.conversationId;
+    if (!effectiveConversationId) {
+      throw new BadRequestException(
+        'No conversation id available to evaluate this interview',
+      );
+    }
+
+    // Fresh request or a retry after FAILED: persist the conversationId,
+    // reset the error, mark QUEUED, and hand off to the worker.
+    await this.prisma.interview.update({
+      where: { id: interviewId },
+      data: {
+        conversationId: effectiveConversationId,
+        evaluationStatus: EvaluationStatus.QUEUED,
+        evaluationError: null,
+      },
+    });
+    this.evaluationQueue.enqueue(interviewId);
+
+    return {
+      status: EvaluationStatus.QUEUED,
+      error: null,
+      attempts: interview.evaluationAttempts,
+    };
+  }
+
+  /**
+   * Background worker body — runs OFF the request path, invoked by
+   * EvaluationQueueService. Does the slow work (transcript poll + Gemini) with
+   * bounded retries + exponential backoff, then lands the row in COMPLETED or
+   * FAILED. Idempotent: returns early if an evaluation already exists, so a
+   * restart-recovery re-enqueue is harmless.
+   *
+   * Never throws — failures are recorded on the row so the candidate's results
+   * page can surface a precise message and a Retry button.
+   */
+  async processEvaluation(interviewId: string): Promise<void> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+      include: { evaluation: true },
+    });
+    if (!interview) {
+      this.logger.error(`processEvaluation: interview ${interviewId} vanished`);
+      return;
+    }
+    // Idempotency — another path (or a prior run) already produced the score.
+    if (interview.evaluation) {
+      if (interview.evaluationStatus !== EvaluationStatus.COMPLETED) {
+        await this.prisma.interview.update({
+          where: { id: interviewId },
+          data: { evaluationStatus: EvaluationStatus.COMPLETED },
+        });
+      }
+      return;
+    }
+    if (!interview.conversationId) {
+      await this.markEvaluationFailed(
+        interviewId,
+        'No conversation id on record — cannot fetch the transcript.',
+      );
+      return;
+    }
+
+    await this.prisma.interview.update({
+      where: { id: interviewId },
+      data: { evaluationStatus: EvaluationStatus.PROCESSING },
+    });
+
+    try {
+      await this.runEvaluationWithRetries(interview, interview.conversationId);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Unknown evaluation error';
+      this.logger.error(
+        `Evaluation for interview ${interviewId} failed after retries: ${message}`,
+      );
+      // Surface terminal evaluation failures to Sentry. They're caught +
+      // recorded on the row (never rethrown), so the global filter won't see
+      // them — capture explicitly so the failure is observable in prod.
+      Sentry.captureException(err, {
+        tags: { area: 'evaluation' },
+        extra: { interviewId },
+      });
+      await this.markEvaluationFailed(interviewId, message);
+    }
+  }
+
+  /**
+   * The actual transcript-fetch + Gemini + persist, retried with exponential
+   * backoff. Each attempt bumps `evaluationAttempts`. A P2002 (a concurrent
+   * writer beat us to the row) is treated as success.
+   */
+  private async runEvaluationWithRetries(
+    interview: Interview,
+    conversationId: string,
+  ): Promise<void> {
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= MAX_EVALUATION_ATTEMPTS; attempt++) {
+      await this.prisma.interview.update({
+        where: { id: interview.id },
+        data: { evaluationAttempts: { increment: 1 } },
+      });
+      try {
+        await this.runAndPersistEvaluation(interview, conversationId);
+        return;
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          // Someone else persisted it concurrently — that's a success.
+          await this.prisma.interview.update({
+            where: { id: interview.id },
+            data: { evaluationStatus: EvaluationStatus.COMPLETED },
+          });
+          return;
+        }
+        lastError = error;
+        this.logger.warn(
+          `Evaluation attempt ${attempt}/${MAX_EVALUATION_ATTEMPTS} for ` +
+            `interview ${interview.id} failed: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+        );
+        if (attempt < MAX_EVALUATION_ATTEMPTS) {
+          // Exponential backoff: 3s, 6s, 12s … gives Gemini time to recover.
+          await this.sleep(EVALUATION_RETRY_BASE_MS * 2 ** (attempt - 1));
+        }
+      }
+    }
+    throw lastError instanceof Error
+      ? lastError
+      : new Error('Evaluation failed');
+  }
+
+  /** One evaluation attempt: poll transcript, call Gemini, persist scorecard. */
+  private async runAndPersistEvaluation(
+    interview: Interview,
+    conversationId: string,
+  ): Promise<void> {
     const conversation =
       await this.elevenlabs.waitForFinalTranscript(conversationId);
 
-    // ── 4. Load candidate profile + CV ─────────────────────────────────────
     const candidate = await this.prisma.user.findUnique({
-      where: { id: candidateId },
+      where: { id: interview.candidateId },
       include: EVALUATOR_PROFILE_INCLUDE,
     });
     if (!candidate) {
-      throw new NotFoundException(`Candidate ${candidateId} not found`);
+      throw new NotFoundException(
+        `Candidate ${interview.candidateId} not found`,
+      );
     }
 
-    // ── 5. Call evaluator (Gemini) ─────────────────────────────────────────
-    // Pass the JD too so the scorecard reflects whether the candidate
-    // demonstrated what the role actually requires — not just generic
-    // technical depth. The CV-vs-transcript discrepancy logic still runs;
-    // the JD is an additional axis on top.
     const result = await this.runEvaluator(candidate, conversation, {
       category: interview.category,
       discipline: interview.discipline,
@@ -1120,71 +1306,91 @@ export class InterviewsService {
       targetJobDescription: interview.targetJobDescription ?? null,
     });
 
-    // ── 5b. Compute deterministic delivery metrics ─────────────────────────
-    // Pure function over the transcript — no LLM call, no failure modes
-    // worth catching. Surfaces "how they said it" alongside Gemini's "what
-    // they said". See `delivery-metrics.ts` for the scoring curves.
     const deliveryMetrics = computeDeliveryMetrics(conversation.transcript);
 
-    // ── 6. Persist ─────────────────────────────────────────────────────────
-    try {
-      const saved = await this.prisma.interviewEvaluation.create({
-        data: {
-          interviewId,
-          cvScore: result.cvScore,
-          interviewScore: result.interviewScore,
-          overallScore: result.overallScore,
-          pros: result.pros,
-          cons: result.cons,
-          cvDiscrepancies: result.cvDiscrepancies,
-          hiddenStrengths: result.hiddenStrengths,
-          detailedFeedback: result.detailedFeedback,
-          // Cast through unknown because Prisma's `Json` input type is the
-          // generic `Prisma.InputJsonValue`; our typed arrays satisfy it
-          // structurally but the compiler can't see that.
-          skillRatings:
-            result.skillRatings as unknown as Prisma.InputJsonValue,
-          questionFeedback:
-            result.questionFeedback as unknown as Prisma.InputJsonValue,
-          deliveryScore: deliveryMetrics.score,
-          deliveryMetrics:
-            deliveryMetrics as unknown as Prisma.InputJsonValue,
-        },
-      });
+    const saved = await this.prisma.interviewEvaluation.create({
+      data: {
+        interviewId: interview.id,
+        cvScore: result.cvScore,
+        interviewScore: result.interviewScore,
+        overallScore: result.overallScore,
+        pros: result.pros,
+        cons: result.cons,
+        cvDiscrepancies: result.cvDiscrepancies,
+        hiddenStrengths: result.hiddenStrengths,
+        detailedFeedback: result.detailedFeedback,
+        skillRatings: result.skillRatings as unknown as Prisma.InputJsonValue,
+        questionFeedback:
+          result.questionFeedback as unknown as Prisma.InputJsonValue,
+        deliveryScore: deliveryMetrics.score,
+        deliveryMetrics: deliveryMetrics as unknown as Prisma.InputJsonValue,
+      },
+    });
 
-      // Mark the interview as completed once we have a scorecard. Also
-      // persist the ElevenLabs conversationId so the replay page can pull
-      // transcript + audio later without re-polling.
-      await this.prisma.interview.update({
-        where: { id: interviewId },
-        data: {
-          status: InterviewStatus.COMPLETED,
-          conversationId,
-        },
-      });
+    await this.prisma.interview.update({
+      where: { id: interview.id },
+      data: {
+        status: InterviewStatus.COMPLETED,
+        evaluationStatus: EvaluationStatus.COMPLETED,
+        evaluationError: null,
+        conversationId,
+      },
+    });
 
-      this.logger.log(
-        `Evaluation saved for interview ${interviewId} (overall=${saved.overallScore})`,
-      );
-      return this.toEvaluationDto(saved);
-    } catch (error) {
-      // A race could still produce P2002 (another request saved it first) —
-      // fall back to the existing record so the client always sees one.
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        const existing = await this.prisma.interviewEvaluation.findUnique({
-          where: { interviewId },
-        });
-        if (existing) return this.toEvaluationDto(existing);
-      }
-      this.logger.error(
-        `Failed to persist evaluation for interview ${interviewId}`,
-        error,
-      );
-      throw error;
+    this.logger.log(
+      `Evaluation saved for interview ${interview.id} (overall=${saved.overallScore})`,
+    );
+  }
+
+  /** Record a terminal evaluation failure with a candidate-facing message. */
+  private async markEvaluationFailed(
+    interviewId: string,
+    message: string,
+  ): Promise<void> {
+    await this.prisma.interview.update({
+      where: { id: interviewId },
+      data: {
+        evaluationStatus: EvaluationStatus.FAILED,
+        evaluationError: message.slice(0, 500),
+      },
+    });
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  /**
+   * Read the detached-evaluation status for the caller's interview. The
+   * results page polls this to show a "scoring…" state, then either the
+   * scorecard (COMPLETED) or a Retry affordance (FAILED).
+   */
+  async getEvaluationStatus(
+    interviewId: string,
+    candidateId: string,
+  ): Promise<EvaluationStatusDto> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+      select: {
+        candidateId: true,
+        evaluationStatus: true,
+        evaluationError: true,
+        evaluationAttempts: true,
+      },
+    });
+    if (!interview) {
+      throw new NotFoundException(`Interview ${interviewId} not found`);
     }
+    if (interview.candidateId !== candidateId) {
+      throw new ForbiddenException(
+        'You may only view your own evaluation status',
+      );
+    }
+    return {
+      status: interview.evaluationStatus,
+      error: interview.evaluationError,
+      attempts: interview.evaluationAttempts,
+    };
   }
 
   /**
@@ -1378,7 +1584,7 @@ ${sessionFraming}${jdFraming}${categoryScoringLens}
 Your job is to synthesize ${sessionContext.targetJobDescription ? 'four' : 'three'} independent signals into a single scorecard:
   1. The candidate's declared PROFILE (self-reported: target role, tech stack, experience)
   2. The candidate's parsed CV TEXT (what they put on paper)
-  3. The INTERVIEW TRANSCRIPT (what they actually demonstrated)${sessionContext.targetJobDescription ? "\n  4. The JOB DESCRIPTION above (what the role actually demands)" : ''}
+  3. The INTERVIEW TRANSCRIPT (what they actually demonstrated)${sessionContext.targetJobDescription ? '\n  4. The JOB DESCRIPTION above (what the role actually demands)' : ''}
 
 Critically, cross-reference the CV against the transcript. Call out:
   - DISCREPANCIES: claims on the CV the candidate could not back up in the interview.
@@ -1496,9 +1702,8 @@ ${fenceUntrusted(
     dto.targetJobDescription = interview.targetJobDescription ?? null;
     // Cast through unknown — Prisma types `Json?` columns as
     // `Prisma.JsonValue | null`, but we know the structural shape.
-    dto.generatedPlan = (interview.generatedPlan ?? null) as
-      | GeneratedInterviewPlanDto
-      | null;
+    dto.generatedPlan = (interview.generatedPlan ??
+      null) as GeneratedInterviewPlanDto | null;
     // Sequential-flow context: lets the live-session pages decide
     // whether to route Back / "Next" actions to /interview/sequential/[id]
     // instead of /dashboard.
@@ -1528,17 +1733,16 @@ ${fenceUntrusted(
     // Legacy rows produced before this column existed will be null; the
     // frontend renders the per-question section only when this is a
     // non-empty array.
-    dto.questionFeedback = (evalRow.questionFeedback ??
-      null) as QuestionFeedback[] | null;
+    dto.questionFeedback = (evalRow.questionFeedback ?? null) as
+      | QuestionFeedback[]
+      | null;
     // Delivery channel — null on legacy rows, structured object on new ones.
     dto.deliveryScore = evalRow.deliveryScore ?? null;
     dto.deliveryMetrics = (evalRow.deliveryMetrics ??
       null) as DeliveryMetrics | null;
     // Per-skill radar ratings — null on legacy rows; the frontend hides
     // the radar chart when this is null or empty.
-    dto.skillRatings = (evalRow.skillRatings ?? null) as
-      | SkillRating[]
-      | null;
+    dto.skillRatings = (evalRow.skillRatings ?? null) as SkillRating[] | null;
     dto.createdAt = evalRow.createdAt;
     return dto;
   }
@@ -1633,7 +1837,8 @@ async function callGeminiWithRetry(
     } catch (error) {
       lastError = error;
       const status = extractGeminiStatus(error);
-      const isTransient = status !== null && TRANSIENT_GEMINI_STATUSES.has(status);
+      const isTransient =
+        status !== null && TRANSIENT_GEMINI_STATUSES.has(status);
 
       if (!isTransient || attempt === maxAttempts) {
         // Either non-retryable, or we've exhausted retries — bubble up.
@@ -1652,7 +1857,9 @@ async function callGeminiWithRetry(
   }
 
   // Defensive — the loop above always either returns or throws.
-  throw lastError ?? new Error('Gemini retry exhausted with no error captured');
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Gemini retry exhausted with no error captured');
 }
 
 /**

@@ -841,12 +841,13 @@ describe('UsersService', () => {
       // assert the mock fallback covers the full extended schema — this is
       // what guarantees the UI exercises every card without a Gemini key.
       mockPrismaService.cvAnalysis.create.mockImplementation(
-        async ({ data }: { data: Record<string, unknown> }) => ({
-          id: 'ana_ext',
-          userId: 'user_abc123',
-          createdAt: new Date('2026-04-23T00:00:00Z'),
-          ...data,
-        }),
+        ({ data }: { data: Record<string, unknown> }) =>
+          Promise.resolve({
+            id: 'ana_ext',
+            userId: 'user_abc123',
+            createdAt: new Date('2026-04-23T00:00:00Z'),
+            ...data,
+          }),
       );
 
       await service.analyzeCvWithAi('some CV text', 'user_abc123');
@@ -1071,10 +1072,11 @@ describe('UsersService', () => {
           }),
       );
       mockPrismaService.cvAnalysis.create.mockImplementation(
-        async ({ data }: { data: { overallScore: number } }) => ({
-          ...storedRow,
-          overallScore: data.overallScore,
-        }),
+        ({ data }: { data: { overallScore: number } }) =>
+          Promise.resolve({
+            ...storedRow,
+            overallScore: data.overallScore,
+          }),
       );
 
       const pWrong = service.analyzeCvWithAi('the WRONG cv', 'user_abc123');

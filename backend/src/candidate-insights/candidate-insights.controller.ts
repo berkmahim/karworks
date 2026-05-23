@@ -56,7 +56,10 @@ export class CandidateInsightsController {
   @ApiResponse({ status: 200, type: LearningPlanResponseDto })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   @ApiResponse({ status: 403, description: 'Interview not owned by caller' })
-  @ApiResponse({ status: 404, description: 'Interview or evaluation not found' })
+  @ApiResponse({
+    status: 404,
+    description: 'Interview or evaluation not found',
+  })
   getLearningPlan(
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) interviewId: string,
@@ -91,7 +94,9 @@ export class CandidateInsightsController {
   @ApiResponse({ status: 200, type: PortfolioResponseDto })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   @ApiResponse({ status: 404, description: 'Candidate not found' })
-  getPortfolio(@Req() req: AuthenticatedRequest): Promise<PortfolioResponseDto> {
+  getPortfolio(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<PortfolioResponseDto> {
     return this.insights.getPortfolio(req.auth.sub);
   }
 
@@ -107,7 +112,10 @@ export class CandidateInsightsController {
   @ApiResponse({ status: 200, type: ReplayInsightsResponseDto })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   @ApiResponse({ status: 403, description: 'Interview not owned by caller' })
-  @ApiResponse({ status: 404, description: 'Interview or evaluation not found' })
+  @ApiResponse({
+    status: 404,
+    description: 'Interview or evaluation not found',
+  })
   getReplayInsights(
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) interviewId: string,

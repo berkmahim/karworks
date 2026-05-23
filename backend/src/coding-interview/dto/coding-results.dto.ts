@@ -10,7 +10,10 @@ export class CodingSkillRatingDto {
   @ApiProperty({ description: 'Competency name.', example: 'Correctness' })
   skill: string;
 
-  @ApiProperty({ description: '0-100 rating for this competency.', example: 82 })
+  @ApiProperty({
+    description: '0-100 rating for this competency.',
+    example: 82,
+  })
   score: number;
 
   @ApiProperty({
@@ -98,7 +101,7 @@ export class CodingResultsDto {
   submissionId: string;
 
   @ApiProperty({
-    description: 'The candidate\'s submitted source verbatim.',
+    description: "The candidate's submitted source verbatim.",
   })
   code: string;
 

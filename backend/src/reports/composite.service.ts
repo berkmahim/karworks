@@ -177,8 +177,7 @@ export class CompositeService {
     const avgCv =
       evaluations.length > 0
         ? Math.round(
-            evaluations.reduce((s, e) => s + e.cvScore, 0) /
-              evaluations.length,
+            evaluations.reduce((s, e) => s + e.cvScore, 0) / evaluations.length,
           )
         : 0;
     const avgInt =
@@ -331,9 +330,11 @@ ${user.cvText ?? '(No CV uploaded)'}
 ${evaluationsSummary || '(No voice interviews on file — base your narrative on the CV / profile / live-coding signal below.)'}
 
 == LIVE-CODING SUBMISSIONS (${codingScores.length} session(s)) ==
-${codingScores.length > 0
-  ? `Per-session pass-rate scores (0-100): ${codingScores.join(', ')}. Average: ${Math.round(codingScores.reduce((s, x) => s + x, 0) / codingScores.length)}.`
-  : '(No live-coding sessions completed.)'}`;
+${
+  codingScores.length > 0
+    ? `Per-session pass-rate scores (0-100): ${codingScores.join(', ')}. Average: ${Math.round(codingScores.reduce((s, x) => s + x, 0) / codingScores.length)}.`
+    : '(No live-coding sessions completed.)'
+}`;
 
     try {
       const response = await this.reportModel.generateContent(prompt);

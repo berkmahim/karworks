@@ -1,4 +1,5 @@
 import 'dotenv/config'; // Must be the very first import so env vars are available before any module loads
+import './instrument'; // Sentry init — must run before Nest/HTTP modules load (no-op without SENTRY_DSN)
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
@@ -89,7 +90,7 @@ async function bootstrap() {
 bootstrap().catch((err) => {
   // Surface the failure clearly and exit non-zero so process supervisors
   // (Docker, systemd, PaaS) restart or page on a real boot failure.
-  // eslint-disable-next-line no-console
+
   console.error('[Bootstrap] fatal startup error', err);
   process.exit(1);
 });

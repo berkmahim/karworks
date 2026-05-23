@@ -9,7 +9,9 @@ import { GeminiAnalysisService } from './gemini-analysis.service';
 const mockGenerateContent = jest.fn();
 
 jest.mock('@google/generative-ai', () => {
-  const actual = jest.requireActual('@google/generative-ai');
+  const actual = jest.requireActual<typeof import('@google/generative-ai')>(
+    '@google/generative-ai',
+  );
   return {
     ...actual,
     GoogleGenerativeAI: jest.fn().mockImplementation(() => ({

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import { Loader2, GitCompareArrows } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -179,9 +180,12 @@ export function TalentComparison({
                       />
                     </TableCell>
                     <TableCell>
-                      <div className="font-medium text-foreground">
+                      <Link
+                        href={`/recruiter/candidates/${candidate.sequentialInterviewId}`}
+                        className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+                      >
                         {candidate.candidateLabel}
-                      </div>
+                      </Link>
                       <div className="mt-1 text-xs text-muted-foreground">
                         {candidate.targetRole ?? "No target role"}
                       </div>

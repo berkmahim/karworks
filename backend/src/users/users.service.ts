@@ -688,10 +688,7 @@ export class UsersService {
    * uploads and keeps the map key compact.
    */
   private static cvAnalysisCacheKey(userId: string, cvText: string): string {
-    const hash = createHash('sha256')
-      .update(cvText)
-      .digest('hex')
-      .slice(0, 16);
+    const hash = createHash('sha256').update(cvText).digest('hex').slice(0, 16);
     return `${userId}:${hash}`;
   }
 
@@ -717,9 +714,7 @@ export class UsersService {
         ms,
       );
     });
-    return Promise.race([promise, timeout]).finally(() =>
-      clearTimeout(timer),
-    );
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
   }
 
   /**
@@ -741,7 +736,7 @@ export class UsersService {
         experienceLevel: user.experienceLevel,
         techStack: user.techStack,
       };
-    } catch (error) {
+    } catch {
       this.logger.warn(
         `Could not load candidate context for ${userId}, proceeding without it`,
       );
@@ -1202,9 +1197,7 @@ export class UsersService {
     // 'gemini' = produced by the real LLM. 'mock' = deterministic fallback.
     // Surfacing this lets the UI tell the candidate "this is a placeholder,
     // re-run when Gemini is configured" instead of pretending it's real.
-    dto.source = (row.source === 'mock' ? 'mock' : 'gemini') as
-      | 'gemini'
-      | 'mock';
+    dto.source = row.source === 'mock' ? 'mock' : 'gemini';
 
     dto.createdAt = row.createdAt;
     return dto;

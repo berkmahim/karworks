@@ -1,10 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import {
-  InterviewCategory,
-  InterviewStatus,
-  JobPosting,
-  Prisma,
-} from '@prisma/client';
+import { InterviewCategory, JobPosting, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { CreateJobDto } from './dto/create-job.dto';
@@ -18,6 +13,10 @@ import {
   RecruiterRadarCandidateDto,
   RecruiterRadarResponseDto,
 } from './dto/recruiter-radar.dto';
+import {
+  RecruiterCandidateDetailDto,
+  RecruiterStageScorecardDto,
+} from './dto/recruiter-candidate-detail.dto';
 
 const INTERVIEW_WITH_EVALUATION_INCLUDE = {
   evaluation: true,
@@ -99,10 +98,7 @@ export class JobsService {
     return jobs.map((j) => this.toResponse(j));
   }
 
-  async findOneForOrg(
-    id: string,
-    clerkOrgId: string,
-  ): Promise<JobResponseDto> {
+  async findOneForOrg(id: string, clerkOrgId: string): Promise<JobResponseDto> {
     return this.toResponse(await this.getOwnedOrThrow(id, clerkOrgId));
   }
 
@@ -115,7 +111,8 @@ export class JobsService {
 
     const data: Prisma.JobPostingUpdateInput = {};
     if (dto.title !== undefined) data.title = dto.title.trim();
-    if (dto.description !== undefined) data.description = dto.description.trim();
+    if (dto.description !== undefined)
+      data.description = dto.description.trim();
     if (dto.seniority !== undefined) data.seniority = dto.seniority;
     if (dto.stages !== undefined) data.stages = dto.stages;
     if (dto.discipline !== undefined) data.discipline = dto.discipline;
@@ -123,7 +120,8 @@ export class JobsService {
       data.specialization = dto.specialization;
     if (dto.codingLanguage !== undefined)
       data.codingLanguage = dto.codingLanguage;
-    if (dto.language !== undefined) data.language = dto.language?.trim() || null;
+    if (dto.language !== undefined)
+      data.language = dto.language?.trim() || null;
     if (dto.status !== undefined) data.status = dto.status;
 
     const updated = await this.prisma.jobPosting.update({
@@ -198,6 +196,58 @@ export class JobsService {
   }
 
   /**
+   * Full drill-down for one candidate pipeline: the rolled-up header plus a
+   * scorecard per stage (scores, strengths/weaknesses, detailed feedback and
+   * skill axes). Org-scoped — a flow from another tenant (or a bad id) is a
+   * 404, so existence never leaks across organizations.
+   */
+  async getCandidateDetail(
+    clerkOrgId: string,
+    sequentialInterviewId: string,
+  ): Promise<RecruiterCandidateDetailDto> {
+    const flow = await this.prisma.sequentialInterview.findUnique({
+      where: { id: sequentialInterviewId },
+      include: {
+        candidate: { select: { id: true, email: true, targetRole: true } },
+        job: { select: { id: true, title: true } },
+      },
+    });
+    if (!flow || flow.clerkOrgId !== clerkOrgId) {
+      throw new NotFoundException('Candidate pipeline not found');
+    }
+
+    const interviews = await this.interviewsForFlows([flow]);
+    const codingScores = await this.codingScoreMap(interviews);
+    const stages = await this.shapeStageScorecards(
+      this.interviewsByParent(interviews).get(flow.id) ?? [],
+      codingScores,
+    );
+
+    const scored = stages
+      .map((s) => s.score)
+      .filter((s): s is number => s !== null);
+    const overallScore =
+      scored.length > 0
+        ? Math.round(scored.reduce((sum, s) => sum + s, 0) / scored.length)
+        : null;
+
+    return {
+      sequentialInterviewId: flow.id,
+      candidateId: flow.candidateId,
+      candidateLabel: this.candidateLabel(flow),
+      targetRole: flow.candidate.targetRole,
+      jobId: flow.jobId,
+      jobTitle: flow.job?.title ?? null,
+      status: flow.status,
+      difficulty: flow.difficulty,
+      overallScore,
+      startedAt: flow.createdAt,
+      completedAt: flow.completedAt,
+      stages,
+    };
+  }
+
+  /**
    * Batch radar read model for comparing 2-3 candidates. Every requested
    * flow must belong to the caller's org; otherwise we return a 404 rather
    * than revealing which id crossed a tenant boundary.
@@ -233,7 +283,9 @@ export class JobsService {
       ),
     );
     const skills = [
-      ...new Set(candidates.flatMap((candidate) => candidate.axes.map((a) => a.skill))),
+      ...new Set(
+        candidates.flatMap((candidate) => candidate.axes.map((a) => a.skill)),
+      ),
     ].sort((a, b) => a.localeCompare(b));
 
     return {
@@ -289,33 +341,49 @@ export class JobsService {
   ): Promise<RecruiterCandidateRowDto[]> {
     const interviews = await this.interviewsForFlows(flows);
     const byParent = this.interviewsByParent(interviews);
-    return Promise.all(
-      flows.map(async (flow) => {
-        const stages = await this.shapeStages(byParent.get(flow.id) ?? []);
-        const scored = stages
-          .map((stage) => stage.score)
-          .filter((score): score is number => score !== null);
-        const overallScore =
-          scored.length > 0
-            ? Math.round(scored.reduce((sum, score) => sum + score, 0) / scored.length)
-            : null;
+    // Resolve every coding stage's score in ONE query (was an N+1 per row).
+    const codingScores = await this.codingScoreMap(interviews);
 
-        return {
-          sequentialInterviewId: flow.id,
-          candidateId: flow.candidateId,
-          candidateLabel: this.candidateLabel(flow),
-          targetRole: flow.candidate.targetRole,
-          jobId: flow.jobId,
-          jobTitle: flow.job?.title ?? null,
-          status: flow.status,
-          difficulty: flow.difficulty,
-          overallScore,
-          stages,
-          startedAt: flow.createdAt,
-          completedAt: flow.completedAt,
-        };
-      }),
-    );
+    return flows.map((flow) => {
+      const stages = this.shapeStages(
+        byParent.get(flow.id) ?? [],
+        codingScores,
+      );
+      const scored = stages
+        .map((stage) => stage.score)
+        .filter((score): score is number => score !== null);
+      const overallScore =
+        scored.length > 0
+          ? Math.round(
+              scored.reduce((sum, score) => sum + score, 0) / scored.length,
+            )
+          : null;
+
+      return {
+        sequentialInterviewId: flow.id,
+        candidateId: flow.candidateId,
+        candidateLabel: this.candidateLabel(flow),
+        targetRole: flow.candidate.targetRole,
+        jobId: flow.jobId,
+        jobTitle: flow.job?.title ?? null,
+        status: flow.status,
+        difficulty: flow.difficulty,
+        overallScore,
+        stages,
+        startedAt: flow.createdAt,
+        completedAt: flow.completedAt,
+      };
+    });
+  }
+
+  /** Batch-resolve coding-stage scores for a set of interviews (one query). */
+  private async codingScoreMap(
+    interviews: InterviewWithEvaluation[],
+  ): Promise<Map<string, number | null>> {
+    const codingIds = interviews
+      .filter((i) => i.category === InterviewCategory.LIVE_CODING)
+      .map((i) => i.id);
+    return this.codingSubmissions.getInterviewCodingScores(codingIds);
   }
 
   private async interviewsForFlows(
@@ -344,22 +412,59 @@ export class JobsService {
     return map;
   }
 
-  private async shapeStages(
+  private shapeStages(
     interviews: InterviewWithEvaluation[],
-  ): Promise<RecruiterCandidateStageDto[]> {
-    const ordered = [...interviews].sort((a, b) => {
-      return this.categoryOrder(a.category) - this.categoryOrder(b.category);
-    });
-    return Promise.all(
-      ordered.map(async (interview) => ({
+    codingScores: Map<string, number | null>,
+  ): RecruiterCandidateStageDto[] {
+    return [...interviews]
+      .sort(
+        (a, b) =>
+          this.categoryOrder(a.category) - this.categoryOrder(b.category),
+      )
+      .map((interview) => ({
         category: interview.category,
         status: interview.status,
         interviewId: interview.id,
         score:
           interview.category === InterviewCategory.LIVE_CODING
-            ? await this.codingSubmissions.getInterviewCodingScore(interview.id)
-            : interview.evaluation?.overallScore ?? null,
-      })),
+            ? (codingScores.get(interview.id) ?? null)
+            : (interview.evaluation?.overallScore ?? null),
+      }));
+  }
+
+  /**
+   * Like `shapeStages`, but enriched for the candidate drill-down: each stage
+   * carries its strengths/weaknesses, detailed feedback and skill axes.
+   * Voice stages read from the InterviewEvaluation; the coding stage has no
+   * evaluation row, so its score + skill axes come from the code review
+   * (pros/cons/feedback stay empty there).
+   */
+  private async shapeStageScorecards(
+    interviews: InterviewWithEvaluation[],
+    codingScores: Map<string, number | null>,
+  ): Promise<RecruiterStageScorecardDto[]> {
+    const ordered = [...interviews].sort(
+      (a, b) => this.categoryOrder(a.category) - this.categoryOrder(b.category),
+    );
+    return Promise.all(
+      ordered.map(async (interview) => {
+        const isCoding = interview.category === InterviewCategory.LIVE_CODING;
+        const evaluation = interview.evaluation;
+        return {
+          category: interview.category,
+          status: interview.status,
+          interviewId: interview.id,
+          score: isCoding
+            ? (codingScores.get(interview.id) ?? null)
+            : (evaluation?.overallScore ?? null),
+          pros: evaluation?.pros ?? [],
+          cons: evaluation?.cons ?? [],
+          detailedFeedback: evaluation?.detailedFeedback ?? null,
+          skillRatings: isCoding
+            ? await this.codingSkillRatings(interview.id)
+            : this.skillRatings(evaluation?.skillRatings),
+        };
+      }),
     );
   }
 

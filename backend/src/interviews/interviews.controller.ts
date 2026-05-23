@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
@@ -19,6 +20,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Discipline, Specialization } from '@prisma/client';
+import { Throttle } from '@nestjs/throttler';
 import { ClerkAuthGuard } from '../common/guards/clerk-auth.guard';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { InterviewsService } from './interviews.service';
@@ -26,14 +28,13 @@ import { CreateInterviewDto } from './dto/create-interview.dto';
 import { InterviewResponseDto } from './dto/interview-response.dto';
 import { EvaluateInterviewDto } from './dto/evaluate-interview.dto';
 import { EvaluationResponseDto } from './dto/evaluation-response.dto';
+import { EvaluationStatusDto } from './dto/evaluation-status.dto';
 import { InterviewListItemDto } from './dto/interview-list-item.dto';
 import { DifficultySuggestionDto } from './dto/difficulty-suggestion.dto';
 import { CodingAssignmentDto } from './dto/coding-assignment.dto';
 import { CreatePracticeRetryDto } from './dto/practice-retry.dto';
 import { GeneratePlanRequestDto } from './dto/generate-plan-request.dto';
-import {
-  GeneratedInterviewPlanDto,
-} from './dto/interview-response.dto';
+import { GeneratedInterviewPlanDto } from './dto/interview-response.dto';
 import { ReplayResponseDto } from './dto/replay-response.dto';
 import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import type { Response } from 'express';
@@ -120,7 +121,7 @@ export class InterviewsController {
   @ApiResponse({ status: 200, description: 'Interview deleted' })
   @ApiResponse({ status: 400, description: 'Interview state forbids deletion' })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
-  @ApiResponse({ status: 403, description: 'Not the caller\'s interview' })
+  @ApiResponse({ status: 403, description: "Not the caller's interview" })
   @ApiResponse({ status: 404, description: 'Interview not found' })
   delete(
     @Req() req: AuthenticatedRequest,
@@ -133,10 +134,10 @@ export class InterviewsController {
   @ApiOperation({
     summary: 'Suggest the next interview difficulty for the caller',
     description:
-      "Returns an InterviewDifficulty enum + the reason behind it. The " +
-      "frontend uses this on the /interview/new picker to pre-select a " +
-      "level instead of forcing the candidate to guess. Optional query " +
-      "params narrow the consideration to interviews matching a specific " +
+      'Returns an InterviewDifficulty enum + the reason behind it. The ' +
+      'frontend uses this on the /interview/new picker to pre-select a ' +
+      'level instead of forcing the candidate to guess. Optional query ' +
+      'params narrow the consideration to interviews matching a specific ' +
       'discipline and/or specialization.',
   })
   @ApiQuery({ name: 'discipline', enum: Discipline, required: false })
@@ -187,7 +188,7 @@ export class InterviewsController {
       'Picks problem(s) from the curated bank matching the interview ' +
       "difficulty and writes them to the row's `selectedProblemIds`. " +
       'Idempotent — re-runs return the existing set without re-picking. ' +
-      "Phase A picks 1 problem deterministically; Phase B will let the " +
+      'Phase A picks 1 problem deterministically; Phase B will let the ' +
       'plan generator pick 1-3 with JD/CV awareness.',
   })
   @ApiParam({ name: 'id', description: 'Interview UUID', required: true })
@@ -210,7 +211,7 @@ export class InterviewsController {
     summary: 'Generate (or regenerate) the dynamic outline for an interview',
     description:
       'Calls Gemini with the candidate CV + JD + seniority + time budget ' +
-      "and persists the resulting outline on the row. The picker calls this " +
+      'and persists the resulting outline on the row. The picker calls this ' +
       'before the candidate hits Start so it can show a preview screen — ' +
       'idempotent, can be re-run as many times as needed before the live ' +
       'session starts.',
@@ -244,7 +245,7 @@ export class InterviewsController {
   @ApiOperation({
     summary: "Retry a single question from this interview's scorecard",
     description:
-      'Creates a brand-new PENDING interview that inherits this session\'s ' +
+      "Creates a brand-new PENDING interview that inherits this session's " +
       'category / discipline / specialization / difficulty / overrides, but ' +
       'with `practiceQuestion` set to the supplied question text. The ' +
       'ElevenLabs agent receives this as a dynamic variable and leads with ' +
@@ -263,7 +264,10 @@ export class InterviewsController {
   })
   @ApiResponse({ status: 400, description: 'Question text missing or invalid' })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
-  @ApiResponse({ status: 403, description: 'Source interview not owned by caller' })
+  @ApiResponse({
+    status: 403,
+    description: 'Source interview not owned by caller',
+  })
   @ApiResponse({ status: 404, description: 'Source interview not found' })
   practiceRetry(
     @Req() req: AuthenticatedRequest,
@@ -277,14 +281,21 @@ export class InterviewsController {
     );
   }
 
+  // Enqueue is cheap + idempotent, but cap it so a client can't spam the
+  // worker queue. Comfortably above the first-attempt + a few manual retries.
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post(':id/evaluate')
+  @HttpCode(202)
   @ApiOperation({
-    summary: 'Run the Deep Evaluation pipeline on a finished interview',
+    summary: 'Queue the Deep Evaluation pipeline for a finished interview',
     description:
-      "Fetches the ElevenLabs transcript, fuses it with the candidate's CV " +
-      'and declared profile, then calls the evaluation engine to produce a ' +
-      'structured scorecard. Idempotent — returns the existing scorecard if ' +
-      'evaluation has already been run for this interview.',
+      'Persists the conversationId, marks the interview QUEUED, and hands the ' +
+      'slow transcript-fetch + Gemini scoring to a background worker — then ' +
+      'returns immediately so the candidate is never blocked on an overloaded ' +
+      'Gemini. Idempotent: re-posting a COMPLETED interview is a no-op; a ' +
+      'FAILED one is re-queued (this is the "Retry evaluation" path). Poll ' +
+      'GET /:id/evaluation/status for progress and GET /:id/evaluation for the ' +
+      'finished scorecard.',
   })
   @ApiParam({
     name: 'id',
@@ -292,29 +303,49 @@ export class InterviewsController {
     example: '550e8400-e29b-41d4-a716-446655440000',
   })
   @ApiResponse({
-    status: 201,
-    description: 'Evaluation produced',
-    type: EvaluationResponseDto,
+    status: 202,
+    description: 'Evaluation queued (or already completed)',
+    type: EvaluationStatusDto,
   })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   @ApiResponse({
     status: 403,
     description: 'Interview does not belong to the caller',
   })
-  @ApiResponse({
-    status: 404,
-    description: 'Interview or conversation not found',
-  })
+  @ApiResponse({ status: 404, description: 'Interview not found' })
   evaluate(
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: EvaluateInterviewDto,
-  ): Promise<EvaluationResponseDto> {
-    return this.interviewsService.evaluate(
+  ): Promise<EvaluationStatusDto> {
+    return this.interviewsService.enqueueEvaluation(
       id,
-      dto.conversationId,
+      dto.conversationId ?? null,
       req.auth.sub,
     );
+  }
+
+  @Get(':id/evaluation/status')
+  @ApiOperation({
+    summary: 'Poll the detached evaluation status for an interview',
+    description:
+      'Returns QUEUED / PROCESSING / COMPLETED / FAILED (+ a failure reason). ' +
+      'The results page polls this to show a "scoring…" state and to decide ' +
+      'when to fetch the scorecard or offer a retry.',
+  })
+  @ApiParam({ name: 'id', description: 'Interview UUID' })
+  @ApiResponse({ status: 200, type: EvaluationStatusDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({
+    status: 403,
+    description: 'Interview does not belong to the caller',
+  })
+  @ApiResponse({ status: 404, description: 'Interview not found' })
+  getEvaluationStatus(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<EvaluationStatusDto> {
+    return this.interviewsService.getEvaluationStatus(id, req.auth.sub);
   }
 
   @Get(':id/evaluation')
@@ -378,7 +409,7 @@ export class InterviewsController {
     summary: 'Stream the rendered audio of a completed interview',
     description:
       'Proxies the audio bytes from ElevenLabs through this server. Done ' +
-      "as a proxy (not a redirect) because the ElevenLabs URL requires " +
+      'as a proxy (not a redirect) because the ElevenLabs URL requires ' +
       'an `xi-api-key` header that must never reach the browser.',
   })
   @ApiResponse({ status: 200, description: 'Audio stream (audio/mpeg)' })

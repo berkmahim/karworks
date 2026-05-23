@@ -5,6 +5,7 @@ import {
   InterviewDifficulty,
   JobPosting,
 } from '@prisma/client';
+import { mock, mockDeep, mockReset } from 'jest-mock-extended';
 import { JobsService } from './jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
@@ -13,28 +14,10 @@ const ORG_A = 'org_aaa';
 const ORG_B = 'org_bbb';
 const RECRUITER = 'user_recruiter_1';
 
-const mockPrisma = {
-  jobPosting: {
-    create: jest.fn(),
-    findMany: jest.fn(),
-    findUnique: jest.fn(),
-    update: jest.fn(),
-    delete: jest.fn(),
-  },
-  sequentialInterview: {
-    findMany: jest.fn(),
-  },
-  interview: {
-    findMany: jest.fn(),
-  },
-  codingSubmission: {
-    findMany: jest.fn(),
-  },
-};
-
-const mockCodingSubmissions = {
-  getInterviewCodingScore: jest.fn(),
-};
+// Typed deep mock: every prisma.<model>.<method> is a typed jest mock, so
+// reading `.mock.calls[…]` and stubbing `.mockResolvedValue(…)` is type-safe.
+const prisma = mockDeep<PrismaService>();
+const coding = mock<CodingSubmissionService>();
 
 function makeJob(overrides: Partial<JobPosting> = {}): JobPosting {
   return {
@@ -63,19 +46,23 @@ describe('JobsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         JobsService,
-        { provide: PrismaService, useValue: mockPrisma },
-        { provide: CodingSubmissionService, useValue: mockCodingSubmissions },
+        { provide: PrismaService, useValue: prisma },
+        { provide: CodingSubmissionService, useValue: coding },
       ],
     }).compile();
     service = module.get(JobsService);
+    coding.getInterviewCodingScores.mockResolvedValue(new Map());
   });
 
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => {
+    mockReset(prisma);
+    mockReset(coding);
+  });
 
   describe('create', () => {
     it('persists the posting with org + author from the session, not the body', async () => {
       const job = makeJob();
-      mockPrisma.jobPosting.create.mockResolvedValue(job);
+      prisma.jobPosting.create.mockResolvedValue(job);
 
       const result = await service.create(ORG_A, RECRUITER, {
         title: '  Senior Frontend Engineer  ',
@@ -85,7 +72,7 @@ describe('JobsService', () => {
         language: 'English',
       });
 
-      const data = mockPrisma.jobPosting.create.mock.calls[0][0].data;
+      const data = prisma.jobPosting.create.mock.calls[0][0].data;
       expect(data.clerkOrgId).toBe(ORG_A);
       expect(data.createdByUserId).toBe(RECRUITER);
       expect(data.title).toBe('Senior Frontend Engineer'); // trimmed
@@ -97,9 +84,9 @@ describe('JobsService', () => {
 
   describe('findAllForOrg', () => {
     it('scopes the query to the caller org', async () => {
-      mockPrisma.jobPosting.findMany.mockResolvedValue([makeJob()]);
+      prisma.jobPosting.findMany.mockResolvedValue([makeJob()]);
       await service.findAllForOrg(ORG_A);
-      expect(mockPrisma.jobPosting.findMany).toHaveBeenCalledWith(
+      expect(prisma.jobPosting.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { clerkOrgId: ORG_A } }),
       );
     });
@@ -107,13 +94,13 @@ describe('JobsService', () => {
 
   describe('findOneForOrg', () => {
     it('returns the posting when it belongs to the org', async () => {
-      mockPrisma.jobPosting.findUnique.mockResolvedValue(makeJob());
+      prisma.jobPosting.findUnique.mockResolvedValue(makeJob());
       const result = await service.findOneForOrg('job_1', ORG_A);
       expect(result.id).toBe('job_1');
     });
 
     it('404s when the posting belongs to another org (no cross-tenant leak)', async () => {
-      mockPrisma.jobPosting.findUnique.mockResolvedValue(
+      prisma.jobPosting.findUnique.mockResolvedValue(
         makeJob({ clerkOrgId: ORG_B }),
       );
       await expect(service.findOneForOrg('job_1', ORG_A)).rejects.toThrow(
@@ -122,7 +109,7 @@ describe('JobsService', () => {
     });
 
     it('404s when the posting does not exist', async () => {
-      mockPrisma.jobPosting.findUnique.mockResolvedValue(null);
+      prisma.jobPosting.findUnique.mockResolvedValue(null);
       await expect(service.findOneForOrg('missing', ORG_A)).rejects.toThrow(
         NotFoundException,
       );
@@ -131,22 +118,20 @@ describe('JobsService', () => {
 
   describe('update', () => {
     it('applies only provided fields and rejects cross-tenant edits', async () => {
-      mockPrisma.jobPosting.findUnique.mockResolvedValue(
+      prisma.jobPosting.findUnique.mockResolvedValue(
         makeJob({ clerkOrgId: ORG_B }),
       );
       await expect(
         service.update('job_1', ORG_A, { status: 'CLOSED' }),
       ).rejects.toThrow(NotFoundException);
-      expect(mockPrisma.jobPosting.update).not.toHaveBeenCalled();
+      expect(prisma.jobPosting.update).not.toHaveBeenCalled();
     });
 
     it('updates the status when owned', async () => {
-      mockPrisma.jobPosting.findUnique.mockResolvedValue(makeJob());
-      mockPrisma.jobPosting.update.mockResolvedValue(
-        makeJob({ status: 'CLOSED' }),
-      );
+      prisma.jobPosting.findUnique.mockResolvedValue(makeJob());
+      prisma.jobPosting.update.mockResolvedValue(makeJob({ status: 'CLOSED' }));
       const result = await service.update('job_1', ORG_A, { status: 'CLOSED' });
-      expect(mockPrisma.jobPosting.update.mock.calls[0][0].data).toEqual({
+      expect(prisma.jobPosting.update.mock.calls[0][0].data).toEqual({
         status: 'CLOSED',
       });
       expect(result.status).toBe('CLOSED');
@@ -155,20 +140,20 @@ describe('JobsService', () => {
 
   describe('remove', () => {
     it('refuses to delete another org posting', async () => {
-      mockPrisma.jobPosting.findUnique.mockResolvedValue(
+      prisma.jobPosting.findUnique.mockResolvedValue(
         makeJob({ clerkOrgId: ORG_B }),
       );
       await expect(service.remove('job_1', ORG_A)).rejects.toThrow(
         NotFoundException,
       );
-      expect(mockPrisma.jobPosting.delete).not.toHaveBeenCalled();
+      expect(prisma.jobPosting.delete).not.toHaveBeenCalled();
     });
 
     it('deletes an owned posting', async () => {
-      mockPrisma.jobPosting.findUnique.mockResolvedValue(makeJob());
-      mockPrisma.jobPosting.delete.mockResolvedValue(makeJob());
+      prisma.jobPosting.findUnique.mockResolvedValue(makeJob());
+      prisma.jobPosting.delete.mockResolvedValue(makeJob());
       await service.remove('job_1', ORG_A);
-      expect(mockPrisma.jobPosting.delete).toHaveBeenCalledWith({
+      expect(prisma.jobPosting.delete).toHaveBeenCalledWith({
         where: { id: 'job_1' },
       });
     });
@@ -176,7 +161,7 @@ describe('JobsService', () => {
 
   describe('findPublic', () => {
     it('returns the candidate-safe projection with open=true for ACTIVE', async () => {
-      mockPrisma.jobPosting.findUnique.mockResolvedValue(makeJob());
+      prisma.jobPosting.findUnique.mockResolvedValue(makeJob());
       const result = await service.findPublic('job_1');
       expect(result).toEqual({
         id: 'job_1',
@@ -194,7 +179,7 @@ describe('JobsService', () => {
     });
 
     it('marks open=false for a CLOSED posting', async () => {
-      mockPrisma.jobPosting.findUnique.mockResolvedValue(
+      prisma.jobPosting.findUnique.mockResolvedValue(
         makeJob({ status: 'CLOSED' }),
       );
       const result = await service.findPublic('job_1');
@@ -202,7 +187,7 @@ describe('JobsService', () => {
     });
 
     it('404s for a missing posting', async () => {
-      mockPrisma.jobPosting.findUnique.mockResolvedValue(null);
+      prisma.jobPosting.findUnique.mockResolvedValue(null);
       await expect(service.findPublic('missing')).rejects.toThrow(
         NotFoundException,
       );
@@ -211,7 +196,7 @@ describe('JobsService', () => {
 
   describe('listRecruiterCandidates', () => {
     it('returns org-scoped leaderboard rows sorted by score', async () => {
-      mockPrisma.sequentialInterview.findMany.mockResolvedValue([
+      prisma.sequentialInterview.findMany.mockResolvedValue([
         makeFlow({
           id: 'seq_low',
           candidateId: 'user_low',
@@ -231,7 +216,7 @@ describe('JobsService', () => {
           },
         }),
       ]);
-      mockPrisma.interview.findMany.mockResolvedValue([
+      prisma.interview.findMany.mockResolvedValue([
         makeInterview({
           id: 'int_low',
           sequentialInterviewId: 'seq_low',
@@ -246,7 +231,7 @@ describe('JobsService', () => {
 
       const result = await service.listRecruiterCandidates(ORG_A, 'job_1');
 
-      expect(mockPrisma.sequentialInterview.findMany).toHaveBeenCalledWith(
+      expect(prisma.sequentialInterview.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { clerkOrgId: ORG_A, jobId: 'job_1' },
         }),
@@ -261,11 +246,11 @@ describe('JobsService', () => {
 
   describe('compareCandidateRadars', () => {
     it('returns normalized radar axes for selected candidates', async () => {
-      mockPrisma.sequentialInterview.findMany.mockResolvedValue([
+      prisma.sequentialInterview.findMany.mockResolvedValue([
         makeFlow({ id: 'seq_1', candidateId: 'user_1' }),
         makeFlow({ id: 'seq_2', candidateId: 'user_2' }),
       ]);
-      mockPrisma.interview.findMany.mockResolvedValue([
+      prisma.interview.findMany.mockResolvedValue([
         makeInterview({
           sequentialInterviewId: 'seq_1',
           evaluation: {
@@ -302,12 +287,62 @@ describe('JobsService', () => {
     });
 
     it('404s when any selected flow is outside the org', async () => {
-      mockPrisma.sequentialInterview.findMany.mockResolvedValue([
+      prisma.sequentialInterview.findMany.mockResolvedValue([
         makeFlow({ id: 'seq_1' }),
       ]);
 
       await expect(
         service.compareCandidateRadars(ORG_A, ['seq_1', 'seq_missing']),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('getCandidateDetail', () => {
+    it('returns per-stage scorecards with pros/cons/feedback for the owning org', async () => {
+      prisma.sequentialInterview.findUnique.mockResolvedValue(makeFlow());
+      prisma.interview.findMany.mockResolvedValue([
+        makeInterview({
+          id: 'int_tech',
+          sequentialInterviewId: 'seq_1',
+          category: InterviewCategory.TECHNICAL,
+          evaluation: {
+            overallScore: 80,
+            pros: ['Strong fundamentals'],
+            cons: ['Shallow on scaling'],
+            detailedFeedback: 'Solid mid-level showing.',
+            skillRatings: [{ skill: 'Communication', score: 78 }],
+          },
+        }),
+      ]);
+
+      const result = await service.getCandidateDetail(ORG_A, 'seq_1');
+
+      expect(result.sequentialInterviewId).toBe('seq_1');
+      expect(result.overallScore).toBe(80);
+      expect(result.stages).toHaveLength(1);
+      expect(result.stages[0]).toMatchObject({
+        category: InterviewCategory.TECHNICAL,
+        score: 80,
+        pros: ['Strong fundamentals'],
+        cons: ['Shallow on scaling'],
+        detailedFeedback: 'Solid mid-level showing.',
+        skillRatings: [{ skill: 'Communication', score: 78 }],
+      });
+    });
+
+    it('404s when the flow belongs to another org (no cross-tenant leak)', async () => {
+      prisma.sequentialInterview.findUnique.mockResolvedValue(
+        makeFlow({ clerkOrgId: ORG_B }),
+      );
+      await expect(service.getCandidateDetail(ORG_A, 'seq_1')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('404s when the flow does not exist', async () => {
+      prisma.sequentialInterview.findUnique.mockResolvedValue(null);
+      await expect(
+        service.getCandidateDetail(ORG_A, 'missing'),
       ).rejects.toThrow(NotFoundException);
     });
   });

@@ -77,9 +77,7 @@ export class DailyChallengeService {
    * concurrent rows for one challenge. Otherwise we create a fresh
    * `practiceQuestion`-mode interview tagged with today's date.
    */
-  async startTodayAttempt(
-    candidateId: string,
-  ): Promise<InterviewResponseDto> {
+  async startTodayAttempt(candidateId: string): Promise<InterviewResponseDto> {
     const today = todayUtcMidnight();
     const challenge: DailyChallengeQuestion = getQuestionForDate(today);
 

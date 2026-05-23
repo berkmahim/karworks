@@ -30,15 +30,13 @@ export class DailyChallengeController {
   @ApiOperation({
     summary: "Get today's daily challenge + the caller's attempt status",
     description:
-      "Returns the curated question for today (UTC) plus whether the " +
+      'Returns the curated question for today (UTC) plus whether the ' +
       'authenticated candidate has already attempted or completed it. ' +
       'Drives the dashboard widget.',
   })
   @ApiResponse({ status: 200, type: DailyChallengeStatusDto })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
-  getToday(
-    @Req() req: AuthenticatedRequest,
-  ): Promise<DailyChallengeStatusDto> {
+  getToday(@Req() req: AuthenticatedRequest): Promise<DailyChallengeStatusDto> {
     return this.daily.getTodayStatus(req.auth.sub);
   }
 
@@ -47,14 +45,12 @@ export class DailyChallengeController {
     summary: "Start (or resume) the caller's attempt at today's challenge",
     description:
       "Idempotent: returns the candidate's existing attempt row if they've " +
-      "already started today, or creates a new PENDING interview tagged " +
+      'already started today, or creates a new PENDING interview tagged ' +
       'with today and pre-loaded with the daily question.',
   })
   @ApiResponse({ status: 201, type: InterviewResponseDto })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
-  startToday(
-    @Req() req: AuthenticatedRequest,
-  ): Promise<InterviewResponseDto> {
+  startToday(@Req() req: AuthenticatedRequest): Promise<InterviewResponseDto> {
     return this.daily.startTodayAttempt(req.auth.sub);
   }
 }

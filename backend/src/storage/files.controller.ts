@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Optional, Param, Res } from '@nestjs/common';
+import { Controller, Get, Optional, Param, Res } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { LocalStorageProvider } from './local-storage.provider';

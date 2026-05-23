@@ -43,8 +43,7 @@ export class ClerkAuthGuard implements CanActivate {
       const p = payload as Record<string, unknown> & {
         o?: { id?: string; rol?: string };
       };
-      const orgId =
-        (p.org_id as string | undefined) ?? p.o?.id ?? undefined;
+      const orgId = (p.org_id as string | undefined) ?? p.o?.id ?? undefined;
       const orgRole =
         (p.org_role as string | undefined) ?? p.o?.rol ?? undefined;
 

@@ -174,6 +174,70 @@ export async function fetchEvaluation(
   }
 }
 
+/** Lifecycle of the detached evaluation pipeline (mirrors the backend enum). */
+export type EvaluationLifecycle =
+  | "NOT_STARTED"
+  | "QUEUED"
+  | "PROCESSING"
+  | "COMPLETED"
+  | "FAILED";
+
+export interface EvaluationStatusInfo {
+  status: EvaluationLifecycle;
+  error: string | null;
+  attempts: number;
+}
+
+/**
+ * Polls the detached-evaluation status for an interview. The results page uses
+ * this to show a "scoring…" state, then either the scorecard (COMPLETED) or a
+ * Retry affordance (FAILED). Returns null on transport/auth failure so the
+ * caller can keep polling rather than crash.
+ */
+export async function fetchEvaluationStatus(
+  interviewId: string,
+  token: string,
+): Promise<EvaluationStatusInfo | null> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/interviews/${interviewId}/evaluation/status`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as EvaluationStatusInfo;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * (Re)queues evaluation for an interview. Pass `conversationId` on the first
+ * attempt; omit it to retry a FAILED evaluation (the backend reuses the
+ * conversationId persisted on the first try). Returns the new status.
+ */
+export async function enqueueEvaluation(
+  interviewId: string,
+  token: string,
+  conversationId?: string,
+): Promise<EvaluationStatusInfo> {
+  const res = await fetch(`${BACKEND_URL}/interviews/${interviewId}/evaluate`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(conversationId ? { conversationId } : {}),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not start evaluation (${res.status}): ${body}`);
+  }
+  return (await res.json()) as EvaluationStatusInfo;
+}
+
 // ---------------------------------------------------------------------------
 // Candidate intelligence surfaces
 // ---------------------------------------------------------------------------
@@ -2165,6 +2229,55 @@ export async function fetchRecruiterCandidates(
     return (await res.json()) as RecruiterCandidateRow[];
   } catch {
     return [];
+  }
+}
+
+export interface RecruiterStageScorecard {
+  category: InterviewCategory;
+  status: InterviewStatus;
+  interviewId: string | null;
+  score: number | null;
+  pros: string[];
+  cons: string[];
+  detailedFeedback: string | null;
+  skillRatings: { skill: string; score: number }[];
+}
+
+export interface RecruiterCandidateDetail {
+  sequentialInterviewId: string;
+  candidateId: string;
+  candidateLabel: string;
+  targetRole: string | null;
+  jobId: string | null;
+  jobTitle: string | null;
+  status: SequentialInterviewStatus;
+  difficulty: InterviewDifficulty;
+  overallScore: number | null;
+  startedAt: string;
+  completedAt: string | null;
+  stages: RecruiterStageScorecard[];
+}
+
+/**
+ * Drill into one candidate pipeline (per-stage scorecards). Org-scoped on the
+ * backend; null on any failure (404 cross-tenant / missing, or transport).
+ */
+export async function fetchRecruiterCandidateDetail(
+  token: string,
+  sequentialInterviewId: string,
+): Promise<RecruiterCandidateDetail | null> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/candidates/${sequentialInterviewId}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as RecruiterCandidateDetail;
+  } catch {
+    return null;
   }
 }
 

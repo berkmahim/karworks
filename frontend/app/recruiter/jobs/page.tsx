@@ -23,6 +23,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { CopyLinkButton } from "@/components/recruiter/copy-link-button";
+import { JobRowActions } from "@/components/recruiter/job-row-actions";
+import { OrgRequired } from "@/components/recruiter/org-required";
 import {
   fetchJobs,
   INTERVIEW_CATEGORY_LABELS,
@@ -35,7 +37,10 @@ import {
  * recruiter role + active Clerk org; this page only renders the returned rows.
  */
 export default async function RecruiterJobsPage() {
-  const { getToken } = await auth();
+  const { getToken, orgId } = await auth();
+  if (!orgId) {
+    return <OrgRequired />;
+  }
   const token = await getToken();
   const jobs = token ? await fetchJobs(token) : [];
   const activeCount = jobs.filter((job) => job.status === "ACTIVE").length;
@@ -129,6 +134,7 @@ export default async function RecruiterJobsPage() {
                 <TableHead>Status</TableHead>
                 <TableHead>Created</TableHead>
                 <TableHead className="text-right">Link</TableHead>
+                <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -227,6 +233,9 @@ function JobRow({ job }: { job: JobPosting }) {
       </TableCell>
       <TableCell className="text-right">
         <CopyLinkButton jobId={job.id} />
+      </TableCell>
+      <TableCell className="text-right">
+        <JobRowActions jobId={job.id} status={job.status} />
       </TableCell>
     </TableRow>
   );

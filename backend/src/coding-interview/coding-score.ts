@@ -53,8 +53,7 @@ export function computeCodingScore(
 
   let sum = 0;
   for (const s of latestFinalByProblem.values()) {
-    const pct =
-      s.totalCount > 0 ? (s.passedCount / s.totalCount) * 100 : 0;
+    const pct = s.totalCount > 0 ? (s.passedCount / s.totalCount) * 100 : 0;
     sum += pct;
   }
   return Math.round(sum / latestFinalByProblem.size);

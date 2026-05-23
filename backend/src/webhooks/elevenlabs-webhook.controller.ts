@@ -52,7 +52,7 @@ export class ElevenlabsWebhookController {
       'When ElevenLabs has finalised a conversation transcript, it POSTs ' +
       'here. We verify the signature, extract our `interview_id` from the ' +
       "payload's dynamic_variables, and trigger evaluation. Idempotent — " +
-      "calling evaluate() twice is a no-op once the scorecard exists.",
+      'calling evaluate() twice is a no-op once the scorecard exists.',
   })
   @ApiResponse({
     status: 200,
@@ -60,10 +60,10 @@ export class ElevenlabsWebhookController {
   })
   @ApiResponse({ status: 401, description: 'Bad or missing HMAC signature' })
   @ApiResponse({ status: 400, description: 'Malformed event payload' })
-  async handleCompletion(
+  handleCompletion(
     @Headers('elevenlabs-signature') signature: string | undefined,
     @Body() rawBody: ElevenlabsWebhookPayload,
-  ): Promise<{ ok: true }> {
+  ): { ok: true } {
     this.verifySignature(signature, rawBody);
 
     if (rawBody.type !== 'conversation.completed') {
@@ -93,16 +93,17 @@ export class ElevenlabsWebhookController {
       `Webhook fired evaluation for interview ${interviewId} (conv=${conversationId})`,
     );
 
-    // Fire-and-forget. The evaluate() method is idempotent and any error
-    // is logged inside the service. We must return 200 quickly because
-    // ElevenLabs has a tight delivery timeout — long evaluation work
-    // running synchronously here would cause the webhook to be retried
-    // (creating duplicate work, even if it's idempotent).
+    // Enqueue and return fast. enqueueEvaluation only persists the
+    // conversationId + marks the row QUEUED, then hands the slow work to the
+    // background worker — so the webhook responds well within ElevenLabs'
+    // delivery timeout and the actual evaluation (with retries) happens off
+    // the request path. Idempotent: a duplicate webhook delivery for an
+    // already-queued/completed interview is a no-op.
     void this.interviews
-      .evaluate(interviewId, conversationId, candidateId)
-      .catch((error) => {
+      .enqueueEvaluation(interviewId, conversationId, candidateId)
+      .catch((error: unknown) => {
         this.logger.error(
-          `Webhook-triggered evaluate failed for interview ${interviewId}`,
+          `Webhook-triggered evaluation enqueue failed for interview ${interviewId}`,
           error,
         );
       });
@@ -142,10 +143,14 @@ export class ElevenlabsWebhookController {
     status: 404,
     description: 'Not available outside of development',
   })
-  async fireTestWebhook(
+  fireTestWebhook(
     @Body()
-    seed: { interviewId: string; candidateId: string; conversationId: string },
-  ): Promise<{ ok: true; processed: boolean }> {
+    seed: {
+      interviewId: string;
+      candidateId: string;
+      conversationId: string;
+    },
+  ): { ok: true; processed: boolean } {
     if (process.env.NODE_ENV === 'production') {
       // Disguise the dev-only nature with a 404 in case anyone curl's
       // this in prod by accident.
@@ -182,7 +187,7 @@ export class ElevenlabsWebhookController {
       .update(JSON.stringify(payload))
       .digest('hex');
 
-    await this.handleCompletion(sig, payload);
+    this.handleCompletion(sig, payload);
     return { ok: true, processed: true };
   }
 
@@ -196,10 +201,7 @@ export class ElevenlabsWebhookController {
    * safety we also accept signatures computed over the canonical
    * stringification — any mismatch in either direction throws.
    */
-  private verifySignature(
-    signature: string | undefined,
-    body: unknown,
-  ): void {
+  private verifySignature(signature: string | undefined, body: unknown): void {
     const secret = process.env.ELEVENLABS_WEBHOOK_SECRET;
     if (!secret) {
       throw new UnauthorizedException(

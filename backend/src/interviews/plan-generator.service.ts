@@ -117,7 +117,10 @@ const FOLLOWUP_CAP_BY_SENIORITY: Record<InterviewDifficulty, number> = {
  * Per-time-budget subarea targets. 3 subareas in a 15-min slot is already
  * tight; 7 in a 45-min slot is the upper end before pacing breaks.
  */
-function targetSubareaCount(timeBudgetMinutes: number): { min: number; max: number } {
+function targetSubareaCount(timeBudgetMinutes: number): {
+  min: number;
+  max: number;
+} {
   if (timeBudgetMinutes <= 15) return { min: 3, max: 4 };
   if (timeBudgetMinutes <= 30) return { min: 4, max: 6 };
   return { min: 5, max: 7 };
@@ -223,9 +226,7 @@ export class PlanGeneratorService {
     // maxima even with structured output. Slice / clamp instead of
     // throwing so a slightly-off plan still ships.
     const clampedSubareas = parsed.subareas
-      .filter(
-        (s) => typeof s.title === 'string' && typeof s.focus === 'string',
-      )
+      .filter((s) => typeof s.title === 'string' && typeof s.focus === 'string')
       .slice(0, maxSubareas);
     if (clampedSubareas.length < minSubareas) {
       // Too few is more dangerous than too many — the agent runs out of
@@ -288,7 +289,7 @@ export class PlanGeneratorService {
           input.jobDescription,
           4000,
         )}\n\nWhen the JD and CV emphasise different stacks, the JD wins for "what to test" — the candidate must demonstrate skills the role demands. Use the CV to gauge depth on overlapping topics and to find weaknesses worth probing.`
-      : '=== JOB DESCRIPTION ===\n(none provided — fall back to the candidate\'s declared target role and CV)';
+      : "=== JOB DESCRIPTION ===\n(none provided — fall back to the candidate's declared target role and CV)";
 
     const cvBlock = input.cvText
       ? `=== CANDIDATE CV (verbatim, PII-redacted) ===\n${fenceUntrusted(

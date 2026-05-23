@@ -4,13 +4,7 @@ import {
   InterviewDifficulty,
   Specialization,
 } from '@prisma/client';
-import {
-  IsEnum,
-  IsIn,
-  IsOptional,
-  IsString,
-  MaxLength,
-} from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
 /**
  * Body for `POST /sequential-interviews`.

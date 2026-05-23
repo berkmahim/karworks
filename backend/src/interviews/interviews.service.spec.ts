@@ -1,17 +1,16 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  ForbiddenException,
-  InternalServerErrorException,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { InterviewsService } from './interviews.service';
 import { PlanGeneratorService } from './plan-generator.service';
+import { EvaluationQueueService } from './evaluation-queue.service';
+import { mockDeep, mockReset } from 'jest-mock-extended';
 import { PrismaService } from '../prisma/prisma.service';
 import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import { CodingProblemSelectorService } from '../coding-interview/coding-problem-selector.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import {
   Discipline,
+  EvaluationStatus,
   InterviewCategory,
   InterviewDifficulty,
   InterviewStatus,
@@ -26,7 +25,9 @@ import type { Interview, InterviewEvaluation } from '@prisma/client';
 
 const mockGenerateContent = jest.fn();
 jest.mock('@google/generative-ai', () => {
-  const actual = jest.requireActual('@google/generative-ai');
+  const actual = jest.requireActual<typeof import('@google/generative-ai')>(
+    '@google/generative-ai',
+  );
   return {
     ...actual,
     GoogleGenerativeAI: jest.fn().mockImplementation(() => ({
@@ -150,21 +151,7 @@ const SAMPLE_EVALUATOR_JSON = {
 // Service mocks
 // ---------------------------------------------------------------------------
 
-const mockPrismaService = {
-  interview: {
-    create: jest.fn(),
-    findUnique: jest.fn(),
-    findMany: jest.fn(),
-    update: jest.fn(),
-  },
-  interviewEvaluation: {
-    create: jest.fn(),
-    findUnique: jest.fn(),
-  },
-  user: {
-    findUnique: jest.fn(),
-  },
-};
+const mockPrismaService = mockDeep<PrismaService>();
 
 const mockElevenlabsService = {
   getSignedUrl: jest.fn(),
@@ -197,6 +184,13 @@ const mockCodingSubmissionService = {
   getInterviewCodingScore: jest.fn().mockResolvedValue(null),
 };
 
+// The detached evaluation queue. enqueueEvaluation just records intent here;
+// the worker (processEvaluation) is exercised by calling the method directly.
+const mockEvaluationQueueService = {
+  registerProcessor: jest.fn(),
+  enqueue: jest.fn(),
+};
+
 // ---------------------------------------------------------------------------
 // Test suite
 // ---------------------------------------------------------------------------
@@ -225,11 +219,16 @@ describe('InterviewsService', () => {
           provide: CodingSubmissionService,
           useValue: mockCodingSubmissionService,
         },
+        {
+          provide: EvaluationQueueService,
+          useValue: mockEvaluationQueueService,
+        },
       ],
     }).compile();
 
     service = module.get<InterviewsService>(InterviewsService);
     jest.clearAllMocks();
+    mockReset(mockPrismaService);
   });
 
   afterEach(() => {
@@ -547,119 +546,143 @@ describe('InterviewsService', () => {
     });
   });
 
-  // ── evaluate ────────────────────────────────────────────────────────────
+  // ── detached evaluation: enqueue + worker ────────────────────────────────
 
-  describe('evaluate', () => {
-    const mockUserWithProfile = {
-      id: MOCK_CANDIDATE_ID,
-      targetRole: 'Senior Backend Engineer',
-      experienceLevel: 'Mid',
-      techStack: ['Node.js', 'NestJS'],
-      bio: null,
-      githubUrl: null,
-      cvText: 'Resume raw text with skills',
-      education: [],
-      experiences: [],
-      projects: [],
-    };
+  const mockUserWithProfile = {
+    id: MOCK_CANDIDATE_ID,
+    targetRole: 'Senior Backend Engineer',
+    experienceLevel: 'Mid',
+    techStack: ['Node.js', 'NestJS'],
+    bio: null,
+    githubUrl: null,
+    cvText: 'Resume raw text with skills',
+    education: [],
+    experiences: [],
+    projects: [],
+  };
 
-    const sampleConversation = {
-      conversation_id: MOCK_CONVERSATION_ID,
-      agent_id: 'agent_test',
-      transcript: [
-        {
-          role: 'agent',
-          message: 'Tell me about yourself',
-          time_in_call_secs: 0,
-        },
-        {
-          role: 'user',
-          message: 'I am a backend engineer...',
-          time_in_call_secs: 3,
-        },
-      ],
-    };
+  const sampleConversation = {
+    conversation_id: MOCK_CONVERSATION_ID,
+    agent_id: 'agent_test',
+    transcript: [
+      {
+        role: 'agent',
+        message: 'Tell me about yourself',
+        time_in_call_secs: 0,
+      },
+      {
+        role: 'user',
+        message: 'I am a backend engineer...',
+        time_in_call_secs: 3,
+      },
+    ],
+  };
 
-    function mockGeminiReturns(json: unknown) {
-      mockGenerateContent.mockResolvedValue({
-        response: { text: () => JSON.stringify(json) },
-      });
-    }
+  function mockGeminiReturns(json: unknown) {
+    mockGenerateContent.mockResolvedValue({
+      response: { text: () => JSON.stringify(json) },
+    });
+  }
 
-    it('runs the full pipeline and persists the evaluation', async () => {
+  /** Find the interview.update call whose data matches a partial shape. */
+  function interviewUpdateCallWith(data: Record<string, unknown>) {
+    return mockPrismaService.interview.update.mock.calls.find((call) => {
+      const callData = (call[0] as { data?: Record<string, unknown> }).data;
+      if (!callData) return false;
+      return Object.entries(data).every(([k, v]) => callData[k] === v);
+    });
+  }
+
+  describe('enqueueEvaluation', () => {
+    it('persists conversationId + QUEUED and enqueues a fresh interview', async () => {
       mockPrismaService.interview.findUnique.mockResolvedValue({
-        ...makeMockInterview(),
+        ...makeMockInterview({
+          evaluationStatus: EvaluationStatus.NOT_STARTED,
+        }),
         evaluation: null,
       });
-      mockElevenlabsService.waitForFinalTranscript.mockResolvedValue(
-        sampleConversation,
-      );
-      mockPrismaService.user.findUnique.mockResolvedValue(mockUserWithProfile);
-      mockGeminiReturns(SAMPLE_EVALUATOR_JSON);
-      mockPrismaService.interviewEvaluation.create.mockResolvedValue(
-        makeMockEvaluation(),
-      );
       mockPrismaService.interview.update.mockResolvedValue(makeMockInterview());
 
-      const result = await service.evaluate(
+      const result = await service.enqueueEvaluation(
         MOCK_INTERVIEW_ID,
         MOCK_CONVERSATION_ID,
         MOCK_CANDIDATE_ID,
       );
 
-      expect(mockElevenlabsService.waitForFinalTranscript).toHaveBeenCalledWith(
-        MOCK_CONVERSATION_ID,
-      );
-      expect(mockPrismaService.interviewEvaluation.create).toHaveBeenCalledWith(
-        {
-          data: expect.objectContaining({
-            interviewId: MOCK_INTERVIEW_ID,
-            overallScore: 74,
-            questionFeedback: SAMPLE_QUESTION_FEEDBACK,
-            skillRatings: SAMPLE_SKILL_RATINGS,
-          }),
-        },
-      );
-      expect(mockPrismaService.interview.update).toHaveBeenCalledWith({
-        where: { id: MOCK_INTERVIEW_ID },
-        // The same update also persists the ElevenLabs conversationId so
-        // the replay page can pull transcript + audio later.
-        data: {
-          status: InterviewStatus.COMPLETED,
+      expect(result.status).toBe(EvaluationStatus.QUEUED);
+      expect(
+        interviewUpdateCallWith({
           conversationId: MOCK_CONVERSATION_ID,
-        },
-      });
-      expect(result.overallScore).toBe(74);
-      expect(result.pros).toContain('Clear communicator');
-      expect(result.skillRatings).toEqual(SAMPLE_SKILL_RATINGS);
-      expect(result.questionFeedback).toEqual(SAMPLE_QUESTION_FEEDBACK);
-    });
-
-    it('is idempotent — returns existing evaluation without hitting Gemini', async () => {
-      mockPrismaService.interview.findUnique.mockResolvedValue({
-        ...makeMockInterview(),
-        evaluation: makeMockEvaluation(),
-      });
-
-      const result = await service.evaluate(
+          evaluationStatus: EvaluationStatus.QUEUED,
+        }),
+      ).toBeDefined();
+      expect(mockEvaluationQueueService.enqueue).toHaveBeenCalledWith(
         MOCK_INTERVIEW_ID,
-        MOCK_CONVERSATION_ID,
-        MOCK_CANDIDATE_ID,
       );
-
+      // The slow work must NOT run on the request path.
       expect(
         mockElevenlabsService.waitForFinalTranscript,
       ).not.toHaveBeenCalled();
-      expect(mockGenerateContent).not.toHaveBeenCalled();
-      expect(result.id).toBe('eval-uuid-1');
-      expect(result.questionFeedback).toEqual(SAMPLE_QUESTION_FEEDBACK);
+    });
+
+    it('returns COMPLETED without enqueuing when an evaluation already exists', async () => {
+      mockPrismaService.interview.findUnique.mockResolvedValue({
+        ...makeMockInterview({ evaluationStatus: EvaluationStatus.COMPLETED }),
+        evaluation: makeMockEvaluation(),
+      });
+
+      const result = await service.enqueueEvaluation(
+        MOCK_INTERVIEW_ID,
+        MOCK_CONVERSATION_ID,
+        MOCK_CANDIDATE_ID,
+      );
+
+      expect(result.status).toBe(EvaluationStatus.COMPLETED);
+      expect(mockEvaluationQueueService.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('does not double-enqueue an in-flight (PROCESSING) interview', async () => {
+      mockPrismaService.interview.findUnique.mockResolvedValue({
+        ...makeMockInterview({ evaluationStatus: EvaluationStatus.PROCESSING }),
+        evaluation: null,
+      });
+
+      const result = await service.enqueueEvaluation(
+        MOCK_INTERVIEW_ID,
+        MOCK_CONVERSATION_ID,
+        MOCK_CANDIDATE_ID,
+      );
+
+      expect(result.status).toBe(EvaluationStatus.PROCESSING);
+      expect(mockEvaluationQueueService.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('re-enqueues a previously FAILED interview (retry path)', async () => {
+      mockPrismaService.interview.findUnique.mockResolvedValue({
+        ...makeMockInterview({
+          evaluationStatus: EvaluationStatus.FAILED,
+          evaluationError: 'Gemini overloaded',
+        }),
+        evaluation: null,
+      });
+      mockPrismaService.interview.update.mockResolvedValue(makeMockInterview());
+
+      const result = await service.enqueueEvaluation(
+        MOCK_INTERVIEW_ID,
+        MOCK_CONVERSATION_ID,
+        MOCK_CANDIDATE_ID,
+      );
+
+      expect(result.status).toBe(EvaluationStatus.QUEUED);
+      expect(mockEvaluationQueueService.enqueue).toHaveBeenCalledWith(
+        MOCK_INTERVIEW_ID,
+      );
     });
 
     it('throws NotFoundException when the interview does not exist', async () => {
       mockPrismaService.interview.findUnique.mockResolvedValue(null);
-
       await expect(
-        service.evaluate(
+        service.enqueueEvaluation(
           MOCK_INTERVIEW_ID,
           MOCK_CONVERSATION_ID,
           MOCK_CANDIDATE_ID,
@@ -672,111 +695,165 @@ describe('InterviewsService', () => {
         ...makeMockInterview({ candidateId: 'user_other' }),
         evaluation: null,
       });
-
       await expect(
-        service.evaluate(
+        service.enqueueEvaluation(
           MOCK_INTERVIEW_ID,
           MOCK_CONVERSATION_ID,
           MOCK_CANDIDATE_ID,
         ),
       ).rejects.toThrow(ForbiddenException);
     });
+  });
 
-    it('throws InternalServerErrorException when GOOGLE_GEMINI_API_KEY is missing', async () => {
-      // Rebuild the service WITHOUT a key so the constructor leaves
-      // evaluatorModel = null (it's captured at instantiation).
-      delete process.env.GOOGLE_GEMINI_API_KEY;
-      const module: TestingModule = await Test.createTestingModule({
-        providers: [
-          InterviewsService,
-          { provide: PrismaService, useValue: mockPrismaService },
-          { provide: ElevenlabsService, useValue: mockElevenlabsService },
-          {
-            provide: PlanGeneratorService,
-            useValue: mockPlanGeneratorService,
-          },
-          {
-            provide: CodingProblemSelectorService,
-            useValue: mockCodingProblemSelectorService,
-          },
-          {
-            provide: CodingSubmissionService,
-            useValue: mockCodingSubmissionService,
-          },
-        ],
-      }).compile();
-      const unconfiguredService =
-        module.get<InterviewsService>(InterviewsService);
-
+  describe('processEvaluation (background worker)', () => {
+    it('runs the pipeline, persists the evaluation, and marks COMPLETED', async () => {
       mockPrismaService.interview.findUnique.mockResolvedValue({
-        ...makeMockInterview(),
+        ...makeMockInterview({ conversationId: MOCK_CONVERSATION_ID }),
         evaluation: null,
       });
       mockElevenlabsService.waitForFinalTranscript.mockResolvedValue(
         sampleConversation,
       );
       mockPrismaService.user.findUnique.mockResolvedValue(mockUserWithProfile);
+      mockGeminiReturns(SAMPLE_EVALUATOR_JSON);
+      mockPrismaService.interviewEvaluation.create.mockResolvedValue(
+        makeMockEvaluation(),
+      );
+      mockPrismaService.interview.update.mockResolvedValue(makeMockInterview());
 
-      await expect(
-        unconfiguredService.evaluate(
-          MOCK_INTERVIEW_ID,
-          MOCK_CONVERSATION_ID,
-          MOCK_CANDIDATE_ID,
-        ),
-      ).rejects.toThrow(InternalServerErrorException);
+      await service.processEvaluation(MOCK_INTERVIEW_ID);
+
+      expect(mockElevenlabsService.waitForFinalTranscript).toHaveBeenCalledWith(
+        MOCK_CONVERSATION_ID,
+      );
+      expect(mockPrismaService.interviewEvaluation.create).toHaveBeenCalledWith(
+        {
+          data: expect.objectContaining({
+            interviewId: MOCK_INTERVIEW_ID,
+            overallScore: 74,
+            skillRatings: SAMPLE_SKILL_RATINGS,
+          }),
+        },
+      );
+      expect(
+        interviewUpdateCallWith({
+          status: InterviewStatus.COMPLETED,
+          evaluationStatus: EvaluationStatus.COMPLETED,
+        }),
+      ).toBeDefined();
     });
 
-    it('throws InternalServerErrorException when Gemini returns empty content', async () => {
+    it('is idempotent — marks COMPLETED without hitting Gemini when an evaluation exists', async () => {
       mockPrismaService.interview.findUnique.mockResolvedValue({
-        ...makeMockInterview(),
-        evaluation: null,
+        ...makeMockInterview({
+          conversationId: MOCK_CONVERSATION_ID,
+          evaluationStatus: EvaluationStatus.PROCESSING,
+        }),
+        evaluation: makeMockEvaluation(),
       });
-      mockElevenlabsService.waitForFinalTranscript.mockResolvedValue(
-        sampleConversation,
-      );
-      mockPrismaService.user.findUnique.mockResolvedValue(mockUserWithProfile);
-      mockGenerateContent.mockResolvedValue({
-        response: { text: () => '' },
-      });
+      mockPrismaService.interview.update.mockResolvedValue(makeMockInterview());
 
-      await expect(
-        service.evaluate(
-          MOCK_INTERVIEW_ID,
-          MOCK_CONVERSATION_ID,
-          MOCK_CANDIDATE_ID,
-        ),
-      ).rejects.toThrow(InternalServerErrorException);
+      await service.processEvaluation(MOCK_INTERVIEW_ID);
+
+      expect(
+        mockElevenlabsService.waitForFinalTranscript,
+      ).not.toHaveBeenCalled();
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+      expect(
+        interviewUpdateCallWith({
+          evaluationStatus: EvaluationStatus.COMPLETED,
+        }),
+      ).toBeDefined();
     });
 
-    // ── Failure-mode regression (S1.5) ──────────────────────────────
-    // Even with structured-output requested, Gemini occasionally
-    // returns text that isn't valid JSON (rare but documented in OSS
-    // deployments). The evaluator must fail loudly with our
-    // InternalServerErrorException, NOT crash the request handler
-    // with a SyntaxError that bubbles past Nest's error filter.
-    it('throws InternalServerErrorException when Gemini returns malformed JSON', async () => {
+    it('marks FAILED (does not throw) when Gemini keeps failing across retries', async () => {
       mockPrismaService.interview.findUnique.mockResolvedValue({
-        ...makeMockInterview(),
+        ...makeMockInterview({ conversationId: MOCK_CONVERSATION_ID }),
         evaluation: null,
       });
       mockElevenlabsService.waitForFinalTranscript.mockResolvedValue(
         sampleConversation,
       );
       mockPrismaService.user.findUnique.mockResolvedValue(mockUserWithProfile);
-      // The candidate-facing path: Gemini "succeeds" at the HTTP
-      // level but emits text that breaks JSON.parse. We must not
-      // crash; we must throw a controlled exception.
-      mockGenerateContent.mockResolvedValue({
-        response: { text: () => '{ "cvScore": 80, "missing":' },
+      mockGenerateContent.mockRejectedValue(new Error('503 model overloaded'));
+      mockPrismaService.interview.update.mockResolvedValue(makeMockInterview());
+      // Skip the real backoff waits so the 4-attempt loop runs instantly.
+      jest
+        .spyOn(service as unknown as { sleep: () => Promise<void> }, 'sleep')
+        .mockResolvedValue(undefined);
+
+      // Must not throw — failures are recorded on the row.
+      await expect(
+        service.processEvaluation(MOCK_INTERVIEW_ID),
+      ).resolves.toBeUndefined();
+
+      const failedCall = interviewUpdateCallWith({
+        evaluationStatus: EvaluationStatus.FAILED,
+      });
+      expect(failedCall).toBeDefined();
+      const data = (failedCall![0] as { data: { evaluationError: string } })
+        .data;
+      // runEvaluator maps transient Gemini errors to a friendly message; we
+      // just assert a non-empty reason was persisted for the UI to surface.
+      expect(data.evaluationError.length).toBeGreaterThan(0);
+    });
+
+    it('marks FAILED when no conversationId is on the row', async () => {
+      mockPrismaService.interview.findUnique.mockResolvedValue({
+        ...makeMockInterview({ conversationId: null }),
+        evaluation: null,
+      });
+      mockPrismaService.interview.update.mockResolvedValue(makeMockInterview());
+
+      await service.processEvaluation(MOCK_INTERVIEW_ID);
+
+      expect(
+        interviewUpdateCallWith({ evaluationStatus: EvaluationStatus.FAILED }),
+      ).toBeDefined();
+      expect(
+        mockElevenlabsService.waitForFinalTranscript,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getEvaluationStatus', () => {
+    it('returns the row status for the owner', async () => {
+      mockPrismaService.interview.findUnique.mockResolvedValue({
+        candidateId: MOCK_CANDIDATE_ID,
+        evaluationStatus: EvaluationStatus.FAILED,
+        evaluationError: 'Gemini overloaded',
+        evaluationAttempts: 4,
       });
 
+      const result = await service.getEvaluationStatus(
+        MOCK_INTERVIEW_ID,
+        MOCK_CANDIDATE_ID,
+      );
+
+      expect(result).toEqual({
+        status: EvaluationStatus.FAILED,
+        error: 'Gemini overloaded',
+        attempts: 4,
+      });
+    });
+
+    it('throws ForbiddenException for a non-owner', async () => {
+      mockPrismaService.interview.findUnique.mockResolvedValue({
+        candidateId: 'user_other',
+        evaluationStatus: EvaluationStatus.QUEUED,
+        evaluationError: null,
+        evaluationAttempts: 0,
+      });
       await expect(
-        service.evaluate(
-          MOCK_INTERVIEW_ID,
-          MOCK_CONVERSATION_ID,
-          MOCK_CANDIDATE_ID,
-        ),
-      ).rejects.toThrow(InternalServerErrorException);
+        service.getEvaluationStatus(MOCK_INTERVIEW_ID, MOCK_CANDIDATE_ID),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('throws NotFoundException when the interview is missing', async () => {
+      mockPrismaService.interview.findUnique.mockResolvedValue(null);
+      await expect(
+        service.getEvaluationStatus(MOCK_INTERVIEW_ID, MOCK_CANDIDATE_ID),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 

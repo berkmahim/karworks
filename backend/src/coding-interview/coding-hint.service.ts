@@ -205,7 +205,9 @@ export class CodingHintService {
       throw new NotFoundException(`Interview ${input.interviewId} not found`);
     }
     if (interview.candidateId !== input.candidateId) {
-      throw new ForbiddenException('You can only view hints on your own interviews');
+      throw new ForbiddenException(
+        'You can only view hints on your own interviews',
+      );
     }
     const hints = await this.prisma.codingHint.findMany({
       where: {
@@ -234,7 +236,9 @@ export class CodingHintService {
       input.priorHints.length > 0
         ? `\n== PRIOR HINTS YOU'VE ALREADY GIVEN ==\n${input.priorHints
             .map((h, i) => `Hint ${i + 1}: ${h}`)
-            .join('\n')}\nGive a NEW hint — do not repeat or paraphrase the above.`
+            .join(
+              '\n',
+            )}\nGive a NEW hint — do not repeat or paraphrase the above.`
         : '';
 
     return `You are a senior engineer pair-programming with a candidate who's stuck on a live-coding interview problem. They've asked for hint #${input.hintNumber}.

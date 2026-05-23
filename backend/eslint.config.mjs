@@ -32,4 +32,22 @@ export default tseslint.config(
       "prettier/prettier": ["error", { endOfLine: "auto" }],
     },
   },
+  {
+    // Test files use typed mocks (jest-mock-extended) + jest matchers.
+    // - `expect(mock.method)` is the intended jest idiom → unbound-method off.
+    // - jest matchers (`expect.objectContaining`, `expect.any`) are inherently
+    //   `any`; once a mock is strongly typed, feeding a matcher into a typed
+    //   assertion trips the no-unsafe-* family. We downgrade those to `warn`
+    //   for specs only (the repo already treats no-unsafe-argument as warn),
+    //   so genuine type-safety from the typed mocks stays, without per-line
+    //   disables or casts.
+    files: ['**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/unbound-method': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'warn',
+      '@typescript-eslint/no-unsafe-member-access': 'warn',
+      '@typescript-eslint/no-unsafe-return': 'warn',
+      '@typescript-eslint/no-unsafe-call': 'warn',
+    },
+  },
 );

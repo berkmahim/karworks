@@ -267,10 +267,11 @@ describe('SequentialInterviewService', () => {
     it('creates only the configured stages, tagged with job + org', async () => {
       mockPrisma.jobPosting.findUnique.mockResolvedValue(job);
       txClient.interview.create.mockImplementation(
-        async ({ data }: { data: { sequentialStage: string } }) => ({
-          id: `iv_${data.sequentialStage}`,
-          ...data,
-        }),
+        ({ data }: { data: { sequentialStage: string } }) =>
+          Promise.resolve({
+            id: `iv_${data.sequentialStage}`,
+            ...data,
+          }),
       );
       txClient.sequentialInterview.create.mockResolvedValue({
         ...parentRow,
@@ -334,10 +335,11 @@ describe('SequentialInterviewService', () => {
   describe('create', () => {
     it('creates all three stages PENDING — HR is no longer auto-completed', async () => {
       txClient.interview.create.mockImplementation(
-        async ({ data }: { data: { sequentialStage: string } }) => ({
-          id: `iv_${data.sequentialStage}`,
-          ...data,
-        }),
+        ({ data }: { data: { sequentialStage: string } }) =>
+          Promise.resolve({
+            id: `iv_${data.sequentialStage}`,
+            ...data,
+          }),
       );
       txClient.sequentialInterview.create.mockResolvedValue(parentRow);
       txClient.interview.updateMany.mockResolvedValue({ count: 3 });

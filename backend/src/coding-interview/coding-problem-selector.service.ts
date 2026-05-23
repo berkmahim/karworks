@@ -81,7 +81,10 @@ const SELECTION_SCHEMA: Schema = {
  * sessions are the right call for a 15-minute speed run; 45-minute
  * deep-dives can fit 2 if the seniority bar warrants it.
  */
-function targetProblemCount(timeBudgetMinutes: number): { min: number; max: number } {
+function targetProblemCount(timeBudgetMinutes: number): {
+  min: number;
+  max: number;
+} {
   if (timeBudgetMinutes <= 20) return { min: 1, max: 1 };
   if (timeBudgetMinutes <= 35) return { min: 1, max: 2 };
   return { min: 2, max: 3 };

@@ -8,14 +8,17 @@ export class ReplayMomentDto {
   question: string;
 
   @ApiProperty({
-    example: 'The answer described implementation details but missed trade-offs.',
+    example:
+      'The answer described implementation details but missed trade-offs.',
   })
   observation: string;
 
   @ApiProperty({ example: 'weak' })
   severity: 'strong' | 'neutral' | 'weak';
 
-  @ApiProperty({ example: 'Explain the trade-off and cite one production example.' })
+  @ApiProperty({
+    example: 'Explain the trade-off and cite one production example.',
+  })
   recommendation: string;
 }
 

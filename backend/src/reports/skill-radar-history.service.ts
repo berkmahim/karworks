@@ -30,9 +30,7 @@ export class SkillRadarHistoryService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async getHistory(
-    candidateId: string,
-  ): Promise<SkillRadarHistoryResponseDto> {
+  async getHistory(candidateId: string): Promise<SkillRadarHistoryResponseDto> {
     const [evals, codingSubs] = await Promise.all([
       // Voice categories: HR, Technical, System Design.
       this.prisma.interviewEvaluation.findMany({
@@ -87,9 +85,7 @@ export class SkillRadarHistoryService {
     }
 
     for (const sub of codingSubs) {
-      const cr = sub.codeReview as
-        | { skillRatings?: RawSkillRating[] }
-        | null;
+      const cr = sub.codeReview as { skillRatings?: RawSkillRating[] } | null;
       if (!cr || typeof cr !== 'object' || !Array.isArray(cr.skillRatings)) {
         continue;
       }

@@ -26,6 +26,22 @@ enum InterviewStatus {
   CANCELLED
 }
 
+/// Lifecycle of the detached Deep Evaluation pipeline for a voice interview.
+/// Evaluation runs in a background queue (off the HTTP request path) so a slow
+/// or overloaded Gemini never strands the candidate on the live session page.
+///   - NOT_STARTED → no evaluation requested yet
+///   - QUEUED      → enqueued, waiting for the worker
+///   - PROCESSING  → worker is fetching transcript + calling Gemini
+///   - COMPLETED   → InterviewEvaluation row exists
+///   - FAILED      → all retries exhausted; `evaluationError` holds the reason
+enum EvaluationStatus {
+  NOT_STARTED
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
 /// Top-level interview kind. Drives step 0 of the picker and decides which
 /// downstream taxonomy (if any) applies:
 ///   - TECHNICAL    → discipline + specialization are required, runs the full
@@ -331,6 +347,18 @@ model Interview {
   /// demand without forcing the candidate to wait for a fresh poll. Null
   /// on rows that never reached evaluation.
   conversationId String?
+
+  /// Detached evaluation pipeline state (see EvaluationStatus). The
+  /// `POST /interviews/:id/evaluate` endpoint persists the conversationId and
+  /// flips this to QUEUED, then returns immediately; a background worker does
+  /// the slow transcript-fetch + Gemini call and lands COMPLETED or FAILED.
+  evaluationStatus   EvaluationStatus @default(NOT_STARTED)
+  /// Human-readable reason the last evaluation attempt failed (Gemini overload,
+  /// empty transcript, etc.). Null unless `evaluationStatus = FAILED`.
+  evaluationError    String?          @db.Text
+  /// How many times the worker has attempted evaluation for this row. Used to
+  /// cap retries and surface "still trying" vs "gave up" to the UI.
+  evaluationAttempts Int              @default(0)
 
   /// For LIVE_CODING sessions: the problems chosen for this interview.
   /// Population path: when the candidate hits "Generate plan" on a

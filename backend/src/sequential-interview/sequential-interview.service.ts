@@ -154,12 +154,16 @@ export class SequentialInterviewService {
       throw new NotFoundException(`Job posting ${jobId} not found`);
     }
     if (job.status !== 'ACTIVE') {
-      throw new ForbiddenException('This job posting is no longer accepting candidates');
+      throw new ForbiddenException(
+        'This job posting is no longer accepting candidates',
+      );
     }
 
     const stages = orderStages(job.stages);
     if (stages.length === 0) {
-      throw new ForbiddenException('This job posting has no interview stages configured');
+      throw new ForbiddenException(
+        'This job posting has no interview stages configured',
+      );
     }
 
     return this.createFlow({
@@ -269,9 +273,7 @@ export class SequentialInterviewService {
    * of the dropdown — typical comparison is "newest vs second-newest"
    * to see progress over time.
    */
-  async listByCandidate(
-    candidateId: string,
-  ): Promise<
+  async listByCandidate(candidateId: string): Promise<
     Array<{
       id: string;
       status: SequentialInterviewStatus;
@@ -335,7 +337,10 @@ export class SequentialInterviewService {
 
     const byStage = new Map<SequentialStage, (typeof stages)[number]>();
     for (const s of stages) {
-      if (s.sequentialStage && STAGE_ORDER.includes(s.sequentialStage as SequentialStage)) {
+      if (
+        s.sequentialStage &&
+        STAGE_ORDER.includes(s.sequentialStage as SequentialStage)
+      ) {
         byStage.set(s.sequentialStage as SequentialStage, s);
       }
     }
@@ -360,7 +365,11 @@ export class SequentialInterviewService {
       'technical',
       byStage.get('technical')?.evaluation?.overallScore ?? null,
     );
-    const codingStage = this.shapeStage(byStage.get('coding'), 'coding', codingScore);
+    const codingStage = this.shapeStage(
+      byStage.get('coding'),
+      'coding',
+      codingScore,
+    );
 
     const scoreBySlot: Record<SequentialStage, number | null> = {
       hr: hrStage.score,
@@ -428,7 +437,7 @@ export class SequentialInterviewService {
   /** Shape a single stage row into the response DTO format. */
   private shapeStage(
     interview:
-      | (Prisma.InterviewGetPayload<{ include: { evaluation: true } }> | undefined)
+      | Prisma.InterviewGetPayload<{ include: { evaluation: true } }>
       | undefined,
     stage: SequentialStage,
     score: number | null,

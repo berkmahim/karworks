@@ -99,13 +99,13 @@ export class InterviewResponseDto {
     description:
       'Single question the agent should focus on for this session. Set on ' +
       'sessions created via "Try this question again" on a prior scorecard. ' +
-      "Null on normal sessions. Surfaced to the agent as a dynamic_variable.",
+      'Null on normal sessions. Surfaced to the agent as a dynamic_variable.',
   })
   practiceQuestion?: string | null;
 
   @ApiPropertyOptional({
     description:
-      "UUID of the interview the practice question came from. Null on " +
+      'UUID of the interview the practice question came from. Null on ' +
       'normal (non-retry) sessions.',
   })
   practiceQuestionSourceInterviewId?: string | null;
@@ -131,7 +131,7 @@ export class InterviewResponseDto {
   @ApiPropertyOptional({
     description:
       'UUID of the parent SequentialInterview when this row is one of ' +
-      "three stages in a sequential flow. Null on standalone interviews.",
+      'three stages in a sequential flow. Null on standalone interviews.',
   })
   sequentialInterviewId?: string | null;
 

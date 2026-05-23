@@ -20,7 +20,7 @@ export class DifficultySuggestionDto {
     description:
       'One-sentence explanation surfaced in the UI so the recommendation is transparent.',
     example:
-      "Averaging 84/100 across your last 3 MID sessions. Time to step up to SENIOR.",
+      'Averaging 84/100 across your last 3 MID sessions. Time to step up to SENIOR.',
   })
   reason: string;
 

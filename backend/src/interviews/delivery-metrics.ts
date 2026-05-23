@@ -88,7 +88,10 @@ export function computeDeliveryMetrics(
   transcript: ConversationTranscriptMessage[],
 ): DeliveryMetrics {
   const candidateTurns = transcript.filter(
-    (t) => t.role === 'user' && typeof t.message === 'string' && t.message.trim().length > 0,
+    (t) =>
+      t.role === 'user' &&
+      typeof t.message === 'string' &&
+      t.message.trim().length > 0,
   );
 
   // Combined candidate text — we only count fillers and words inside what

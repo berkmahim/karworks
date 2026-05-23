@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PlusCircle, Users, Star, Briefcase } from "lucide-react";
 import { TalentComparison } from "@/components/recruiter/talent-comparison";
+import { OrgRequired } from "@/components/recruiter/org-required";
 import {
   fetchJobs,
   fetchRecruiterCandidates,
@@ -17,8 +18,18 @@ import {
  * data table of candidates who have completed interviews.
  */
 export default async function RecruiterDashboardPage() {
-  const [user, { getToken }] = await Promise.all([currentUser(), auth()]);
+  const [user, { getToken, orgId }] = await Promise.all([
+    currentUser(),
+    auth(),
+  ]);
   const displayName = getDisplayName(user);
+
+  // No active organization → the tenant-scoped panel has nothing to show and
+  // every API call would 403. Guide the recruiter to create one first.
+  if (!orgId) {
+    return <OrgRequired />;
+  }
+
   const token = await getToken();
   const [jobs, candidates] = await Promise.all([
     token ? fetchJobs(token) : Promise.resolve([]),

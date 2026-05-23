@@ -88,8 +88,7 @@ export class ProblemBankService {
       // JsonValue (no nominal overlap with our DTO array shape). The
       // seed pipeline guarantees the structural shape.
       examples: problem.examples as unknown as CodingProblemDto['examples'],
-      starterCode:
-        (problem.starterCode as Record<string, string> | null) ?? {},
+      starterCode: (problem.starterCode as Record<string, string> | null) ?? {},
       visibleTestCases: visibleCases.map((t) => ({
         id: t.id,
         ordinal: t.ordinal,

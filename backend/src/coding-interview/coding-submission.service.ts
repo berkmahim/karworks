@@ -8,10 +8,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ExecutorService, ExecutionResult } from './executor.service';
-import {
-  CodingLanguage,
-  SUPPORTED_LANGUAGES,
-} from './executor.types';
+import { CodingLanguage, SUPPORTED_LANGUAGES } from './executor.types';
 import {
   parseHarnessOutput,
   type HarnessTestInput,
@@ -118,8 +115,14 @@ export class CodingSubmissionService {
      */
     behaviorEvents?: unknown[];
   }): Promise<RunResult> {
-    const { interviewId, candidateId, problemId, code, isFinal, behaviorEvents } =
-      input;
+    const {
+      interviewId,
+      candidateId,
+      problemId,
+      code,
+      isFinal,
+      behaviorEvents,
+    } = input;
     const language = this.normaliseLanguage(input.language);
 
     // ── 1. Load + authorise ──────────────────────────────────────────
@@ -160,9 +163,7 @@ export class CodingSubmissionService {
       ? problem.testCases
       : problem.testCases.filter((t) => !t.isHidden);
     if (testsToRun.length === 0) {
-      throw new BadRequestException(
-        'No test cases to run for this problem',
-      );
+      throw new BadRequestException('No test cases to run for this problem');
     }
 
     // ── 3. Build the harness + execute ───────────────────────────────
@@ -297,7 +298,8 @@ export class CodingSubmissionService {
       // Seed-time invariant guarantees structure, no defensive shaping
       // here.
       perTestResults: submission.perTestResults as unknown as PerTestResult[],
-      codeReview: (submission.codeReview as unknown as CodingCodeReview) ?? null,
+      codeReview:
+        (submission.codeReview as unknown as CodingCodeReview) ?? null,
       createdAt: submission.createdAt,
     };
   }
@@ -325,14 +327,10 @@ export class CodingSubmissionService {
       },
     });
     if (!submission) {
-      throw new NotFoundException(
-        `Submission ${input.submissionId} not found`,
-      );
+      throw new NotFoundException(`Submission ${input.submissionId} not found`);
     }
     if (submission.interview.candidateId !== input.candidateId) {
-      throw new ForbiddenException(
-        'You can only review your own submissions',
-      );
+      throw new ForbiddenException('You can only review your own submissions');
     }
 
     // Return cached review if we have one.
@@ -349,8 +347,7 @@ export class CodingSubmissionService {
       },
     });
 
-    const perTest =
-      submission.perTestResults as unknown as PerTestResult[];
+    const perTest = submission.perTestResults as unknown as PerTestResult[];
 
     const review = await this.codeReviewer.reviewCode({
       problemTitle: submission.problem.title,
@@ -396,9 +393,7 @@ export class CodingSubmissionService {
    * the candidate's average to zero. See `computeCodingScore` for the
    * full scoring contract.
    */
-  async getInterviewCodingScore(
-    interviewId: string,
-  ): Promise<number | null> {
+  async getInterviewCodingScore(interviewId: string): Promise<number | null> {
     const submissions = await this.prisma.codingSubmission.findMany({
       where: { interviewId },
       select: {
@@ -410,6 +405,48 @@ export class CodingSubmissionService {
       },
     });
     return computeCodingScore(submissions);
+  }
+
+  /**
+   * Batch variant of {@link getInterviewCodingScore}: resolve the coding score
+   * for many interviews in a SINGLE query. The recruiter leaderboard derives a
+   * score per candidate's coding stage; doing that per-row was an N+1. Returns
+   * a Map keyed by interviewId — an interview with no submissions maps to null
+   * (same contract as the single-id method).
+   */
+  async getInterviewCodingScores(
+    interviewIds: string[],
+  ): Promise<Map<string, number | null>> {
+    const result = new Map<string, number | null>();
+    if (interviewIds.length === 0) return result;
+
+    // Seed every requested id with null so callers always get an entry.
+    for (const id of interviewIds) result.set(id, null);
+
+    const submissions = await this.prisma.codingSubmission.findMany({
+      where: { interviewId: { in: interviewIds } },
+      select: {
+        interviewId: true,
+        problemId: true,
+        passedCount: true,
+        totalCount: true,
+        isFinal: true,
+        createdAt: true,
+      },
+    });
+
+    // Group submissions by interview, then score each group with the same
+    // pure function the single-id path uses.
+    const byInterview = new Map<string, typeof submissions>();
+    for (const sub of submissions) {
+      const bucket = byInterview.get(sub.interviewId) ?? [];
+      bucket.push(sub);
+      byInterview.set(sub.interviewId, bucket);
+    }
+    for (const [id, subs] of byInterview) {
+      result.set(id, computeCodingScore(subs));
+    }
+    return result;
   }
 
   // ── Helpers ──────────────────────────────────────────────────────────
@@ -464,7 +501,9 @@ export class CodingSubmissionService {
    * Returns null when Judge0 reported success (or wrong-answer, which is
    * a per-test concern, not a top-level one).
    */
-  private deriveTopLevelError(exec: ExecutionResult): RunResult['topLevelError'] {
+  private deriveTopLevelError(
+    exec: ExecutionResult,
+  ): RunResult['topLevelError'] {
     switch (exec.status) {
       case 'success':
       case 'wrong_answer':

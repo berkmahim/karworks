@@ -8,6 +8,11 @@
 
 ## ✅ Done
 
+- [x] Production foundation — GitHub Actions CI (lint + build + test gate for both apps, parallel jobs, prisma generate, placeholder Clerk keys for the Next build); cleared the repo-wide eslint/prettier debt to 0 errors in both projects (warnings-only residual); Sentry error tracking wired (backend @sentry/nestjs with global filter + explicit capture on the eval FAILED path; frontend @sentry/nextjs via native instrumentation hooks, DSN-guarded no-op, no build-plugin risk on Next 16); docs/production-foundation.md + .env.example entries
+- [x] Recruiter-panel hardening pass (E/F/G) — (E) leaderboard coding scores now resolve in ONE batch query (`CodingSubmissionService.getInterviewCodingScores`) instead of N+1 per candidate; (F) tighter per-route rate limits on the public magic-link read (30/min), `from-job` pipeline creation (10/min), and the evaluation enqueue (20/min) on top of the global 60/min; (G) typed-mock test migration (jest-mock-extended) clearing all spec eslint errors
+- [x] Detached evaluation pipeline (production reliability) — POST /evaluate now enqueues + returns 202; in-process queue worker runs transcript-fetch + Gemini with bounded retries/backoff off the request path; EvaluationStatus on Interview + status endpoint; results page shows queued/processing/failed states with a Retry button; startup recovery for interrupted jobs; queue + service specs; docs/detached-evaluation.md
+- [x] Recruiter candidate drill-down — GET /recruiter/candidates/:id (org-scoped) returns per-stage scorecards (score, pros/cons, detailed feedback, skill axes); leaderboard names link to /recruiter/candidates/[id]; service spec + frontend api test
+- [x] Recruiter job management UI — close/reopen + delete (confirm dialog) row actions, full edit page reusing a generalized JobForm, status-colored badges, and an "create an organization first" onboarding state on the recruiter dashboard + jobs list (closes the recruiter create→manage loop)
 - [x] Recruiter panel Phase 2 implemented — org-scoped candidate leaderboard endpoint/UI, stage score badges, recruiter dashboard stats, and batch comparison radar endpoint/UI with tests and docs
 - [x] Recruiter panel Phase 1 implemented — Clerk Organization tenancy claims, recruiter guard, org-scoped jobs API, public job magic-link landing, tagged sequential pipeline creation, recruiter job list/create UI, migration, tests, and docs added
 - [x] Candidate insights foundation implemented — protected backend endpoints for interview calibration mode, personal learning plans, authenticated portfolio preview, replay intelligence, and benchmarking; dashboard benchmark tile, result-page learning plan, replay intelligence panel, typed frontend API clients, service tests, and module docs added
@@ -312,24 +317,24 @@
 
 ## 📌 Pending follow-ups
 
-- [ ] **Typed-mock migration for spec files (reviewer's 3A, done properly).**
-  `npx eslint src/**/*.spec.ts` currently reports ~47 `no-unsafe-*`
-  warnings (and 3 `require-await`) — all from implicit `any` flowing
-  through untyped `jest.fn()` mocks, NOT explicit `as any`. The
-  auto-fixable formatting issues have already been cleared. The right
-  fix is the reviewer's own suggestion: migrate to `jest-mock-extended`'s
-  `mockDeep<PrismaService>()` (and similar for the other service mocks).
-  Worth doing as a focused pass — scattering 47 inline casts or
-  `eslint-disable` comments would not genuinely improve type safety.
-  `nest build` already typechecks `src/` (non-spec), so a schema change
-  that breaks the implementation IS caught at build today; this is real
-  but lower-severity test-infra debt.
+- [x] **Typed-mock migration for spec files (reviewer's 3A).** DONE — added
+  `jest-mock-extended`; migrated the Prisma-backed specs that mock cleanly
+  (jobs, interviews, composite) to `mockDeep<PrismaService>()` / `mock<T>()`,
+  typed the `@google/generative-ai` `requireActual` factories, and fixed the
+  `require-await` cases. Added a spec-only eslint override: `unbound-method`
+  off (the `expect(mock.method)` idiom) and the `no-unsafe-*` family →
+  `warn` (matching the repo's existing `no-unsafe-argument: warn`) so the
+  residual jest-matcher `any` (`expect.objectContaining`) and the bespoke
+  `$transaction`/tx-client mocks in users/sequential don't error. Result:
+  **0 eslint errors across all spec files** (down from ~79), all 217 tests
+  green, no inline casts or per-line disables. Note: the non-spec source has
+  pre-existing repo-wide `prettier/prettier` debt (no lint script/CI ever
+  enforced it) — a separate "format the codebase" pass, untouched here.
 
-- [ ] **Resilient evaluation pipeline (Gemini 503 retry path).**
-  A "Retry evaluation" button now recovers from a single failed call,
-  but if Gemini stays overloaded across retries the candidate is still
-  stuck on the live session page. The architectural fix is detached
-  evaluation: persist the conversationId on the Interview row as soon
-  as the SDK disconnects, push evaluation onto a background queue with
-  generous retries, and have the results page poll for it. That's
-  bigger than a one-turn change and worth its own design pass.
+- [x] **Resilient evaluation pipeline (Gemini 503 retry path).** DONE —
+  implemented as the detached evaluation pipeline (see Done above +
+  docs/detached-evaluation.md). conversationId is persisted on enqueue, the
+  evaluation runs in a background queue with bounded retries + exponential
+  backoff, and the results page polls a status endpoint and shows queued /
+  processing / failed (with Retry) states. Single-instance in-process queue;
+  multi-instance would swap in BullMQ on the existing Redis.

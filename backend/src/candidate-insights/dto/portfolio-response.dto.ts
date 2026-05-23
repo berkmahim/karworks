@@ -21,7 +21,10 @@ export class PortfolioProjectDto {
   })
   description: string | null;
 
-  @ApiPropertyOptional({ example: 'https://github.com/example/project', nullable: true })
+  @ApiPropertyOptional({
+    example: 'https://github.com/example/project',
+    nullable: true,
+  })
   url: string | null;
 }
 
@@ -32,7 +35,9 @@ export class PortfolioResponseDto {
   @ApiProperty({ example: 'Frontend Engineer' })
   headline: string;
 
-  @ApiProperty({ example: 'Product-minded frontend engineer focused on React.' })
+  @ApiProperty({
+    example: 'Product-minded frontend engineer focused on React.',
+  })
   summary: string;
 
   @ApiProperty({ type: [String], example: ['React', 'TypeScript', 'Next.js'] })

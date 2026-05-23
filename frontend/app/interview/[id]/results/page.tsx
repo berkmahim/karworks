@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import {
@@ -30,11 +30,14 @@ import {
 import {
   createInterview,
   createPracticeRetry,
+  enqueueEvaluation,
   fetchEvaluation,
+  fetchEvaluationStatus,
   fetchInterviewById,
   fetchLearningPlan,
   fetchSuggestedDifficulty,
   type DeliveryMetrics,
+  type EvaluationLifecycle,
   type InterviewEvaluation,
   type InterviewSession,
   type LearningPlanResponse,
@@ -76,46 +79,115 @@ export default function InterviewResultsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [practising, setPractising] = useState(false);
+  // Detached-evaluation lifecycle for the "scoring…" / failed states.
+  const [evalStatus, setEvalStatus] = useState<EvaluationLifecycle | null>(
+    null,
+  );
+  const [retrying, setRetrying] = useState(false);
+
+  /**
+   * Poll the detached evaluation pipeline until it lands. Evaluation now runs
+   * in a background queue, so we watch its status:
+   *   - COMPLETED            → fetch + render the scorecard
+   *   - FAILED               → surface the reason + a Retry button
+   *   - QUEUED / PROCESSING  → keep showing the "scoring…" state
+   * Generous budget (~3 min) because a transcript poll + Gemini retries can
+   * legitimately take a while under load — far better than the old failure.
+   */
+  const pollEvaluation = useCallback(
+    async (shouldCancel: () => boolean) => {
+      const token = await getToken();
+      if (!token || shouldCancel()) return;
+
+      // Source interview for the smart "Practise again" CTA (non-fatal).
+      void fetchInterviewById(interviewId, token).then((sess) => {
+        if (!shouldCancel()) setSession(sess);
+      });
+
+      const MAX_ATTEMPTS = 90; // ~3 minutes at 2s cadence
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        if (shouldCancel()) return;
+        const statusInfo = await fetchEvaluationStatus(interviewId, token);
+        if (shouldCancel()) return;
+
+        if (statusInfo) {
+          setEvalStatus(statusInfo.status);
+
+          if (statusInfo.status === "COMPLETED") {
+            const result = await fetchEvaluation(interviewId, token);
+            if (shouldCancel()) return;
+            if (result) {
+              setEvaluation(result);
+              void fetchLearningPlan(interviewId, token).then((plan) => {
+                if (!shouldCancel()) setLearningPlan(plan);
+              });
+              setLoading(false);
+              return;
+            }
+          } else if (statusInfo.status === "FAILED") {
+            setError(
+              statusInfo.error ??
+                "The evaluation engine couldn't score this interview.",
+            );
+            setLoading(false);
+            return;
+          }
+        } else {
+          // Status endpoint unavailable — fall back to probing the scorecard
+          // directly so a transient blip doesn't strand us.
+          const result = await fetchEvaluation(interviewId, token);
+          if (shouldCancel()) return;
+          if (result) {
+            setEvaluation(result);
+            setLoading(false);
+            return;
+          }
+        }
+
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+
+      if (!shouldCancel()) {
+        setError(
+          "Your evaluation is taking longer than usual. It's still processing — check back in a few minutes.",
+        );
+        setLoading(false);
+      }
+    },
+    [getToken, interviewId],
+  );
 
   useEffect(() => {
     if (!isLoaded) return;
     let cancelled = false;
-
-    (async () => {
-      const token = await getToken();
-      if (!token || cancelled) return;
-
-      // Fetch the source interview alongside the evaluation so the smart
-      // "Practise again" CTA can carry forward the same track. Failures here
-      // are non-fatal — the CTA falls back to the generic /interview/new.
-      void fetchInterviewById(interviewId, token).then((sess) => {
-        if (!cancelled) setSession(sess);
-      });
-
-      for (let attempt = 0; attempt < 10; attempt++) {
-        const result = await fetchEvaluation(interviewId, token);
-        if (cancelled) return;
-        if (result) {
-          setEvaluation(result);
-          void fetchLearningPlan(interviewId, token).then((plan) => {
-            if (!cancelled) setLearningPlan(plan);
-          });
-          setLoading(false);
-          return;
-        }
-        await new Promise((r) => setTimeout(r, 2000));
-      }
-
-      if (!cancelled) {
-        setError("Could not load your evaluation. Please check back shortly.");
-        setLoading(false);
-      }
-    })();
-
+    void pollEvaluation(() => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [isLoaded, getToken, interviewId]);
+  }, [isLoaded, pollEvaluation]);
+
+  /**
+   * Retry a FAILED evaluation: re-queue (the backend reuses the stored
+   * conversationId) and resume polling. Resets the error + loading state.
+   */
+  const handleRetryEvaluation = useCallback(async () => {
+    setRetrying(true);
+    setError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("Not authenticated");
+      await enqueueEvaluation(interviewId, token);
+      setEvalStatus("QUEUED");
+      setLoading(true);
+      setRetrying(false);
+      void pollEvaluation(() => false);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Could not restart the evaluation.",
+      );
+      setRetrying(false);
+    }
+  }, [getToken, interviewId, pollEvaluation]);
 
   /**
    * Smart Practice Again: if we know the source track AND the candidate did
@@ -163,15 +235,25 @@ export default function InterviewResultsPage() {
   };
 
   if (loading) {
+    const queued = evalStatus === "QUEUED";
     return (
       <div className="min-h-screen bg-background">
         <TopNav />
         <div className="flex flex-col items-center justify-center gap-6 px-4 pt-32">
           <Loader2 className="w-10 h-10 text-primary animate-spin" />
           <div className="text-center">
-            <h1 className="text-xl font-semibold text-foreground">Analysing your interview...</h1>
+            <h1 className="text-xl font-semibold text-foreground">
+              {queued ? "Queued for analysis…" : "Analysing your interview…"}
+            </h1>
             <p className="text-sm text-muted-foreground mt-2 max-w-md">
-              Cross-referencing your CV with the conversation. This usually takes 10-20 seconds.
+              {queued
+                ? "Your interview is in the evaluation queue and will be scored shortly."
+                : "Cross-referencing your CV with the conversation. This usually takes 10-20 seconds, but can take longer under load."}
+            </p>
+            <p className="text-xs text-muted-foreground/70 mt-3 max-w-md">
+              You can safely leave this page — scoring continues in the
+              background and your scorecard will be waiting in your interview
+              history.
             </p>
           </div>
         </div>
@@ -180,18 +262,41 @@ export default function InterviewResultsPage() {
   }
 
   if (error || !evaluation) {
+    const failed = evalStatus === "FAILED";
     return (
       <div className="min-h-screen bg-background">
         <TopNav />
         <div className="flex flex-col items-center justify-center gap-4 px-4 pt-32">
           <AlertTriangle className="w-10 h-10 text-amber-500" />
-          <h1 className="text-xl font-semibold text-foreground">Evaluation unavailable</h1>
+          <h1 className="text-xl font-semibold text-foreground">
+            {failed ? "Evaluation didn't complete" : "Evaluation unavailable"}
+          </h1>
           <p className="text-sm text-muted-foreground max-w-md text-center">
             {error ?? "We couldn't find the scorecard for this interview."}
           </p>
-          <Button variant="outline" onClick={() => router.push("/dashboard")} className="gap-2">
-            <ArrowLeft className="w-4 h-4" /> Back to dashboard
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {failed && (
+              <Button
+                onClick={handleRetryEvaluation}
+                disabled={retrying}
+                className="gap-2"
+              >
+                {retrying ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                {retrying ? "Restarting…" : "Retry evaluation"}
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              onClick={() => router.push("/dashboard")}
+              className="gap-2"
+            >
+              <ArrowLeft className="w-4 h-4" /> Back to dashboard
+            </Button>
+          </div>
         </div>
       </div>
     );

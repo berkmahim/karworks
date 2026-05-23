@@ -409,8 +409,14 @@ ${GeminiAnalysisService.CV_FENCE}`;
    */
   private sanitizeCvText(cvText: string): string {
     const fenceStripped = cvText.split(GeminiAnalysisService.CV_FENCE).join('');
-    // eslint-disable-next-line no-control-regex
-    const controlStripped = fenceStripped.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
+
+    const controlStripped = fenceStripped.replace(
+      // Intentionally matches control characters to strip them from the
+      // untrusted CV text before it reaches the model.
+      // eslint-disable-next-line no-control-regex
+      /[\x00-\x08\x0B\x0C\x0E-\x1F]/g,
+      '',
+    );
     if (controlStripped.length <= GeminiAnalysisService.MAX_CV_CHARS) {
       return controlStripped;
     }

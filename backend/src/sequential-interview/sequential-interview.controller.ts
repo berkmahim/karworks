@@ -15,6 +15,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { ClerkAuthGuard } from '../common/guards/clerk-auth.guard';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { SequentialInterviewService } from './sequential-interview.service';
@@ -44,9 +45,7 @@ import { SequentialInterviewResponseDto } from './dto/sequential-interview-respo
 @UseGuards(ClerkAuthGuard)
 @Controller('sequential-interviews')
 export class SequentialInterviewController {
-  constructor(
-    private readonly sequential: SequentialInterviewService,
-  ) {}
+  constructor(private readonly sequential: SequentialInterviewService) {}
 
   @Post()
   @ApiOperation({
@@ -68,6 +67,9 @@ export class SequentialInterviewController {
     return this.sequential.create(req.auth.sub, dto);
   }
 
+  // Each call creates 1-3 Interview rows, so cap it well below the global
+  // 60/min — a real candidate starts one pipeline, not ten.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('from-job')
   @ApiOperation({
     summary: 'Start the pipeline a recruiter configured on a job posting',
@@ -108,7 +110,7 @@ export class SequentialInterviewController {
     summary: 'Get the current state of a sequential flow',
     description:
       'Returns every stage with its current status + score, plus a ' +
-      "`nextStage` hint telling the UI which card to highlight. " +
+      '`nextStage` hint telling the UI which card to highlight. ' +
       'Status is derived on read — no need to "advance" manually.',
   })
   @ApiParam({ name: 'id', description: 'SequentialInterview UUID' })

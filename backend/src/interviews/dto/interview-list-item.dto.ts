@@ -62,7 +62,8 @@ export class InterviewListItemDto {
 
   @ApiPropertyOptional({
     enum: Specialization,
-    description: 'Specialization chosen at session start. Null for legacy sessions.',
+    description:
+      'Specialization chosen at session start. Null for legacy sessions.',
   })
   specialization?: Specialization | null;
 

@@ -13,6 +13,9 @@ import {
   fetchPublicJob,
   fetchRecruiterCandidates,
   fetchRecruiterRadarComparison,
+  fetchRecruiterCandidateDetail,
+  fetchEvaluationStatus,
+  enqueueEvaluation,
 } from '@/lib/api';
 import type { UserProfile, CvAnalysis } from '@/lib/api';
 
@@ -444,6 +447,98 @@ describe('recruiter job helpers', () => {
     expect(JSON.parse(options.body)).toEqual({
       sequentialInterviewIds: ['seq_1', 'seq_2'],
     });
+  });
+
+  it('fetches a recruiter candidate drill-down with per-stage scorecards', async () => {
+    const payload = {
+      sequentialInterviewId: 'seq_1',
+      candidateId: 'user_1',
+      candidateLabel: 'candidate',
+      targetRole: 'Frontend Engineer',
+      jobId: 'job_1',
+      jobTitle: 'Senior Frontend Engineer',
+      status: 'COMPLETED',
+      difficulty: 'SENIOR',
+      overallScore: 80,
+      startedAt: '2026-05-22T00:00:00Z',
+      completedAt: '2026-05-22T01:00:00Z',
+      stages: [
+        {
+          category: 'TECHNICAL',
+          status: 'COMPLETED',
+          interviewId: 'int_tech',
+          score: 80,
+          pros: ['Strong fundamentals'],
+          cons: ['Shallow on scaling'],
+          detailedFeedback: 'Solid mid-level showing.',
+          skillRatings: [{ skill: 'Communication', score: 78 }],
+        },
+      ],
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      fetchRecruiterCandidateDetail('mock-token', 'seq_1'),
+    ).resolves.toEqual(payload);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/recruiter/candidates/seq_1'),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer mock-token' },
+        cache: 'no-store',
+      }),
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Detached evaluation
+// ---------------------------------------------------------------------------
+
+describe('detached evaluation helpers', () => {
+  it('fetches the evaluation status', async () => {
+    const payload = { status: 'PROCESSING', error: null, attempts: 1 };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      fetchEvaluationStatus('int_1', 'mock-token'),
+    ).resolves.toEqual(payload);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/interviews/int_1/evaluation/status'),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer mock-token' },
+        cache: 'no-store',
+      }),
+    );
+  });
+
+  it('returns null on a failed status fetch (keeps the poll alive)', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 500 });
+    await expect(
+      fetchEvaluationStatus('int_1', 'mock-token'),
+    ).resolves.toBeNull();
+  });
+
+  it('enqueues a first evaluation with the conversationId', async () => {
+    const payload = { status: 'QUEUED', error: null, attempts: 0 };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      enqueueEvaluation('int_1', 'mock-token', 'conv_123'),
+    ).resolves.toEqual(payload);
+
+    const [, options] = mockFetch.mock.calls[0];
+    expect(options).toMatchObject({ method: 'POST' });
+    expect(JSON.parse(options.body)).toEqual({ conversationId: 'conv_123' });
+  });
+
+  it('retries evaluation with an empty body (reuses the stored conversationId)', async () => {
+    const payload = { status: 'QUEUED', error: null, attempts: 1 };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await enqueueEvaluation('int_1', 'mock-token');
+
+    const [, options] = mockFetch.mock.calls[0];
+    expect(JSON.parse(options.body)).toEqual({});
   });
 });
 

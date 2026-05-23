@@ -49,7 +49,10 @@ export interface ParsedTestOutput {
  * protocol guarantees identical JSON regardless of source language.
  */
 export function parseHarnessOutput(stdout: string): ParsedTestOutput[] {
-  const lines = stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = stdout
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
   const out: ParsedTestOutput[] = [];
   for (const line of lines) {
     try {

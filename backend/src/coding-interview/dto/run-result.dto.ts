@@ -14,8 +14,8 @@ export class PerTestResultDto {
 
   @ApiProperty({
     description:
-      "Whether the test case was hidden from the candidate. Hidden cases " +
-      "still report pass/fail, but never reveal input/expected.",
+      'Whether the test case was hidden from the candidate. Hidden cases ' +
+      'still report pass/fail, but never reveal input/expected.',
   })
   isHidden: boolean;
 

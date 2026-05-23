@@ -61,11 +61,11 @@ export class LocalStorageProvider implements IStorageProvider {
     }
   }
 
-  async getFileUrl(path: string): Promise<string> {
+  getFileUrl(path: string): Promise<string> {
     if (!this.isSafePath(path)) {
-      throw new NotFoundException('Invalid file path');
+      return Promise.reject(new NotFoundException('Invalid file path'));
     }
-    return `${this.publicBaseUrl}/${encodeURIComponent(path)}`;
+    return Promise.resolve(`${this.publicBaseUrl}/${encodeURIComponent(path)}`);
   }
 
   /**
