@@ -10,11 +10,11 @@ function ShellInner({ children }: { children: ReactNode }) {
   const { collapsed } = useSidebar();
 
   return (
-    <div className="relative flex min-h-screen overflow-hidden bg-zinc-950 text-zinc-50">
+    <div className="relative flex min-h-screen overflow-hidden bg-background text-foreground">
       <div className="pointer-events-none fixed inset-0">
-        <div className="absolute -left-32 top-20 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
-        <div className="absolute bottom-10 right-10 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
-        <div className="absolute inset-0 kw-grid-bg opacity-80" />
+        <div className="absolute -left-32 top-20 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl dark:bg-emerald-500/10" />
+        <div className="absolute bottom-10 right-10 h-80 w-80 rounded-full bg-blue-500/8 blur-3xl dark:bg-blue-500/10" />
+        <div className="absolute inset-0 kw-grid-bg opacity-55 dark:opacity-80" />
       </div>
       <AppSidebar />
       <div

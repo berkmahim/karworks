@@ -19,6 +19,7 @@ const isProtectedRoute = createRouteMatcher([
   "/reports(.*)",
   "/interviews(.*)",
   "/billing(.*)",
+  "/settings(.*)",
   "/resume-analysis(.*)",
 ]);
 

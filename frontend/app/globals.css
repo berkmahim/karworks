@@ -61,16 +61,55 @@
 
 /* ── Karworks design language ─────────────────────────────────────────────
  *
- * Login.html established the product language: dark executive SaaS, near-black
- * zinc surfaces, emerald evidence/accent states, compact cards, thin white
- * borders, restrained glows, and no bright marketing gradients. Both :root and
- * .dark intentionally share this palette so every page defaults to the same
- * workspace feel even before next-themes mounts.
+ * Login.html established the product language: executive SaaS, compact
+ * surfaces, emerald evidence/accent states, thin borders, and restrained
+ * depth. Theme tokens now support both light and dark while preserving that
+ * same language: light mode is clean graphite on white, dark mode is the
+ * original near-black command-center surface.
  */
 
 :root {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  color-scheme: light;
+
+  --background: oklch(0.985 0.003 264);
+  --foreground: oklch(0.18 0.012 264);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.012 264);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.012 264);
+  --primary: oklch(0.58 0.16 160);
+  --primary-foreground: oklch(0.985 0.003 264);
+  --secondary: oklch(0.94 0.006 264);
+  --secondary-foreground: oklch(0.22 0.012 264);
+  --muted: oklch(0.94 0.006 264);
+  --muted-foreground: oklch(0.48 0.012 264);
+  --accent: oklch(0.93 0.035 160);
+  --accent-foreground: oklch(0.32 0.11 160);
+  --destructive: oklch(0.56 0.19 22);
+  --border: oklch(0.86 0.008 264);
+  --input: oklch(0.90 0.008 264);
+  --ring: oklch(0.58 0.16 160);
+  --chart-1: oklch(0.58 0.16 160);
+  --chart-2: oklch(0.55 0.14 220);
+  --chart-3: oklch(0.62 0.14 80);
+  --chart-4: oklch(0.58 0.16 25);
+  --chart-5: oklch(0.58 0.13 300);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.97 0.004 264);
+  --sidebar-foreground: oklch(0.22 0.012 264);
+  --sidebar-primary: oklch(0.58 0.16 160);
+  --sidebar-primary-foreground: oklch(0.985 0.003 264);
+  --sidebar-accent: oklch(0.92 0.01 264);
+  --sidebar-accent-foreground: oklch(0.24 0.012 264);
+  --sidebar-border: oklch(0.86 0.008 264);
+  --sidebar-ring: oklch(0.58 0.16 160);
+}
+
+.dark {
+  color-scheme: dark;
 
   --background: oklch(0.13 0.005 264);
   --foreground: oklch(0.96 0 0);
@@ -95,7 +134,6 @@
   --chart-3: oklch(0.72 0.16 80);
   --chart-4: oklch(0.66 0.17 25);
   --chart-5: oklch(0.72 0.14 300);
-  --radius: 0.625rem;
   --sidebar: oklch(0.155 0.008 264);
   --sidebar-foreground: oklch(0.92 0 0);
   --sidebar-primary: oklch(0.78 0.18 160);
@@ -104,10 +142,6 @@
   --sidebar-accent-foreground: oklch(0.90 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.78 0.18 160);
-}
-
-.dark {
-  color-scheme: dark;
 }
 
 /* ── Base ───────────────────────────────────────────────────────────────── */
@@ -169,19 +203,36 @@
 
 .kw-grid-bg {
   background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+    linear-gradient(to right, oklch(0.18 0.012 264 / 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.18 0.012 264 / 0.055) 1px, transparent 1px);
   background-size: 72px 72px;
 }
 
+.dark .kw-grid-bg {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+}
+
 .kw-panel {
-  border: 1px solid rgb(255 255 255 / 0.10);
+  border: 1px solid oklch(0.86 0.008 264);
+  background: oklch(1 0 0 / 0.82);
+  box-shadow: 0 24px 80px rgb(15 23 42 / 0.10);
+}
+
+.dark .kw-panel {
+  border-color: rgb(255 255 255 / 0.10);
   background: rgb(24 24 27 / 0.78);
   box-shadow: 0 24px 80px rgb(0 0 0 / 0.28);
 }
 
 .kw-surface {
-  border: 1px solid rgb(255 255 255 / 0.10);
+  border: 1px solid oklch(0.86 0.008 264);
+  background: oklch(0.98 0.003 264 / 0.78);
+}
+
+.dark .kw-surface {
+  border-color: rgb(255 255 255 / 0.10);
   background: rgb(255 255 255 / 0.035);
 }
 
@@ -350,6 +401,33 @@
 .kw-auth-card .cl-alertText,
 .kw-auth-card .cl-formFieldErrorText {
   color: rgb(252 165 165);
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+}
+
+html[data-density="compact"] [data-slot="card"] {
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+html[data-density="compact"] [data-slot="card-header"],
+html[data-density="compact"] [data-slot="card-content"] {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+
+html[data-density="compact"] th,
+html[data-density="compact"] td {
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
 }
 
 /* ── Print rules ───────────────────────────────────────────────────────────

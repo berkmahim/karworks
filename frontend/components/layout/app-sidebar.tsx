@@ -12,14 +12,17 @@ import {
   ChevronRight,
   FileSearch,
   Sparkles,
+  Settings,
   UserCog,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { useSidebar } from "@/components/layout/sidebar-context";
+import { useLanguage } from "@/components/providers/language-provider";
+import type { MessageKey } from "@/lib/i18n";
 
 interface NavItem {
-  label: string;
+  labelKey: MessageKey;
   href: string;
   icon: React.ReactNode;
   matchPrefix: string;
@@ -27,67 +30,74 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   {
-    label: "Overview",
+    labelKey: "nav.overview",
     href: "/dashboard",
     icon: <LayoutDashboard className="h-[18px] w-[18px]" />,
     matchPrefix: "/dashboard",
   },
   {
-    label: "Start Interview",
+    labelKey: "nav.startInterview",
     href: "/start",
     icon: <Sparkles className="h-[18px] w-[18px]" />,
     matchPrefix: "/start",
   },
   {
-    label: "Profile",
+    labelKey: "nav.profile",
     href: "/profile/setup",
     icon: <UserCog className="h-[18px] w-[18px]" />,
     matchPrefix: "/profile",
   },
   {
-    label: "View CV Analysis",
+    labelKey: "nav.cvAnalysis",
     href: "/resume-analysis",
     icon: <FileSearch className="h-[18px] w-[18px]" />,
     matchPrefix: "/resume-analysis",
   },
   {
-    label: "Interview History",
+    labelKey: "nav.interviewHistory",
     href: "/interviews",
     icon: <History className="h-[18px] w-[18px]" />,
     matchPrefix: "/interviews",
   },
   {
-    label: "AI Career Coach",
+    labelKey: "nav.careerCoach",
     href: "/reports/global",
     icon: <BrainCircuit className="h-[18px] w-[18px]" />,
     matchPrefix: "/reports",
   },
   {
-    label: "Billing",
+    labelKey: "nav.billing",
     href: "/billing",
     icon: <CreditCard className="h-[18px] w-[18px]" />,
     matchPrefix: "/billing",
+  },
+  {
+    labelKey: "nav.settings",
+    href: "/settings",
+    icon: <Settings className="h-[18px] w-[18px]" />,
+    matchPrefix: "/settings",
   },
 ];
 
 export function AppSidebar() {
   const pathname = usePathname();
   const { collapsed, toggle } = useSidebar();
+  const { t } = useLanguage();
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-white/10 bg-zinc-950/92 shadow-2xl shadow-black/40 backdrop-blur-xl transition-[width] duration-200 ${
+      className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-sidebar-border bg-sidebar/92 text-sidebar-foreground shadow-2xl shadow-slate-950/10 backdrop-blur-xl transition-[width] duration-200 dark:shadow-black/40 ${
         collapsed ? "w-[68px]" : "w-[240px]"
       }`}
     >
       {/* Logo */}
-      <div className="flex h-14 items-center gap-2.5 border-b border-white/10 px-4">
+      <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4">
         <Link href="/dashboard" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.06] text-emerald-300 shadow-[0_0_24px_-12px] shadow-emerald-300">
+          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar-accent text-primary shadow-[0_0_24px_-12px] shadow-primary">
             <BrainCircuit className="h-[18px] w-[18px]" />
           </div>
           {!collapsed && (
-            <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-white">
+            <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-sidebar-foreground">
               karworks
             </span>
           )}
@@ -99,19 +109,20 @@ export function AppSidebar() {
         <ul className="flex flex-col gap-1">
           {NAV_ITEMS.map((item) => {
             const active = pathname.startsWith(item.matchPrefix);
+            const label = t(item.labelKey);
             return (
               <li key={item.href}>
                 <Link
                   href={item.href}
                   className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                     active
-                      ? "border border-emerald-400/20 bg-emerald-400/10 text-emerald-200"
-                      : "border border-transparent text-zinc-500 hover:border-white/10 hover:bg-white/[0.04] hover:text-zinc-100"
+                      ? "border border-primary/25 bg-primary/10 text-primary"
+                      : "border border-transparent text-muted-foreground hover:border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                   }`}
-                  title={collapsed ? item.label : undefined}
+                  title={collapsed ? label : undefined}
                 >
                   <span className="flex-shrink-0">{item.icon}</span>
-                  {!collapsed && <span>{item.label}</span>}
+                  {!collapsed && <span>{label}</span>}
                 </Link>
               </li>
             );
@@ -120,7 +131,7 @@ export function AppSidebar() {
       </nav>
 
       {/* Bottom controls */}
-      <div className="flex flex-col gap-2 border-t border-white/10 p-3">
+      <div className="flex flex-col gap-2 border-t border-sidebar-border p-3">
         <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between"}`}>
           <UserButton
             appearance={{
@@ -133,10 +144,10 @@ export function AppSidebar() {
           variant="ghost"
           size="sm"
           onClick={toggle}
-          className="w-full justify-center text-zinc-500 hover:text-zinc-100"
+          className="w-full justify-center text-muted-foreground hover:text-foreground"
         >
           {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-          {!collapsed && <span className="ml-2 text-xs">Collapse</span>}
+          {!collapsed && <span className="ml-2 text-xs">{t("nav.collapse")}</span>}
         </Button>
       </div>
     </aside>

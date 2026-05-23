@@ -7,6 +7,7 @@ import { OrganizationSwitcher, UserButton, useUser, useAuth } from "@clerk/nextj
 import { BrainCircuit, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { useLanguage } from "@/components/providers/language-provider";
 import { getUserRole } from "@/lib/user";
 
 export function TopNav() {
@@ -15,17 +16,25 @@ export function TopNav() {
   const { user } = useUser();
   const role = getUserRole(user ?? null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { t } = useLanguage();
 
   const dashboardHref = role === "RECRUITER" ? "/recruiter" : "/dashboard";
-  const dashboardLabel = role === "RECRUITER" ? "Recruiter Panel" : "Dashboard";
+  const dashboardLabel =
+    role === "RECRUITER" ? t("nav.recruiterPanel") : t("nav.dashboard");
+  const settingsHref = role === "RECRUITER" ? "/recruiter/settings" : "/settings";
 
-  const isActive = (href: string) => pathname.startsWith(href);
+  const isActive = (href: string) => {
+    if (href === "/recruiter" || href === "/dashboard") {
+      return pathname === href;
+    }
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
 
   const navLinkCls = (href: string) =>
     `relative rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
       isActive(href)
-        ? "border border-emerald-400/20 bg-emerald-400/10 text-emerald-200"
-        : "border border-transparent text-zinc-500 hover:border-white/10 hover:bg-white/[0.04] hover:text-zinc-100"
+        ? "border border-primary/25 bg-primary/10 text-primary"
+        : "border border-transparent text-muted-foreground hover:border-border hover:bg-muted/60 hover:text-foreground"
     }`;
 
   const navLinks = (
@@ -35,25 +44,28 @@ export function TopNav() {
       </Link>
       {role === "RECRUITER" ? (
         <Link href="/recruiter/jobs" className={navLinkCls("/recruiter/jobs")} onClick={() => setMobileOpen(false)}>
-          Jobs
+          {t("nav.jobs")}
         </Link>
       ) : (
         <Link href="/profile/setup" className={navLinkCls("/profile")} onClick={() => setMobileOpen(false)}>
-          Profile
+          {t("nav.profile")}
         </Link>
       )}
+      <Link href={settingsHref} className={navLinkCls(settingsHref)} onClick={() => setMobileOpen(false)}>
+        {t("nav.settings")}
+      </Link>
     </>
   );
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-white/10 bg-zinc-950/78 glass">
+    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/78 glass">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Logo */}
         <Link
           href={isSignedIn ? dashboardHref : "/"}
-          className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-white"
+          className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-foreground"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-md border border-white/10 bg-white/[0.06] text-emerald-300 shadow-[0_0_24px_-12px] shadow-emerald-300">
+          <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-muted/70 text-primary shadow-[0_0_24px_-12px] shadow-primary">
             <BrainCircuit className="h-4.5 w-4.5" />
           </div>
           <span>karworks</span>
@@ -78,8 +90,8 @@ export function TopNav() {
                       elements: {
                         rootBox: "flex items-center",
                         organizationSwitcherTrigger:
-                          "rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-zinc-100 hover:bg-white/[0.08]",
-                        organizationPreviewMainIdentifier: "text-zinc-100",
+                          "rounded-lg border border-border bg-muted/60 px-2.5 py-1.5 text-foreground hover:bg-muted",
+                        organizationPreviewMainIdentifier: "text-foreground",
                       },
                     }}
                   />
@@ -105,7 +117,7 @@ export function TopNav() {
 
             {/* Mobile drawer */}
             {mobileOpen && (
-              <div className="absolute inset-x-0 top-14 z-40 border-b border-white/10 bg-zinc-950/95 p-4 glass sm:hidden">
+              <div className="absolute inset-x-0 top-14 z-40 border-b border-border bg-background/95 p-4 glass sm:hidden">
                 <nav className="flex flex-col gap-2">
                   {navLinks}
                 </nav>
@@ -117,10 +129,10 @@ export function TopNav() {
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <Button variant="ghost" size="sm" asChild>
-              <Link href="/sign-in">Sign In</Link>
+              <Link href="/sign-in">{t("nav.signIn")}</Link>
             </Button>
             <Button size="sm" asChild>
-              <Link href="/sign-up">Get Started</Link>
+              <Link href="/sign-up">{t("nav.getStarted")}</Link>
             </Button>
           </div>
         )}

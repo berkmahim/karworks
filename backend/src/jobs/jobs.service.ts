@@ -1,5 +1,10 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { InterviewCategory, JobPosting, Prisma } from '@prisma/client';
+import {
+  InterviewCategory,
+  InterviewStatus,
+  JobPosting,
+  Prisma,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { CreateJobDto } from './dto/create-job.dto';
@@ -421,15 +426,18 @@ export class JobsService {
         (a, b) =>
           this.categoryOrder(a.category) - this.categoryOrder(b.category),
       )
-      .map((interview) => ({
-        category: interview.category,
-        status: interview.status,
-        interviewId: interview.id,
-        score:
+      .map((interview) => {
+        const score =
           interview.category === InterviewCategory.LIVE_CODING
             ? (codingScores.get(interview.id) ?? null)
-            : (interview.evaluation?.overallScore ?? null),
-      }));
+            : (interview.evaluation?.overallScore ?? null);
+        return {
+          category: interview.category,
+          status: score !== null ? InterviewStatus.COMPLETED : interview.status,
+          interviewId: interview.id,
+          score,
+        };
+      });
   }
 
   /**
@@ -450,13 +458,14 @@ export class JobsService {
       ordered.map(async (interview) => {
         const isCoding = interview.category === InterviewCategory.LIVE_CODING;
         const evaluation = interview.evaluation;
+        const score = isCoding
+          ? (codingScores.get(interview.id) ?? null)
+          : (evaluation?.overallScore ?? null);
         return {
           category: interview.category,
-          status: interview.status,
+          status: score !== null ? InterviewStatus.COMPLETED : interview.status,
           interviewId: interview.id,
-          score: isCoding
-            ? (codingScores.get(interview.id) ?? null)
-            : (evaluation?.overallScore ?? null),
+          score,
           pros: evaluation?.pros ?? [],
           cons: evaluation?.cons ?? [],
           detailedFeedback: evaluation?.detailedFeedback ?? null,

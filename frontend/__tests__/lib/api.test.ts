@@ -18,7 +18,7 @@ import {
   fetchEvaluationStatus,
   enqueueEvaluation,
 } from '@/lib/api';
-import type { UserProfile, CvAnalysis } from '@/lib/api';
+import type { UserProfile, CvAnalysis, InterviewSession } from '@/lib/api';
 
 // ---------------------------------------------------------------------------
 // Mock the global fetch
@@ -141,6 +141,34 @@ function makeMockCvAnalysis(overrides: Partial<CvAnalysis> = {}): CvAnalysis {
     // specifically exercise the mock-fallback banner UI.
     source: 'gemini',
     createdAt: '2026-04-23T00:00:00Z',
+    ...overrides,
+  };
+}
+
+function makeMockSession(
+  overrides: Partial<InterviewSession> = {},
+): InterviewSession {
+  return {
+    id: 'int_1',
+    candidateId: 'user_abc123',
+    jobId: null,
+    status: 'PENDING',
+    category: 'TECHNICAL',
+    discipline: null,
+    specialization: null,
+    difficulty: 'MID',
+    targetRoleOverride: null,
+    seniorityOverride: null,
+    techStackOverride: [],
+    languageOverride: null,
+    practiceQuestion: null,
+    practiceQuestionSourceInterviewId: null,
+    targetJobDescription: null,
+    generatedPlan: null,
+    sequentialInterviewId: null,
+    sequentialStage: null,
+    selectedProblemIds: [],
+    createdAt: '2026-01-01T00:00:00Z',
     ...overrides,
   };
 }
@@ -621,5 +649,37 @@ describe('buildDynamicVariables', () => {
     expect(vars.asr_repair_policy).toContain('garbled');
     expect(vars.pivot_instruction).toContain('Never infer a skip from silence');
     expect(vars.closing_instruction).toContain('only after the candidate');
+
+    // Policy values must be self-contained: ElevenLabs interpolates the prompt
+    // template, not the contents of a variable, so a nested `{{...}}` would
+    // leak literally into the agent's instructions. Guard against regressions.
+    for (const key of [
+      'turn_taking_policy',
+      'answer_completion_policy',
+      'structured_flow_policy',
+      'asr_repair_policy',
+      'pivot_instruction',
+      'closing_instruction',
+    ] as const) {
+      expect(String(vars[key])).not.toContain('{{');
+    }
+    // The follow-up cap is embedded as a concrete number, not a placeholder.
+    expect(vars.structured_flow_policy).toMatch(/at most \d+ focused follow-ups/);
+  });
+
+  it('uses a JD-derived fallback plan when no generated plan exists', () => {
+    const vars = buildDynamicVariables(
+      makeMockProfile(),
+      null,
+      makeMockSession({
+        targetJobDescription:
+          'We need a React frontend developer to build reusable UI components.',
+      }),
+    );
+
+    expect(vars.has_job_description).toBe(true);
+    expect(vars.jd_alignment_rule).toContain('JD as the primary source');
+    expect(vars.interview_plan).toContain('Component composition');
+    expect(vars.interview_plan).toContain('Hooks fundamentals');
   });
 });

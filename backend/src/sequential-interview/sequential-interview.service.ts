@@ -458,7 +458,7 @@ export class SequentialInterviewService {
       stage,
       interviewId: interview.id,
       category: interview.category,
-      status: interview.status,
+      status: score !== null ? InterviewStatus.COMPLETED : interview.status,
       score,
     };
   }

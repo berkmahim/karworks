@@ -194,6 +194,24 @@ describe('SequentialInterviewService', () => {
       );
     });
 
+    it('treats a live-coding score of 0 as completed, not pending', async () => {
+      mockPrisma.sequentialInterview.findUnique.mockResolvedValue(parentRow);
+      mockPrisma.interview.findMany.mockResolvedValue([
+        stageRow('iv_hr', 'hr', InterviewCategory.HR, 85),
+        stageRow('iv_tech', 'technical', InterviewCategory.TECHNICAL, 70),
+        stageRow('iv_code', 'coding', InterviewCategory.LIVE_CODING, null),
+      ]);
+      mockCodingSubmissions.getInterviewCodingScore.mockResolvedValue(0);
+      mockPrisma.sequentialInterview.update.mockResolvedValue({});
+
+      const result = await service.findOne('seq_1', CANDIDATE);
+
+      expect(result.status).toBe(SequentialInterviewStatus.COMPLETED);
+      expect(result.stages.coding.score).toBe(0);
+      expect(result.stages.coding.status).toBe(InterviewStatus.COMPLETED);
+      expect(result.nextStage).toBeNull();
+    });
+
     it('never resurrects an ABANDONED flow even when every stage is scored', async () => {
       mockPrisma.sequentialInterview.findUnique.mockResolvedValue({
         ...parentRow,

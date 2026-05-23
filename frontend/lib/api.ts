@@ -5,7 +5,11 @@
  * Always pass the Clerk session token so ClerkAuthGuard can verify the request.
  */
 
-import { formatPlanForPrompt, getInterviewPlan } from "./interview-plan";
+import {
+  formatPlanForPrompt,
+  getInterviewPlan,
+  getJobDescriptionFallbackPlan,
+} from "./interview-plan";
 import { terminologyPolicyFor } from "./terminology-policy";
 
 export interface EducationItem {
@@ -1810,12 +1814,21 @@ export function buildDynamicVariables(
   // back to the static specialization-keyed outline for legacy rows or
   // when plan generation hasn't run yet. The static path keeps existing
   // sessions working without a backfill.
+  const jdFallbackPlan =
+    !session?.generatedPlan && session?.targetJobDescription
+      ? getJobDescriptionFallbackPlan(
+          category,
+          session.targetJobDescription,
+          session?.difficulty,
+        )
+      : null;
   const plan = session?.generatedPlan
     ? {
         subareas: session.generatedPlan.subareas,
         maxFollowupsPerSubarea: session.generatedPlan.maxFollowupsPerSubarea,
       }
-    : getInterviewPlan(
+    : jdFallbackPlan ??
+      getInterviewPlan(
         category,
         session?.discipline,
         session?.specialization,
@@ -1885,8 +1898,11 @@ export function buildDynamicVariables(
       "Do not treat a short pause as the end of an answer. After asking a question, wait for the candidate to finish their thought before speaking again. Silence, filler words, a trailing sentence, or transcript fragments such as '...' mean the candidate is still thinking. If there is a long pause after a substantive answer, ask one gentle check-in such as 'Take your time - are you still adding to that answer?' before moving on. If the candidate says 'wait', 'one second', 'let me finish', 'dur', 'bekle', 'cevaplıyorum', or 'geçme', immediately stop advancing and let them continue.",
     answer_completion_policy:
       "A candidate answer is complete only when the candidate clearly finishes the idea, explicitly says they are done, or gives a direct skip/pass signal. Do not mark an answer complete because the ASR transcript is short, noisy, or temporarily empty. If you accidentally speak over the candidate and they object, briefly apologize and invite them to continue from where they were interrupted.",
-    structured_flow_policy:
-      "Run the interview as a planned sequence, not a chain of spontaneous questions. For each subarea in {{interview_plan}}, ask one primary question, then at most {{max_followups_per_subarea}} focused follow-ups if the answer needs clarification. Do not open a new branch from every detail the candidate mentions. After a completed answer, briefly acknowledge it and move to the next planned subarea.",
+    // Self-contained: embed the real follow-up cap and refer to the plan in
+    // prose rather than nesting `{{interview_plan}}`/`{{max_followups_per_subarea}}`
+    // inside the value — ElevenLabs interpolates the prompt template, not the
+    // contents of a variable, so a nested placeholder would leak literally.
+    structured_flow_policy: `Run the interview as a planned sequence, not a chain of spontaneous questions. For each subarea in the interview plan, ask one primary question, then at most ${plan.maxFollowupsPerSubarea} focused follow-ups if the answer needs clarification. Do not open a new branch from every detail the candidate mentions. After a completed answer, briefly acknowledge it and move to the next planned subarea.`,
     asr_repair_policy:
       "When the transcript appears garbled, mixes similar-sounding technical terms, or contains unlikely words, do not grade the answer or transition topics. Ask a concise clarification question and preserve common English technical terms in non-English interviews. For Turkish interviews, expect English terms such as API, REST, N+1, ORM, lazy loading, eager loading, repository, controller, service, dependency injection, and separation of concerns.",
     // No-hint pivot. Tutoring belongs in the post-interview report, never in
@@ -1900,7 +1916,7 @@ export function buildDynamicVariables(
     anti_tutoring_rule:
       "NEVER explain the correct answer, define unfamiliar terms unprompted, or fill silence with mini-lectures. If you find yourself about to say 'Actually the right approach is…', 'Just to clarify, X means…', or 'A better answer would have been…', stop and ask the next question instead. You are evaluating, not tutoring.",
     closing_instruction:
-      "Close only after every planned subarea has been covered or explicitly skipped, and only after the candidate's final answer is complete under {{answer_completion_policy}}. Do not end the interview because of a short pause, a noisy transcript, or a candidate thinking. When it is truly complete, thank the candidate by name, give one sentence of high-level appreciation, say: 'That wraps up our interview today. Thanks for your time.' Then invoke the `end_call` system tool and do not start a new line of questioning.",
+      "Close only after every planned subarea has been covered or explicitly skipped, and only after the candidate's final answer is complete under the answer-completion policy. Do not end the interview because of a short pause, a noisy transcript, or a candidate thinking. When it is truly complete, thank the candidate by name, give one sentence of high-level appreciation, say: 'That wraps up our interview today. Thanks for your time.' Then invoke the `end_call` system tool and do not start a new line of questioning.",
 
     // ── CV ↔ JD framing ────────────────────────────────────────────────────
     //
@@ -1909,17 +1925,20 @@ export function buildDynamicVariables(
     // — not just what's on the CV. This is what makes a "frontend dev
     // applying for backend role" interview generate the *right* questions.
     //
-    // The agent prompt template should branch on whether
-    // {{job_description_excerpt}} is non-empty: when present, bias probing
-    // toward skills the JD demands that the CV does not yet evidence; when
-    // empty, fall back to the CV-driven default behaviour.
+    // The agent prompt template should treat this as a hard routing signal.
+    // When present, the JD is the primary source for "what to test"; the CV
+    // calibrates depth and follow-up angles.
     job_description_excerpt: (session?.targetJobDescription ?? "").slice(
       0,
       1500,
     ),
     has_job_description: Boolean(
-      session?.targetJobDescription && session.targetJobDescription.length > 50,
+      session?.targetJobDescription?.trim(),
     ),
+    jd_alignment_rule:
+      session?.targetJobDescription?.trim()
+        ? "This session has a job description. Treat the JD as the primary source for what to test. The interview_plan is already JD-aware; ask questions from that plan and explicitly ground the first question in the JD. Do not switch to unrelated generic topics unless the JD is exhausted."
+        : "No job description was provided. Use the candidate profile, CV analysis, and selected interview topic as the source for what to test.",
 
     // ── Practice-question retry mode ───────────────────────────────────────
     //

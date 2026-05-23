@@ -970,6 +970,101 @@ export function getInterviewPlan(
 }
 
 /**
+ * Builds a deterministic JD-first plan when the backend did not persist a
+ * Gemini-generated plan. This is intentionally simple and keyword-driven: it
+ * prevents a recruiter/candidate supplied JD from being ignored just because
+ * the user skipped advanced track selection or plan generation failed.
+ */
+export function getJobDescriptionFallbackPlan(
+  category: InterviewCategory | null | undefined,
+  jobDescription: string | null | undefined,
+  difficulty: InterviewDifficulty | null | undefined,
+): InterviewPlan | null {
+  const jd = jobDescription?.trim();
+  if (!jd) return null;
+
+  const normalized = jd.toLowerCase();
+  const resolvedDifficulty: InterviewDifficulty = difficulty ?? "MID";
+  const knobs = DIFFICULTY_KNOBS[resolvedDifficulty];
+
+  if (category === "HR") {
+    return {
+      subareas: [
+        {
+          title: "Role motivation",
+          focus: `Probe why the candidate wants this specific role and ask them to connect their answer directly to the JD: "${jd.slice(0, 220)}".`,
+        },
+        {
+          title: "Relevant ownership story",
+          focus:
+            "Ask for a concrete past example that best matches the responsibilities or environment described in the JD.",
+        },
+        {
+          title: "Collaboration fit",
+          focus:
+            "Probe collaboration, ambiguity, and communication using the JD's team and delivery expectations as the context.",
+        },
+      ].slice(0, knobs.subareasCovered),
+      maxFollowupsPerSubarea: knobs.maxFollowupsPerSubarea,
+    };
+  }
+
+  const keywordPlans: Array<{ pattern: RegExp; subareas: SubArea[] }> = [
+    { pattern: /\breact\b/, subareas: REACT_SUBAREAS },
+    { pattern: /\bnext(\.js|js)?\b/, subareas: NEXTJS_SUBAREAS },
+    { pattern: /\bvue\b/, subareas: VUE_SUBAREAS },
+    { pattern: /\bangular\b/, subareas: ANGULAR_SUBAREAS },
+    { pattern: /\btypescript\b|\bts\b/, subareas: TYPESCRIPT_SUBAREAS },
+    { pattern: /\bjavascript\b|\bjs\b/, subareas: JAVASCRIPT_SUBAREAS },
+    { pattern: /\bnode(\.js|js)?\b|\bnest(js)?\b|\bexpress\b/, subareas: NODEJS_SUBAREAS },
+    { pattern: /\bjava\b|\bspring\b/, subareas: JAVA_SPRING_SUBAREAS },
+    { pattern: /\bdjango\b/, subareas: PYTHON_DJANGO_SUBAREAS },
+    { pattern: /\bfastapi\b/, subareas: PYTHON_FASTAPI_SUBAREAS },
+    { pattern: /\bgolang\b|\bgo\b/, subareas: GO_BACKEND_SUBAREAS },
+    { pattern: /\b\.net\b|\bdotnet\b|\bc#\b/, subareas: DOTNET_SUBAREAS },
+    { pattern: /\bsql\b|\bpostgres\b|\bmysql\b|\bdatabase\b/, subareas: SQL_DATABASES_SUBAREAS },
+    { pattern: /\bkubernetes\b|\bk8s\b/, subareas: KUBERNETES_SUBAREAS },
+    { pattern: /\baws\b|\bcloud\b/, subareas: AWS_CLOUD_SUBAREAS },
+    { pattern: /\bci\/?cd\b|\bdeployment\b|\bpipeline\b/, subareas: CI_CD_SUBAREAS },
+    { pattern: /\bmachine learning\b|\bml\b|\bmodel\b/, subareas: MACHINE_LEARNING_SUBAREAS },
+    { pattern: /\bdata engineering\b|\betl\b|\bwarehouse\b/, subareas: DATA_ENGINEERING_SUBAREAS },
+  ];
+
+  const matched = keywordPlans.find((entry) => entry.pattern.test(normalized));
+  if (matched) {
+    return {
+      subareas: matched.subareas.slice(0, knobs.subareasCovered),
+      maxFollowupsPerSubarea: knobs.maxFollowupsPerSubarea,
+    };
+  }
+
+  return {
+    subareas: [
+      {
+        title: "JD requirements",
+        focus: `Ask the candidate to identify the most important technical requirements in this JD and explain where they have used them: "${jd.slice(0, 260)}".`,
+      },
+      {
+        title: "Relevant project evidence",
+        focus:
+          "Probe one concrete project or work example that demonstrates the closest match to the JD responsibilities.",
+      },
+      {
+        title: "Role-specific tradeoffs",
+        focus:
+          "Ask tradeoff questions grounded in the product, stack, or responsibilities described in the JD rather than generic software topics.",
+      },
+      {
+        title: "Missing-skill risk",
+        focus:
+          "Probe the highest-risk skill gap between the candidate profile and the JD, asking how they would ramp up or mitigate it.",
+      },
+    ].slice(0, knobs.subareasCovered),
+    maxFollowupsPerSubarea: knobs.maxFollowupsPerSubarea,
+  };
+}
+
+/**
  * Renders the plan as a human/agent-readable numbered outline that we pass
  * to ElevenLabs as the `{{interview_plan}}` dynamic variable.
  */

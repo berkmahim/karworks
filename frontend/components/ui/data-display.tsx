@@ -9,7 +9,7 @@ function DataPanel({
   return (
     <section
       className={cn(
-        "overflow-hidden rounded-2xl border border-white/10 bg-card/80 shadow-[0_28px_120px_rgb(0_0_0_/_0.22)]",
+        "overflow-hidden rounded-2xl border border-border bg-card/90 shadow-[0_28px_120px_rgb(15_23_42_/_0.08)] dark:bg-card/80 dark:shadow-[0_28px_120px_rgb(0_0_0_/_0.22)]",
         className,
       )}
       {...props}
@@ -27,7 +27,7 @@ function DataPanelHeader({
   return (
     <div
       className={cn(
-        "flex flex-col gap-4 border-b border-white/10 bg-white/[0.025] px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-6",
+        "flex flex-col gap-4 border-b border-border bg-muted/35 px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-6",
         className,
       )}
       {...props}
@@ -95,7 +95,7 @@ function DataMetric({
   }[tone];
 
   return (
-    <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-right">
+    <div className="rounded-xl border border-border bg-muted/35 px-3 py-2 text-right">
       <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
         {label}
       </p>
@@ -118,7 +118,7 @@ function DataEmptyState({
   return (
     <DataPanel className={className}>
       <DataPanelBody className="flex min-h-56 flex-col items-center justify-center text-center">
-        <div className="mb-4 h-10 w-10 rounded-full border border-white/10 bg-white/[0.04]" />
+        <div className="mb-4 h-10 w-10 rounded-full border border-border bg-muted/50" />
         <p className="text-sm font-medium text-foreground">{title}</p>
         {description ? (
           <p className="mt-1 max-w-sm text-sm leading-6 text-muted-foreground">
@@ -139,7 +139,7 @@ function ScoreToken({
 }) {
   const color =
     value == null
-      ? "border-white/10 bg-white/[0.03] text-muted-foreground"
+      ? "border-border bg-muted/35 text-muted-foreground"
       : value >= 80
         ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300"
         : value >= 60

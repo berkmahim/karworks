@@ -3,6 +3,7 @@ import { NotFoundException } from '@nestjs/common';
 import {
   InterviewCategory,
   InterviewDifficulty,
+  InterviewStatus,
   JobPosting,
 } from '@prisma/client';
 import { mock, mockDeep, mockReset } from 'jest-mock-extended';
@@ -327,6 +328,31 @@ describe('JobsService', () => {
         cons: ['Shallow on scaling'],
         detailedFeedback: 'Solid mid-level showing.',
         skillRatings: [{ skill: 'Communication', score: 78 }],
+      });
+    });
+
+    it('shows a zero-score live coding stage as completed in the detail view', async () => {
+      prisma.sequentialInterview.findUnique.mockResolvedValue(makeFlow());
+      prisma.interview.findMany.mockResolvedValue([
+        makeInterview({
+          id: 'int_code',
+          sequentialInterviewId: 'seq_1',
+          category: InterviewCategory.LIVE_CODING,
+          status: InterviewStatus.PENDING,
+          sequentialStage: 'coding',
+        }),
+      ]);
+      coding.getInterviewCodingScores.mockResolvedValue(
+        new Map([['int_code', 0]]),
+      );
+      prisma.codingSubmission.findMany.mockResolvedValue([]);
+
+      const result = await service.getCandidateDetail(ORG_A, 'seq_1');
+
+      expect(result.stages[0]).toMatchObject({
+        category: InterviewCategory.LIVE_CODING,
+        score: 0,
+        status: InterviewStatus.COMPLETED,
       });
     });
 
