@@ -1,4 +1,5 @@
 import { getFallbackLocale, translate } from "@/lib/i18n";
+import { LEGACY_TR_PHRASES } from "@/lib/i18n-phrases";
 
 describe("i18n helpers", () => {
   it("resolves explicit supported locales", () => {
@@ -18,5 +19,11 @@ describe("i18n helpers", () => {
   it("translates shared navigation labels", () => {
     expect(translate("en", "nav.settings")).toBe("Settings");
     expect(translate("tr", "nav.settings")).toBe("Ayarlar");
+  });
+
+  it("contains Turkish legacy translations for high-traffic hardcoded screens", () => {
+    expect(LEGACY_TR_PHRASES["Start Interview"]).toBe("Mülakata Başla");
+    expect(LEGACY_TR_PHRASES["Interview History"]).toBe("Mülakat Geçmişi");
+    expect(LEGACY_TR_PHRASES["Upload new CV"]).toBe("Yeni CV yükle");
   });
 });

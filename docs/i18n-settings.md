@@ -11,6 +11,12 @@ rewriting components.
 
 - `frontend/lib/i18n.ts` owns supported locales, labels, message keys, and the
   English/Turkish dictionaries.
+- `frontend/lib/i18n-phrases.ts` owns Turkish translations for older UI phrases
+  that have not yet been migrated to typed keys.
+- `frontend/lib/legacy-localize.ts` applies those phrase translations to text
+  nodes and common attributes (`placeholder`, `aria-label`, `title`, `alt`) so
+  legacy screens, dynamic client content, and Clerk-rendered auth surfaces are
+  localized consistently.
 - `LanguageProvider` in `frontend/components/providers/language-provider.tsx`
   exposes `locale`, `setLocale`, and `t(key)` to client components.
 - The selected locale is persisted in both `localStorage` and the
@@ -43,4 +49,7 @@ sync them through an authenticated settings endpoint.
    shared `translate(locale, key)` helper.
 
 Avoid hardcoded product copy in components. Constants can still be used for
-domain values, but user-facing labels should go through dictionary keys.
+domain values, but user-facing labels should go through dictionary keys. If you
+touch an older screen that relies on `i18n-phrases.ts`, migrate that screen to
+typed keys as part of the change and remove the phrase entry when it is no
+longer needed.

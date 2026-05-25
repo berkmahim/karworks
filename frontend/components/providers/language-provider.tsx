@@ -16,6 +16,7 @@ import {
   type MessageKey,
   translate,
 } from "@/lib/i18n";
+import { localizeLegacyDom } from "@/lib/legacy-localize";
 
 interface LanguageContextValue {
   locale: Locale;
@@ -60,6 +61,33 @@ export function LanguageProvider({
     setLocaleState(clientLocale);
     persistLocale(clientLocale);
   }, [initialLocale]);
+
+  useEffect(() => {
+    const observeOptions: MutationObserverInit = {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["placeholder", "aria-label", "title", "alt"],
+    };
+
+    // localizeLegacyDom mutates the DOM (text + attributes). If those writes
+    // were observed they'd re-fire this callback forever. So we disconnect
+    // while applying, drop the records we just generated, then re-observe —
+    // the standard pattern for an observer whose callback mutates its target.
+    const observer = new MutationObserver(() => runLocalize());
+
+    function runLocalize() {
+      observer.disconnect();
+      localizeLegacyDom(locale);
+      observer.takeRecords();
+      observer.observe(document.body, observeOptions);
+    }
+
+    runLocalize();
+
+    return () => observer.disconnect();
+  }, [locale]);
 
   const setLocale = useCallback((nextLocale: Locale) => {
     setLocaleState(nextLocale);
