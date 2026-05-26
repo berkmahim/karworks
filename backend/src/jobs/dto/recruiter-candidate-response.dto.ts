@@ -3,6 +3,7 @@ import {
   InterviewCategory,
   InterviewDifficulty,
   InterviewStatus,
+  CandidatePipelineStatus,
   SequentialInterviewStatus,
 } from '@prisma/client';
 
@@ -47,6 +48,12 @@ export class RecruiterCandidateRowDto {
 
   @ApiPropertyOptional({ nullable: true, example: 79 })
   overallScore: number | null;
+
+  @ApiProperty({ enum: CandidatePipelineStatus })
+  pipelineStatus: CandidatePipelineStatus;
+
+  @ApiPropertyOptional({ nullable: true })
+  note: string | null;
 
   @ApiProperty({ type: [RecruiterCandidateStageDto] })
   stages: RecruiterCandidateStageDto[];

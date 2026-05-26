@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,7 @@ import {
   type InterviewDifficulty,
   type JobPosting,
   type JobStage,
+  type ScorecardCriterion,
   type Specialization,
 } from "@/lib/api";
 
@@ -45,7 +46,20 @@ const CODING_LANGUAGE_OPTIONS: CodingLanguage[] = [
   "javascript",
   "typescript",
   "python",
+  "java",
+  "go",
+  "csharp",
+  "cpp",
 ];
+const EXPIRATION_OPTIONS = [
+  { value: "14d", label: "14 days" },
+  { value: "30d", label: "30 days" },
+  { value: "60d", label: "60 days" },
+  { value: "90d", label: "90 days" },
+  { value: "custom", label: "Custom date" },
+  { value: "none", label: "No expiry" },
+] as const;
+type ExpirationOption = (typeof EXPIRATION_OPTIONS)[number]["value"];
 const DISCIPLINES: Discipline[] = [
   "FRONTEND",
   "BACKEND",
@@ -53,6 +67,24 @@ const DISCIPLINES: Discipline[] = [
   "MOBILE",
   "DEVOPS",
   "DATA",
+];
+
+const DEFAULT_CRITERIA: ScorecardCriterion[] = [
+  {
+    name: "Role fundamentals",
+    description: "Shows command of the core concepts required for this role.",
+    weight: 35,
+  },
+  {
+    name: "Problem solving",
+    description: "Breaks down ambiguity, explains tradeoffs, and reasons clearly.",
+    weight: 35,
+  },
+  {
+    name: "Communication",
+    description: "Structures answers clearly and collaborates like a teammate.",
+    weight: 30,
+  },
 ];
 
 /**
@@ -85,6 +117,26 @@ export function JobForm({ job }: { job?: JobPosting }) {
   const [specialization, setSpecialization] = useState<Specialization | "">(
     job?.specialization ?? "",
   );
+  const [expirationOption, setExpirationOption] = useState<ExpirationOption>(
+    job?.expiresAt ? "custom" : "30d",
+  );
+  const [customExpiryDate, setCustomExpiryDate] = useState(
+    job?.expiresAt ? job.expiresAt.slice(0, 10) : "",
+  );
+  const [rubricName, setRubricName] = useState(
+    job?.scorecardTemplate?.name ?? `${job?.title ?? "Role"} scorecard`,
+  );
+  const [passThreshold, setPassThreshold] = useState(
+    String(job?.scorecardTemplate?.passThreshold ?? 70),
+  );
+  const [minimumCriterionScore, setMinimumCriterionScore] = useState(
+    String(job?.scorecardTemplate?.minimumCriterionScore ?? 50),
+  );
+  const [criteria, setCriteria] = useState<ScorecardCriterion[]>(
+    job?.scorecardTemplate?.criteria?.length
+      ? job.scorecardTemplate.criteria
+      : DEFAULT_CRITERIA,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -108,6 +160,7 @@ export function JobForm({ job }: { job?: JobPosting }) {
     title.trim().length >= 2 &&
     description.trim().length > 0 &&
     stages.length > 0 &&
+    normalizedCriteria(criteria).length > 0 &&
     !submitting;
 
   const handleSubmit = async () => {
@@ -125,6 +178,18 @@ export function JobForm({ job }: { job?: JobPosting }) {
         seniority,
         stages,
         language: language.trim() || undefined,
+        ...expirationPayload(expirationOption, customExpiryDate),
+        scorecardTemplate: {
+          name: rubricName.trim() || `${title.trim()} scorecard`,
+          passThreshold: boundedNumber(passThreshold, 0, 100, 70),
+          minimumCriterionScore: boundedNumber(
+            minimumCriterionScore,
+            0,
+            100,
+            50,
+          ),
+          criteria: normalizedCriteria(criteria),
+        },
         ...(hasCoding ? { codingLanguage } : {}),
         ...(hasTechnical && discipline ? { discipline } : {}),
         ...(hasTechnical && discipline && specialization
@@ -235,6 +300,40 @@ export function JobForm({ job }: { job?: JobPosting }) {
         </Select>
       </div>
 
+      {/* Expiration */}
+      <div className="flex flex-col gap-2">
+        <Label>Posting expiration</Label>
+        <p className="text-xs text-muted-foreground">
+          Expired links stay visible to recruiters but stop accepting new
+          candidate pipelines.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {EXPIRATION_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => setExpirationOption(option.value)}
+              className={cn(
+                "rounded-lg border px-3 py-1.5 text-sm font-medium transition",
+                expirationOption === option.value
+                  ? "border-primary/60 bg-primary/10 text-primary"
+                  : "border-border bg-card text-muted-foreground hover:border-primary/40",
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        {expirationOption === "custom" && (
+          <Input
+            type="date"
+            value={customExpiryDate}
+            onChange={(e) => setCustomExpiryDate(e.target.value)}
+            className="max-w-xs"
+          />
+        )}
+      </div>
+
       {/* Coding language — only when a coding stage is configured */}
       {hasCoding && (
         <div className="flex flex-col gap-2">
@@ -317,6 +416,138 @@ export function JobForm({ job }: { job?: JobPosting }) {
         </div>
       )}
 
+      {/* Enterprise scorecard */}
+      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card/70 p-5">
+        <div className="flex flex-col gap-1">
+          <Label>Scorecard template</Label>
+          <p className="text-xs text-muted-foreground">
+            Standardize how hiring teams review this role. Weights should add
+            up to 100.
+          </p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-[1fr_140px_160px]">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="rubric-name">Rubric name</Label>
+            <Input
+              id="rubric-name"
+              value={rubricName}
+              onChange={(e) => setRubricName(e.target.value)}
+              maxLength={120}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="pass-threshold">Pass score</Label>
+            <Input
+              id="pass-threshold"
+              type="number"
+              min={0}
+              max={100}
+              value={passThreshold}
+              onChange={(e) => setPassThreshold(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="criterion-threshold">Signal floor</Label>
+            <Input
+              id="criterion-threshold"
+              type="number"
+              min={0}
+              max={100}
+              value={minimumCriterionScore}
+              onChange={(e) => setMinimumCriterionScore(e.target.value)}
+            />
+          </div>
+        </div>
+        <div className="flex flex-col gap-3">
+          {criteria.map((criterion, index) => (
+            <div
+              key={index}
+              className="grid gap-3 rounded-lg border border-border bg-background/40 p-3 lg:grid-cols-[1fr_88px_120px_40px]"
+            >
+              <div className="grid gap-2 md:grid-cols-[220px_1fr]">
+                <Input
+                  value={criterion.name}
+                  onChange={(e) =>
+                    updateCriterion(index, { name: e.target.value })
+                  }
+                  placeholder="Signal name"
+                  maxLength={80}
+                />
+                <Input
+                  value={criterion.description}
+                  onChange={(e) =>
+                    updateCriterion(index, { description: e.target.value })
+                  }
+                  placeholder="What good evidence looks like"
+                  maxLength={600}
+                />
+              </div>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                value={criterion.weight}
+                onChange={(e) =>
+                  updateCriterion(index, {
+                    weight: boundedNumber(e.target.value, 0, 100, 0),
+                  })
+                }
+                aria-label="Weight"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  updateCriterion(index, { knockout: !criterion.knockout })
+                }
+                className={cn(
+                  "rounded-lg border px-3 py-2 text-xs font-medium transition",
+                  criterion.knockout
+                    ? "border-red-400/40 bg-red-400/10 text-red-300"
+                    : "border-border text-muted-foreground hover:border-primary/40",
+                )}
+              >
+                Knockout
+              </button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() =>
+                  setCriteria((prev) => prev.filter((_, i) => i !== index))
+                }
+                disabled={criteria.length === 1}
+                aria-label="Remove criterion"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            Current weight total: {criteria.reduce((sum, c) => sum + c.weight, 0)}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="gap-2"
+            onClick={() =>
+              setCriteria((prev) => [
+                ...prev,
+                {
+                  name: "New signal",
+                  description: "Define what strong evidence looks like.",
+                  weight: 0,
+                },
+              ])
+            }
+          >
+            <Plus className="h-4 w-4" />
+            Add signal
+          </Button>
+        </div>
+      </div>
+
       {/* Submit */}
       <Card className="flex flex-col gap-4 border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -352,4 +583,51 @@ export function JobForm({ job }: { job?: JobPosting }) {
       </Card>
     </div>
   );
+
+  function updateCriterion(
+    index: number,
+    patch: Partial<ScorecardCriterion>,
+  ) {
+    setCriteria((prev) =>
+      prev.map((criterion, i) =>
+        i === index ? { ...criterion, ...patch } : criterion,
+      ),
+    );
+  }
+}
+
+function expirationPayload(option: ExpirationOption, customDate: string) {
+  if (option === "none") {
+    return { expiresAt: null };
+  }
+
+  if (option === "custom") {
+    return customDate
+      ? { expiresAt: new Date(`${customDate}T23:59:59.999`).toISOString() }
+      : {};
+  }
+
+  return { expirationPreset: option };
+}
+
+function boundedNumber(
+  value: string | number,
+  min: number,
+  max: number,
+  fallback: number,
+) {
+  const parsed = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(parsed)));
+}
+
+function normalizedCriteria(criteria: ScorecardCriterion[]) {
+  return criteria
+    .map((criterion) => ({
+      name: criterion.name.trim(),
+      description: criterion.description.trim(),
+      weight: boundedNumber(criterion.weight, 0, 100, 0),
+      knockout: Boolean(criterion.knockout),
+    }))
+    .filter((criterion) => criterion.name.length >= 2 && criterion.description);
 }

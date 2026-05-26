@@ -115,10 +115,12 @@ export default function CodingInterviewPage() {
   // `?lang=` (set by the Live Coding setup screen) pre-selects the editor
   // language. Any missing or unsupported value falls back to javascript.
   const langParam = search.get("lang");
-  const initialLanguage: CodingLanguage =
-    langParam === "typescript" || langParam === "python"
-      ? langParam
-      : "javascript";
+  const supportedLanguageSlugs = Object.keys(CODING_LANGUAGE_LABELS);
+  const initialLanguage: CodingLanguage = supportedLanguageSlugs.includes(
+    langParam ?? "",
+  )
+    ? (langParam as CodingLanguage)
+    : "javascript";
   const [language, setLanguage] = useState<CodingLanguage>(initialLanguage);
   const [code, setCode] = useState<string>("");
   const [running, setRunning] = useState(false);
@@ -715,12 +717,7 @@ export default function CodingInterviewPage() {
           <div className="flex-1 min-h-0">
             <MonacoEditor
               height="100%"
-              // Our CodingLanguage union currently matches Monaco's own
-              // language ids 1:1 (javascript/typescript/python). The
-              // earlier switch-statement existed to handle "csharp" →
-              // "csharp" (Monaco's id) which is now gone since C# isn't
-              // a supported language. Direct passthrough is correct.
-              language={language}
+              language={monacoLanguage(language)}
               theme="vs-dark"
               value={code}
               onChange={(value) => {
@@ -776,6 +773,12 @@ export default function CodingInterviewPage() {
       </div>
     </div>
   );
+}
+
+function monacoLanguage(language: CodingLanguage): string {
+  if (language === "cpp") return "cpp";
+  if (language === "csharp") return "csharp";
+  return language;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

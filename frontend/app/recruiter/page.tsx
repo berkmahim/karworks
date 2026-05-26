@@ -3,13 +3,15 @@ import Link from "next/link";
 import { getDisplayName } from "@/lib/user";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PlusCircle, Users, Star, Briefcase } from "lucide-react";
+import { Activity, Briefcase, PlusCircle, Star, Target, Users } from "lucide-react";
 import { TalentComparison } from "@/components/recruiter/talent-comparison";
 import { OrgRequired } from "@/components/recruiter/org-required";
 import {
-  fetchJobs,
+  fetchRecruiterAnalytics,
   fetchRecruiterCandidates,
   fetchRecruiterRadarComparison,
+  INTERVIEW_CATEGORY_LABELS,
+  type RecruiterAnalyticsSummary,
 } from "@/lib/api";
 
 /**
@@ -31,8 +33,8 @@ export default async function RecruiterDashboardPage() {
   }
 
   const token = await getToken();
-  const [jobs, candidates] = await Promise.all([
-    token ? fetchJobs(token) : Promise.resolve([]),
+  const [analytics, candidates] = await Promise.all([
+    token ? fetchRecruiterAnalytics(token) : Promise.resolve(null),
     token ? fetchRecruiterCandidates(token) : Promise.resolve([]),
   ]);
   const radarIds = candidates
@@ -43,17 +45,10 @@ export default async function RecruiterDashboardPage() {
     token && radarIds.length >= 2
       ? await fetchRecruiterRadarComparison(token, radarIds)
       : null;
-  const activeJobs = jobs.filter((job) => job.status === "ACTIVE").length;
   const scoredCandidates = candidates.filter((c) => c.overallScore !== null);
-  const averageScore =
-    scoredCandidates.length > 0
-      ? Math.round(
-          scoredCandidates.reduce(
-            (sum, candidate) => sum + (candidate.overallScore ?? 0),
-            0,
-          ) / scoredCandidates.length,
-        )
-      : null;
+  const averageScore = analytics?.averageScore ?? null;
+  const activeJobs = analytics?.activeJobs ?? 0;
+  const totalCandidates = analytics?.totalCandidates ?? candidates.length;
 
   return (
     <div className="flex flex-col gap-10">
@@ -90,7 +85,7 @@ export default async function RecruiterDashboardPage() {
         <StatCard
           icon={<Users className="h-4 w-4 text-muted-foreground" />}
           label="Candidates in Pool"
-          value={String(candidates.length)}
+          value={String(totalCandidates)}
         />
         <StatCard
           icon={<Star className="h-4 w-4 text-muted-foreground" />}
@@ -98,6 +93,8 @@ export default async function RecruiterDashboardPage() {
           value={averageScore !== null ? String(averageScore) : "—"}
         />
       </section>
+
+      <RecruiterAnalyticsPanel analytics={analytics} />
 
       <section>
         <TalentComparison
@@ -136,4 +133,166 @@ function StatCard({
       </CardContent>
     </Card>
   );
+}
+
+function RecruiterAnalyticsPanel({
+  analytics,
+}: {
+  analytics: RecruiterAnalyticsSummary | null;
+}) {
+  const maxBucket =
+    analytics?.scoreBuckets.reduce((max, bucket) => Math.max(max, bucket.count), 0) ??
+    0;
+
+  return (
+    <section className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+      <Card className="border-border bg-card">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <Activity className="h-4 w-4 text-primary" />
+            Funnel Health
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-3">
+          <MetricTile
+            icon={<Target className="h-4 w-4" />}
+            label="Completion Rate"
+            value={analytics ? `${analytics.completionRate}%` : "—"}
+          />
+          <MetricTile
+            icon={<Users className="h-4 w-4" />}
+            label="Completed"
+            value={
+              analytics
+                ? `${analytics.completedCandidates}/${analytics.totalCandidates}`
+                : "—"
+            }
+          />
+          <MetricTile
+            icon={<Briefcase className="h-4 w-4" />}
+            label="Expired Jobs"
+            value={analytics ? String(analytics.expiredJobs) : "—"}
+          />
+        </CardContent>
+        <CardContent className="grid gap-5 border-t border-border pt-5 md:grid-cols-2">
+          <div className="space-y-3">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+              Pipeline
+            </p>
+            <div className="space-y-2">
+              {(analytics?.pipeline ?? []).map((item) => (
+                <div
+                  key={item.status}
+                  className="flex items-center justify-between rounded-lg border border-border bg-background/40 px-3 py-2"
+                >
+                  <span className="text-sm text-muted-foreground">
+                    {formatPipelineStatus(item.status)}
+                  </span>
+                  <span className="text-sm font-semibold text-foreground">
+                    {item.count}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-3">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+              Score Distribution
+            </p>
+            <div className="space-y-3">
+              {(analytics?.scoreBuckets ?? []).map((bucket) => (
+                <div key={bucket.label} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">{bucket.label}</span>
+                    <span className="font-medium text-foreground">
+                      {bucket.count}
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-muted">
+                    <div
+                      className="h-2 rounded-full bg-primary"
+                      style={{
+                        width:
+                          maxBucket > 0
+                            ? `${Math.max(8, (bucket.count / maxBucket) * 100)}%`
+                            : "0%",
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border bg-card">
+        <CardHeader>
+          <CardTitle className="text-sm">Stage Completion</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {(analytics?.stages ?? []).map((stage) => {
+            const completion =
+              stage.total > 0 ? Math.round((stage.completed / stage.total) * 100) : 0;
+            return (
+              <div
+                key={stage.category}
+                className="rounded-lg border border-border bg-background/40 p-3"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">
+                      {INTERVIEW_CATEGORY_LABELS[stage.category]}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {stage.completed}/{stage.total} complete
+                    </p>
+                  </div>
+                  <p className="text-sm font-semibold text-foreground">
+                    {stage.averageScore ?? "—"}
+                  </p>
+                </div>
+                <div className="mt-3 h-2 rounded-full bg-muted">
+                  <div
+                    className="h-2 rounded-full bg-primary"
+                    style={{ width: `${completion}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
+    </section>
+  );
+}
+
+function MetricTile({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-lg border border-border bg-background/40 p-4">
+      <div className="flex items-center justify-between text-muted-foreground">
+        <span className="text-xs font-medium">{label}</span>
+        {icon}
+      </div>
+      <p className="mt-3 text-2xl font-semibold tracking-tight text-foreground">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function formatPipelineStatus(status: string) {
+  return status
+    .toLowerCase()
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 }

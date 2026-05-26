@@ -9,13 +9,22 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
+  IsDateString,
   IsEnum,
   IsIn,
+  IsInt,
+  IsNumber,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
+  Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { SUPPORTED_LANGUAGES } from '../../coding-interview/executor.types';
 
 /**
  * The interview stages a recruiter may put on a posting. A subset of
@@ -27,6 +36,100 @@ export const SUPPORTED_JOB_STAGES: InterviewCategory[] = [
   InterviewCategory.TECHNICAL,
   InterviewCategory.LIVE_CODING,
 ];
+
+export const JOB_EXPIRATION_PRESETS = ['14d', '30d', '60d', '90d'] as const;
+
+export class ScorecardCriterionDto {
+  @ApiProperty({
+    description: 'Competency or signal name.',
+    example: 'System design fundamentals',
+    maxLength: 80,
+  })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  name: string;
+
+  @ApiProperty({
+    description: 'What reviewers should look for when scoring this signal.',
+    example:
+      'Explains tradeoffs, data flow, failure modes, and scaling constraints.',
+    maxLength: 600,
+  })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(600)
+  description: string;
+
+  @ApiProperty({
+    description:
+      'Relative weight from 0 to 100. The UI displays these as rubric weightings.',
+    example: 30,
+    minimum: 0,
+    maximum: 100,
+  })
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  weight: number;
+
+  @ApiPropertyOptional({
+    description:
+      'When true, a weak signal should trigger manual review even if the total score is acceptable.',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  knockout?: boolean;
+}
+
+export class ScorecardTemplateDto {
+  @ApiProperty({
+    description: 'Human-readable rubric name shown to the recruiter.',
+    example: 'Senior Frontend Enterprise Rubric',
+    maxLength: 120,
+  })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  name: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Minimum overall score required before a candidate is considered passing.',
+    example: 70,
+    minimum: 0,
+    maximum: 100,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  passThreshold?: number;
+
+  @ApiPropertyOptional({
+    description: 'Minimum score per configured criterion before review.',
+    example: 55,
+    minimum: 0,
+    maximum: 100,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  minimumCriterionScore?: number;
+
+  @ApiProperty({
+    type: [ScorecardCriterionDto],
+    description:
+      'Weighted hiring signals for this role. These are stored with the posting and versioned as JSON.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => ScorecardCriterionDto)
+  criteria: ScorecardCriterionDto[];
+}
 
 /**
  * Body for `POST /jobs`. The recruiter authors the posting; `clerkOrgId` and
@@ -96,12 +199,12 @@ export class CreateJobDto {
 
   @ApiPropertyOptional({
     description: 'Editor language for the LIVE_CODING stage.',
-    enum: ['javascript', 'typescript', 'python'],
+    enum: SUPPORTED_LANGUAGES,
     example: 'typescript',
   })
   @IsOptional()
   @IsString()
-  @IsIn(['javascript', 'typescript', 'python'])
+  @IsIn(SUPPORTED_LANGUAGES as unknown as string[])
   codingLanguage?: string;
 
   @ApiPropertyOptional({
@@ -113,4 +216,35 @@ export class CreateJobDto {
   @IsString()
   @MaxLength(40)
   language?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional ISO timestamp when this posting stops accepting candidates. ' +
+      'Null/omitted means no expiry.',
+    example: '2026-06-25T12:00:00.000Z',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsDateString()
+  expiresAt?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional convenience duration. Ignored when expiresAt is provided.',
+    enum: JOB_EXPIRATION_PRESETS,
+    example: '30d',
+  })
+  @IsOptional()
+  @IsIn(JOB_EXPIRATION_PRESETS)
+  expirationPreset?: (typeof JOB_EXPIRATION_PRESETS)[number];
+
+  @ApiPropertyOptional({
+    type: ScorecardTemplateDto,
+    description:
+      'Optional enterprise rubric used to standardize candidate review for this posting.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ScorecardTemplateDto)
+  scorecardTemplate?: ScorecardTemplateDto;
 }

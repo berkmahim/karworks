@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID } from 'class-validator';
+import { CandidatePipelineStatus } from '@prisma/client';
+import { IsEnum, IsOptional, IsUUID } from 'class-validator';
 
 /**
  * Query string for the recruiter leaderboard. `jobId` is optional: when
@@ -12,4 +13,12 @@ export class RecruiterCandidatesQueryDto {
   @IsOptional()
   @IsUUID()
   jobId?: string;
+
+  @ApiPropertyOptional({
+    enum: CandidatePipelineStatus,
+    description: 'Filter by recruiter-owned ATS pipeline status.',
+  })
+  @IsOptional()
+  @IsEnum(CandidatePipelineStatus)
+  status?: CandidatePipelineStatus;
 }

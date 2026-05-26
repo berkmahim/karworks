@@ -1,5 +1,5 @@
 import { ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsIn, IsOptional, IsString } from 'class-validator';
 import { CreateJobDto } from './create-job.dto';
 
 /**
@@ -17,4 +17,14 @@ export class UpdateJobDto extends PartialType(CreateJobDto) {
   @IsString()
   @IsIn(['ACTIVE', 'CLOSED', 'DRAFT'])
   status?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'ISO timestamp for posting expiration. Send null to remove expiry.',
+    example: '2026-06-25T12:00:00.000Z',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsDateString()
+  expiresAt?: string | null;
 }

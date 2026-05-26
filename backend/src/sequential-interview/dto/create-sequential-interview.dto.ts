@@ -5,6 +5,7 @@ import {
   Specialization,
 } from '@prisma/client';
 import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { SUPPORTED_LANGUAGES } from '../../coding-interview/executor.types';
 
 /**
  * Body for `POST /sequential-interviews`.
@@ -59,12 +60,12 @@ export class CreateSequentialInterviewDto {
       'Preferred programming language for the coding stage. The ' +
       'editor opens in this language when the candidate enters the ' +
       'coding room. Falls back to JavaScript when omitted.',
-    enum: ['javascript', 'typescript', 'python'],
+    enum: SUPPORTED_LANGUAGES,
     example: 'python',
   })
   @IsOptional()
   @IsString()
-  @IsIn(['javascript', 'typescript', 'python'])
+  @IsIn(SUPPORTED_LANGUAGES as unknown as string[])
   codingLanguage?: string;
 
   // Optional per-stage hints for the technical stage. Power-user knobs;

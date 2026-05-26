@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import {
+  CalendarPlus,
   Loader2,
   MoreHorizontal,
   Pencil,
@@ -63,6 +64,20 @@ export function JobRowActions({
     });
   };
 
+  const extendPosting = () => {
+    setError(null);
+    startTransition(async () => {
+      try {
+        await updateJobAction(jobId, {
+          expirationPreset: "30d",
+          status: "ACTIVE",
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Update failed");
+      }
+    });
+  };
+
   const confirmDelete = () => {
     setError(null);
     startTransition(async () => {
@@ -112,6 +127,10 @@ export function JobRowActions({
                 Reopen posting
               </>
             )}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => extendPosting()}>
+            <CalendarPlus className="mr-2 h-4 w-4" />
+            Extend 30 days
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem

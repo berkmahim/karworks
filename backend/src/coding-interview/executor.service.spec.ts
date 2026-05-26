@@ -71,4 +71,25 @@ describe('ExecutorService — failure modes', () => {
       executor.runCode('javascript', 'console.log("hi")'),
     ).rejects.toThrow(InternalServerErrorException);
   });
+
+  it('fails before execute when /runtimes confirms a configured runtime is missing', async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify([
+            { language: 'python', version: '3.12.0', aliases: ['py'] },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+    await expect(
+      executor.runCode('javascript', 'console.log("hi")'),
+    ).rejects.toThrow(InternalServerErrorException);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(global.fetch).toHaveBeenCalledWith(
+      'http://localhost:2000/api/v2/runtimes',
+    );
+  });
 });

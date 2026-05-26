@@ -29,6 +29,24 @@ export interface HarnessTestInput {
   args: unknown[];
 }
 
+export type TypeDescriptor =
+  | 'int'
+  | 'long'
+  | 'double'
+  | 'boolean'
+  | 'string'
+  | 'int[]'
+  | 'string[]'
+  | 'double[]'
+  | 'boolean[]'
+  | 'int[][]'
+  | 'string[][]';
+
+export interface FunctionTypeSignature {
+  params: TypeDescriptor[];
+  returns: TypeDescriptor;
+}
+
 export interface ParsedTestOutput {
   id: string;
   /** JSON-stringified return value, or null when the candidate threw. */

@@ -18,12 +18,21 @@ import {
   fetchRecruiterRadarComparison,
   INTERVIEW_CATEGORY_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
+  updateRecruiterCandidateStatus,
+  type CandidatePipelineStatus,
   type RecruiterCandidateRow,
   type RecruiterRadarResponse,
 } from "@/lib/api";
 
 const MAX_SELECTION = 3;
 const MIN_SELECTION = 2;
+const PIPELINE_STATUSES: CandidatePipelineStatus[] = [
+  "NEW",
+  "SHORTLISTED",
+  "ADVANCED",
+  "REJECTED",
+  "HIRED",
+];
 
 /**
  * Interactive recruiter talent panel: an org-scoped candidate leaderboard with
@@ -61,6 +70,7 @@ export function TalentComparison({
   const [renderedIds, setRenderedIds] = useState<string[]>(initialSelectedIds);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rows, setRows] = useState(candidates);
 
   const isSelectable = (c: RecruiterCandidateRow) => c.overallScore !== null;
 
@@ -135,7 +145,7 @@ export function TalentComparison({
           <p className="px-4 pt-3 text-xs text-red-400">{error}</p>
         )}
 
-        {candidates.length === 0 ? (
+        {rows.length === 0 ? (
           <div className="px-4 py-10 text-center">
             <p className="text-sm text-muted-foreground">
               {emptyMessage}
@@ -150,12 +160,13 @@ export function TalentComparison({
                 <TableHead>Job</TableHead>
                 <TableHead>Stages</TableHead>
                 <TableHead>Level</TableHead>
+                <TableHead>Pipeline</TableHead>
                 <TableHead>Overall</TableHead>
                 <TableHead>Started</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {candidates.map((candidate) => {
+              {rows.map((candidate) => {
                 const selectable = isSelectable(candidate);
                 const checked = selected.includes(
                   candidate.sequentialInterviewId,
@@ -210,6 +221,36 @@ export function TalentComparison({
                     </TableCell>
                     <TableCell>
                       {INTERVIEW_DIFFICULTY_LABELS[candidate.difficulty]}
+                    </TableCell>
+                    <TableCell>
+                      <select
+                        value={candidate.pipelineStatus}
+                        className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
+                        onChange={async (event) => {
+                          const next = event.target.value as CandidatePipelineStatus;
+                          setRows((prev) =>
+                            prev.map((row) =>
+                              row.sequentialInterviewId === candidate.sequentialInterviewId
+                                ? { ...row, pipelineStatus: next }
+                                : row,
+                            ),
+                          );
+                          const token = await getToken();
+                          if (token) {
+                            await updateRecruiterCandidateStatus(
+                              token,
+                              candidate.sequentialInterviewId,
+                              next,
+                            );
+                          }
+                        }}
+                      >
+                        {PIPELINE_STATUSES.map((status) => (
+                          <option key={status} value={status}>
+                            {status}
+                          </option>
+                        ))}
+                      </select>
                     </TableCell>
                     <TableCell>
                       <span className="font-semibold tabular-nums text-foreground">

@@ -42,6 +42,51 @@ enum EvaluationStatus {
   FAILED
 }
 
+enum CodingProblemSource {
+  CURATED
+  GENERATED
+}
+
+enum CandidatePipelineStatus {
+  NEW
+  SHORTLISTED
+  ADVANCED
+  REJECTED
+  HIRED
+}
+
+enum RecruiterCommunicationType {
+  INVITE
+  REMINDER
+  ADVANCE
+  REJECT
+  CUSTOM
+}
+
+enum TranscriptVisibility {
+  ADMINS_ONLY
+  RECRUITERS
+  HIRING_TEAM
+}
+
+enum CandidateCollaborationType {
+  COMMENT
+  TASK
+}
+
+enum AtsProvider {
+  GREENHOUSE
+  LEVER
+  ASHBY
+  WORKABLE
+}
+
+enum IntegrationStatus {
+  DISCONNECTED
+  CONNECTED
+  ERROR
+}
+
 /// Top-level interview kind. Drives step 0 of the picker and decides which
 /// downstream taxonomy (if any) applies:
 ///   - TECHNICAL    → discipline + specialization are required, runs the full
@@ -270,6 +315,13 @@ model JobPosting {
   /// Spoken language for the voice stages (HR + Technical).
   language        String?
   status          String   @default("ACTIVE")    // ACTIVE | CLOSED | DRAFT
+  /// Null means no expiry. Expired ACTIVE postings remain stored as ACTIVE
+  /// but are treated as closed by `isJobOpen` on public reads and start gates.
+  expiresAt       DateTime?
+  /// Enterprise scorecard rubric authored by the recruiter. Stored as
+  /// structured JSON so v1 can version the contract without adding a table per
+  /// competency; backend DTO validation controls the accepted shape.
+  scorecardTemplate Json?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -277,8 +329,56 @@ model JobPosting {
   recruiter            User                  @relation("RecruiterJobPostings", fields: [createdByUserId], references: [id])
   interviews           Interview[]
   sequentialInterviews SequentialInterview[]
+  generatedCodingProblems CodingProblem[]
+  recruiterCommunications RecruiterCommunication[]
 
   /// Hot path: list a company's postings, newest-active first.
+  @@index([clerkOrgId, status])
+}
+
+model RecruiterCommunication {
+  id                    String                     @id @default(uuid())
+  clerkOrgId            String
+  jobId                 String?
+  sequentialInterviewId String?
+  candidateEmail        String
+  type                  RecruiterCommunicationType
+  subject               String
+  body                  String                     @db.Text
+  sentByUserId          String
+  sentAt                DateTime                   @default(now())
+
+  job                   JobPosting?                @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  sequentialInterview   SequentialInterview?       @relation(fields: [sequentialInterviewId], references: [id], onDelete: SetNull)
+
+  @@index([clerkOrgId, jobId, sentAt])
+  @@index([clerkOrgId, sequentialInterviewId, sentAt])
+}
+
+model RecruiterOrgSettings {
+  clerkOrgId           String               @id
+  retentionDays        Int                  @default(365)
+  transcriptVisibility TranscriptVisibility @default(RECRUITERS)
+  exportEnabled        Boolean              @default(true)
+  requireScorecard     Boolean              @default(false)
+  updatedByUserId      String?
+  updatedAt            DateTime             @updatedAt
+  createdAt            DateTime             @default(now())
+}
+
+model AtsIntegration {
+  id               String            @id @default(uuid())
+  clerkOrgId       String
+  provider         AtsProvider
+  status           IntegrationStatus @default(DISCONNECTED)
+  externalTenantId String?
+  lastSyncAt       DateTime?
+  createdByUserId  String
+  updatedByUserId  String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([clerkOrgId, provider])
   @@index([clerkOrgId, status])
 }
 
@@ -601,10 +701,17 @@ model CodingProblem {
   /// Each entry contains the function signature + a TODO comment so the
   /// candidate has a clear starting point.
   starterCode  Json
+  /// Per-language function signatures used by typed harnesses to deserialize
+  /// JSON args into concrete Java/Go/C#/C++ values.
+  typeSignatures Json?
   /// Reference solution for one canonical language (usually JS), used to
   /// generate test-case expected outputs at seed time and as a fallback
   /// for AI feedback context. Not shown to candidates.
   referenceSolution Json?
+  source       CodingProblemSource @default(CURATED)
+  generatedForJobId String?
+  reviewStatus String? @default("AUTO_VALIDATED")
+  validationMeta Json?
   testCases    CodingProblemTestCase[]
   submissions  CodingSubmission[]
   /// Hints requested while solving this problem across all interviews.
@@ -613,10 +720,13 @@ model CodingProblem {
   hints        CodingHint[]
   createdAt    DateTime                @default(now())
 
+  generatedForJob JobPosting? @relation(fields: [generatedForJobId], references: [id], onDelete: SetNull)
+
   /// The plan generator filters by `(difficulty, topics)` — index supports
   /// both columns at once. Difficulty first because every query starts
   /// there.
   @@index([difficulty])
+  @@index([source, generatedForJobId])
 }
 
 /// A single (input → expected output) pair for a coding problem.
@@ -770,10 +880,60 @@ model SequentialInterview {
 
   candidate            User                      @relation(fields: [candidateId], references: [id])
   job                  JobPosting?               @relation(fields: [jobId], references: [id])
+  recruiterReview      RecruiterCandidateReview?
+  recruiterCommunications RecruiterCommunication[]
+  collaborationItems   RecruiterCandidateCollaborationItem[]
 
   @@index([candidateId, status])
   /// Recruiter leaderboard: list a posting's candidate flows within a tenant.
   @@index([clerkOrgId, jobId])
+}
+
+model RecruiterCandidateReview {
+  id                    String                  @id @default(uuid())
+  sequentialInterviewId String                  @unique
+  clerkOrgId            String
+  pipelineStatus        CandidatePipelineStatus @default(NEW)
+  note                  String?                 @db.Text
+  updatedByUserId       String
+  updatedAt             DateTime                @updatedAt
+  createdAt             DateTime                @default(now())
+
+  sequentialInterview   SequentialInterview     @relation(fields: [sequentialInterviewId], references: [id], onDelete: Cascade)
+
+  @@index([clerkOrgId, pipelineStatus])
+}
+
+model RecruiterCandidateCollaborationItem {
+  id                    String                    @id @default(uuid())
+  sequentialInterviewId String
+  clerkOrgId            String
+  type                  CandidateCollaborationType
+  body                  String                    @db.Text
+  assignedToUserId      String?
+  resolved              Boolean                   @default(false)
+  createdByUserId       String
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+
+  sequentialInterview   SequentialInterview       @relation(fields: [sequentialInterviewId], references: [id], onDelete: Cascade)
+
+  @@index([clerkOrgId, sequentialInterviewId, createdAt])
+  @@index([clerkOrgId, resolved])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  clerkOrgId  String
+  actorUserId String
+  action      String
+  targetType  String
+  targetId    String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([clerkOrgId, createdAt])
+  @@index([clerkOrgId, targetType, targetId])
 }
 
 /// A single hint the candidate requested during a live-coding session.

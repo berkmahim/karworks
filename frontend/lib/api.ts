@@ -965,12 +965,20 @@ export function audioUrlFor(interviewId: string): string {
 export type CodingLanguage =
   | "javascript"
   | "typescript"
-  | "python";
+  | "python"
+  | "java"
+  | "go"
+  | "csharp"
+  | "cpp";
 
 export const CODING_LANGUAGE_LABELS: Record<CodingLanguage, string> = {
   javascript: "JavaScript",
   typescript: "TypeScript",
   python: "Python",
+  java: "Java",
+  go: "Go",
+  csharp: "C#",
+  cpp: "C++",
 };
 
 export interface CodingProblemExample {
@@ -2095,6 +2103,20 @@ export async function createSequentialInterviewFromJob(
 /** Interview stages a recruiter may put on a posting (subset of categories). */
 export type JobStage = "HR" | "TECHNICAL" | "LIVE_CODING";
 
+export interface ScorecardCriterion {
+  name: string;
+  description: string;
+  weight: number;
+  knockout?: boolean;
+}
+
+export interface ScorecardTemplate {
+  name: string;
+  passThreshold?: number;
+  minimumCriterionScore?: number;
+  criteria: ScorecardCriterion[];
+}
+
 /** Full job posting shape returned to the owning recruiter. */
 export interface JobPosting {
   id: string;
@@ -2109,6 +2131,10 @@ export interface JobPosting {
   codingLanguage: string | null;
   language: string | null;
   status: string;
+  expiresAt: string | null;
+  scorecardTemplate: ScorecardTemplate | null;
+  open: boolean;
+  isExpired: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -2122,7 +2148,9 @@ export interface PublicJob {
   stages: JobStage[];
   language: string | null;
   codingLanguage: string | null;
+  expiresAt: string | null;
   open: boolean;
+  isExpired: boolean;
 }
 
 export interface RecruiterCandidateStage {
@@ -2142,10 +2170,19 @@ export interface RecruiterCandidateRow {
   status: SequentialInterviewStatus;
   difficulty: InterviewDifficulty;
   overallScore: number | null;
+  pipelineStatus: CandidatePipelineStatus;
+  note: string | null;
   stages: RecruiterCandidateStage[];
   startedAt: string;
   completedAt: string | null;
 }
+
+export type CandidatePipelineStatus =
+  | "NEW"
+  | "SHORTLISTED"
+  | "ADVANCED"
+  | "REJECTED"
+  | "HIRED";
 
 export interface RecruiterRadarAxis {
   skill: string;
@@ -2164,6 +2201,104 @@ export interface RecruiterRadarResponse {
   candidates: RecruiterRadarCandidate[];
 }
 
+export interface RecruiterAnalyticsPipeline {
+  status: CandidatePipelineStatus;
+  count: number;
+}
+
+export interface RecruiterAnalyticsStage {
+  category: InterviewCategory;
+  total: number;
+  completed: number;
+  averageScore: number | null;
+}
+
+export interface RecruiterAnalyticsScoreBucket {
+  label: string;
+  count: number;
+}
+
+export interface RecruiterAnalyticsStatus {
+  status: SequentialInterviewStatus;
+  count: number;
+}
+
+export interface RecruiterAnalyticsSummary {
+  totalJobs: number;
+  activeJobs: number;
+  expiredJobs: number;
+  totalCandidates: number;
+  completedCandidates: number;
+  completionRate: number;
+  averageScore: number | null;
+  pipeline: RecruiterAnalyticsPipeline[];
+  stages: RecruiterAnalyticsStage[];
+  scoreBuckets: RecruiterAnalyticsScoreBucket[];
+  interviewStatuses: RecruiterAnalyticsStatus[];
+}
+
+export type RecruiterCommunicationType =
+  | "INVITE"
+  | "REMINDER"
+  | "ADVANCE"
+  | "REJECT"
+  | "CUSTOM";
+
+export type TranscriptVisibility = "ADMINS_ONLY" | "RECRUITERS" | "HIRING_TEAM";
+export type CandidateCollaborationType = "COMMENT" | "TASK";
+export type AtsProvider = "GREENHOUSE" | "LEVER" | "ASHBY" | "WORKABLE";
+export type IntegrationStatus = "DISCONNECTED" | "CONNECTED" | "ERROR";
+
+export interface RecruiterOrgSettings {
+  clerkOrgId: string;
+  retentionDays: number;
+  transcriptVisibility: TranscriptVisibility;
+  exportEnabled: boolean;
+  requireScorecard: boolean;
+  updatedByUserId: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+
+export interface RecruiterCommunication {
+  id: string;
+  clerkOrgId: string;
+  jobId: string | null;
+  sequentialInterviewId: string | null;
+  candidateEmail: string;
+  type: RecruiterCommunicationType;
+  subject: string;
+  body: string;
+  sentByUserId: string;
+  sentAt: string;
+}
+
+export interface CandidateCollaborationItem {
+  id: string;
+  sequentialInterviewId: string;
+  clerkOrgId: string;
+  type: CandidateCollaborationType;
+  body: string;
+  assignedToUserId: string | null;
+  resolved: boolean;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AtsIntegration {
+  id: string;
+  clerkOrgId: string;
+  provider: AtsProvider;
+  status: IntegrationStatus;
+  externalTenantId: string | null;
+  lastSyncAt: string | null;
+  createdByUserId: string;
+  updatedByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CreateJobInput {
   title: string;
   description: string;
@@ -2173,6 +2308,9 @@ export interface CreateJobInput {
   specialization?: Specialization;
   codingLanguage?: CodingLanguage;
   language?: string;
+  expiresAt?: string | null;
+  expirationPreset?: "14d" | "30d" | "60d" | "90d";
+  scorecardTemplate?: ScorecardTemplate;
 }
 
 /** List the active organization's job postings (recruiter, newest first). */
@@ -2279,10 +2417,14 @@ export async function fetchPublicJob(id: string): Promise<PublicJob | null> {
 export async function fetchRecruiterCandidates(
   token: string,
   jobId?: string,
+  status?: CandidatePipelineStatus,
 ): Promise<RecruiterCandidateRow[]> {
   try {
-    const params = jobId ? `?jobId=${encodeURIComponent(jobId)}` : "";
-    const res = await fetch(`${BACKEND_URL}/recruiter/candidates${params}`, {
+    const params = new URLSearchParams();
+    if (jobId) params.set("jobId", jobId);
+    if (status) params.set("status", status);
+    const query = params.size > 0 ? `?${params.toString()}` : "";
+    const res = await fetch(`${BACKEND_URL}/recruiter/candidates${query}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -2290,6 +2432,21 @@ export async function fetchRecruiterCandidates(
     return (await res.json()) as RecruiterCandidateRow[];
   } catch {
     return [];
+  }
+}
+
+export async function fetchRecruiterAnalytics(
+  token: string,
+): Promise<RecruiterAnalyticsSummary | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/recruiter/analytics/summary`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as RecruiterAnalyticsSummary;
+  } catch {
+    return null;
   }
 }
 
@@ -2314,6 +2471,8 @@ export interface RecruiterCandidateDetail {
   status: SequentialInterviewStatus;
   difficulty: InterviewDifficulty;
   overallScore: number | null;
+  pipelineStatus: CandidatePipelineStatus;
+  note: string | null;
   startedAt: string;
   completedAt: string | null;
   stages: RecruiterStageScorecard[];
@@ -2342,6 +2501,240 @@ export async function fetchRecruiterCandidateDetail(
   }
 }
 
+export async function updateRecruiterCandidateStatus(
+  token: string,
+  sequentialInterviewId: string,
+  pipelineStatus: CandidatePipelineStatus,
+): Promise<RecruiterCandidateDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/candidates/${sequentialInterviewId}/status`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ pipelineStatus }),
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Could not update candidate status (${res.status})`);
+  }
+  return (await res.json()) as RecruiterCandidateDetail;
+}
+
+export async function updateRecruiterCandidateNote(
+  token: string,
+  sequentialInterviewId: string,
+  note: string | null,
+): Promise<RecruiterCandidateDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/candidates/${sequentialInterviewId}/note`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ note }),
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Could not update candidate note (${res.status})`);
+  }
+  return (await res.json()) as RecruiterCandidateDetail;
+}
+
+export async function sendRecruiterCommunication(
+  token: string,
+  input: {
+    sequentialInterviewId?: string;
+    jobId?: string;
+    candidateEmail: string;
+    type: RecruiterCommunicationType;
+    subject: string;
+    body: string;
+  },
+): Promise<RecruiterCommunication> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/communications`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`Could not send communication (${res.status})`);
+  }
+  return (await res.json()) as RecruiterCommunication;
+}
+
+export async function bulkInviteCandidates(
+  token: string,
+  input: {
+    jobId: string;
+    candidates: Array<{ email: string }>;
+    subject?: string;
+    message?: string;
+  },
+): Promise<RecruiterCommunication[]> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/communications/bulk-invite`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`Could not invite candidates (${res.status})`);
+  }
+  return (await res.json()) as RecruiterCommunication[];
+}
+
+export async function fetchCandidateCommunications(
+  token: string,
+  sequentialInterviewId: string,
+): Promise<RecruiterCommunication[]> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/communications/candidate/${sequentialInterviewId}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as RecruiterCommunication[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchCandidateCollaboration(
+  token: string,
+  sequentialInterviewId: string,
+): Promise<CandidateCollaborationItem[]> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/candidates/${sequentialInterviewId}/collaboration`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as CandidateCollaborationItem[];
+  } catch {
+    return [];
+  }
+}
+
+export async function createCandidateCollaborationItem(
+  token: string,
+  sequentialInterviewId: string,
+  input: {
+    type: CandidateCollaborationType;
+    body: string;
+    assignedToUserId?: string;
+  },
+): Promise<CandidateCollaborationItem> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/candidates/${sequentialInterviewId}/collaboration`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Could not create collaboration item (${res.status})`);
+  }
+  return (await res.json()) as CandidateCollaborationItem;
+}
+
+export async function updateCandidateCollaborationItem(
+  token: string,
+  itemId: string,
+  input: { resolved?: boolean },
+): Promise<CandidateCollaborationItem> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/candidates/collaboration/${itemId}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Could not update collaboration item (${res.status})`);
+  }
+  return (await res.json()) as CandidateCollaborationItem;
+}
+
+export async function fetchRecruiterOrgSettings(
+  token: string,
+): Promise<RecruiterOrgSettings | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/recruiter/settings`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as RecruiterOrgSettings;
+  } catch {
+    return null;
+  }
+}
+
+export async function updateRecruiterOrgSettings(
+  token: string,
+  input: Partial<
+    Pick<
+      RecruiterOrgSettings,
+      | "retentionDays"
+      | "transcriptVisibility"
+      | "exportEnabled"
+      | "requireScorecard"
+    >
+  >,
+): Promise<RecruiterOrgSettings> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/settings`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`Could not update recruiter settings (${res.status})`);
+  }
+  return (await res.json()) as RecruiterOrgSettings;
+}
+
+export async function fetchAtsIntegrations(
+  token: string,
+): Promise<AtsIntegration[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/recruiter/integrations`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as AtsIntegration[];
+  } catch {
+    return [];
+  }
+}
+
 /** Compare 2-3 selected recruiter candidate flows on shared radar axes. */
 export async function fetchRecruiterRadarComparison(
   token: string,
@@ -2361,6 +2754,29 @@ export async function fetchRecruiterRadarComparison(
     return (await res.json()) as RecruiterRadarResponse;
   } catch {
     return null;
+  }
+}
+
+export interface AuditLogRow {
+  id: string;
+  actorUserId: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  metadata: unknown;
+  createdAt: string;
+}
+
+export async function fetchAuditLog(token: string): Promise<AuditLogRow[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/recruiter/audit`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as AuditLogRow[];
+  } catch {
+    return [];
   }
 }
 

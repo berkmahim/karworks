@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ExecutorService, ExecutionResult } from './executor.service';
 import { CodingLanguage, SUPPORTED_LANGUAGES } from './executor.types';
 import {
+  type FunctionTypeSignature,
   parseHarnessOutput,
   type HarnessTestInput,
   type ParsedTestOutput,
@@ -17,6 +18,10 @@ import {
 import { buildJavaScriptHarness } from './harnesses/javascript.harness';
 import { buildTypeScriptHarness } from './harnesses/typescript.harness';
 import { buildPythonHarness } from './harnesses/python.harness';
+import { buildJavaHarness } from './harnesses/java.harness';
+import { buildGoHarness } from './harnesses/go.harness';
+import { buildCSharpHarness } from './harnesses/csharp.harness';
+import { buildCppHarness } from './harnesses/cpp.harness';
 import { computeCodingScore } from './coding-score';
 import {
   CodingCodeReviewService,
@@ -171,7 +176,16 @@ export class CodingSubmissionService {
       id: t.id,
       args: t.input as unknown[],
     }));
-    const wrappedSource = this.buildHarness(language, code, harnessInput);
+    const signature = this.signatureForLanguage(
+      problem.typeSignatures,
+      language,
+    );
+    const wrappedSource = this.buildHarness(
+      language,
+      code,
+      harnessInput,
+      signature,
+    );
     const exec = await this.executor.runCode(language, wrappedSource);
 
     // ── 4. Resolve top-level failures vs per-test results ────────────
@@ -476,6 +490,7 @@ export class CodingSubmissionService {
     language: CodingLanguage,
     code: string,
     tests: HarnessTestInput[],
+    signature: FunctionTypeSignature | null,
   ): string {
     switch (language) {
       case 'javascript':
@@ -484,16 +499,68 @@ export class CodingSubmissionService {
         return buildTypeScriptHarness(code, tests);
       case 'python':
         return buildPythonHarness(code, tests);
-      // Phase C: java / go / csharp — need per-problem typed signature
-      // schema so the harness can deserialise JSON args into the right
-      // concrete types and invoke the candidate's static method.
+      case 'java':
+        return buildJavaHarness(
+          code,
+          tests,
+          this.requireSignature(language, signature),
+        );
+      case 'go':
+        return buildGoHarness(
+          code,
+          tests,
+          this.requireSignature(language, signature),
+        );
+      case 'csharp':
+        return buildCSharpHarness(
+          code,
+          tests,
+          this.requireSignature(language, signature),
+        );
+      case 'cpp':
+        return buildCppHarness(
+          code,
+          tests,
+          this.requireSignature(language, signature),
+        );
       default:
         throw new BadRequestException(
-          `Language "${language}" is supported by the executor but the ` +
-            `test-harness wrapping for it isn't implemented yet. ` +
-            `Available in Phase B: JavaScript, TypeScript, Python.`,
+          `Language "${String(language)}" is not supported by the coding harness.`,
         );
     }
+  }
+
+  private requireSignature(
+    language: CodingLanguage,
+    signature: FunctionTypeSignature | null,
+  ): FunctionTypeSignature {
+    if (!signature) {
+      throw new BadRequestException(
+        `Problem is missing a type signature for "${language}".`,
+      );
+    }
+    return signature;
+  }
+
+  private signatureForLanguage(
+    value: Prisma.JsonValue,
+    language: CodingLanguage,
+  ): FunctionTypeSignature | null {
+    if (!this.isRecord(value)) return null;
+    const raw = value[language];
+    if (!this.isRecord(raw) || !Array.isArray(raw.params)) return null;
+    if (typeof raw.returns !== 'string') return null;
+    if (!raw.params.every((param: unknown) => typeof param === 'string')) {
+      return null;
+    }
+    return {
+      params: raw.params,
+      returns: raw.returns,
+    } as FunctionTypeSignature;
+  }
+
+  private isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 
   /**

@@ -35,12 +35,8 @@ export const PISTON_LANGUAGE_MAPPING = {
   python: { language: 'python', version: '3.12.0' },
   java: { language: 'java', version: '15.0.2' },
   go: { language: 'go', version: '1.16.2' },
-  // C# is deferred until Phase B — Piston's catalog has csharp.net at
-  // 5.0.201 (not 6.12.0 as I originally pinned), but no Phase A problem
-  // ships C# starter code so the option doesn't surface in the picker.
-  // Re-enable after verifying with:
-  //   curl -s http://localhost:2000/api/v2/packages \
-  //     | jq '.[] | select(.language | test("csharp|dotnet"; "i"))'
+  csharp: { language: 'csharp.net', version: '5.0.201' },
+  cpp: { language: 'cpp', version: '10.2.0' },
 } as const satisfies Record<string, { language: string; version: string }>;
 
 export type CodingLanguage = keyof typeof PISTON_LANGUAGE_MAPPING;
@@ -79,6 +75,10 @@ export const HARNESS_SUPPORTED_LANGUAGES: readonly CodingLanguage[] = [
   'javascript',
   'typescript',
   'python',
+  'java',
+  'go',
+  'csharp',
+  'cpp',
 ] as const;
 
 /**
@@ -105,7 +105,8 @@ export const PISTON_SOURCE_FILENAMES: Record<CodingLanguage, string> = {
   python: 'main.py',
   java: 'Main.java',
   go: 'main.go',
-  // csharp: 'Main.cs',  — re-enable when csharp.net is back in the mapping
+  csharp: 'Main.cs',
+  cpp: 'main.cpp',
 };
 
 /**

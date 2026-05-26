@@ -149,6 +149,10 @@ const CODING_LANGUAGE_OPTIONS: CodingLanguage[] = [
   "javascript",
   "typescript",
   "python",
+  "java",
+  "go",
+  "csharp",
+  "cpp",
 ];
 
 // Disciplines surfaced inside the Advanced disclosure. Order matches

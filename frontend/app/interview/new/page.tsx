@@ -80,6 +80,10 @@ const CODING_LANGUAGE_OPTIONS: CodingLanguage[] = [
   "javascript",
   "typescript",
   "python",
+  "java",
+  "go",
+  "csharp",
+  "cpp",
 ];
 
 interface CategoryCard {

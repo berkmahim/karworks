@@ -1,0 +1,80 @@
+import { EmailService } from './email.service';
+
+describe('EmailService', () => {
+  const ORIGINAL_ENV = process.env;
+  const ORIGINAL_FETCH = global.fetch;
+
+  let service: EmailService;
+
+  beforeEach(() => {
+    process.env = { ...ORIGINAL_ENV };
+    global.fetch = ORIGINAL_FETCH;
+    service = new EmailService();
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    process.env = ORIGINAL_ENV;
+    global.fetch = ORIGINAL_FETCH;
+  });
+
+  it('no-ops when no provider is configured', async () => {
+    delete process.env.RESEND_API_KEY;
+    delete process.env.SMTP_URL;
+    global.fetch = jest.fn();
+
+    await service.send({
+      to: 'recruiter@example.com',
+      subject: 'Test',
+      text: 'Hello',
+    });
+
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('sends through Resend when RESEND_API_KEY is configured', async () => {
+    process.env.RESEND_API_KEY = 'resend_test_key';
+    process.env.EMAIL_FROM = 'Karworks <noreply@example.com>';
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue(new Response('{}', { status: 200 }));
+
+    await service.send({
+      to: 'recruiter@example.com',
+      subject: 'Candidate completed',
+      text: 'Review the scorecard.',
+    });
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://api.resend.com/emails',
+      expect.objectContaining({
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer resend_test_key',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: 'Karworks <noreply@example.com>',
+          to: 'recruiter@example.com',
+          subject: 'Candidate completed',
+          text: 'Review the scorecard.',
+        }),
+      }),
+    );
+  });
+
+  it('does not throw when Resend rejects a request', async () => {
+    process.env.RESEND_API_KEY = 'resend_test_key';
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue(new Response('bad request', { status: 400 }));
+
+    await expect(
+      service.send({
+        to: 'recruiter@example.com',
+        subject: 'Candidate completed',
+        text: 'Review the scorecard.',
+      }),
+    ).resolves.toBeUndefined();
+  });
+});

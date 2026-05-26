@@ -3,6 +3,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import {
+  bulkInviteCandidates,
   createJob,
   deleteJob,
   updateJob,
@@ -49,4 +50,16 @@ export async function deleteJobAction(id: string): Promise<void> {
   const token = await requireToken();
   await deleteJob(token, id);
   revalidatePath("/recruiter/jobs");
+}
+
+export async function bulkInviteCandidatesAction(input: {
+  jobId: string;
+  candidates: Array<{ email: string }>;
+  subject?: string;
+  message?: string;
+}) {
+  const token = await requireToken();
+  const result = await bulkInviteCandidates(token, input);
+  revalidatePath(`/recruiter/jobs/${input.jobId}`);
+  return result;
 }

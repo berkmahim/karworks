@@ -39,6 +39,7 @@ interface SeedProblem {
   examples: Array<{ input: string; output: string; explanation?: string }>;
   constraints: string[];
   starterCode: Record<string, string>;
+  typeSignatures?: Record<string, { params: string[]; returns: string }>;
   referenceSolution?: Record<string, string>;
   testCases: SeedTestCase[];
 }
@@ -77,6 +78,103 @@ function pythonStarter(signature: string, returnAnnotation: string, returnPlaceh
     # Your code here
     return ${returnPlaceholder}
 `;
+}
+
+const SIGNATURES: Record<string, { params: string[]; returns: string }> = {
+  'reverse-string': { params: ['string'], returns: 'string' },
+  'two-sum': { params: ['int[]', 'int'], returns: 'int[]' },
+  'valid-palindrome': { params: ['string'], returns: 'boolean' },
+  'contains-duplicate': { params: ['int[]'], returns: 'boolean' },
+  'best-time-to-buy-sell-stock': { params: ['int[]'], returns: 'int' },
+  'valid-anagram': { params: ['string', 'string'], returns: 'boolean' },
+  'container-with-most-water': { params: ['int[]'], returns: 'int' },
+  'longest-substring-without-repeating': { params: ['string'], returns: 'int' },
+  'product-of-array-except-self': { params: ['int[]'], returns: 'int[]' },
+  'longest-consecutive-sequence': { params: ['int[]'], returns: 'int' },
+};
+
+function typedStarters(slug: string) {
+  const sig = SIGNATURES[slug];
+  const args = sig.params.map((type, i) => `arg${i + 1}`);
+  return {
+    typeSignatures: {
+      java: sig,
+      go: sig,
+      csharp: sig,
+      cpp: sig,
+    },
+    starterCode: {
+      java: `class Solution {
+  public static ${javaType(sig.returns)} solution(${sig.params.map((type, i) => `${javaType(type)} ${args[i]}`).join(', ')}) {
+    // Your code here
+    return ${javaPlaceholder(sig.returns)};
+  }
+}
+`,
+      go: `func solution(${sig.params.map((type, i) => `${args[i]} ${goType(type)}`).join(', ')}) ${goType(sig.returns)} {
+  // Your code here
+  return ${goPlaceholder(sig.returns)}
+}
+`,
+      csharp: `public class Solution {
+  public static ${csharpType(sig.returns)} Solution(${sig.params.map((type, i) => `${csharpType(type)} ${args[i]}`).join(', ')}) {
+    // Your code here
+    return ${csharpPlaceholder(sig.returns)};
+  }
+}
+`,
+      cpp: `${cppType(sig.returns)} solution(${sig.params.map((type, i) => `${cppType(type)} ${args[i]}`).join(', ')}) {
+  // Your code here
+  return ${cppPlaceholder(sig.returns)};
+}
+`,
+    },
+  };
+}
+
+function javaType(type: string) {
+  return {
+    int: 'int', long: 'long', double: 'double', boolean: 'boolean', string: 'String',
+    'int[]': 'int[]', 'string[]': 'String[]', 'double[]': 'double[]', 'boolean[]': 'boolean[]',
+    'int[][]': 'int[][]', 'string[][]': 'String[][]',
+  }[type] ?? 'Object';
+}
+function goType(type: string) {
+  return {
+    int: 'int', long: 'int64', double: 'float64', boolean: 'bool', string: 'string',
+    'int[]': '[]int', 'string[]': '[]string', 'double[]': '[]float64', 'boolean[]': '[]bool',
+    'int[][]': '[][]int', 'string[][]': '[][]string',
+  }[type] ?? 'any';
+}
+function csharpType(type: string) {
+  return {
+    int: 'int', long: 'long', double: 'double', boolean: 'bool', string: 'string',
+    'int[]': 'int[]', 'string[]': 'string[]', 'double[]': 'double[]', 'boolean[]': 'bool[]',
+    'int[][]': 'int[][]', 'string[][]': 'string[][]',
+  }[type] ?? 'object';
+}
+function cppType(type: string) {
+  return {
+    int: 'int', long: 'long long', double: 'double', boolean: 'bool', string: 'string',
+    'int[]': 'vector<int>', 'string[]': 'vector<string>', 'double[]': 'vector<double>', 'boolean[]': 'vector<bool>',
+    'int[][]': 'vector<vector<int>>', 'string[][]': 'vector<vector<string>>',
+  }[type] ?? 'auto';
+}
+function javaPlaceholder(type: string) {
+  if (type.endsWith('[]')) return type.endsWith('[][]') ? 'new int[0][0]' : 'new int[0]';
+  return type === 'boolean' ? 'false' : type === 'string' ? '""' : '0';
+}
+function goPlaceholder(type: string) {
+  if (type.endsWith('[]')) return `${goType(type)}{}`;
+  return type === 'boolean' ? 'false' : type === 'string' ? '""' : '0';
+}
+function csharpPlaceholder(type: string) {
+  if (type.endsWith('[]')) return `System.Array.Empty<${csharpType(type.replace('[]', ''))}>()`;
+  return type === 'boolean' ? 'false' : type === 'string' ? '""' : '0';
+}
+function cppPlaceholder(type: string) {
+  if (type.endsWith('[]')) return '{}';
+  return type === 'boolean' ? 'false' : type === 'string' ? '""' : '0';
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -678,6 +776,12 @@ async function main() {
   const prisma = new PrismaClient();
   try {
     for (const p of PROBLEMS_TO_SEED) {
+      const typed = typedStarters(p.slug);
+      const starterCode = {
+        ...p.starterCode,
+        ...typed.starterCode,
+      };
+      const typeSignatures = typed.typeSignatures;
       // Slug-keyed upsert. Re-running the script replaces the row's
       // body + nukes/recreates test cases so ordinals/expected don't
       // drift if we tweak a problem.
@@ -697,7 +801,8 @@ async function main() {
             description: p.description,
             examples: p.examples,
             constraints: p.constraints,
-            starterCode: p.starterCode,
+            starterCode,
+            typeSignatures,
             ...(p.referenceSolution
               ? { referenceSolution: p.referenceSolution }
               : {}),
@@ -722,7 +827,8 @@ async function main() {
             description: p.description,
             examples: p.examples,
             constraints: p.constraints,
-            starterCode: p.starterCode,
+            starterCode,
+            typeSignatures,
             ...(p.referenceSolution
               ? { referenceSolution: p.referenceSolution }
               : {}),

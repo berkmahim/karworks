@@ -3,8 +3,12 @@ import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { ArrowLeft, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { CandidateReviewControls } from "@/components/recruiter/candidate-review-controls";
+import { CandidateCollaborationPanel } from "@/components/recruiter/candidate-collaboration-panel";
 import { OrgRequired } from "@/components/recruiter/org-required";
+import { PrintScorecardButton } from "@/components/recruiter/print-scorecard-button";
 import {
+  fetchCandidateCollaboration,
   fetchRecruiterCandidateDetail,
   INTERVIEW_CATEGORY_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
@@ -29,9 +33,12 @@ export default async function RecruiterCandidateDetailPage({
   }
 
   const token = await getToken();
-  const detail = token
-    ? await fetchRecruiterCandidateDetail(token, id)
-    : null;
+  const [detail, collaboration] = token
+    ? await Promise.all([
+        fetchRecruiterCandidateDetail(token, id),
+        fetchCandidateCollaboration(token, id),
+      ])
+    : [null, []];
   if (!detail) {
     notFound();
   }
@@ -61,19 +68,33 @@ export default async function RecruiterCandidateDetailPage({
             {INTERVIEW_DIFFICULTY_LABELS[detail.difficulty]}
           </p>
         </div>
-        <div className="text-right">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">
-            Overall
-          </p>
-          <p className="text-3xl font-bold tabular-nums text-foreground">
-            {detail.overallScore !== null ? `${detail.overallScore}` : "—"}
-            <span className="text-base font-normal text-muted-foreground">
-              {detail.overallScore !== null ? " / 100" : ""}
-            </span>
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">{detail.status}</p>
+        <div className="flex flex-col items-start gap-3 sm:items-end">
+          <PrintScorecardButton />
+          <div className="text-left sm:text-right">
+            <p className="text-xs uppercase tracking-wider text-muted-foreground">
+              Overall
+            </p>
+            <p className="text-3xl font-bold tabular-nums text-foreground">
+              {detail.overallScore !== null ? `${detail.overallScore}` : "—"}
+              <span className="text-base font-normal text-muted-foreground">
+                {detail.overallScore !== null ? " / 100" : ""}
+              </span>
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">{detail.status}</p>
+          </div>
         </div>
       </section>
+
+      <CandidateReviewControls
+        sequentialInterviewId={detail.sequentialInterviewId}
+        initialStatus={detail.pipelineStatus}
+        initialNote={detail.note}
+      />
+
+      <CandidateCollaborationPanel
+        sequentialInterviewId={detail.sequentialInterviewId}
+        initialItems={collaboration}
+      />
 
       {/* Per-stage scorecards */}
       {detail.stages.length === 0 ? (

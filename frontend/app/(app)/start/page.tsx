@@ -76,6 +76,10 @@ const CODING_LANGUAGE_OPTIONS: CodingLanguage[] = [
   "javascript",
   "typescript",
   "python",
+  "java",
+  "go",
+  "csharp",
+  "cpp",
 ];
 
 const SESSION_LENGTHS = [15, 30, 45] as const;

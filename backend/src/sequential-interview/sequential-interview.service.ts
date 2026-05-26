@@ -15,6 +15,8 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
+import { EmailService } from '../email/email.service';
+import { isJobOpen } from '../jobs/job-expiration';
 import { CreateSequentialInterviewDto } from './dto/create-sequential-interview.dto';
 import {
   SequentialInterviewResponseDto,
@@ -106,6 +108,7 @@ export class SequentialInterviewService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly codingSubmissions: CodingSubmissionService,
+    private readonly email: EmailService,
   ) {}
 
   /**
@@ -153,10 +156,8 @@ export class SequentialInterviewService {
     if (!job) {
       throw new NotFoundException(`Job posting ${jobId} not found`);
     }
-    if (job.status !== 'ACTIVE') {
-      throw new ForbiddenException(
-        'This job posting is no longer accepting candidates',
-      );
+    if (!isJobOpen(job)) {
+      throw new ForbiddenException('This job posting has expired or is closed');
     }
 
     const stages = orderStages(job.stages);
@@ -384,18 +385,23 @@ export class SequentialInterviewService {
       activeSlots,
       current: parent.status,
     });
+    let responseCompletedAt = parent.completedAt;
     if (derivedStatus !== parent.status) {
+      const completedAt =
+        derivedStatus === SequentialInterviewStatus.COMPLETED
+          ? new Date()
+          : parent.completedAt;
       await this.prisma.sequentialInterview.update({
         where: { id: parent.id },
         data: {
           status: derivedStatus,
-          completedAt:
-            derivedStatus === SequentialInterviewStatus.COMPLETED
-              ? new Date()
-              : parent.completedAt,
+          completedAt,
         },
       });
-      parent.status = derivedStatus;
+      responseCompletedAt = completedAt;
+      if (derivedStatus === SequentialInterviewStatus.COMPLETED) {
+        void this.notifyRecruiterOfCompletion(parent.id);
+      }
     }
 
     // Combined score = arithmetic mean of every active stage that has a score.
@@ -416,12 +422,12 @@ export class SequentialInterviewService {
     return {
       id: parent.id,
       candidateId: parent.candidateId,
-      status: parent.status,
+      status: derivedStatus,
       targetJobDescription: parent.targetJobDescription,
       difficulty: parent.difficulty,
       codingLanguage: parent.codingLanguage,
       createdAt: parent.createdAt,
-      completedAt: parent.completedAt,
+      completedAt: responseCompletedAt,
       combinedScore,
       jobId: parent.jobId,
       configuredStages: activeSlots.map((slot) => CATEGORY_BY_STAGE[slot]),
@@ -492,5 +498,45 @@ export class SequentialInterviewService {
     return allScored
       ? SequentialInterviewStatus.COMPLETED
       : SequentialInterviewStatus.IN_PROGRESS;
+  }
+
+  private async notifyRecruiterOfCompletion(
+    sequentialInterviewId: string,
+  ): Promise<void> {
+    try {
+      const flow = await this.prisma.sequentialInterview.findUnique({
+        where: { id: sequentialInterviewId },
+        include: {
+          candidate: { select: { email: true, targetRole: true } },
+          job: {
+            select: {
+              title: true,
+              recruiter: { select: { email: true } },
+            },
+          },
+        },
+      });
+      if (!flow?.job) return;
+
+      await this.email.send({
+        to: flow.job.recruiter.email,
+        subject: `Candidate completed interview: ${flow.job.title}`,
+        text: [
+          `A candidate completed the interview pipeline for "${flow.job.title}".`,
+          '',
+          `Candidate: ${flow.candidate.email}`,
+          `Target role: ${flow.candidate.targetRole ?? 'Not provided'}`,
+          `Pipeline id: ${flow.id}`,
+          '',
+          'Open the recruiter panel to review the scorecard and update the pipeline status.',
+        ].join('\n'),
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Completion email failed for sequential interview ${sequentialInterviewId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
 }

@@ -139,8 +139,16 @@ export class CodingProblemSelectorService {
    * `selectProblems()` with this catalog (separated for testability —
    * a unit test can supply a fixture catalog without Prisma).
    */
-  async loadCatalog(): Promise<SelectProblemsInput['catalog']> {
+  async loadCatalog(
+    jobId?: string | null,
+  ): Promise<SelectProblemsInput['catalog']> {
     const all = await this.prisma.codingProblem.findMany({
+      where: {
+        OR: [
+          { source: 'CURATED' },
+          ...(jobId ? [{ generatedForJobId: jobId }] : []),
+        ],
+      },
       select: {
         id: true,
         slug: true,

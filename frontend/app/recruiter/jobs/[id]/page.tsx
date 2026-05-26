@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { CopyLinkButton } from "@/components/recruiter/copy-link-button";
+import { BulkInvitePanel } from "@/components/recruiter/bulk-invite-panel";
 import { OrgRequired } from "@/components/recruiter/org-required";
 import { TalentComparison } from "@/components/recruiter/talent-comparison";
 import {
@@ -136,6 +137,8 @@ export default async function RecruiterJobDetailPage({
           icon={<CalendarClock className="h-4 w-4" />}
         />
       </section>
+
+      <BulkInvitePanel jobId={job.id} jobTitle={job.title} />
 
       <TalentComparison
         candidates={candidates}

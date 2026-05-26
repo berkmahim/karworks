@@ -4,11 +4,14 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -27,6 +30,15 @@ import {
   RecruiterRadarRequestDto,
   RecruiterRadarResponseDto,
 } from './dto/recruiter-radar.dto';
+import {
+  UpdateCandidateNoteDto,
+  UpdateCandidateStatusDto,
+} from './dto/update-candidate-review.dto';
+import {
+  CandidateCollaborationItemResponseDto,
+  CreateCandidateCollaborationItemDto,
+  UpdateCandidateCollaborationItemDto,
+} from './dto/candidate-collaboration.dto';
 
 /**
  * Recruiter candidate read models. These are derived from tagged
@@ -51,7 +63,107 @@ export class RecruiterCandidatesController {
     @Req() req: AuthenticatedRequest,
     @Query() query: RecruiterCandidatesQueryDto,
   ): Promise<RecruiterCandidateRowDto[]> {
-    return this.jobs.listRecruiterCandidates(req.auth.orgId!, query.jobId);
+    return this.jobs.listRecruiterCandidates(
+      req.auth.orgId!,
+      query.jobId,
+      query.status,
+    );
+  }
+
+  @Get('export')
+  @ApiOperation({ summary: 'Export candidate leaderboard as CSV' })
+  async exportCsv(
+    @Req() req: AuthenticatedRequest,
+    @Query() query: RecruiterCandidatesQueryDto,
+    @Res() res: Response,
+  ): Promise<void> {
+    const csv = await this.jobs.exportCandidatesCsv(
+      req.auth.orgId!,
+      query.jobId,
+      query.status,
+    );
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="karworks-candidates.csv"',
+    );
+    res.send(csv);
+  }
+
+  @Patch(':id/status')
+  @ApiOperation({ summary: 'Update recruiter pipeline status for a candidate' })
+  @ApiResponse({ status: 200, type: RecruiterCandidateDetailDto })
+  updateStatus(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateCandidateStatusDto,
+  ): Promise<RecruiterCandidateDetailDto> {
+    return this.jobs.updateCandidateStatus(
+      req.auth.orgId!,
+      id,
+      req.auth.sub,
+      dto.pipelineStatus,
+    );
+  }
+
+  @Patch(':id/note')
+  @ApiOperation({ summary: 'Update private recruiter note for a candidate' })
+  @ApiResponse({ status: 200, type: RecruiterCandidateDetailDto })
+  updateNote(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateCandidateNoteDto,
+  ): Promise<RecruiterCandidateDetailDto> {
+    return this.jobs.updateCandidateNote(
+      req.auth.orgId!,
+      id,
+      req.auth.sub,
+      dto.note ?? null,
+    );
+  }
+
+  @Get(':id/collaboration')
+  @ApiOperation({
+    summary: 'List collaboration comments/tasks for a candidate',
+  })
+  @ApiResponse({ status: 200, type: [CandidateCollaborationItemResponseDto] })
+  listCollaboration(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<CandidateCollaborationItemResponseDto[]> {
+    return this.jobs.listCandidateCollaboration(req.auth.orgId!, id);
+  }
+
+  @Post(':id/collaboration')
+  @ApiOperation({ summary: 'Create a candidate collaboration item' })
+  @ApiResponse({ status: 201, type: CandidateCollaborationItemResponseDto })
+  createCollaboration(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: CreateCandidateCollaborationItemDto,
+  ): Promise<CandidateCollaborationItemResponseDto> {
+    return this.jobs.createCandidateCollaborationItem(
+      req.auth.orgId!,
+      id,
+      req.auth.sub,
+      dto,
+    );
+  }
+
+  @Patch('collaboration/:itemId')
+  @ApiOperation({ summary: 'Update a candidate collaboration item' })
+  @ApiResponse({ status: 200, type: CandidateCollaborationItemResponseDto })
+  updateCollaboration(
+    @Req() req: AuthenticatedRequest,
+    @Param('itemId', new ParseUUIDPipe()) itemId: string,
+    @Body() dto: UpdateCandidateCollaborationItemDto,
+  ): Promise<CandidateCollaborationItemResponseDto> {
+    return this.jobs.updateCandidateCollaborationItem(
+      req.auth.orgId!,
+      itemId,
+      req.auth.sub,
+      dto,
+    );
   }
 
   @Get(':id')

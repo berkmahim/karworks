@@ -1,15 +1,25 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import {
+  CandidatePipelineStatus,
+  CandidateCollaborationType,
+  AtsProvider,
+  IntegrationStatus,
   InterviewCategory,
   InterviewDifficulty,
   InterviewStatus,
   JobPosting,
+  RecruiterCommunicationType,
+  SequentialInterviewStatus,
+  TranscriptVisibility,
 } from '@prisma/client';
 import { mock, mockDeep, mockReset } from 'jest-mock-extended';
 import { JobsService } from './jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
+import { ProblemGenerationQueueService } from '../coding-interview/problem-generation-queue.service';
+import { AuditService } from '../audit/audit.service';
+import { EmailService } from '../email/email.service';
 
 const ORG_A = 'org_aaa';
 const ORG_B = 'org_bbb';
@@ -19,6 +29,9 @@ const RECRUITER = 'user_recruiter_1';
 // reading `.mock.calls[…]` and stubbing `.mockResolvedValue(…)` is type-safe.
 const prisma = mockDeep<PrismaService>();
 const coding = mock<CodingSubmissionService>();
+const problemQueue = mock<ProblemGenerationQueueService>();
+const audit = mock<AuditService>();
+const email = mock<EmailService>();
 
 function makeJob(overrides: Partial<JobPosting> = {}): JobPosting {
   return {
@@ -36,6 +49,8 @@ function makeJob(overrides: Partial<JobPosting> = {}): JobPosting {
     status: 'ACTIVE',
     createdAt: new Date('2026-05-22T00:00:00Z'),
     updatedAt: new Date('2026-05-22T00:00:00Z'),
+    expiresAt: null,
+    scorecardTemplate: null,
     ...overrides,
   };
 }
@@ -49,15 +64,24 @@ describe('JobsService', () => {
         JobsService,
         { provide: PrismaService, useValue: prisma },
         { provide: CodingSubmissionService, useValue: coding },
+        { provide: ProblemGenerationQueueService, useValue: problemQueue },
+        { provide: AuditService, useValue: audit },
+        { provide: EmailService, useValue: email },
       ],
     }).compile();
     service = module.get(JobsService);
     coding.getInterviewCodingScores.mockResolvedValue(new Map());
+    problemQueue.enqueue.mockResolvedValue(undefined);
+    audit.record.mockResolvedValue(undefined);
+    email.send.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
     mockReset(prisma);
     mockReset(coding);
+    mockReset(problemQueue);
+    mockReset(audit);
+    mockReset(email);
   });
 
   describe('create', () => {
@@ -80,6 +104,52 @@ describe('JobsService', () => {
       expect(data.description).toBe('Build the product UI.'); // trimmed
       expect(data.status).toBe('ACTIVE');
       expect(result.id).toBe('job_1');
+    });
+
+    it('persists a structured scorecard template with the posting', async () => {
+      prisma.jobPosting.create.mockResolvedValue(
+        makeJob({
+          scorecardTemplate: {
+            name: 'Frontend rubric',
+            passThreshold: 70,
+            criteria: [
+              {
+                name: 'Architecture',
+                description: 'Explains tradeoffs clearly.',
+                weight: 40,
+                knockout: true,
+              },
+            ],
+          },
+        }),
+      );
+
+      await service.create(ORG_A, RECRUITER, {
+        title: 'Frontend Engineer',
+        description: 'Build the product UI.',
+        seniority: InterviewDifficulty.SENIOR,
+        stages: [InterviewCategory.TECHNICAL],
+        scorecardTemplate: {
+          name: 'Frontend rubric',
+          passThreshold: 70,
+          criteria: [
+            {
+              name: 'Architecture',
+              description: 'Explains tradeoffs clearly.',
+              weight: 40,
+              knockout: true,
+            },
+          ],
+        },
+      });
+
+      expect(prisma.jobPosting.create.mock.calls[0][0].data).toEqual(
+        expect.objectContaining({
+          scorecardTemplate: expect.objectContaining({
+            name: 'Frontend rubric',
+          }),
+        }),
+      );
     });
   });
 
@@ -137,6 +207,41 @@ describe('JobsService', () => {
       });
       expect(result.status).toBe('CLOSED');
     });
+
+    it('updates the scorecard template when owned', async () => {
+      prisma.jobPosting.findUnique.mockResolvedValue(makeJob());
+      prisma.jobPosting.update.mockResolvedValue(
+        makeJob({
+          scorecardTemplate: {
+            name: 'Updated rubric',
+            criteria: [
+              {
+                name: 'Communication',
+                description: 'Communicates clearly.',
+                weight: 25,
+              },
+            ],
+          },
+        }),
+      );
+
+      await service.update('job_1', ORG_A, {
+        scorecardTemplate: {
+          name: 'Updated rubric',
+          criteria: [
+            {
+              name: 'Communication',
+              description: 'Communicates clearly.',
+              weight: 25,
+            },
+          ],
+        },
+      });
+
+      expect(prisma.jobPosting.update.mock.calls[0][0].data).toEqual({
+        scorecardTemplate: expect.objectContaining({ name: 'Updated rubric' }),
+      });
+    });
   });
 
   describe('remove', () => {
@@ -172,7 +277,9 @@ describe('JobsService', () => {
         stages: [InterviewCategory.HR, InterviewCategory.TECHNICAL],
         language: 'English',
         codingLanguage: null,
+        expiresAt: null,
         open: true,
+        isExpired: false,
       });
       // No tenant/author fields leak through the public projection.
       expect(result).not.toHaveProperty('clerkOrgId');
@@ -242,6 +349,361 @@ describe('JobsService', () => {
         'seq_low',
       ]);
       expect(result[0].overallScore).toBe(84);
+    });
+  });
+
+  describe('getRecruiterAnalytics', () => {
+    it('returns org-scoped funnel, score, stage, and pipeline analytics', async () => {
+      prisma.jobPosting.findMany.mockResolvedValue([
+        makeJob(),
+        makeJob({
+          id: 'job_expired',
+          expiresAt: new Date('2026-05-01T00:00:00Z'),
+        }),
+      ]);
+      prisma.sequentialInterview.findMany.mockResolvedValue([
+        makeFlow({
+          id: 'seq_completed',
+          status: SequentialInterviewStatus.COMPLETED,
+          completedAt: new Date('2026-05-23T00:00:00Z'),
+          recruiterReview: {
+            pipelineStatus: CandidatePipelineStatus.SHORTLISTED,
+            note: null,
+          },
+        }),
+        makeFlow({
+          id: 'seq_progress',
+          candidateId: 'user_progress',
+          recruiterReview: null,
+        }),
+      ]);
+      prisma.interview.findMany.mockResolvedValue([
+        makeInterview({
+          id: 'int_completed_hr',
+          sequentialInterviewId: 'seq_completed',
+          category: InterviewCategory.HR,
+          evaluation: { overallScore: 90, skillRatings: [] },
+        }),
+        makeInterview({
+          id: 'int_completed_tech',
+          sequentialInterviewId: 'seq_completed',
+          category: InterviewCategory.TECHNICAL,
+          evaluation: { overallScore: 70, skillRatings: [] },
+        }),
+        makeInterview({
+          id: 'int_progress_hr',
+          sequentialInterviewId: 'seq_progress',
+          category: InterviewCategory.HR,
+          evaluation: null,
+        }),
+      ]);
+
+      const result = await service.getRecruiterAnalytics(ORG_A);
+
+      expect(prisma.jobPosting.findMany).toHaveBeenCalledWith({
+        where: { clerkOrgId: ORG_A },
+      });
+      expect(result).toMatchObject({
+        totalJobs: 2,
+        activeJobs: 1,
+        expiredJobs: 1,
+        totalCandidates: 2,
+        completedCandidates: 1,
+        completionRate: 50,
+        averageScore: 80,
+      });
+      expect(result.pipeline).toContainEqual({
+        status: CandidatePipelineStatus.SHORTLISTED,
+        count: 1,
+      });
+      expect(result.pipeline).toContainEqual({
+        status: CandidatePipelineStatus.NEW,
+        count: 1,
+      });
+      expect(result.stages).toContainEqual({
+        category: InterviewCategory.HR,
+        total: 2,
+        completed: 1,
+        averageScore: 90,
+      });
+      expect(result.scoreBuckets).toContainEqual({
+        label: '70-84',
+        count: 1,
+      });
+    });
+  });
+
+  describe('candidate communications', () => {
+    it('sends, records, and audits a candidate communication', async () => {
+      prisma.sequentialInterview.findUnique.mockResolvedValue(
+        makeFlow({ id: 'seq_1' }),
+      );
+      prisma.recruiterCommunication.create.mockResolvedValue({
+        id: 'comm_1',
+        clerkOrgId: ORG_A,
+        jobId: null,
+        sequentialInterviewId: 'seq_1',
+        candidateEmail: 'candidate@example.com',
+        type: RecruiterCommunicationType.REMINDER,
+        subject: 'Reminder',
+        body: 'Please complete the interview.',
+        sentByUserId: RECRUITER,
+        sentAt: new Date('2026-05-26T00:00:00Z'),
+      });
+
+      const result = await service.sendCandidateCommunication(
+        ORG_A,
+        RECRUITER,
+        {
+          sequentialInterviewId: 'seq_1',
+          candidateEmail: 'Candidate@Example.com',
+          type: RecruiterCommunicationType.REMINDER,
+          subject: ' Reminder ',
+          body: ' Please complete the interview. ',
+        },
+      );
+
+      expect(prisma.recruiterCommunication.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          clerkOrgId: ORG_A,
+          sequentialInterviewId: 'seq_1',
+          candidateEmail: 'candidate@example.com',
+          type: RecruiterCommunicationType.REMINDER,
+        }),
+      });
+      expect(email.send).toHaveBeenCalledWith({
+        to: 'candidate@example.com',
+        subject: 'Reminder',
+        text: 'Please complete the interview.',
+      });
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'candidate.communication.send',
+          targetId: 'comm_1',
+        }),
+      );
+      expect(result.id).toBe('comm_1');
+    });
+
+    it('bulk invites candidates with the job link', async () => {
+      prisma.jobPosting.findUnique.mockResolvedValue(makeJob());
+      prisma.recruiterCommunication.create
+        .mockResolvedValueOnce({
+          id: 'comm_1',
+          clerkOrgId: ORG_A,
+          jobId: 'job_1',
+          sequentialInterviewId: null,
+          candidateEmail: 'a@example.com',
+          type: RecruiterCommunicationType.INVITE,
+          subject: 'Interview invitation: Senior Frontend Engineer',
+          body: 'Start here',
+          sentByUserId: RECRUITER,
+          sentAt: new Date('2026-05-26T00:00:00Z'),
+        })
+        .mockResolvedValueOnce({
+          id: 'comm_2',
+          clerkOrgId: ORG_A,
+          jobId: 'job_1',
+          sequentialInterviewId: null,
+          candidateEmail: 'b@example.com',
+          type: RecruiterCommunicationType.INVITE,
+          subject: 'Interview invitation: Senior Frontend Engineer',
+          body: 'Start here',
+          sentByUserId: RECRUITER,
+          sentAt: new Date('2026-05-26T00:00:00Z'),
+        });
+
+      const result = await service.bulkInviteCandidates(ORG_A, RECRUITER, {
+        jobId: 'job_1',
+        candidates: [{ email: 'a@example.com' }, { email: 'b@example.com' }],
+      });
+
+      expect(result).toHaveLength(2);
+      expect(prisma.recruiterCommunication.create).toHaveBeenCalledTimes(2);
+      expect(email.send).toHaveBeenCalledTimes(2);
+      expect(
+        prisma.recruiterCommunication.create.mock.calls[0][0].data.body,
+      ).toContain('/interview/sequential/setup?jobId=job_1');
+    });
+  });
+
+  describe('recruiter org settings', () => {
+    it('creates default org settings on read', async () => {
+      prisma.recruiterOrgSettings.upsert.mockResolvedValue({
+        clerkOrgId: ORG_A,
+        retentionDays: 365,
+        transcriptVisibility: TranscriptVisibility.RECRUITERS,
+        exportEnabled: true,
+        requireScorecard: false,
+        updatedByUserId: null,
+        updatedAt: new Date('2026-05-26T00:00:00Z'),
+        createdAt: new Date('2026-05-26T00:00:00Z'),
+      });
+
+      const result = await service.getRecruiterOrgSettings(ORG_A);
+
+      expect(prisma.recruiterOrgSettings.upsert).toHaveBeenCalledWith({
+        where: { clerkOrgId: ORG_A },
+        create: { clerkOrgId: ORG_A },
+        update: {},
+      });
+      expect(result.exportEnabled).toBe(true);
+    });
+
+    it('updates org settings and audits the change', async () => {
+      prisma.recruiterOrgSettings.upsert.mockResolvedValue({
+        clerkOrgId: ORG_A,
+        retentionDays: 180,
+        transcriptVisibility: TranscriptVisibility.ADMINS_ONLY,
+        exportEnabled: false,
+        requireScorecard: true,
+        updatedByUserId: RECRUITER,
+        updatedAt: new Date('2026-05-26T00:00:00Z'),
+        createdAt: new Date('2026-05-26T00:00:00Z'),
+      });
+
+      const result = await service.updateRecruiterOrgSettings(
+        ORG_A,
+        RECRUITER,
+        {
+          retentionDays: 180,
+          transcriptVisibility: TranscriptVisibility.ADMINS_ONLY,
+          exportEnabled: false,
+          requireScorecard: true,
+        },
+      );
+
+      expect(result.retentionDays).toBe(180);
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'org.settings.update',
+          targetId: ORG_A,
+        }),
+      );
+    });
+  });
+
+  describe('candidate collaboration', () => {
+    it('creates a collaboration task for an org-scoped candidate', async () => {
+      prisma.sequentialInterview.findUnique.mockResolvedValue(makeFlow());
+      prisma.recruiterCandidateCollaborationItem.create.mockResolvedValue({
+        id: 'collab_1',
+        sequentialInterviewId: 'seq_1',
+        clerkOrgId: ORG_A,
+        type: CandidateCollaborationType.TASK,
+        body: 'Review system design answer',
+        assignedToUserId: 'user_teammate',
+        resolved: false,
+        createdByUserId: RECRUITER,
+        createdAt: new Date('2026-05-26T00:00:00Z'),
+        updatedAt: new Date('2026-05-26T00:00:00Z'),
+      });
+
+      const result = await service.createCandidateCollaborationItem(
+        ORG_A,
+        'seq_1',
+        RECRUITER,
+        {
+          type: CandidateCollaborationType.TASK,
+          body: ' Review system design answer ',
+          assignedToUserId: 'user_teammate',
+        },
+      );
+
+      expect(
+        prisma.recruiterCandidateCollaborationItem.create,
+      ).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          clerkOrgId: ORG_A,
+          sequentialInterviewId: 'seq_1',
+          body: 'Review system design answer',
+          assignedToUserId: 'user_teammate',
+        }),
+      });
+      expect(result.id).toBe('collab_1');
+    });
+
+    it('updates collaboration resolution only inside the org', async () => {
+      prisma.recruiterCandidateCollaborationItem.findUnique.mockResolvedValue({
+        id: 'collab_1',
+        sequentialInterviewId: 'seq_1',
+        clerkOrgId: ORG_A,
+        type: CandidateCollaborationType.TASK,
+        body: 'Review',
+        assignedToUserId: null,
+        resolved: false,
+        createdByUserId: RECRUITER,
+        createdAt: new Date('2026-05-26T00:00:00Z'),
+        updatedAt: new Date('2026-05-26T00:00:00Z'),
+      });
+      prisma.recruiterCandidateCollaborationItem.update.mockResolvedValue({
+        id: 'collab_1',
+        sequentialInterviewId: 'seq_1',
+        clerkOrgId: ORG_A,
+        type: CandidateCollaborationType.TASK,
+        body: 'Review',
+        assignedToUserId: null,
+        resolved: true,
+        createdByUserId: RECRUITER,
+        createdAt: new Date('2026-05-26T00:00:00Z'),
+        updatedAt: new Date('2026-05-26T00:00:00Z'),
+      });
+
+      const result = await service.updateCandidateCollaborationItem(
+        ORG_A,
+        'collab_1',
+        RECRUITER,
+        { resolved: true },
+      );
+
+      expect(result.resolved).toBe(true);
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'candidate.collaboration.update',
+          targetId: 'collab_1',
+        }),
+      );
+    });
+  });
+
+  describe('ATS integrations', () => {
+    it('upserts an ATS integration and audits it', async () => {
+      prisma.atsIntegration.upsert.mockResolvedValue({
+        id: 'ats_1',
+        clerkOrgId: ORG_A,
+        provider: AtsProvider.GREENHOUSE,
+        status: IntegrationStatus.CONNECTED,
+        externalTenantId: 'greenhouse_acme',
+        lastSyncAt: null,
+        createdByUserId: RECRUITER,
+        updatedByUserId: RECRUITER,
+        createdAt: new Date('2026-05-26T00:00:00Z'),
+        updatedAt: new Date('2026-05-26T00:00:00Z'),
+      });
+
+      const result = await service.upsertAtsIntegration(ORG_A, RECRUITER, {
+        provider: AtsProvider.GREENHOUSE,
+        status: IntegrationStatus.CONNECTED,
+        externalTenantId: 'greenhouse_acme',
+      });
+
+      expect(prisma.atsIntegration.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            clerkOrgId_provider: {
+              clerkOrgId: ORG_A,
+              provider: AtsProvider.GREENHOUSE,
+            },
+          },
+        }),
+      );
+      expect(result.status).toBe(IntegrationStatus.CONNECTED);
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'ats.integration.upsert',
+          targetId: 'ats_1',
+        }),
+      );
     });
   });
 

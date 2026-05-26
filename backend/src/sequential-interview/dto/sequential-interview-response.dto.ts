@@ -5,6 +5,7 @@ import {
   InterviewStatus,
   SequentialInterviewStatus,
 } from '@prisma/client';
+import { SUPPORTED_LANGUAGES } from '../../coding-interview/executor.types';
 
 /**
  * Per-stage summary returned inside the sequential response. Same shape
@@ -69,7 +70,7 @@ export class SequentialInterviewResponseDto {
       'overview page passes this through to the coding room as ' +
       '`?lang=` so the editor opens in the candidate-chosen language. ' +
       'Null falls back to JavaScript.',
-    enum: ['javascript', 'typescript', 'python'],
+    enum: SUPPORTED_LANGUAGES,
   })
   codingLanguage: string | null;
 

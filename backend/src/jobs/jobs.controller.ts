@@ -20,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import { ClerkAuthGuard } from '../common/guards/clerk-auth.guard';
 import { RecruiterGuard } from '../common/guards/recruiter.guard';
+import { OrgAdminGuard } from '../common/guards/org-admin.guard';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { JobsService } from './jobs.service';
 import { CreateJobDto } from './dto/create-job.dto';
@@ -84,6 +85,7 @@ export class JobsController {
   }
 
   @Delete(':id')
+  @UseGuards(OrgAdminGuard)
   @HttpCode(204)
   @ApiOperation({ summary: 'Delete a job posting' })
   @ApiParam({ name: 'id', description: 'JobPosting UUID' })

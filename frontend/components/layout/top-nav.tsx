@@ -43,9 +43,17 @@ export function TopNav() {
         {dashboardLabel}
       </Link>
       {role === "RECRUITER" ? (
-        <Link href="/recruiter/jobs" className={navLinkCls("/recruiter/jobs")} onClick={() => setMobileOpen(false)}>
-          {t("nav.jobs")}
-        </Link>
+        <>
+          <Link href="/recruiter/jobs" className={navLinkCls("/recruiter/jobs")} onClick={() => setMobileOpen(false)}>
+            {t("nav.jobs")}
+          </Link>
+          <Link href="/recruiter/team" className={navLinkCls("/recruiter/team")} onClick={() => setMobileOpen(false)}>
+            Team
+          </Link>
+          <Link href="/recruiter/audit" className={navLinkCls("/recruiter/audit")} onClick={() => setMobileOpen(false)}>
+            Audit
+          </Link>
+        </>
       ) : (
         <Link href="/profile/setup" className={navLinkCls("/profile")} onClick={() => setMobileOpen(false)}>
           {t("nav.profile")}

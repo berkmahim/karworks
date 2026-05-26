@@ -1,12 +1,23 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
+  AtsIntegration,
+  CandidatePipelineStatus,
+  CandidateCollaborationType,
   InterviewCategory,
   InterviewStatus,
   JobPosting,
   Prisma,
+  RecruiterCandidateCollaborationItem,
+  RecruiterCommunication,
+  RecruiterCommunicationType,
+  RecruiterOrgSettings,
+  SequentialInterviewStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
+import { ProblemGenerationQueueService } from '../coding-interview/problem-generation-queue.service';
+import { AuditService } from '../audit/audit.service';
+import { EmailService } from '../email/email.service';
 import { CreateJobDto } from './dto/create-job.dto';
 import { UpdateJobDto } from './dto/update-job.dto';
 import { JobResponseDto, PublicJobResponseDto } from './dto/job-response.dto';
@@ -22,6 +33,30 @@ import {
   RecruiterCandidateDetailDto,
   RecruiterStageScorecardDto,
 } from './dto/recruiter-candidate-detail.dto';
+import { RecruiterAnalyticsResponseDto } from './dto/recruiter-analytics.dto';
+import {
+  BulkInviteCandidatesDto,
+  RecruiterCommunicationResponseDto,
+  SendCandidateCommunicationDto,
+} from './dto/recruiter-communication.dto';
+import {
+  RecruiterOrgSettingsResponseDto,
+  UpdateRecruiterOrgSettingsDto,
+} from './dto/recruiter-org-settings.dto';
+import {
+  CandidateCollaborationItemResponseDto,
+  CreateCandidateCollaborationItemDto,
+  UpdateCandidateCollaborationItemDto,
+} from './dto/candidate-collaboration.dto';
+import {
+  AtsIntegrationResponseDto,
+  UpsertAtsIntegrationDto,
+} from './dto/ats-integration.dto';
+import {
+  expirationFromPreset,
+  isJobExpired,
+  isJobOpen,
+} from './job-expiration';
 
 const INTERVIEW_WITH_EVALUATION_INCLUDE = {
   evaluation: true,
@@ -46,6 +81,7 @@ type CandidateFlow = Prisma.SequentialInterviewGetPayload<{
         title: true;
       };
     };
+    recruiterReview: true;
   };
 }>;
 
@@ -69,6 +105,9 @@ export class JobsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly codingSubmissions: CodingSubmissionService,
+    private readonly problemGenerationQueue: ProblemGenerationQueueService,
+    private readonly audit: AuditService,
+    private readonly email: EmailService,
   ) {}
 
   async create(
@@ -89,7 +128,21 @@ export class JobsService {
         codingLanguage: dto.codingLanguage ?? null,
         language: dto.language?.trim() || null,
         status: 'ACTIVE',
+        expiresAt: this.resolveExpiresAt(dto.expiresAt, dto.expirationPreset),
+        scorecardTemplate:
+          dto.scorecardTemplate !== undefined
+            ? (dto.scorecardTemplate as unknown as Prisma.InputJsonValue)
+            : Prisma.JsonNull,
       },
+    });
+    this.problemGenerationQueue.enqueue(job.id);
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId: createdByUserId,
+      action: 'job.create',
+      targetType: 'JobPosting',
+      targetId: job.id,
+      metadata: { title: job.title },
     });
     this.logger.log(`Job ${job.id} created in org ${clerkOrgId}`);
     return this.toResponse(job);
@@ -128,17 +181,52 @@ export class JobsService {
     if (dto.language !== undefined)
       data.language = dto.language?.trim() || null;
     if (dto.status !== undefined) data.status = dto.status;
+    if (dto.expiresAt !== undefined) {
+      data.expiresAt = dto.expiresAt === null ? null : new Date(dto.expiresAt);
+    } else if (dto.expirationPreset !== undefined) {
+      data.expiresAt = expirationFromPreset(dto.expirationPreset);
+    }
+    if (dto.scorecardTemplate !== undefined) {
+      data.scorecardTemplate =
+        dto.scorecardTemplate === null
+          ? Prisma.JsonNull
+          : (dto.scorecardTemplate as unknown as Prisma.InputJsonValue);
+    }
 
     const updated = await this.prisma.jobPosting.update({
       where: { id },
       data,
     });
+    if (
+      dto.description !== undefined ||
+      dto.seniority !== undefined ||
+      dto.stages !== undefined ||
+      dto.codingLanguage !== undefined
+    ) {
+      this.problemGenerationQueue.enqueue(updated.id);
+    }
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId: updated.createdByUserId,
+      action: 'job.update',
+      targetType: 'JobPosting',
+      targetId: updated.id,
+      metadata: { status: updated.status },
+    });
     return this.toResponse(updated);
   }
 
   async remove(id: string, clerkOrgId: string): Promise<void> {
-    await this.getOwnedOrThrow(id, clerkOrgId);
+    const job = await this.getOwnedOrThrow(id, clerkOrgId);
     await this.prisma.jobPosting.delete({ where: { id } });
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId: job.createdByUserId,
+      action: 'job.delete',
+      targetType: 'JobPosting',
+      targetId: id,
+      metadata: { title: job.title },
+    });
     this.logger.log(`Job ${id} deleted from org ${clerkOrgId}`);
   }
 
@@ -160,7 +248,9 @@ export class JobsService {
       stages: job.stages,
       language: job.language,
       codingLanguage: job.codingLanguage,
-      open: job.status === 'ACTIVE',
+      expiresAt: job.expiresAt,
+      open: isJobOpen(job),
+      isExpired: isJobExpired(job),
     };
   }
 
@@ -172,11 +262,13 @@ export class JobsService {
   async listRecruiterCandidates(
     clerkOrgId: string,
     jobId?: string,
+    pipelineStatus?: CandidatePipelineStatus,
   ): Promise<RecruiterCandidateRowDto[]> {
     const flows = await this.prisma.sequentialInterview.findMany({
       where: {
         clerkOrgId,
         ...(jobId ? { jobId } : {}),
+        ...(pipelineStatus ? { recruiterReview: { pipelineStatus } } : {}),
       },
       include: {
         candidate: {
@@ -185,6 +277,7 @@ export class JobsService {
         job: {
           select: { id: true, title: true },
         },
+        recruiterReview: true,
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -215,6 +308,7 @@ export class JobsService {
       include: {
         candidate: { select: { id: true, email: true, targetRole: true } },
         job: { select: { id: true, title: true } },
+        recruiterReview: true,
       },
     });
     if (!flow || flow.clerkOrgId !== clerkOrgId) {
@@ -246,10 +340,68 @@ export class JobsService {
       status: flow.status,
       difficulty: flow.difficulty,
       overallScore,
+      pipelineStatus: flow.recruiterReview?.pipelineStatus ?? 'NEW',
+      note: flow.recruiterReview?.note ?? null,
       startedAt: flow.createdAt,
       completedAt: flow.completedAt,
       stages,
     };
+  }
+
+  async updateCandidateStatus(
+    clerkOrgId: string,
+    sequentialInterviewId: string,
+    actorUserId: string,
+    pipelineStatus: CandidatePipelineStatus,
+  ): Promise<RecruiterCandidateDetailDto> {
+    await this.getFlowForOrgOrThrow(clerkOrgId, sequentialInterviewId);
+    await this.prisma.recruiterCandidateReview.upsert({
+      where: { sequentialInterviewId },
+      create: {
+        sequentialInterviewId,
+        clerkOrgId,
+        updatedByUserId: actorUserId,
+        pipelineStatus,
+      },
+      update: { pipelineStatus, updatedByUserId: actorUserId },
+    });
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId,
+      action: 'candidate.status.update',
+      targetType: 'SequentialInterview',
+      targetId: sequentialInterviewId,
+      metadata: { pipelineStatus },
+    });
+    return this.getCandidateDetail(clerkOrgId, sequentialInterviewId);
+  }
+
+  async updateCandidateNote(
+    clerkOrgId: string,
+    sequentialInterviewId: string,
+    actorUserId: string,
+    note: string | null,
+  ): Promise<RecruiterCandidateDetailDto> {
+    await this.getFlowForOrgOrThrow(clerkOrgId, sequentialInterviewId);
+    await this.prisma.recruiterCandidateReview.upsert({
+      where: { sequentialInterviewId },
+      create: {
+        sequentialInterviewId,
+        clerkOrgId,
+        updatedByUserId: actorUserId,
+        note,
+      },
+      update: { note, updatedByUserId: actorUserId },
+    });
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId,
+      action: 'candidate.note.update',
+      targetType: 'SequentialInterview',
+      targetId: sequentialInterviewId,
+      metadata: { hasNote: Boolean(note) },
+    });
+    return this.getCandidateDetail(clerkOrgId, sequentialInterviewId);
   }
 
   /**
@@ -274,6 +426,7 @@ export class JobsService {
         job: {
           select: { id: true, title: true },
         },
+        recruiterReview: true,
       },
     });
     if (flows.length !== uniqueIds.length) {
@@ -306,6 +459,372 @@ export class JobsService {
     };
   }
 
+  async exportCandidatesCsv(
+    clerkOrgId: string,
+    jobId?: string,
+    pipelineStatus?: CandidatePipelineStatus,
+  ): Promise<string> {
+    const rows = await this.listRecruiterCandidates(
+      clerkOrgId,
+      jobId,
+      pipelineStatus,
+    );
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId: 'system',
+      action: 'candidates.export.csv',
+      targetType: 'CandidateExport',
+      targetId: jobId ?? 'all',
+      metadata: { pipelineStatus: pipelineStatus ?? null, count: rows.length },
+    });
+    const header = [
+      'candidate',
+      'targetRole',
+      'jobTitle',
+      'pipelineStatus',
+      'overallScore',
+      'status',
+      'startedAt',
+      'completedAt',
+    ];
+    return [
+      header.join(','),
+      ...rows.map((row) =>
+        [
+          row.candidateLabel,
+          row.targetRole ?? '',
+          row.jobTitle ?? '',
+          row.pipelineStatus,
+          row.overallScore ?? '',
+          row.status,
+          row.startedAt.toISOString(),
+          row.completedAt?.toISOString() ?? '',
+        ]
+          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
+          .join(','),
+      ),
+    ].join('\n');
+  }
+
+  async getRecruiterAnalytics(
+    clerkOrgId: string,
+  ): Promise<RecruiterAnalyticsResponseDto> {
+    const [jobs, flows] = await Promise.all([
+      this.prisma.jobPosting.findMany({ where: { clerkOrgId } }),
+      this.prisma.sequentialInterview.findMany({
+        where: { clerkOrgId },
+        include: {
+          candidate: {
+            select: { id: true, email: true, targetRole: true },
+          },
+          job: {
+            select: { id: true, title: true },
+          },
+          recruiterReview: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+    const rows = await this.shapeCandidateRows(flows);
+    const scored = rows
+      .map((row) => row.overallScore)
+      .filter((score): score is number => score !== null);
+    const completedCandidates = rows.filter(
+      (row) =>
+        row.status === SequentialInterviewStatus.COMPLETED ||
+        row.completedAt !== null,
+    ).length;
+
+    return {
+      totalJobs: jobs.length,
+      activeJobs: jobs.filter((job) => isJobOpen(job)).length,
+      expiredJobs: jobs.filter((job) => isJobExpired(job)).length,
+      totalCandidates: rows.length,
+      completedCandidates,
+      completionRate:
+        rows.length > 0
+          ? Math.round((completedCandidates / rows.length) * 100)
+          : 0,
+      averageScore:
+        scored.length > 0
+          ? Math.round(
+              scored.reduce((sum, score) => sum + score, 0) / scored.length,
+            )
+          : null,
+      pipeline: this.pipelineCounts(rows),
+      stages: this.stageAnalytics(rows),
+      scoreBuckets: this.scoreBuckets(scored),
+      interviewStatuses: this.interviewStatusCounts(rows),
+    };
+  }
+
+  async sendCandidateCommunication(
+    clerkOrgId: string,
+    actorUserId: string,
+    dto: SendCandidateCommunicationDto,
+  ): Promise<RecruiterCommunicationResponseDto> {
+    if (dto.jobId) {
+      await this.getOwnedOrThrow(dto.jobId, clerkOrgId);
+    }
+    if (dto.sequentialInterviewId) {
+      await this.getFlowForOrgOrThrow(clerkOrgId, dto.sequentialInterviewId);
+    }
+
+    const row = await this.prisma.recruiterCommunication.create({
+      data: {
+        clerkOrgId,
+        jobId: dto.jobId ?? null,
+        sequentialInterviewId: dto.sequentialInterviewId ?? null,
+        candidateEmail: dto.candidateEmail.toLowerCase(),
+        type: dto.type,
+        subject: dto.subject.trim(),
+        body: dto.body.trim(),
+        sentByUserId: actorUserId,
+      },
+    });
+    await this.email.send({
+      to: row.candidateEmail,
+      subject: row.subject,
+      text: row.body,
+    });
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId,
+      action: 'candidate.communication.send',
+      targetType: 'RecruiterCommunication',
+      targetId: row.id,
+      metadata: {
+        type: row.type,
+        jobId: row.jobId,
+        sequentialInterviewId: row.sequentialInterviewId,
+      },
+    });
+    return this.toCommunicationResponse(row);
+  }
+
+  async bulkInviteCandidates(
+    clerkOrgId: string,
+    actorUserId: string,
+    dto: BulkInviteCandidatesDto,
+  ): Promise<RecruiterCommunicationResponseDto[]> {
+    const job = await this.getOwnedOrThrow(dto.jobId, clerkOrgId);
+    const appUrl = process.env.FRONTEND_URL ?? process.env.APP_URL ?? '';
+    const link = `${appUrl.replace(/\/$/, '')}/interview/sequential/setup?jobId=${job.id}`;
+    const subject = dto.subject?.trim() || `Interview invitation: ${job.title}`;
+    const intro =
+      dto.message?.trim() ||
+      `You have been invited to complete the Karworks interview for ${job.title}.`;
+
+    const rows: RecruiterCommunicationResponseDto[] = [];
+    for (const candidate of dto.candidates) {
+      rows.push(
+        await this.sendCandidateCommunication(clerkOrgId, actorUserId, {
+          jobId: job.id,
+          candidateEmail: candidate.email,
+          type: RecruiterCommunicationType.INVITE,
+          subject,
+          body: [intro, '', `Start here: ${link}`].join('\n'),
+        }),
+      );
+    }
+    return rows;
+  }
+
+  async listCandidateCommunications(
+    clerkOrgId: string,
+    sequentialInterviewId: string,
+  ): Promise<RecruiterCommunicationResponseDto[]> {
+    await this.getFlowForOrgOrThrow(clerkOrgId, sequentialInterviewId);
+    const rows = await this.prisma.recruiterCommunication.findMany({
+      where: { clerkOrgId, sequentialInterviewId },
+      orderBy: { sentAt: 'desc' },
+    });
+    return rows.map((row) => this.toCommunicationResponse(row));
+  }
+
+  async getRecruiterOrgSettings(
+    clerkOrgId: string,
+  ): Promise<RecruiterOrgSettingsResponseDto> {
+    const settings = await this.prisma.recruiterOrgSettings.upsert({
+      where: { clerkOrgId },
+      create: { clerkOrgId },
+      update: {},
+    });
+    return this.toOrgSettingsResponse(settings);
+  }
+
+  async updateRecruiterOrgSettings(
+    clerkOrgId: string,
+    actorUserId: string,
+    dto: UpdateRecruiterOrgSettingsDto,
+  ): Promise<RecruiterOrgSettingsResponseDto> {
+    const settings = await this.prisma.recruiterOrgSettings.upsert({
+      where: { clerkOrgId },
+      create: {
+        clerkOrgId,
+        retentionDays: dto.retentionDays,
+        transcriptVisibility: dto.transcriptVisibility,
+        exportEnabled: dto.exportEnabled,
+        requireScorecard: dto.requireScorecard,
+        updatedByUserId: actorUserId,
+      },
+      update: {
+        ...(dto.retentionDays !== undefined
+          ? { retentionDays: dto.retentionDays }
+          : {}),
+        ...(dto.transcriptVisibility !== undefined
+          ? { transcriptVisibility: dto.transcriptVisibility }
+          : {}),
+        ...(dto.exportEnabled !== undefined
+          ? { exportEnabled: dto.exportEnabled }
+          : {}),
+        ...(dto.requireScorecard !== undefined
+          ? { requireScorecard: dto.requireScorecard }
+          : {}),
+        updatedByUserId: actorUserId,
+      },
+    });
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId,
+      action: 'org.settings.update',
+      targetType: 'RecruiterOrgSettings',
+      targetId: clerkOrgId,
+      metadata: {
+        retentionDays: settings.retentionDays,
+        transcriptVisibility: settings.transcriptVisibility,
+        exportEnabled: settings.exportEnabled,
+        requireScorecard: settings.requireScorecard,
+      },
+    });
+    return this.toOrgSettingsResponse(settings);
+  }
+
+  async listCandidateCollaboration(
+    clerkOrgId: string,
+    sequentialInterviewId: string,
+  ): Promise<CandidateCollaborationItemResponseDto[]> {
+    await this.getFlowForOrgOrThrow(clerkOrgId, sequentialInterviewId);
+    const rows = await this.prisma.recruiterCandidateCollaborationItem.findMany(
+      {
+        where: { clerkOrgId, sequentialInterviewId },
+        orderBy: { createdAt: 'desc' },
+      },
+    );
+    return rows.map((row) => this.toCollaborationResponse(row));
+  }
+
+  async createCandidateCollaborationItem(
+    clerkOrgId: string,
+    sequentialInterviewId: string,
+    actorUserId: string,
+    dto: CreateCandidateCollaborationItemDto,
+  ): Promise<CandidateCollaborationItemResponseDto> {
+    await this.getFlowForOrgOrThrow(clerkOrgId, sequentialInterviewId);
+    const row = await this.prisma.recruiterCandidateCollaborationItem.create({
+      data: {
+        clerkOrgId,
+        sequentialInterviewId,
+        type: dto.type,
+        body: dto.body.trim(),
+        assignedToUserId:
+          dto.type === CandidateCollaborationType.TASK
+            ? (dto.assignedToUserId ?? null)
+            : null,
+        createdByUserId: actorUserId,
+      },
+    });
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId,
+      action: 'candidate.collaboration.create',
+      targetType: 'SequentialInterview',
+      targetId: sequentialInterviewId,
+      metadata: { type: row.type, itemId: row.id },
+    });
+    return this.toCollaborationResponse(row);
+  }
+
+  async updateCandidateCollaborationItem(
+    clerkOrgId: string,
+    itemId: string,
+    actorUserId: string,
+    dto: UpdateCandidateCollaborationItemDto,
+  ): Promise<CandidateCollaborationItemResponseDto> {
+    const item =
+      await this.prisma.recruiterCandidateCollaborationItem.findUnique({
+        where: { id: itemId },
+      });
+    if (!item || item.clerkOrgId !== clerkOrgId) {
+      throw new NotFoundException('Collaboration item not found');
+    }
+    const updated =
+      await this.prisma.recruiterCandidateCollaborationItem.update({
+        where: { id: itemId },
+        data: {
+          ...(dto.resolved !== undefined ? { resolved: dto.resolved } : {}),
+        },
+      });
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId,
+      action: 'candidate.collaboration.update',
+      targetType: 'RecruiterCandidateCollaborationItem',
+      targetId: itemId,
+      metadata: { resolved: updated.resolved },
+    });
+    return this.toCollaborationResponse(updated);
+  }
+
+  async listAtsIntegrations(
+    clerkOrgId: string,
+  ): Promise<AtsIntegrationResponseDto[]> {
+    const rows = await this.prisma.atsIntegration.findMany({
+      where: { clerkOrgId },
+      orderBy: { provider: 'asc' },
+    });
+    return rows.map((row) => this.toAtsIntegrationResponse(row));
+  }
+
+  async upsertAtsIntegration(
+    clerkOrgId: string,
+    actorUserId: string,
+    dto: UpsertAtsIntegrationDto,
+  ): Promise<AtsIntegrationResponseDto> {
+    const row = await this.prisma.atsIntegration.upsert({
+      where: {
+        clerkOrgId_provider: {
+          clerkOrgId,
+          provider: dto.provider,
+        },
+      },
+      create: {
+        clerkOrgId,
+        provider: dto.provider,
+        status: dto.status,
+        externalTenantId: dto.externalTenantId ?? null,
+        createdByUserId: actorUserId,
+        updatedByUserId: actorUserId,
+      },
+      update: {
+        ...(dto.status !== undefined ? { status: dto.status } : {}),
+        ...(dto.externalTenantId !== undefined
+          ? { externalTenantId: dto.externalTenantId || null }
+          : {}),
+        updatedByUserId: actorUserId,
+      },
+    });
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId,
+      action: 'ats.integration.upsert',
+      targetType: 'AtsIntegration',
+      targetId: row.id,
+      metadata: { provider: row.provider, status: row.status },
+    });
+    return this.toAtsIntegrationResponse(row);
+  }
+
   /**
    * Fetch a posting and assert it belongs to the caller's org. Returns 404 on
    * both "missing" and "belongs to another tenant" so existence never leaks
@@ -322,6 +841,20 @@ export class JobsService {
     return job;
   }
 
+  private async getFlowForOrgOrThrow(
+    clerkOrgId: string,
+    sequentialInterviewId: string,
+  ) {
+    const flow = await this.prisma.sequentialInterview.findUnique({
+      where: { id: sequentialInterviewId },
+      select: { id: true, clerkOrgId: true },
+    });
+    if (!flow || flow.clerkOrgId !== clerkOrgId) {
+      throw new NotFoundException('Candidate pipeline not found');
+    }
+    return flow;
+  }
+
   private toResponse(job: JobPosting): JobResponseDto {
     return {
       id: job.id,
@@ -336,9 +869,23 @@ export class JobsService {
       codingLanguage: job.codingLanguage,
       language: job.language,
       status: job.status,
+      expiresAt: job.expiresAt,
+      scorecardTemplate: job.scorecardTemplate,
+      open: isJobOpen(job),
+      isExpired: isJobExpired(job),
       createdAt: job.createdAt,
       updatedAt: job.updatedAt,
     };
+  }
+
+  private resolveExpiresAt(
+    expiresAt: string | null | undefined,
+    preset: '14d' | '30d' | '60d' | '90d' | undefined,
+  ): Date | null {
+    if (expiresAt === null) return null;
+    if (expiresAt !== undefined) return new Date(expiresAt);
+    if (preset !== undefined) return expirationFromPreset(preset);
+    return null;
   }
 
   private async shapeCandidateRows(
@@ -374,6 +921,8 @@ export class JobsService {
         status: flow.status,
         difficulty: flow.difficulty,
         overallScore,
+        pipelineStatus: flow.recruiterReview?.pipelineStatus ?? 'NEW',
+        note: flow.recruiterReview?.note ?? null,
         stages,
         startedAt: flow.createdAt,
         completedAt: flow.completedAt,
@@ -564,5 +1113,141 @@ export class JobsService {
     if (category === InterviewCategory.TECHNICAL) return 1;
     if (category === InterviewCategory.LIVE_CODING) return 2;
     return 3;
+  }
+
+  private pipelineCounts(
+    rows: RecruiterCandidateRowDto[],
+  ): Array<{ status: CandidatePipelineStatus; count: number }> {
+    const statuses: CandidatePipelineStatus[] = [
+      CandidatePipelineStatus.NEW,
+      CandidatePipelineStatus.SHORTLISTED,
+      CandidatePipelineStatus.ADVANCED,
+      CandidatePipelineStatus.REJECTED,
+      CandidatePipelineStatus.HIRED,
+    ];
+    return statuses.map((status) => ({
+      status,
+      count: rows.filter((row) => row.pipelineStatus === status).length,
+    }));
+  }
+
+  private stageAnalytics(rows: RecruiterCandidateRowDto[]) {
+    const categories = [
+      InterviewCategory.HR,
+      InterviewCategory.TECHNICAL,
+      InterviewCategory.LIVE_CODING,
+    ];
+    return categories.map((category) => {
+      const stages = rows.flatMap((row) =>
+        row.stages.filter((stage) => stage.category === category),
+      );
+      const scores = stages
+        .map((stage) => stage.score)
+        .filter((score): score is number => score !== null);
+      return {
+        category,
+        total: stages.length,
+        completed: scores.length,
+        averageScore:
+          scores.length > 0
+            ? Math.round(
+                scores.reduce((sum, score) => sum + score, 0) / scores.length,
+              )
+            : null,
+      };
+    });
+  }
+
+  private scoreBuckets(scores: number[]) {
+    const buckets = [
+      { label: '0-49', min: 0, max: 49 },
+      { label: '50-69', min: 50, max: 69 },
+      { label: '70-84', min: 70, max: 84 },
+      { label: '85-100', min: 85, max: 100 },
+    ];
+    return buckets.map((bucket) => ({
+      label: bucket.label,
+      count: scores.filter(
+        (score) => score >= bucket.min && score <= bucket.max,
+      ).length,
+    }));
+  }
+
+  private interviewStatusCounts(rows: RecruiterCandidateRowDto[]) {
+    const statuses = [
+      SequentialInterviewStatus.IN_PROGRESS,
+      SequentialInterviewStatus.COMPLETED,
+      SequentialInterviewStatus.ABANDONED,
+    ];
+    return statuses.map((status) => ({
+      status,
+      count: rows.filter((row) => row.status === status).length,
+    }));
+  }
+
+  private toCommunicationResponse(
+    row: RecruiterCommunication,
+  ): RecruiterCommunicationResponseDto {
+    return {
+      id: row.id,
+      clerkOrgId: row.clerkOrgId,
+      jobId: row.jobId,
+      sequentialInterviewId: row.sequentialInterviewId,
+      candidateEmail: row.candidateEmail,
+      type: row.type,
+      subject: row.subject,
+      body: row.body,
+      sentByUserId: row.sentByUserId,
+      sentAt: row.sentAt,
+    };
+  }
+
+  private toOrgSettingsResponse(
+    settings: RecruiterOrgSettings,
+  ): RecruiterOrgSettingsResponseDto {
+    return {
+      clerkOrgId: settings.clerkOrgId,
+      retentionDays: settings.retentionDays,
+      transcriptVisibility: settings.transcriptVisibility,
+      exportEnabled: settings.exportEnabled,
+      requireScorecard: settings.requireScorecard,
+      updatedByUserId: settings.updatedByUserId,
+      updatedAt: settings.updatedAt,
+      createdAt: settings.createdAt,
+    };
+  }
+
+  private toCollaborationResponse(
+    row: RecruiterCandidateCollaborationItem,
+  ): CandidateCollaborationItemResponseDto {
+    return {
+      id: row.id,
+      sequentialInterviewId: row.sequentialInterviewId,
+      clerkOrgId: row.clerkOrgId,
+      type: row.type,
+      body: row.body,
+      assignedToUserId: row.assignedToUserId,
+      resolved: row.resolved,
+      createdByUserId: row.createdByUserId,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+
+  private toAtsIntegrationResponse(
+    row: AtsIntegration,
+  ): AtsIntegrationResponseDto {
+    return {
+      id: row.id,
+      clerkOrgId: row.clerkOrgId,
+      provider: row.provider,
+      status: row.status,
+      externalTenantId: row.externalTenantId,
+      lastSyncAt: row.lastSyncAt,
+      createdByUserId: row.createdByUserId,
+      updatedByUserId: row.updatedByUserId,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
   }
 }

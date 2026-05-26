@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { SentryGlobalFilter, SentryModule } from '@sentry/nestjs/setup';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
@@ -16,6 +17,7 @@ import { CodingInterviewModule } from './coding-interview/coding-interview.modul
 import { SequentialInterviewModule } from './sequential-interview/sequential-interview.module';
 import { CandidateInsightsModule } from './candidate-insights/candidate-insights.module';
 import { JobsModule } from './jobs/jobs.module';
+import { EmailModule } from './email/email.module';
 
 @Module({
   imports: [
@@ -26,6 +28,7 @@ import { JobsModule } from './jobs/jobs.module';
     // per-route caps live next to the routes themselves (see UsersController
     // resume upload + analysis regenerate).
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
+    ScheduleModule.forRoot(),
     PrismaModule,
     StorageModule,
     UsersModule,
@@ -38,6 +41,7 @@ import { JobsModule } from './jobs/jobs.module';
     SequentialInterviewModule,
     CandidateInsightsModule,
     JobsModule,
+    EmailModule,
   ],
   controllers: [AppController],
   providers: [

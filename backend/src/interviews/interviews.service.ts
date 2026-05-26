@@ -619,7 +619,7 @@ export class InterviewsService implements OnModuleInit {
       }
     })();
     try {
-      const catalog = await this.problemSelector.loadCatalog();
+      const catalog = await this.problemSelector.loadCatalog(interview.jobId);
       if (catalog.length === 0) {
         throw new InternalServerErrorException(
           'The coding-problem bank is empty. Run the seed script: ' +

@@ -9,6 +9,7 @@ import {
 import { SequentialInterviewService } from './sequential-interview.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
+import { EmailService } from '../email/email.service';
 
 /**
  * Tests for the sequential-pipeline orchestrator, focused on the change
@@ -38,6 +39,10 @@ const mockCodingSubmissions = {
   getInterviewCodingScore: jest.fn(),
 };
 
+const mockEmail = {
+  send: jest.fn(),
+};
+
 // The client the $transaction callback receives. Kept module-level so a
 // `create` test can inspect exactly what was written for each stage.
 const txClient = {
@@ -53,6 +58,7 @@ const txClient = {
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
 const CANDIDATE = 'user_seq_1';
+const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 const parentRow = {
   id: 'seq_1',
@@ -104,6 +110,7 @@ describe('SequentialInterviewService', () => {
         SequentialInterviewService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: CodingSubmissionService, useValue: mockCodingSubmissions },
+        { provide: EmailService, useValue: mockEmail },
       ],
     }).compile();
 
@@ -190,6 +197,48 @@ describe('SequentialInterviewService', () => {
           data: expect.objectContaining({
             status: SequentialInterviewStatus.COMPLETED,
           }),
+        }),
+      );
+    });
+
+    it('emails the recruiter when a job-linked flow first transitions to completed', async () => {
+      mockPrisma.sequentialInterview.findUnique
+        .mockResolvedValueOnce({
+          ...parentRow,
+          status: SequentialInterviewStatus.IN_PROGRESS,
+          completedAt: null,
+          jobId: 'job_1',
+          clerkOrgId: 'org_1',
+        })
+        .mockResolvedValueOnce({
+          ...parentRow,
+          status: SequentialInterviewStatus.COMPLETED,
+          jobId: 'job_1',
+          clerkOrgId: 'org_1',
+          candidate: {
+            email: 'candidate@example.com',
+            targetRole: 'Frontend Engineer',
+          },
+          job: {
+            title: 'Frontend Engineer',
+            recruiter: { email: 'recruiter@example.com' },
+          },
+        });
+      mockPrisma.interview.findMany.mockResolvedValue([
+        stageRow('iv_hr', 'hr', InterviewCategory.HR, 80),
+        stageRow('iv_tech', 'technical', InterviewCategory.TECHNICAL, 80),
+        stageRow('iv_code', 'coding', InterviewCategory.LIVE_CODING, null),
+      ]);
+      mockCodingSubmissions.getInterviewCodingScore.mockResolvedValue(80);
+      mockPrisma.sequentialInterview.update.mockResolvedValue({});
+
+      await service.findOne('seq_1', CANDIDATE);
+      await flush();
+
+      expect(mockEmail.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'recruiter@example.com',
+          subject: 'Candidate completed interview: Frontend Engineer',
         }),
       );
     });

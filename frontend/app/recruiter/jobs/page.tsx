@@ -44,7 +44,7 @@ export default async function RecruiterJobsPage() {
   }
   const token = await getToken();
   const jobs = token ? await fetchJobs(token) : [];
-  const activeCount = jobs.filter((job) => job.status === "ACTIVE").length;
+  const activeCount = jobs.filter((job) => job.open).length;
 
   return (
     <div className="flex flex-col gap-8">
@@ -133,7 +133,7 @@ export default async function RecruiterJobsPage() {
                 <TableHead>Seniority</TableHead>
                 <TableHead>Stages</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Created</TableHead>
+                <TableHead>Expires</TableHead>
                 <TableHead className="text-right">Link</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
@@ -181,7 +181,11 @@ function SummaryCard({
  * "no longer accepting" (zinc/muted), DRAFT as "not yet live" (amber). Unknown
  * statuses fall back to the muted style.
  */
-function statusBadgeClasses(status: string): string {
+function statusBadgeClasses(status: string, isExpired = false): string {
+  if (isExpired) {
+    return "border-red-400/20 bg-red-400/10 text-red-300";
+  }
+
   switch (status) {
     case "ACTIVE":
       return "border-emerald-400/20 bg-emerald-400/10 text-emerald-300";
@@ -227,18 +231,13 @@ function JobRow({ job }: { job: JobPosting }) {
         <span
           className={`rounded-full border px-2 py-0.5 text-xs font-medium ${statusBadgeClasses(
             job.status,
+            job.isExpired,
           )}`}
         >
-          {job.status}
+          {job.isExpired ? "EXPIRED" : job.status}
         </span>
       </TableCell>
-      <TableCell>
-        {new Date(job.createdAt).toLocaleDateString(undefined, {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        })}
-      </TableCell>
+      <TableCell>{formatExpiry(job.expiresAt)}</TableCell>
       <TableCell className="text-right">
         <CopyLinkButton jobId={job.id} />
       </TableCell>
@@ -260,4 +259,17 @@ function JobRow({ job }: { job: JobPosting }) {
       </TableCell>
     </TableRow>
   );
+}
+
+function formatExpiry(expiresAt: string | null): string {
+  if (!expiresAt) return "Never";
+
+  const expiry = new Date(expiresAt);
+  const now = new Date();
+  const days = Math.ceil((expiry.getTime() - now.getTime()) / 86_400_000);
+
+  if (days < 0) return "Expired";
+  if (days === 0) return "Today";
+  if (days === 1) return "1 day";
+  return `${days} days`;
 }

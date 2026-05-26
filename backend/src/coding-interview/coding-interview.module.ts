@@ -5,6 +5,8 @@ import { CodingSubmissionService } from './coding-submission.service';
 import { CodingProblemSelectorService } from './coding-problem-selector.service';
 import { CodingCodeReviewService } from './code-review.service';
 import { CodingHintService } from './coding-hint.service';
+import { CodingQuestionGeneratorService } from './coding-question-generator.service';
+import { ProblemGenerationQueueService } from './problem-generation-queue.service';
 import { CodingInterviewController } from './coding-interview.controller';
 
 /**
@@ -24,6 +26,8 @@ import { CodingInterviewController } from './coding-interview.controller';
     CodingProblemSelectorService,
     CodingCodeReviewService,
     CodingHintService,
+    CodingQuestionGeneratorService,
+    ProblemGenerationQueueService,
   ],
   exports: [
     ExecutorService,
@@ -31,6 +35,8 @@ import { CodingInterviewController } from './coding-interview.controller';
     CodingSubmissionService,
     CodingProblemSelectorService,
     CodingHintService,
+    CodingQuestionGeneratorService,
+    ProblemGenerationQueueService,
   ],
 })
 export class CodingInterviewModule {}

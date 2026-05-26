@@ -65,6 +65,7 @@ export interface ExecutionResult {
 @Injectable()
 export class ExecutorService {
   private readonly logger = new Logger(ExecutorService.name);
+  private runtimeCache: Promise<Set<string> | null> | null = null;
 
   /** Bytes — anything above this gets truncated before persistence. */
   private static readonly STDIO_TRUNCATE_BYTES = 4096;
@@ -103,6 +104,7 @@ export class ExecutorService {
     const baseUrl = this.requireEnv('PISTON_BASE_URL');
     const mapping = PISTON_LANGUAGE_MAPPING[language];
     const filename = PISTON_SOURCE_FILENAMES[language];
+    await this.assertRuntimeAvailable(baseUrl, language);
 
     const payload: PistonExecutePayload = {
       language: mapping.language,
@@ -193,6 +195,91 @@ export class ExecutorService {
     }
 
     return (await response.json()) as PistonExecuteResponse;
+  }
+
+  /**
+   * Safety gate for optional Piston runtimes. When `/runtimes` is reachable,
+   * fail before submission if our configured language@version is not installed.
+   * If the check itself is unavailable, continue to `/execute` so local/dev
+   * deployments with older Piston builds still get the normal executor error.
+   */
+  private async assertRuntimeAvailable(
+    baseUrl: string,
+    language: CodingLanguage,
+  ): Promise<void> {
+    const runtimes = await this.fetchRuntimeSet(baseUrl);
+    if (runtimes === null) return;
+
+    const mapping = PISTON_LANGUAGE_MAPPING[language];
+    const key = this.runtimeKey(mapping.language, mapping.version);
+    if (!runtimes.has(key)) {
+      throw new InternalServerErrorException(
+        `Code executor runtime is not installed for ${language} (${mapping.language}@${mapping.version}). ` +
+          'Run the Piston runtime install script before enabling this language.',
+      );
+    }
+  }
+
+  private fetchRuntimeSet(baseUrl: string): Promise<Set<string> | null> {
+    this.runtimeCache ??= this.loadRuntimeSet(baseUrl);
+    return this.runtimeCache;
+  }
+
+  private async loadRuntimeSet(baseUrl: string): Promise<Set<string> | null> {
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/api/v2/runtimes`);
+    } catch (error) {
+      this.logger.warn(
+        `Unable to verify Piston runtimes before execution: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return null;
+    }
+    if (!response.ok) {
+      this.logger.warn(
+        `Unable to verify Piston runtimes before execution: GET /runtimes returned ${response.status}`,
+      );
+      return null;
+    }
+
+    const payload = (await response.json()) as unknown;
+    if (!Array.isArray(payload)) {
+      this.logger.warn(
+        'Unable to verify Piston runtimes before execution: malformed /runtimes response',
+      );
+      return null;
+    }
+
+    const runtimes = new Set<string>();
+    for (const item of payload) {
+      if (!this.isRuntimeRecord(item)) continue;
+      runtimes.add(this.runtimeKey(item.language, item.version));
+      for (const alias of item.aliases ?? []) {
+        runtimes.add(this.runtimeKey(alias, item.version));
+      }
+    }
+    return runtimes;
+  }
+
+  private isRuntimeRecord(
+    value: unknown,
+  ): value is { language: string; version: string; aliases?: string[] } {
+    if (typeof value !== 'object' || value === null) return false;
+    const record = value as Record<string, unknown>;
+    const aliases = record.aliases;
+    return (
+      typeof record.language === 'string' &&
+      typeof record.version === 'string' &&
+      (aliases === undefined ||
+        (Array.isArray(aliases) &&
+          aliases.every((alias) => typeof alias === 'string')))
+    );
+  }
+
+  private runtimeKey(language: string, version: string): string {
+    return `${language}@${version}`;
   }
 
   /**

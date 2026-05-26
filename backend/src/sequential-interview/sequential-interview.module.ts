@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { SequentialInterviewController } from './sequential-interview.controller';
 import { SequentialInterviewService } from './sequential-interview.service';
 import { CodingInterviewModule } from '../coding-interview/coding-interview.module';
+import { EmailModule } from '../email/email.module';
 
 /**
  * Sequential-interview module. Wires the controller + service.
@@ -11,7 +12,7 @@ import { CodingInterviewModule } from '../coding-interview/coding-interview.modu
  * coding stage's score on read. PrismaModule is global.
  */
 @Module({
-  imports: [CodingInterviewModule],
+  imports: [CodingInterviewModule, EmailModule],
   controllers: [SequentialInterviewController],
   providers: [SequentialInterviewService],
   exports: [SequentialInterviewService],

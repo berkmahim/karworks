@@ -3,6 +3,7 @@ import {
   Discipline,
   InterviewCategory,
   InterviewDifficulty,
+  Prisma,
   Specialization,
 } from '@prisma/client';
 
@@ -28,6 +29,22 @@ export class JobResponseDto {
   @ApiPropertyOptional({ nullable: true }) codingLanguage: string | null;
   @ApiPropertyOptional({ nullable: true }) language: string | null;
   @ApiProperty({ example: 'ACTIVE' }) status: string;
+  @ApiPropertyOptional({ nullable: true }) expiresAt: Date | null;
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      'Structured enterprise rubric JSON configured by the recruiter.',
+  })
+  scorecardTemplate: Prisma.JsonValue | null;
+  @ApiProperty({
+    description:
+      'True when status is ACTIVE and the expiration time is future.',
+  })
+  open: boolean;
+  @ApiProperty({
+    description: 'True when expiresAt is set and is in the past.',
+  })
+  isExpired: boolean;
   @ApiProperty() createdAt: Date;
   @ApiProperty() updatedAt: Date;
 }
@@ -46,8 +63,13 @@ export class PublicJobResponseDto {
   stages: InterviewCategory[];
   @ApiPropertyOptional({ nullable: true }) language: string | null;
   @ApiPropertyOptional({ nullable: true }) codingLanguage: string | null;
+  @ApiPropertyOptional({ nullable: true }) expiresAt: Date | null;
   @ApiProperty({
     description: 'Whether the posting is still accepting candidates.',
   })
   open: boolean;
+  @ApiProperty({
+    description: 'Whether the posting expiration time has passed.',
+  })
+  isExpired: boolean;
 }
