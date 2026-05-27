@@ -20,6 +20,7 @@ import { CodingSubmissionService } from '../coding-interview/coding-submission.s
 import { ProblemGenerationQueueService } from '../coding-interview/problem-generation-queue.service';
 import { AuditService } from '../audit/audit.service';
 import { EmailService } from '../email/email.service';
+import { OrgMembersService } from '../org/org-members.service';
 
 const ORG_A = 'org_aaa';
 const ORG_B = 'org_bbb';
@@ -32,6 +33,7 @@ const coding = mock<CodingSubmissionService>();
 const problemQueue = mock<ProblemGenerationQueueService>();
 const audit = mock<AuditService>();
 const email = mock<EmailService>();
+const orgMembers = mock<OrgMembersService>();
 
 function makeJob(overrides: Partial<JobPosting> = {}): JobPosting {
   return {
@@ -67,6 +69,7 @@ describe('JobsService', () => {
         { provide: ProblemGenerationQueueService, useValue: problemQueue },
         { provide: AuditService, useValue: audit },
         { provide: EmailService, useValue: email },
+        { provide: OrgMembersService, useValue: orgMembers },
       ],
     }).compile();
     service = module.get(JobsService);
@@ -74,6 +77,7 @@ describe('JobsService', () => {
     problemQueue.enqueue.mockResolvedValue(undefined);
     audit.record.mockResolvedValue(undefined);
     email.send.mockResolvedValue(undefined);
+    orgMembers.countForOrg.mockResolvedValue(3);
   });
 
   afterEach(() => {
@@ -82,6 +86,7 @@ describe('JobsService', () => {
     mockReset(problemQueue);
     mockReset(audit);
     mockReset(email);
+    mockReset(orgMembers);
   });
 
   describe('create', () => {
@@ -535,6 +540,7 @@ describe('JobsService', () => {
         transcriptVisibility: TranscriptVisibility.RECRUITERS,
         exportEnabled: true,
         requireScorecard: false,
+        seatLimit: null,
         updatedByUserId: null,
         updatedAt: new Date('2026-05-26T00:00:00Z'),
         createdAt: new Date('2026-05-26T00:00:00Z'),
@@ -548,6 +554,7 @@ describe('JobsService', () => {
         update: {},
       });
       expect(result.exportEnabled).toBe(true);
+      expect(result.seatsUsed).toBe(3);
     });
 
     it('updates org settings and audits the change', async () => {
@@ -557,6 +564,7 @@ describe('JobsService', () => {
         transcriptVisibility: TranscriptVisibility.ADMINS_ONLY,
         exportEnabled: false,
         requireScorecard: true,
+        seatLimit: 10,
         updatedByUserId: RECRUITER,
         updatedAt: new Date('2026-05-26T00:00:00Z'),
         createdAt: new Date('2026-05-26T00:00:00Z'),
@@ -570,10 +578,13 @@ describe('JobsService', () => {
           transcriptVisibility: TranscriptVisibility.ADMINS_ONLY,
           exportEnabled: false,
           requireScorecard: true,
+          seatLimit: 10,
         },
       );
 
       expect(result.retentionDays).toBe(180);
+      expect(result.seatLimit).toBe(10);
+      expect(result.seatsUsed).toBe(3);
       expect(audit.record).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'org.settings.update',

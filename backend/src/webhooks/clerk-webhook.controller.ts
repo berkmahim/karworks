@@ -11,6 +11,7 @@ import type { Request as ExpressRequest } from 'express';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { UserRole } from '@prisma/client';
 import { UsersService } from '../users/users.service';
+import { OrgMembersService } from '../org/org-members.service';
 
 /**
  * Inbound webhook from Clerk.
@@ -42,7 +43,10 @@ import { UsersService } from '../users/users.service';
 export class ClerkWebhookController {
   private readonly logger = new Logger(ClerkWebhookController.name);
 
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly orgMembers: OrgMembersService,
+  ) {}
 
   @Post()
   @ApiOperation({
@@ -108,6 +112,34 @@ export class ClerkWebhookController {
       if (evt.data.id) {
         await this.users.deleteFromClerk(evt.data.id);
       }
+    } else if (
+      evt.type === 'organizationMembership.created' ||
+      evt.type === 'organizationMembership.updated'
+    ) {
+      const membership = orgMembershipFromPayload(evt.data);
+      if (!membership) {
+        this.logger.warn(
+          `Clerk ${evt.type} carried incomplete membership data — skipping`,
+        );
+        return { ok: true };
+      }
+      await this.orgMembers.upsertMembership(membership);
+    } else if (evt.type === 'organizationMembership.deleted') {
+      const membership = orgMembershipFromPayload(evt.data);
+      if (!membership) {
+        this.logger.warn(
+          `Clerk ${evt.type} carried incomplete membership data — skipping`,
+        );
+        return { ok: true };
+      }
+      await this.orgMembers.removeMembership(
+        membership.clerkOrgId,
+        membership.clerkUserId,
+      );
+    } else if (evt.type === 'organization.deleted') {
+      if (evt.data.id) {
+        await this.orgMembers.removeOrganization(evt.data.id);
+      }
     } else {
       this.logger.debug(`Ignoring Clerk webhook event ${evt.type}`);
     }
@@ -142,4 +174,43 @@ function roleFromMetadata(
   if (role === UserRole.RECRUITER) return UserRole.RECRUITER;
   if (role === UserRole.CANDIDATE) return UserRole.CANDIDATE;
   return undefined;
+}
+
+/** Extract the stable org membership fields from Clerk's webhook payload. */
+function orgMembershipFromPayload(data: unknown): {
+  clerkOrgId: string;
+  clerkUserId: string;
+  role: string;
+  email: string | null;
+} | null {
+  const payload = recordValue(data);
+  if (!payload) return null;
+  const organization = recordValue(payload.organization);
+  const publicUserData = recordValue(payload.public_user_data);
+  const clerkOrgId = stringValue(organization?.id);
+  const clerkUserId = stringValue(
+    payload.public_user_data ? publicUserData?.user_id : payload.user_id,
+  );
+  const role = stringValue(payload.role);
+
+  if (!clerkOrgId || !clerkUserId || !role) {
+    return null;
+  }
+
+  return {
+    clerkOrgId,
+    clerkUserId,
+    role,
+    email: stringValue(publicUserData?.identifier),
+  };
+}
+
+function recordValue(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object'
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function stringValue(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
 }

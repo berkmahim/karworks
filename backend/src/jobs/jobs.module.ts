@@ -10,6 +10,8 @@ import { RecruiterIntegrationsController } from './recruiter-integrations.contro
 import { CodingInterviewModule } from '../coding-interview/coding-interview.module';
 import { AuditModule } from '../audit/audit.module';
 import { EmailModule } from '../email/email.module';
+import { OrgModule } from '../org/org.module';
+import { PdfService } from './pdf.service';
 
 /**
  * Recruiter job-posting module. Exposes the tenant-scoped management API
@@ -18,7 +20,7 @@ import { EmailModule } from '../email/email.module';
  * flow can resolve a posting's stage config when tagging a candidate run.
  */
 @Module({
-  imports: [CodingInterviewModule, AuditModule, EmailModule],
+  imports: [CodingInterviewModule, AuditModule, EmailModule, OrgModule],
   controllers: [
     JobsController,
     PublicJobsController,
@@ -28,7 +30,7 @@ import { EmailModule } from '../email/email.module';
     RecruiterSettingsController,
     RecruiterIntegrationsController,
   ],
-  providers: [JobsService],
+  providers: [JobsService, PdfService],
   exports: [JobsService],
 })
 export class JobsModule {}

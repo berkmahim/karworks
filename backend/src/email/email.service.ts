@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import nodemailer from 'nodemailer';
 
 export interface SendEmailInput {
   to: string;
@@ -26,16 +27,15 @@ export class EmailService {
       return;
     }
 
-    if (!process.env.SMTP_URL) {
+    const smtpUrl = process.env.SMTP_URL;
+    if (!smtpUrl) {
       this.logger.debug(
         `Email no-op: ${input.subject} -> ${input.to}. Configure RESEND_API_KEY or SMTP_URL to send.`,
       );
       return;
     }
 
-    this.logger.warn(
-      'SMTP_URL is configured, but SMTP transport is not implemented. Set RESEND_API_KEY for production email delivery.',
-    );
+    await this.sendViaSmtp(input, smtpUrl);
   }
 
   private async sendViaResend(
@@ -73,5 +73,25 @@ export class EmailService {
     }
 
     this.logger.log(`Email sent to ${input.to}: ${input.subject}`);
+  }
+
+  private async sendViaSmtp(
+    input: SendEmailInput,
+    smtpUrl: string,
+  ): Promise<void> {
+    const from =
+      process.env.EMAIL_FROM ?? 'Karworks <notifications@karworks.ai>';
+    try {
+      const transport = nodemailer.createTransport(smtpUrl);
+      await transport.sendMail({
+        from,
+        to: input.to,
+        subject: input.subject,
+        text: input.text,
+      });
+      this.logger.log(`SMTP email sent to ${input.to}: ${input.subject}`);
+    } catch (error) {
+      this.logger.error('SMTP email request failed', error);
+    }
   }
 }

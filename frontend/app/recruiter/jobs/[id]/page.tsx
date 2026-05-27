@@ -11,6 +11,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { CopyLinkButton } from "@/components/recruiter/copy-link-button";
 import { BulkInvitePanel } from "@/components/recruiter/bulk-invite-panel";
+import { ExportCandidatesPdfButton } from "@/components/recruiter/export-candidates-pdf-button";
 import { OrgRequired } from "@/components/recruiter/org-required";
 import { TalentComparison } from "@/components/recruiter/talent-comparison";
 import {
@@ -108,6 +109,7 @@ export default async function RecruiterJobDetailPage({
           </div>
         </div>
         <div className="flex items-center gap-2 lg:justify-end">
+          <ExportCandidatesPdfButton jobId={job.id} />
           <CopyLinkButton jobId={job.id} />
         </div>
       </section>

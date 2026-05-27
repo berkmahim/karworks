@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useTheme } from "next-themes";
+import { useAuth, useUser } from "@clerk/nextjs";
 import {
   Accessibility,
   Languages,
@@ -22,10 +23,19 @@ import {
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/providers/language-provider";
 import { LOCALE_LABELS, SUPPORTED_LOCALES, type Locale } from "@/lib/i18n";
+import { fetchUserProfile, updateMyProfile } from "@/lib/api";
 
 const REDUCE_MOTION_KEY = "karworks.reduceMotion";
 const DENSITY_KEY = "karworks.compactDensity";
 const INTERVIEW_LANGUAGE_KEY = "karworks.interviewLanguage";
+const INTERVIEW_LANGUAGE_LABELS: Record<Locale, string> = {
+  en: "English",
+  tr: "Turkish",
+};
+const LOCALE_FROM_INTERVIEW_LANGUAGE: Record<string, Locale> = {
+  English: "en",
+  Turkish: "tr",
+};
 
 type ThemeChoice = "system" | "light" | "dark";
 
@@ -45,6 +55,8 @@ function persistBooleanPreference(key: string, value: boolean) {
 export default function SettingsPage() {
   const { locale, setLocale, t } = useLanguage();
   const { theme, setTheme } = useTheme();
+  const { getToken } = useAuth();
+  const { user } = useUser();
   const [mounted, setMounted] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const [compactDensity, setCompactDensity] = useState(false);
@@ -67,6 +79,25 @@ export default function SettingsPage() {
     document.documentElement.dataset.density = compact ? "compact" : "comfortable";
   }, [locale]);
 
+  useEffect(() => {
+    let alive = true;
+    if (!user?.id) return;
+    void getToken().then(async (token) => {
+      if (!token) return;
+      const profile = await fetchUserProfile(user.id, token);
+      const stored = profile?.interviewLanguage
+        ? LOCALE_FROM_INTERVIEW_LANGUAGE[profile.interviewLanguage]
+        : null;
+      if (alive && stored) {
+        setInterviewLanguage(stored);
+        window.localStorage.setItem(INTERVIEW_LANGUAGE_KEY, stored);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [getToken, user?.id]);
+
   const themeChoice = useMemo<ThemeChoice>(() => {
     if (theme === "light" || theme === "dark") {
       return theme;
@@ -87,9 +118,14 @@ export default function SettingsPage() {
     document.documentElement.dataset.density = value ? "compact" : "comfortable";
   };
 
-  const updateInterviewLanguage = (value: Locale) => {
+  const updateInterviewLanguage = async (value: Locale) => {
     setInterviewLanguage(value);
     window.localStorage.setItem(INTERVIEW_LANGUAGE_KEY, value);
+    const token = await getToken();
+    if (!token) return;
+    await updateMyProfile(token, {
+      interviewLanguage: INTERVIEW_LANGUAGE_LABELS[value],
+    });
   };
 
   return (
@@ -236,7 +272,7 @@ export default function SettingsPage() {
                   key={supportedLocale}
                   type="button"
                   variant={interviewLanguage === supportedLocale ? "default" : "outline"}
-                  onClick={() => updateInterviewLanguage(supportedLocale)}
+                  onClick={() => void updateInterviewLanguage(supportedLocale)}
                 >
                   {LOCALE_LABELS[supportedLocale]}
                 </Button>

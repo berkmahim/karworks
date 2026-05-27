@@ -223,6 +223,17 @@ describe('SequentialInterviewService', () => {
             title: 'Frontend Engineer',
             recruiter: { email: 'recruiter@example.com' },
           },
+        })
+        .mockResolvedValueOnce({
+          ...parentRow,
+          status: SequentialInterviewStatus.COMPLETED,
+          jobId: 'job_1',
+          clerkOrgId: 'org_1',
+          candidate: {
+            email: 'candidate@example.com',
+            targetRole: 'Frontend Engineer',
+          },
+          job: { title: 'Frontend Engineer' },
         });
       mockPrisma.interview.findMany.mockResolvedValue([
         stageRow('iv_hr', 'hr', InterviewCategory.HR, 80),
@@ -241,6 +252,51 @@ describe('SequentialInterviewService', () => {
           subject: 'Candidate completed interview: Frontend Engineer',
         }),
       );
+      expect(mockEmail.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'candidate@example.com',
+          subject: 'Interview completed: Frontend Engineer',
+          text: expect.not.stringContaining('/results'),
+        }),
+      );
+    });
+
+    it('emails self-serve candidates a results link when their flow completes', async () => {
+      process.env.FRONTEND_URL = 'https://app.karworks.test';
+      mockPrisma.sequentialInterview.findUnique
+        .mockResolvedValueOnce(parentRow)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          ...parentRow,
+          status: SequentialInterviewStatus.COMPLETED,
+          jobId: null,
+          candidate: {
+            email: 'candidate@example.com',
+            targetRole: 'Frontend Engineer',
+          },
+          job: null,
+        });
+      mockPrisma.interview.findMany.mockResolvedValue([
+        stageRow('iv_hr', 'hr', InterviewCategory.HR, 80),
+        stageRow('iv_tech', 'technical', InterviewCategory.TECHNICAL, 80),
+        stageRow('iv_code', 'coding', InterviewCategory.LIVE_CODING, null),
+      ]);
+      mockCodingSubmissions.getInterviewCodingScore.mockResolvedValue(80);
+      mockPrisma.sequentialInterview.update.mockResolvedValue({});
+
+      await service.findOne('seq_1', CANDIDATE);
+      await flush();
+
+      expect(mockEmail.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'candidate@example.com',
+          subject: 'Your interview results are ready',
+          text: expect.stringContaining(
+            'https://app.karworks.test/interview/sequential/seq_1',
+          ),
+        }),
+      );
+      delete process.env.FRONTEND_URL;
     });
 
     it('treats a live-coding score of 0 as completed, not pending', async () => {

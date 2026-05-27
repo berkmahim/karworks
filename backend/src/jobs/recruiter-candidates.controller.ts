@@ -23,6 +23,7 @@ import { ClerkAuthGuard } from '../common/guards/clerk-auth.guard';
 import { RecruiterGuard } from '../common/guards/recruiter.guard';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { JobsService } from './jobs.service';
+import { PdfService } from './pdf.service';
 import { RecruiterCandidatesQueryDto } from './dto/recruiter-candidates-query.dto';
 import { RecruiterCandidateRowDto } from './dto/recruiter-candidate-response.dto';
 import { RecruiterCandidateDetailDto } from './dto/recruiter-candidate-detail.dto';
@@ -49,7 +50,10 @@ import {
 @UseGuards(ClerkAuthGuard, RecruiterGuard)
 @Controller('recruiter/candidates')
 export class RecruiterCandidatesController {
-  constructor(private readonly jobs: JobsService) {}
+  constructor(
+    private readonly jobs: JobsService,
+    private readonly pdf: PdfService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -88,6 +92,52 @@ export class RecruiterCandidatesController {
       'attachment; filename="karworks-candidates.csv"',
     );
     res.send(csv);
+  }
+
+  @Get('export/pdf')
+  @ApiOperation({ summary: 'Export candidate scorecards as a branded PDF' })
+  async exportPdf(
+    @Req() req: AuthenticatedRequest,
+    @Query() query: RecruiterCandidatesQueryDto,
+    @Res() res: Response,
+  ): Promise<void> {
+    const rows = await this.jobs.listRecruiterCandidates(
+      req.auth.orgId!,
+      query.jobId,
+      query.status,
+    );
+    const details = await Promise.all(
+      rows.map((row) =>
+        this.jobs.getCandidateDetail(
+          req.auth.orgId!,
+          row.sequentialInterviewId,
+        ),
+      ),
+    );
+    const buffer = await this.pdf.renderCandidateScorecards(details);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="karworks-candidate-scorecards.pdf"',
+    );
+    res.send(buffer);
+  }
+
+  @Get(':id/scorecard.pdf')
+  @ApiOperation({ summary: 'Export one candidate scorecard as a branded PDF' })
+  async scorecardPdf(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const detail = await this.jobs.getCandidateDetail(req.auth.orgId!, id);
+    const buffer = await this.pdf.renderCandidateScorecard(detail);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="karworks-scorecard-${id}.pdf"`,
+    );
+    res.send(buffer);
   }
 
   @Patch(':id/status')

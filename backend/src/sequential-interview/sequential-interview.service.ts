@@ -401,6 +401,7 @@ export class SequentialInterviewService {
       responseCompletedAt = completedAt;
       if (derivedStatus === SequentialInterviewStatus.COMPLETED) {
         void this.notifyRecruiterOfCompletion(parent.id);
+        void this.notifyCandidateOfCompletion(parent.id);
       }
     }
 
@@ -534,6 +535,56 @@ export class SequentialInterviewService {
     } catch (error) {
       this.logger.warn(
         `Completion email failed for sequential interview ${sequentialInterviewId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+
+  private async notifyCandidateOfCompletion(
+    sequentialInterviewId: string,
+  ): Promise<void> {
+    try {
+      const flow = await this.prisma.sequentialInterview.findUnique({
+        where: { id: sequentialInterviewId },
+        include: {
+          candidate: { select: { email: true, targetRole: true } },
+          job: { select: { title: true } },
+        },
+      });
+      if (!flow?.candidate.email) return;
+
+      const appUrl =
+        process.env.FRONTEND_URL ??
+        process.env.APP_URL ??
+        'http://localhost:3001';
+      const subject = flow.job
+        ? `Interview completed: ${flow.job.title}`
+        : 'Your interview results are ready';
+      const text = flow.job
+        ? [
+            `Thanks for completing the interview pipeline for "${flow.job.title}".`,
+            '',
+            'The hiring team has received your completed interview evidence and will review it from their workspace.',
+            '',
+            'Karworks',
+          ].join('\n')
+        : [
+            'Your interview results are ready.',
+            '',
+            `Open your completed pipeline: ${appUrl}/interview/sequential/${flow.id}`,
+            '',
+            'Karworks',
+          ].join('\n');
+
+      await this.email.send({
+        to: flow.candidate.email,
+        subject,
+        text,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Candidate completion email failed for sequential interview ${sequentialInterviewId}: ${
           error instanceof Error ? error.message : String(error)
         }`,
       );

@@ -1,4 +1,12 @@
 import { EmailService } from './email.service';
+import nodemailer from 'nodemailer';
+
+jest.mock('nodemailer', () => ({
+  __esModule: true,
+  default: {
+    createTransport: jest.fn(),
+  },
+}));
 
 describe('EmailService', () => {
   const ORIGINAL_ENV = process.env;
@@ -76,5 +84,31 @@ describe('EmailService', () => {
         text: 'Review the scorecard.',
       }),
     ).resolves.toBeUndefined();
+  });
+
+  it('sends through SMTP when only SMTP_URL is configured', async () => {
+    delete process.env.RESEND_API_KEY;
+    process.env.SMTP_URL = 'smtp://localhost:1025';
+    process.env.EMAIL_FROM = 'Karworks <smtp@example.com>';
+    const sendMail = jest.fn().mockResolvedValue({});
+    jest.mocked(nodemailer.createTransport).mockReturnValue({
+      sendMail,
+    } as never);
+
+    await service.send({
+      to: 'candidate@example.com',
+      subject: 'Results ready',
+      text: 'Your results are ready.',
+    });
+
+    expect(nodemailer.createTransport).toHaveBeenCalledWith(
+      'smtp://localhost:1025',
+    );
+    expect(sendMail).toHaveBeenCalledWith({
+      from: 'Karworks <smtp@example.com>',
+      to: 'candidate@example.com',
+      subject: 'Results ready',
+      text: 'Your results are ready.',
+    });
   });
 });

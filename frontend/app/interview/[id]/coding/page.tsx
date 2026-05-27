@@ -539,10 +539,10 @@ export default function CodingInterviewPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <main className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
       {/* Header */}
-      <header className="flex-shrink-0 border-b border-slate-800 px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <header className="flex flex-shrink-0 flex-col gap-3 border-b border-slate-800 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           <Button
             variant="ghost"
             size="sm"
@@ -553,13 +553,16 @@ export default function CodingInterviewPage() {
             // is /dashboard; sequential coding stages route to the
             // pipeline overview via the ?sequentialId= query param.
             onClick={() => router.push(backDestination)}
-            className="gap-1.5 text-slate-400 hover:text-slate-200"
+            className="min-h-11 gap-1.5 text-slate-400 hover:text-slate-200"
+            aria-label={backLabel}
           >
             <ArrowLeft className="h-4 w-4" />
             Back
           </Button>
           <div className="h-5 w-px bg-slate-800" />
-          <h1 className="text-base font-semibold">{problem.title}</h1>
+          <h1 className="min-w-0 max-w-full truncate text-base font-semibold">
+            {problem.title}
+          </h1>
           <Badge
             variant="outline"
             className="border-slate-700 text-slate-300 text-[10px] uppercase tracking-wider"
@@ -580,7 +583,11 @@ export default function CodingInterviewPage() {
             </Badge>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-full rounded-lg border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-xs text-amber-100 sm:hidden">
+            Live coding is best on desktop. You can continue here, but the
+            editor works better on a larger screen.
+          </div>
           {/* Auto-save affordance. Hidden until the first write so the
               header isn't cluttered before the candidate has typed. */}
           {saveStatus !== "idle" && (
@@ -595,7 +602,7 @@ export default function CodingInterviewPage() {
             value={language}
             onValueChange={(v) => handleLanguageChange(v as CodingLanguage)}
           >
-            <SelectTrigger className="w-[140px] border-slate-800 bg-slate-900 text-slate-100">
+            <SelectTrigger className="min-h-11 w-[140px] border-slate-800 bg-slate-900 text-slate-100">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -614,7 +621,7 @@ export default function CodingInterviewPage() {
             size="sm"
             onClick={handleHintRequest}
             disabled={hintLoading || running || submitting}
-            className="gap-1.5 text-slate-400 hover:text-amber-300"
+            className="min-h-11 gap-1.5 text-slate-400 hover:text-amber-300"
             title="Ask the AI for a one-sentence nudge — recorded for transparency"
           >
             {hintLoading ? (
@@ -634,7 +641,7 @@ export default function CodingInterviewPage() {
             size="sm"
             onClick={() => runHandler("run")}
             disabled={running || submitting}
-            className="gap-1.5"
+            className="min-h-11 gap-1.5"
           >
             {running ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -661,7 +668,7 @@ export default function CodingInterviewPage() {
               runHandler("submit");
             }}
             disabled={running || submitting}
-            className="gap-1.5"
+            className="min-h-11 gap-1.5"
           >
             {submitting ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -674,9 +681,9 @@ export default function CodingInterviewPage() {
       </header>
 
       {/* Split body */}
-      <div className="flex flex-1 min-h-0">
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Left: problem statement */}
-        <aside className="w-[42%] min-w-[360px] max-w-[640px] border-r border-slate-800 overflow-y-auto p-6">
+        <aside className="max-h-[42vh] overflow-y-auto border-b border-slate-800 p-4 lg:max-h-none lg:w-[42%] lg:min-w-[360px] lg:max-w-[640px] lg:border-b-0 lg:border-r lg:p-6">
           <ProblemStatement problem={problem} />
           {/* Hint history — appears below the problem statement once
               the candidate has asked for at least one hint. Sits in
@@ -713,8 +720,8 @@ export default function CodingInterviewPage() {
         </aside>
 
         {/* Right: editor + results */}
-        <main className="flex-1 flex flex-col min-w-0">
-          <div className="flex-1 min-h-0">
+        <section className="flex min-h-[70vh] flex-1 flex-col lg:min-h-0">
+          <div className="min-h-[420px] flex-1 lg:min-h-0">
             <MonacoEditor
               height="100%"
               language={monacoLanguage(language)}
@@ -769,9 +776,9 @@ export default function CodingInterviewPage() {
               }}
             />
           </div>
-        </main>
+        </section>
       </div>
-    </div>
+    </main>
   );
 }
 

@@ -14,6 +14,12 @@ const eslintConfig = defineConfig([
       // one-time flag isn't a cascading-render hazard, so keep it as a
       // signal (warn) rather than a blocking error.
       "react-hooks/set-state-in-effect": "warn",
+      "jsx-a11y/alt-text": "error",
+      "jsx-a11y/aria-props": "error",
+      "jsx-a11y/aria-proptypes": "error",
+      "jsx-a11y/aria-unsupported-elements": "error",
+      "jsx-a11y/click-events-have-key-events": "warn",
+      "jsx-a11y/no-static-element-interactions": "warn",
     },
   },
   // Override default ignores of eslint-config-next.

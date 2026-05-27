@@ -69,7 +69,9 @@ export default async function RecruiterCandidateDetailPage({
           </p>
         </div>
         <div className="flex flex-col items-start gap-3 sm:items-end">
-          <PrintScorecardButton />
+          <PrintScorecardButton
+            sequentialInterviewId={detail.sequentialInterviewId}
+          />
           <div className="text-left sm:text-right">
             <p className="text-xs uppercase tracking-wider text-muted-foreground">
               Overall

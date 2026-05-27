@@ -361,9 +361,22 @@ model RecruiterOrgSettings {
   transcriptVisibility TranscriptVisibility @default(RECRUITERS)
   exportEnabled        Boolean              @default(true)
   requireScorecard     Boolean              @default(false)
+  seatLimit            Int?
   updatedByUserId      String?
   updatedAt            DateTime             @updatedAt
   createdAt            DateTime             @default(now())
+}
+
+model OrgMember {
+  clerkOrgId  String
+  clerkUserId String
+  role        String
+  email       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@id([clerkOrgId, clerkUserId])
+  @@index([clerkOrgId, role])
 }
 
 model AtsIntegration {

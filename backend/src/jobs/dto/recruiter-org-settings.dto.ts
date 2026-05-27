@@ -16,6 +16,17 @@ export class RecruiterOrgSettingsResponseDto {
   transcriptVisibility: TranscriptVisibility;
   @ApiProperty() exportEnabled: boolean;
   @ApiProperty() requireScorecard: boolean;
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Soft organization seat limit. Null means unlimited.',
+    example: 25,
+  })
+  seatLimit: number | null;
+  @ApiProperty({
+    description: 'Current known org members from Clerk membership webhooks.',
+    example: 14,
+  })
+  seatsUsed: number;
   @ApiPropertyOptional({ nullable: true }) updatedByUserId: string | null;
   @ApiProperty() updatedAt: Date;
   @ApiProperty() createdAt: Date;
@@ -48,4 +59,16 @@ export class UpdateRecruiterOrgSettingsDto {
   @IsOptional()
   @IsBoolean()
   requireScorecard?: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Soft organization seat limit. Null means unlimited.',
+    minimum: 1,
+    maximum: 10000,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  seatLimit?: number | null;
 }

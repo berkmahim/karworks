@@ -18,6 +18,7 @@ import { SequentialInterviewModule } from './sequential-interview/sequential-int
 import { CandidateInsightsModule } from './candidate-insights/candidate-insights.module';
 import { JobsModule } from './jobs/jobs.module';
 import { EmailModule } from './email/email.module';
+import { OrgModule } from './org/org.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { EmailModule } from './email/email.module';
     CandidateInsightsModule,
     JobsModule,
     EmailModule,
+    OrgModule,
   ],
   controllers: [AppController],
   providers: [

@@ -59,6 +59,14 @@ export default async function RecruiterSettingsPage() {
             label="Scorecard required"
             value={settings?.requireScorecard ? "Required" : "Optional"}
           />
+          <PolicyItem
+            label="Seat limit"
+            value={
+              settings
+                ? `${settings.seatsUsed} of ${settings.seatLimit ?? "unlimited"}`
+                : "Unlimited"
+            }
+          />
         </CardContent>
       </Card>
 

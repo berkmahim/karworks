@@ -118,6 +118,27 @@ export async function fetchUserProfile(
   }
 }
 
+export async function updateMyProfile(
+  token: string,
+  input: Partial<Pick<UserProfile, "interviewLanguage" | "interviewType">>,
+): Promise<UserProfile> {
+  const res = await fetch(`${BACKEND_URL}/users/profile`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update profile (${res.status}): ${body}`);
+  }
+
+  return (await res.json()) as UserProfile;
+}
+
 // ---------------------------------------------------------------------------
 // Deep Evaluation Scorecard
 // ---------------------------------------------------------------------------
@@ -2255,6 +2276,8 @@ export interface RecruiterOrgSettings {
   transcriptVisibility: TranscriptVisibility;
   exportEnabled: boolean;
   requireScorecard: boolean;
+  seatLimit: number | null;
+  seatsUsed: number;
   updatedByUserId: string | null;
   updatedAt: string;
   createdAt: string;
@@ -2501,6 +2524,51 @@ export async function fetchRecruiterCandidateDetail(
   }
 }
 
+async function downloadBlob(res: Response, fallbackFilename: string) {
+  if (!res.ok) {
+    throw new Error(`Could not download file (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = window.URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fallbackFilename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.URL.revokeObjectURL(url);
+}
+
+export async function downloadRecruiterCandidatePdf(
+  token: string,
+  sequentialInterviewId: string,
+): Promise<void> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/candidates/${sequentialInterviewId}/scorecard.pdf`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  await downloadBlob(res, `karworks-scorecard-${sequentialInterviewId}.pdf`);
+}
+
+export async function downloadRecruiterCandidatesPdf(
+  token: string,
+  input: { jobId?: string; status?: CandidatePipelineStatus; filename?: string },
+): Promise<void> {
+  const params = new URLSearchParams();
+  if (input.jobId) params.set("jobId", input.jobId);
+  if (input.status) params.set("status", input.status);
+  const query = params.toString();
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/candidates/export/pdf${query ? `?${query}` : ""}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  await downloadBlob(res, input.filename ?? "karworks-candidate-scorecards.pdf");
+}
+
 export async function updateRecruiterCandidateStatus(
   token: string,
   sequentialInterviewId: string,
@@ -2703,6 +2771,7 @@ export async function updateRecruiterOrgSettings(
       | "transcriptVisibility"
       | "exportEnabled"
       | "requireScorecard"
+      | "seatLimit"
     >
   >,
 ): Promise<RecruiterOrgSettings> {

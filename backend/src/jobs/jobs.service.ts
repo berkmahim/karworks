@@ -18,6 +18,7 @@ import { CodingSubmissionService } from '../coding-interview/coding-submission.s
 import { ProblemGenerationQueueService } from '../coding-interview/problem-generation-queue.service';
 import { AuditService } from '../audit/audit.service';
 import { EmailService } from '../email/email.service';
+import { OrgMembersService } from '../org/org-members.service';
 import { CreateJobDto } from './dto/create-job.dto';
 import { UpdateJobDto } from './dto/update-job.dto';
 import { JobResponseDto, PublicJobResponseDto } from './dto/job-response.dto';
@@ -108,6 +109,7 @@ export class JobsService {
     private readonly problemGenerationQueue: ProblemGenerationQueueService,
     private readonly audit: AuditService,
     private readonly email: EmailService,
+    private readonly orgMembers: OrgMembersService,
   ) {}
 
   async create(
@@ -645,12 +647,15 @@ export class JobsService {
   async getRecruiterOrgSettings(
     clerkOrgId: string,
   ): Promise<RecruiterOrgSettingsResponseDto> {
-    const settings = await this.prisma.recruiterOrgSettings.upsert({
-      where: { clerkOrgId },
-      create: { clerkOrgId },
-      update: {},
-    });
-    return this.toOrgSettingsResponse(settings);
+    const [settings, seatsUsed] = await Promise.all([
+      this.prisma.recruiterOrgSettings.upsert({
+        where: { clerkOrgId },
+        create: { clerkOrgId },
+        update: {},
+      }),
+      this.orgMembers.countForOrg(clerkOrgId),
+    ]);
+    return this.toOrgSettingsResponse(settings, seatsUsed);
   }
 
   async updateRecruiterOrgSettings(
@@ -681,9 +686,11 @@ export class JobsService {
         ...(dto.requireScorecard !== undefined
           ? { requireScorecard: dto.requireScorecard }
           : {}),
+        ...(dto.seatLimit !== undefined ? { seatLimit: dto.seatLimit } : {}),
         updatedByUserId: actorUserId,
       },
     });
+    const seatsUsed = await this.orgMembers.countForOrg(clerkOrgId);
     void this.audit.record({
       clerkOrgId,
       actorUserId,
@@ -695,9 +702,11 @@ export class JobsService {
         transcriptVisibility: settings.transcriptVisibility,
         exportEnabled: settings.exportEnabled,
         requireScorecard: settings.requireScorecard,
+        seatLimit: settings.seatLimit,
+        seatsUsed,
       },
     });
-    return this.toOrgSettingsResponse(settings);
+    return this.toOrgSettingsResponse(settings, seatsUsed);
   }
 
   async listCandidateCollaboration(
@@ -1204,6 +1213,7 @@ export class JobsService {
 
   private toOrgSettingsResponse(
     settings: RecruiterOrgSettings,
+    seatsUsed: number,
   ): RecruiterOrgSettingsResponseDto {
     return {
       clerkOrgId: settings.clerkOrgId,
@@ -1211,6 +1221,8 @@ export class JobsService {
       transcriptVisibility: settings.transcriptVisibility,
       exportEnabled: settings.exportEnabled,
       requireScorecard: settings.requireScorecard,
+      seatLimit: settings.seatLimit,
+      seatsUsed,
       updatedByUserId: settings.updatedByUserId,
       updatedAt: settings.updatedAt,
       createdAt: settings.createdAt,

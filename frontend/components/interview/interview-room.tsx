@@ -341,7 +341,13 @@ export function InterviewRoom({
       }
       let probe: MediaStream;
       try {
-        probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+        probe = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
       } catch {
         throw new Error(
           "Microphone access is required for the live interview. Allow microphone access in your browser, then click Start Interview again.",
@@ -507,14 +513,14 @@ export function InterviewRoom({
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-black flex flex-col items-center justify-center gap-10 px-4">
+    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-black px-4 py-6 sm:gap-10 sm:py-10">
 
       {/* ── Interviewer avatar ──
           Replaces the previous abstract orb with a category-specific
           stylized character. The mouth scales from the SDK's audio
           stream via a CSS variable on the avatar root — no React
           re-renders per audio chunk. */}
-      <div className="flex flex-col items-center gap-6">
+      <div className="flex w-full max-w-md flex-col items-center gap-5 sm:gap-6">
         <InterviewerAvatar
           ref={avatarRef}
           category={avatarCategory}
@@ -524,7 +530,7 @@ export function InterviewRoom({
 
         {/* Status label */}
         <div className="text-center">
-          <h1 className="text-white text-xl font-semibold tracking-tight">
+          <h1 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
             {isCountingDown
               ? "Get ready…"
               : statusLabel[status] ?? "Ready"}
@@ -534,15 +540,15 @@ export function InterviewRoom({
               Interview starts in {countdown}s
             </p>
           )}
-          <p className="text-zinc-600 text-xs mt-2 font-mono">
+          <p className="mt-2 break-all px-4 text-xs font-mono text-zinc-600">
             Session: {interviewId}
           </p>
         </div>
       </div>
 
       {/* ── Controls card ── */}
-      <Card className="bg-zinc-900/80 border-zinc-800 w-full max-w-sm backdrop-blur-sm">
-        <CardContent className="flex flex-col gap-4 pt-6">
+      <Card className="w-full max-w-md border-zinc-800 bg-zinc-900/80 backdrop-blur-sm">
+        <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
 
           {/* Status indicator row */}
           <div className="flex items-center gap-2 text-sm">
@@ -574,7 +580,7 @@ export function InterviewRoom({
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 gap-1.5 self-start border-red-800 bg-red-950/40 text-xs text-red-200 hover:bg-red-950/60"
+                className="min-h-11 gap-1.5 self-start border-red-800 bg-red-950/40 text-xs text-red-200 hover:bg-red-950/60"
                 onClick={() => runEvaluation(conversationIdRef.current)}
                 disabled={isEvaluating}
               >
@@ -601,7 +607,7 @@ export function InterviewRoom({
           )}
 
           {/* Action row */}
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row">
             {/* Mic mute toggle — only active during session */}
             <Button
               variant="outline"
@@ -609,7 +615,7 @@ export function InterviewRoom({
               disabled={!isConnected}
               onClick={() => conversation.setMuted(!conversation.isMuted)}
               className={[
-                "flex-shrink-0 border-zinc-700 transition-colors",
+                "min-h-11 min-w-11 flex-shrink-0 border-zinc-700 transition-colors",
                 conversation.isMuted
                   ? "bg-red-950/40 border-red-800 text-red-400 hover:bg-red-950/60"
                   : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700 disabled:opacity-30",
@@ -626,14 +632,14 @@ export function InterviewRoom({
             {isCountingDown ? (
               <Button
                 variant="outline"
-                className="flex-1 border-amber-700 bg-amber-950/30 text-amber-300 hover:bg-amber-950/50 gap-2"
+                className="min-h-11 flex-1 gap-2 border-amber-700 bg-amber-950/30 text-amber-300 hover:bg-amber-950/50"
                 onClick={handleEnd}
               >
                 Cancel
               </Button>
             ) : isEvaluating ? (
               <Button
-                className="flex-1 bg-blue-600 text-white gap-2"
+                className="min-h-11 flex-1 gap-2 bg-blue-600 text-white"
                 disabled
               >
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -641,7 +647,7 @@ export function InterviewRoom({
               </Button>
             ) : !isSessionActive ? (
               <Button
-                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white gap-2"
+                className="min-h-11 flex-1 gap-2 bg-blue-600 text-white hover:bg-blue-700"
                 onClick={handleStart}
                 disabled={isStarting}
               >
@@ -652,7 +658,7 @@ export function InterviewRoom({
             ) : (
               <Button
                 variant="outline"
-                className="flex-1 border-red-800 bg-red-950/40 text-red-300 hover:bg-red-950/60 gap-2"
+                className="min-h-11 flex-1 gap-2 border-red-800 bg-red-950/40 text-red-300 hover:bg-red-950/60"
                 onClick={handleEnd}
               >
                 <PhoneOff className="w-4 h-4" />
@@ -673,6 +679,6 @@ export function InterviewRoom({
           )}
         </CardContent>
       </Card>
-    </div>
+    </main>
   );
 }
