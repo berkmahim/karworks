@@ -9,6 +9,7 @@ import {
   InterviewDifficulty,
   InterviewStatus,
   JobPosting,
+  Prisma,
   RecruiterCommunicationType,
   SequentialInterviewStatus,
   TranscriptVisibility,
@@ -533,8 +534,10 @@ describe('JobsService', () => {
   });
 
   describe('recruiter org settings', () => {
-    it('creates default org settings on read', async () => {
-      prisma.recruiterOrgSettings.upsert.mockResolvedValue({
+    it('creates default org settings on read (race-safe lazy create)', async () => {
+      // No row yet → ensureOrgSettings creates defaults.
+      prisma.recruiterOrgSettings.findUnique.mockResolvedValue(null);
+      prisma.recruiterOrgSettings.create.mockResolvedValue({
         clerkOrgId: ORG_A,
         retentionDays: 365,
         transcriptVisibility: TranscriptVisibility.RECRUITERS,
@@ -548,17 +551,53 @@ describe('JobsService', () => {
 
       const result = await service.getRecruiterOrgSettings(ORG_A);
 
-      expect(prisma.recruiterOrgSettings.upsert).toHaveBeenCalledWith({
-        where: { clerkOrgId: ORG_A },
-        create: { clerkOrgId: ORG_A },
-        update: {},
+      expect(prisma.recruiterOrgSettings.create).toHaveBeenCalledWith({
+        data: { clerkOrgId: ORG_A },
       });
       expect(result.exportEnabled).toBe(true);
       expect(result.seatsUsed).toBe(3);
     });
 
+    it('re-reads on a concurrent-create P2002 instead of throwing', async () => {
+      prisma.recruiterOrgSettings.findUnique
+        .mockResolvedValueOnce(null) // first check: no row
+        .mockResolvedValueOnce({
+          // re-read after the unique-constraint race
+          clerkOrgId: ORG_A,
+          retentionDays: 365,
+          transcriptVisibility: TranscriptVisibility.RECRUITERS,
+          exportEnabled: true,
+          requireScorecard: false,
+          seatLimit: null,
+          updatedByUserId: null,
+          updatedAt: new Date('2026-05-26T00:00:00Z'),
+          createdAt: new Date('2026-05-26T00:00:00Z'),
+        } as never);
+      prisma.recruiterOrgSettings.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('dup', {
+          code: 'P2002',
+          clientVersion: '5.22.0',
+        }),
+      );
+
+      const result = await service.getRecruiterOrgSettings(ORG_A);
+      expect(result.exportEnabled).toBe(true);
+    });
+
     it('updates org settings and audits the change', async () => {
-      prisma.recruiterOrgSettings.upsert.mockResolvedValue({
+      // ensureOrgSettings finds an existing row (no create), then update runs.
+      prisma.recruiterOrgSettings.findUnique.mockResolvedValue({
+        clerkOrgId: ORG_A,
+        retentionDays: 365,
+        transcriptVisibility: TranscriptVisibility.RECRUITERS,
+        exportEnabled: true,
+        requireScorecard: false,
+        seatLimit: null,
+        updatedByUserId: null,
+        updatedAt: new Date('2026-05-26T00:00:00Z'),
+        createdAt: new Date('2026-05-26T00:00:00Z'),
+      });
+      prisma.recruiterOrgSettings.update.mockResolvedValue({
         clerkOrgId: ORG_A,
         retentionDays: 180,
         transcriptVisibility: TranscriptVisibility.ADMINS_ONLY,

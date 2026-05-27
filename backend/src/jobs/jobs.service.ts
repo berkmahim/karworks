@@ -14,6 +14,7 @@ import {
   SequentialInterviewStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { retryOnUniqueConflict } from '../common/prisma/retry-on-unique-conflict';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { ProblemGenerationQueueService } from '../coding-interview/problem-generation-queue.service';
 import { AuditService } from '../audit/audit.service';
@@ -357,16 +358,18 @@ export class JobsService {
     pipelineStatus: CandidatePipelineStatus,
   ): Promise<RecruiterCandidateDetailDto> {
     await this.getFlowForOrgOrThrow(clerkOrgId, sequentialInterviewId);
-    await this.prisma.recruiterCandidateReview.upsert({
-      where: { sequentialInterviewId },
-      create: {
-        sequentialInterviewId,
-        clerkOrgId,
-        updatedByUserId: actorUserId,
-        pipelineStatus,
-      },
-      update: { pipelineStatus, updatedByUserId: actorUserId },
-    });
+    await retryOnUniqueConflict(() =>
+      this.prisma.recruiterCandidateReview.upsert({
+        where: { sequentialInterviewId },
+        create: {
+          sequentialInterviewId,
+          clerkOrgId,
+          updatedByUserId: actorUserId,
+          pipelineStatus,
+        },
+        update: { pipelineStatus, updatedByUserId: actorUserId },
+      }),
+    );
     void this.audit.record({
       clerkOrgId,
       actorUserId,
@@ -385,16 +388,18 @@ export class JobsService {
     note: string | null,
   ): Promise<RecruiterCandidateDetailDto> {
     await this.getFlowForOrgOrThrow(clerkOrgId, sequentialInterviewId);
-    await this.prisma.recruiterCandidateReview.upsert({
-      where: { sequentialInterviewId },
-      create: {
-        sequentialInterviewId,
-        clerkOrgId,
-        updatedByUserId: actorUserId,
-        note,
-      },
-      update: { note, updatedByUserId: actorUserId },
-    });
+    await retryOnUniqueConflict(() =>
+      this.prisma.recruiterCandidateReview.upsert({
+        where: { sequentialInterviewId },
+        create: {
+          sequentialInterviewId,
+          clerkOrgId,
+          updatedByUserId: actorUserId,
+          note,
+        },
+        update: { note, updatedByUserId: actorUserId },
+      }),
+    );
     void this.audit.record({
       clerkOrgId,
       actorUserId,
@@ -648,14 +653,42 @@ export class JobsService {
     clerkOrgId: string,
   ): Promise<RecruiterOrgSettingsResponseDto> {
     const [settings, seatsUsed] = await Promise.all([
-      this.prisma.recruiterOrgSettings.upsert({
-        where: { clerkOrgId },
-        create: { clerkOrgId },
-        update: {},
-      }),
+      this.ensureOrgSettings(clerkOrgId),
       this.orgMembers.countForOrg(clerkOrgId),
     ]);
     return this.toOrgSettingsResponse(settings, seatsUsed);
+  }
+
+  /**
+   * Return the org's settings row, lazily creating defaults on first access.
+   * Race-safe: `upsert` does SELECT-then-INSERT and is NOT atomic, so two
+   * concurrent first-time requests (common on dashboard load) both try to
+   * INSERT and the loser hits a P2002 on the unique `clerkOrgId`. We catch
+   * that and re-read the row the winner created.
+   */
+  private async ensureOrgSettings(
+    clerkOrgId: string,
+  ): Promise<RecruiterOrgSettings> {
+    const existing = await this.prisma.recruiterOrgSettings.findUnique({
+      where: { clerkOrgId },
+    });
+    if (existing) return existing;
+    try {
+      return await this.prisma.recruiterOrgSettings.create({
+        data: { clerkOrgId },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const row = await this.prisma.recruiterOrgSettings.findUnique({
+          where: { clerkOrgId },
+        });
+        if (row) return row;
+      }
+      throw error;
+    }
   }
 
   async updateRecruiterOrgSettings(
@@ -663,17 +696,12 @@ export class JobsService {
     actorUserId: string,
     dto: UpdateRecruiterOrgSettingsDto,
   ): Promise<RecruiterOrgSettingsResponseDto> {
-    const settings = await this.prisma.recruiterOrgSettings.upsert({
+    // Guarantee the row exists (race-safe), then a plain update — avoids the
+    // upsert create-path race that can throw P2002 under concurrent access.
+    await this.ensureOrgSettings(clerkOrgId);
+    const settings = await this.prisma.recruiterOrgSettings.update({
       where: { clerkOrgId },
-      create: {
-        clerkOrgId,
-        retentionDays: dto.retentionDays,
-        transcriptVisibility: dto.transcriptVisibility,
-        exportEnabled: dto.exportEnabled,
-        requireScorecard: dto.requireScorecard,
-        updatedByUserId: actorUserId,
-      },
-      update: {
+      data: {
         ...(dto.retentionDays !== undefined
           ? { retentionDays: dto.retentionDays }
           : {}),
@@ -800,29 +828,31 @@ export class JobsService {
     actorUserId: string,
     dto: UpsertAtsIntegrationDto,
   ): Promise<AtsIntegrationResponseDto> {
-    const row = await this.prisma.atsIntegration.upsert({
-      where: {
-        clerkOrgId_provider: {
+    const row = await retryOnUniqueConflict(() =>
+      this.prisma.atsIntegration.upsert({
+        where: {
+          clerkOrgId_provider: {
+            clerkOrgId,
+            provider: dto.provider,
+          },
+        },
+        create: {
           clerkOrgId,
           provider: dto.provider,
+          status: dto.status,
+          externalTenantId: dto.externalTenantId ?? null,
+          createdByUserId: actorUserId,
+          updatedByUserId: actorUserId,
         },
-      },
-      create: {
-        clerkOrgId,
-        provider: dto.provider,
-        status: dto.status,
-        externalTenantId: dto.externalTenantId ?? null,
-        createdByUserId: actorUserId,
-        updatedByUserId: actorUserId,
-      },
-      update: {
-        ...(dto.status !== undefined ? { status: dto.status } : {}),
-        ...(dto.externalTenantId !== undefined
-          ? { externalTenantId: dto.externalTenantId || null }
-          : {}),
-        updatedByUserId: actorUserId,
-      },
-    });
+        update: {
+          ...(dto.status !== undefined ? { status: dto.status } : {}),
+          ...(dto.externalTenantId !== undefined
+            ? { externalTenantId: dto.externalTenantId || null }
+            : {}),
+          updatedByUserId: actorUserId,
+        },
+      }),
+    );
     void this.audit.record({
       clerkOrgId,
       actorUserId,

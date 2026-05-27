@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { retryOnUniqueConflict } from '../common/prisma/retry-on-unique-conflict';
 
 export interface UpsertOrgMembershipInput {
   clerkOrgId: string;
@@ -23,24 +24,26 @@ export class OrgMembersService {
    * Upsert one organization membership from a signed Clerk webhook event.
    */
   async upsertMembership(input: UpsertOrgMembershipInput): Promise<void> {
-    await this.prisma.orgMember.upsert({
-      where: {
-        clerkOrgId_clerkUserId: {
+    await retryOnUniqueConflict(() =>
+      this.prisma.orgMember.upsert({
+        where: {
+          clerkOrgId_clerkUserId: {
+            clerkOrgId: input.clerkOrgId,
+            clerkUserId: input.clerkUserId,
+          },
+        },
+        create: {
           clerkOrgId: input.clerkOrgId,
           clerkUserId: input.clerkUserId,
+          role: input.role,
+          email: input.email ?? null,
         },
-      },
-      create: {
-        clerkOrgId: input.clerkOrgId,
-        clerkUserId: input.clerkUserId,
-        role: input.role,
-        email: input.email ?? null,
-      },
-      update: {
-        role: input.role,
-        email: input.email ?? null,
-      },
-    });
+        update: {
+          role: input.role,
+          email: input.email ?? null,
+        },
+      }),
+    );
   }
 
   /**

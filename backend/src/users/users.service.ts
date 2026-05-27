@@ -11,6 +11,7 @@ import { createClerkClient, type ClerkClient } from '@clerk/backend';
 import { PDFParse } from 'pdf-parse';
 import { PrismaService } from '../prisma/prisma.service';
 import { redactPii } from '../common/redaction/pii-redactor';
+import { retryOnUniqueConflict } from '../common/prisma/retry-on-unique-conflict';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
@@ -186,11 +187,13 @@ export class UsersService {
     role: UserRole,
   ): Promise<UserResponseDto> {
     try {
-      const user = await this.prisma.user.upsert({
-        where: { id },
-        create: { id, email, role },
-        update: { role },
-      });
+      const user = await retryOnUniqueConflict(() =>
+        this.prisma.user.upsert({
+          where: { id },
+          create: { id, email, role },
+          update: { role },
+        }),
+      );
       return this.toResponseDto(user);
     } catch (error) {
       this.logger.error(`Failed to upsert user ${id} for onboarding`, error);
@@ -214,18 +217,20 @@ export class UsersService {
     email: string;
     role?: UserRole;
   }): Promise<void> {
-    await this.prisma.user.upsert({
-      where: { id: input.id },
-      create: {
-        id: input.id,
-        email: input.email,
-        role: input.role ?? UserRole.CANDIDATE,
-      },
-      update: {
-        email: input.email,
-        ...(input.role ? { role: input.role } : {}),
-      },
-    });
+    await retryOnUniqueConflict(() =>
+      this.prisma.user.upsert({
+        where: { id: input.id },
+        create: {
+          id: input.id,
+          email: input.email,
+          role: input.role ?? UserRole.CANDIDATE,
+        },
+        update: {
+          email: input.email,
+          ...(input.role ? { role: input.role } : {}),
+        },
+      }),
+    );
     this.logger.log(`Synced user ${input.id} from a Clerk webhook`);
   }
 

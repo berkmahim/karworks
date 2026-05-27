@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { GlobalReportResponseDto } from './dto/global-report-response.dto';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { InterviewCategory } from '@prisma/client';
+import { retryOnUniqueConflict } from '../common/prisma/retry-on-unique-conflict';
 
 const PROFILE_INCLUDE = {
   education: true,
@@ -205,38 +206,40 @@ export class CompositeService {
 
     const result = await this.callGemini(user, evaluations, codingScores);
 
-    const saved = await this.prisma.globalReport.upsert({
-      where: { userId },
-      create: {
-        userId,
-        technicalIdentity: result.technicalIdentity,
-        skillMatrix: result.skillMatrix as unknown as Prisma.JsonArray,
-        growthGap: result.growthGap as unknown as Prisma.JsonArray,
-        roadmap: result.roadmap,
-        executiveSummary: result.executiveSummary,
-        averageCvScore: avgCv,
-        averageInterviewScore: avgInt,
-        averageOverallScore: avgAll,
-        // Union count across both interview types so the "Based on N
-        // interview(s)" line on the report reflects total signal, not
-        // just voice signal.
-        interviewCount: evaluations.length + codingScores.length,
-      },
-      update: {
-        technicalIdentity: result.technicalIdentity,
-        skillMatrix: result.skillMatrix as unknown as Prisma.JsonArray,
-        growthGap: result.growthGap as unknown as Prisma.JsonArray,
-        roadmap: result.roadmap,
-        executiveSummary: result.executiveSummary,
-        averageCvScore: avgCv,
-        averageInterviewScore: avgInt,
-        averageOverallScore: avgAll,
-        // Union count across both interview types so the "Based on N
-        // interview(s)" line on the report reflects total signal, not
-        // just voice signal.
-        interviewCount: evaluations.length + codingScores.length,
-      },
-    });
+    const saved = await retryOnUniqueConflict(() =>
+      this.prisma.globalReport.upsert({
+        where: { userId },
+        create: {
+          userId,
+          technicalIdentity: result.technicalIdentity,
+          skillMatrix: result.skillMatrix as unknown as Prisma.JsonArray,
+          growthGap: result.growthGap as unknown as Prisma.JsonArray,
+          roadmap: result.roadmap,
+          executiveSummary: result.executiveSummary,
+          averageCvScore: avgCv,
+          averageInterviewScore: avgInt,
+          averageOverallScore: avgAll,
+          // Union count across both interview types so the "Based on N
+          // interview(s)" line on the report reflects total signal, not
+          // just voice signal.
+          interviewCount: evaluations.length + codingScores.length,
+        },
+        update: {
+          technicalIdentity: result.technicalIdentity,
+          skillMatrix: result.skillMatrix as unknown as Prisma.JsonArray,
+          growthGap: result.growthGap as unknown as Prisma.JsonArray,
+          roadmap: result.roadmap,
+          executiveSummary: result.executiveSummary,
+          averageCvScore: avgCv,
+          averageInterviewScore: avgInt,
+          averageOverallScore: avgAll,
+          // Union count across both interview types so the "Based on N
+          // interview(s)" line on the report reflects total signal, not
+          // just voice signal.
+          interviewCount: evaluations.length + codingScores.length,
+        },
+      }),
+    );
 
     this.logger.log(
       `Global report saved for user ${userId} ` +
