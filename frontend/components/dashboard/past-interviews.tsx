@@ -109,20 +109,20 @@ function StatusBadge({
 }) {
   if (hasEvaluation) {
     return (
-      <Badge className="gap-1 border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
+      <Badge className="gap-1 border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
         <CheckCircle2 className="h-3 w-3" /> Evaluated
       </Badge>
     );
   }
   if (status === "PENDING" || status === "IN_PROGRESS") {
     return (
-      <Badge className="gap-1 border border-amber-500/30 bg-amber-500/10 text-amber-300">
+      <Badge className="gap-1 border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300">
         <Clock className="h-3 w-3" /> In progress
       </Badge>
     );
   }
   return (
-    <Badge className="gap-1 border border-red-500/30 bg-red-500/10 text-red-300">
+    <Badge className="gap-1 border border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300">
       <AlertCircle className="h-3 w-3" /> {status}
     </Badge>
   );
@@ -141,12 +141,12 @@ function ScoreCell({
     value == null
       ? "text-muted-foreground"
       : value >= 80
-      ? "text-emerald-400"
+      ? "text-emerald-600 dark:text-emerald-400"
       : value >= 60
-      ? "text-blue-400"
+      ? "text-blue-600 dark:text-blue-400"
       : value >= 40
-      ? "text-amber-400"
-      : "text-red-400";
+      ? "text-amber-600 dark:text-amber-400"
+      : "text-red-600 dark:text-red-400";
 
   return (
     <div className="flex flex-col gap-0.5">

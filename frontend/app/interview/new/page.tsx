@@ -107,7 +107,7 @@ const CATEGORY_CARDS: CategoryCard[] = [
       "Tailored technical voice screen. The agent picks topics from your CV and (optionally) a job description.",
     Icon: Wrench,
     accent:
-      "from-emerald-500/20 to-green-500/10 border-emerald-500/40 text-emerald-300",
+      "from-emerald-500/20 to-green-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300",
   },
   {
     category: "SYSTEM_DESIGN",
@@ -161,7 +161,7 @@ const DISCIPLINE_CARDS: DisciplineCard[] = [
       "Server-side depth — APIs, databases, reliability, language-specific runtimes.",
     Icon: Server,
     accent:
-      "from-emerald-500/20 to-green-500/10 border-emerald-500/40 text-emerald-300",
+      "from-emerald-500/20 to-green-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300",
   },
   {
     discipline: "FULLSTACK",
@@ -177,7 +177,7 @@ const DISCIPLINE_CARDS: DisciplineCard[] = [
       "Native and cross-platform mobile — lifecycle, performance, release cycles.",
     Icon: Smartphone,
     accent:
-      "from-amber-500/20 to-yellow-500/10 border-amber-500/40 text-amber-300",
+      "from-amber-500/20 to-yellow-500/10 border-amber-500/40 text-amber-700 dark:text-amber-300",
   },
   {
     discipline: "DEVOPS",
@@ -217,13 +217,13 @@ const DIFFICULTY_OPTIONS: DifficultyOption[] = [
     level: "JUNIOR",
     blurb: "0-2 years professional — definitions and basic tradeoffs.",
     Icon: Briefcase,
-    accent: "border-emerald-500/40 text-emerald-300",
+    accent: "border-emerald-500/40 text-emerald-700 dark:text-emerald-300",
   },
   {
     level: "MID",
     blurb: "2-5 years — production stories, real tradeoffs, debugging.",
     Icon: Building2,
-    accent: "border-amber-500/40 text-amber-300",
+    accent: "border-amber-500/40 text-amber-700 dark:text-amber-300",
   },
   {
     level: "SENIOR",
@@ -431,11 +431,11 @@ function CategoryPickerScreen({
   onPick: (category: InterviewCategory) => void;
 }) {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 px-4 py-10 text-slate-100">
+    <div className="min-h-screen bg-background px-4 py-10 text-foreground">
       <div className="mx-auto max-w-5xl">
         <Link
           href="/dashboard"
-          className="mb-8 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200"
+          className="mb-8 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to dashboard
@@ -444,7 +444,7 @@ function CategoryPickerScreen({
         <div className="mb-10">
           <Badge
             variant="outline"
-            className="mb-4 border-slate-700 text-slate-400"
+            className="mb-4 border-border text-muted-foreground"
           >
             <BrainCircuit className="mr-1.5 h-3 w-3" />
             New interview
@@ -452,7 +452,7 @@ function CategoryPickerScreen({
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
             What kind of interview?
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400 sm:text-base">
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
             Each category has its own short setup. Want to run every stage in
             one go instead?{" "}
             <Link
@@ -479,38 +479,38 @@ function CategoryPickerScreen({
                 }}
                 className={cn(
                   "group relative overflow-hidden rounded-xl border bg-gradient-to-br p-5 text-left transition",
-                  "border-slate-800 from-slate-900 to-slate-900",
+                  "border-border from-card to-card",
                   comingSoon
                     ? "cursor-not-allowed opacity-60"
-                    : "hover:border-slate-700",
+                    : "hover:border-border",
                 )}
               >
                 <div
                   className={cn(
                     "mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg border",
                     comingSoon
-                      ? "border-slate-800 text-slate-400"
+                      ? "border-border text-muted-foreground"
                       : accent,
                   )}
                 >
                   <Icon className="h-5 w-5" />
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-base font-semibold text-slate-100">
+                  <span className="text-base font-semibold text-foreground">
                     {INTERVIEW_CATEGORY_LABELS[c]}
                   </span>
                   {comingSoon && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] uppercase tracking-wider text-slate-400">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
                       <Lock className="h-2.5 w-2.5" />
                       Coming soon
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   {blurb}
                 </p>
                 {!comingSoon && (
-                  <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-slate-400 group-hover:text-slate-200">
+                  <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground group-hover:text-foreground">
                     Set up
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
@@ -550,8 +550,8 @@ function DifficultyGrid({
           <span className="mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
             AI
           </span>
-          <p className="text-xs leading-relaxed text-slate-300">
-            <span className="font-semibold text-slate-100">
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            <span className="font-semibold text-foreground">
               Suggested: {INTERVIEW_DIFFICULTY_LABELS[suggestion.suggested]}.
             </span>{" "}
             {suggestion.reason}
@@ -568,8 +568,8 @@ function DifficultyGrid({
               type="button"
               onClick={() => onSelect(level)}
               className={cn(
-                "group relative rounded-xl border bg-slate-900 p-3 text-left transition",
-                "border-slate-800 hover:border-slate-700",
+                "group relative rounded-xl border bg-card p-3 text-left transition",
+                "border-border hover:border-border",
                 selected && [
                   "ring-2 ring-offset-2 ring-offset-slate-950",
                   accent,
@@ -587,15 +587,15 @@ function DifficultyGrid({
                   "mb-2 inline-flex h-8 w-8 items-center justify-center rounded-lg border",
                   selected
                     ? accent
-                    : "border-slate-800 text-slate-400 group-hover:text-slate-200",
+                    : "border-border text-muted-foreground group-hover:text-foreground",
                 )}
               >
                 <Icon className="h-3.5 w-3.5" />
               </div>
-              <div className="text-sm font-semibold text-slate-100">
+              <div className="text-sm font-semibold text-foreground">
                 {INTERVIEW_DIFFICULTY_LABELS[level]}
               </div>
-              <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
+              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
                 {blurb}
               </p>
             </button>
@@ -618,7 +618,7 @@ function SetupHeader({
     <button
       type="button"
       onClick={onBack}
-      className="mb-8 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200"
+      className="mb-8 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
     >
       <ArrowLeft className="h-4 w-4" />
       {label}
@@ -747,14 +747,14 @@ function TechnicalSetupScreen({
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 px-4 py-10 text-slate-100">
+    <div className="min-h-screen bg-background px-4 py-10 text-foreground">
       <div className="mx-auto max-w-5xl">
         <SetupHeader label="Choose a different category" onBack={onBack} />
 
         <div className="mb-10">
           <Badge
             variant="outline"
-            className="mb-4 border-emerald-500/40 text-emerald-300"
+            className="mb-4 border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
           >
             <Wrench className="mr-1.5 h-3 w-3" />
             Technical interview
@@ -762,7 +762,7 @@ function TechnicalSetupScreen({
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
             Set up your technical screen.
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400 sm:text-base">
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
             A voice interview tailored to your CV. Pick the seniority bar,
             session length and language — then we generate an outline you can
             review before starting.
@@ -772,11 +772,11 @@ function TechnicalSetupScreen({
         {/* 1 — Seniority */}
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-lg font-medium text-slate-200">
+            <h2 className="text-lg font-medium text-foreground">
               1. Seniority
             </h2>
             {difficulty && (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-muted-foreground">
                 {INTERVIEW_DIFFICULTY_LABELS[difficulty]}
               </span>
             )}
@@ -790,7 +790,7 @@ function TechnicalSetupScreen({
 
         {/* 2 — Session length */}
         <section className="mb-10">
-          <h2 className="mb-4 text-lg font-medium text-slate-200">
+          <h2 className="mb-4 text-lg font-medium text-foreground">
             2. Session length
           </h2>
           <div className="flex flex-wrap gap-2">
@@ -803,11 +803,11 @@ function TechnicalSetupScreen({
                   "rounded-lg border px-4 py-2 text-sm font-medium transition",
                   timeBudget === mins
                     ? "border-primary/60 bg-primary/10 text-primary"
-                    : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700",
+                    : "border-border bg-card text-muted-foreground hover:border-border",
                 )}
               >
                 {mins} min
-                <span className="ml-1.5 text-[10px] text-slate-500">
+                <span className="ml-1.5 text-[10px] text-muted-foreground">
                   {mins === 15
                     ? "speed run"
                     : mins === 30
@@ -821,7 +821,7 @@ function TechnicalSetupScreen({
 
         {/* 3 — Spoken language */}
         <section className="mb-10">
-          <h2 className="mb-4 text-lg font-medium text-slate-200">
+          <h2 className="mb-4 text-lg font-medium text-foreground">
             3. Spoken language
           </h2>
           <Label htmlFor="language" className="sr-only">
@@ -830,7 +830,7 @@ function TechnicalSetupScreen({
           <Select value={language} onValueChange={setLanguage}>
             <SelectTrigger
               id="language"
-              className="w-full max-w-xs border-slate-800 bg-slate-900 text-slate-100"
+              className="w-full max-w-xs border-border bg-card text-foreground"
             >
               <SelectValue placeholder="Choose language" />
             </SelectTrigger>
@@ -842,7 +842,7 @@ function TechnicalSetupScreen({
               ))}
             </SelectContent>
           </Select>
-          <p className="mt-2 text-xs leading-relaxed text-slate-500">
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             The agent speaks and listens in this language for the whole
             session. Pre-filled from your profile.
           </p>
@@ -851,19 +851,19 @@ function TechnicalSetupScreen({
         {/* 4 — Job description (optional) */}
         <section className="mb-10">
           <div className="mb-2 flex items-baseline justify-between">
-            <h2 className="text-lg font-medium text-slate-200">
+            <h2 className="text-lg font-medium text-foreground">
               4. Job description{" "}
-              <span className="ml-1 text-xs font-normal text-slate-500">
+              <span className="ml-1 text-xs font-normal text-muted-foreground">
                 · optional
               </span>
             </h2>
             {jobDescription.trim().length > 0 && (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-muted-foreground">
                 {jobDescription.trim().length} chars
               </span>
             )}
           </div>
-          <p className="mb-3 text-xs leading-relaxed text-slate-400">
+          <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
             Paste a JD to sharpen the questions toward what a specific role
             demands. Leave it blank to practise generally from your CV.
           </p>
@@ -873,7 +873,7 @@ function TechnicalSetupScreen({
             placeholder="Title, requirements, tech stack, day-to-day responsibilities — the more, the sharper the questions."
             maxLength={8000}
             rows={7}
-            className="w-full resize-y rounded-lg border border-slate-800 bg-slate-900 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-600 focus:border-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-700"
+            className="w-full resize-y rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-border focus:outline-none focus:ring-1 focus:ring-border"
           />
         </section>
 
@@ -882,11 +882,11 @@ function TechnicalSetupScreen({
           <button
             type="button"
             onClick={() => setShowAdvanced((v) => !v)}
-            className="flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200"
+            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
           >
             <SlidersHorizontal className="h-4 w-4" />
             {showAdvanced ? "Hide" : "Show"} advanced settings
-            <span className="text-xs text-slate-600">
+            <span className="text-xs text-muted-foreground">
               · pick a specific track instead of letting AI infer
             </span>
           </button>
@@ -894,11 +894,11 @@ function TechnicalSetupScreen({
           {showAdvanced && (
             <div className="mt-5">
               <div className="mb-3 flex items-baseline justify-between">
-                <h3 className="text-sm font-medium text-slate-300">
+                <h3 className="text-sm font-medium text-muted-foreground">
                   Discipline (optional)
                 </h3>
                 {discipline && (
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-muted-foreground">
                     {DISCIPLINE_LABELS[discipline]}
                   </span>
                 )}
@@ -918,7 +918,7 @@ function TechnicalSetupScreen({
                         }}
                         className={cn(
                           "group relative overflow-hidden rounded-xl border bg-gradient-to-br p-4 text-left transition",
-                          "border-slate-800 from-slate-900 to-slate-900 hover:border-slate-700",
+                          "border-border from-card to-card hover:border-border",
                           selected && [
                             "ring-2 ring-offset-2 ring-offset-slate-950",
                             accent,
@@ -931,15 +931,15 @@ function TechnicalSetupScreen({
                             "mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border",
                             selected
                               ? accent
-                              : "border-slate-800 text-slate-400 group-hover:text-slate-200",
+                              : "border-border text-muted-foreground group-hover:text-foreground",
                           )}
                         >
                           <Icon className="h-4 w-4" />
                         </div>
-                        <div className="text-base font-semibold text-slate-100">
+                        <div className="text-base font-semibold text-foreground">
                           {DISCIPLINE_LABELS[d]}
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                           {blurb}
                         </p>
                       </button>
@@ -951,11 +951,11 @@ function TechnicalSetupScreen({
               {discipline && (
                 <div className="mt-6">
                   <div className="mb-3 flex items-baseline justify-between">
-                    <h3 className="text-sm font-medium text-slate-300">
+                    <h3 className="text-sm font-medium text-muted-foreground">
                       Specialization (optional)
                     </h3>
                     {specialization && (
-                      <span className="text-xs text-slate-500">
+                      <span className="text-xs text-muted-foreground">
                         {SPECIALIZATION_LABELS[specialization]}
                       </span>
                     )}
@@ -970,19 +970,19 @@ function TechnicalSetupScreen({
                           type="button"
                           onClick={() => setSpecialization(spec)}
                           className={cn(
-                            "rounded-lg border bg-slate-900 p-3 text-left transition",
-                            "border-slate-800 hover:border-slate-700",
+                            "rounded-lg border bg-card p-3 text-left transition",
+                            "border-border hover:border-border",
                             selected &&
                               "border-primary/60 bg-primary/10 ring-1 ring-primary/40",
                             isGeneral && !selected && "border-dashed",
                           )}
                         >
                           <div className="flex items-center justify-between gap-3">
-                            <span className="text-sm font-medium text-slate-100">
+                            <span className="text-sm font-medium text-foreground">
                               {SPECIALIZATION_LABELS[spec]}
                             </span>
                             {isGeneral && (
-                              <span className="text-[10px] uppercase tracking-wider text-slate-500">
+                              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
                                 generic
                               </span>
                             )}
@@ -998,22 +998,22 @@ function TechnicalSetupScreen({
         </section>
 
         {/* CTA */}
-        <Card className="border-slate-800 bg-slate-900/60 p-6">
+        <Card className="border-border bg-card p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-muted-foreground">
                 Next: AI generates your tailored outline
               </p>
-              <p className="mt-1 text-lg font-semibold text-slate-100">
+              <p className="mt-1 text-lg font-semibold text-foreground">
                 Technical ·{" "}
                 {difficulty ? INTERVIEW_DIFFICULTY_LABELS[difficulty] : "—"} ·{" "}
                 {timeBudget} min
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-muted-foreground">
                 You&apos;ll see the plan + can regenerate before the live
                 session starts.
               </p>
-              {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
+              {error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
             </div>
             <Button
               size="lg"
@@ -1108,7 +1108,7 @@ function LiveCodingSetupScreen({
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 px-4 py-10 text-slate-100">
+    <div className="min-h-screen bg-background px-4 py-10 text-foreground">
       <div className="mx-auto max-w-5xl">
         <SetupHeader label="Choose a different category" onBack={onBack} />
 
@@ -1123,7 +1123,7 @@ function LiveCodingSetupScreen({
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
             Set up your coding session.
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400 sm:text-base">
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
             We&apos;ll pick a problem from the curated bank matching your
             seniority and drop you straight into the editor.
           </p>
@@ -1132,16 +1132,16 @@ function LiveCodingSetupScreen({
         {/* 1 — Seniority */}
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-lg font-medium text-slate-200">
+            <h2 className="text-lg font-medium text-foreground">
               1. Seniority
             </h2>
             {difficulty && (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-muted-foreground">
                 {INTERVIEW_DIFFICULTY_LABELS[difficulty]}
               </span>
             )}
           </div>
-          <p className="mb-4 text-xs text-slate-400">
+          <p className="mb-4 text-xs text-muted-foreground">
             Calibrates which problem we pick from the bank.
           </p>
           <DifficultyGrid
@@ -1153,10 +1153,10 @@ function LiveCodingSetupScreen({
 
         {/* 2 — Preferred language */}
         <section className="mb-10">
-          <h2 className="mb-2 text-lg font-medium text-slate-200">
+          <h2 className="mb-2 text-lg font-medium text-foreground">
             2. Preferred language
           </h2>
-          <p className="mb-4 text-xs text-slate-400">
+          <p className="mb-4 text-xs text-muted-foreground">
             Sets the editor&apos;s starting language. You can switch it
             anytime inside the coding room.
           </p>
@@ -1170,7 +1170,7 @@ function LiveCodingSetupScreen({
                   "rounded-lg border px-4 py-2 text-sm font-medium transition",
                   codingLanguage === lang
                     ? "border-primary/60 bg-primary/10 text-primary"
-                    : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700",
+                    : "border-border bg-card text-muted-foreground hover:border-border",
                 )}
               >
                 {CODING_LANGUAGE_LABELS[lang]}
@@ -1180,22 +1180,22 @@ function LiveCodingSetupScreen({
         </section>
 
         {/* CTA */}
-        <Card className="border-slate-800 bg-slate-900/60 p-6">
+        <Card className="border-border bg-card p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-muted-foreground">
                 Next: pick up a problem and start coding
               </p>
-              <p className="mt-1 text-lg font-semibold text-slate-100">
+              <p className="mt-1 text-lg font-semibold text-foreground">
                 Live Coding ·{" "}
                 {difficulty ? INTERVIEW_DIFFICULTY_LABELS[difficulty] : "—"} ·{" "}
                 {CODING_LANGUAGE_LABELS[codingLanguage]}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-muted-foreground">
                 We&apos;ll assign a problem matching your seniority and drop
                 you straight into the editor.
               </p>
-              {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
+              {error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
             </div>
             <Button
               size="lg"
@@ -1301,7 +1301,7 @@ function HrSetupScreen({
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 px-4 py-10 text-slate-100">
+    <div className="min-h-screen bg-background px-4 py-10 text-foreground">
       <div className="mx-auto max-w-5xl">
         <SetupHeader label="Choose a different category" onBack={onBack} />
 
@@ -1316,7 +1316,7 @@ function HrSetupScreen({
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
             Set up your behavioural interview.
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400 sm:text-base">
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
             A voice interview about how you work — collaboration, ownership,
             handling ambiguity and conflict. Pick the seniority bar and
             length; we&apos;ll outline the behavioural themes for you to
@@ -1327,16 +1327,16 @@ function HrSetupScreen({
         {/* 1 — Seniority */}
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-lg font-medium text-slate-200">
+            <h2 className="text-lg font-medium text-foreground">
               1. Seniority
             </h2>
             {difficulty && (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-muted-foreground">
                 {INTERVIEW_DIFFICULTY_LABELS[difficulty]}
               </span>
             )}
           </div>
-          <p className="mb-4 text-xs text-slate-400">
+          <p className="mb-4 text-xs text-muted-foreground">
             Calibrates how much scope and ownership the interviewer expects
             in your stories.
           </p>
@@ -1349,7 +1349,7 @@ function HrSetupScreen({
 
         {/* 2 — Session length */}
         <section className="mb-10">
-          <h2 className="mb-4 text-lg font-medium text-slate-200">
+          <h2 className="mb-4 text-lg font-medium text-foreground">
             2. Session length
           </h2>
           <div className="flex flex-wrap gap-2">
@@ -1362,11 +1362,11 @@ function HrSetupScreen({
                   "rounded-lg border px-4 py-2 text-sm font-medium transition",
                   timeBudget === mins
                     ? "border-primary/60 bg-primary/10 text-primary"
-                    : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700",
+                    : "border-border bg-card text-muted-foreground hover:border-border",
                 )}
               >
                 {mins} min
-                <span className="ml-1.5 text-[10px] text-slate-500">
+                <span className="ml-1.5 text-[10px] text-muted-foreground">
                   {mins === 15
                     ? "speed run"
                     : mins === 30
@@ -1379,22 +1379,22 @@ function HrSetupScreen({
         </section>
 
         {/* CTA */}
-        <Card className="border-slate-800 bg-slate-900/60 p-6">
+        <Card className="border-border bg-card p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-muted-foreground">
                 Next: AI outlines your behavioural themes
               </p>
-              <p className="mt-1 text-lg font-semibold text-slate-100">
+              <p className="mt-1 text-lg font-semibold text-foreground">
                 HR ·{" "}
                 {difficulty ? INTERVIEW_DIFFICULTY_LABELS[difficulty] : "—"} ·{" "}
                 {timeBudget} min
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-muted-foreground">
                 You&apos;ll see the themes + can regenerate before the live
                 session starts.
               </p>
-              {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
+              {error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
             </div>
             <Button
               size="lg"
@@ -1449,12 +1449,12 @@ function PlanPreview({
   onStart: () => void;
 }) {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 px-4 py-10 text-slate-100">
+    <div className="min-h-screen bg-background px-4 py-10 text-foreground">
       <div className="mx-auto max-w-3xl">
         <button
           type="button"
           onClick={onAdjust}
-          className="mb-8 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200"
+          className="mb-8 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Adjust settings
@@ -1463,7 +1463,7 @@ function PlanPreview({
         <div className="mb-8">
           <Badge
             variant="outline"
-            className="mb-4 border-slate-700 text-slate-400"
+            className="mb-4 border-border text-muted-foreground"
           >
             <Sparkles className="mr-1.5 h-3 w-3" />
             Generated outline
@@ -1471,7 +1471,7 @@ function PlanPreview({
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
             Here&apos;s what we&apos;ll cover.
           </h1>
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-muted-foreground">
             {INTERVIEW_CATEGORY_LABELS[category]} ·{" "}
             {difficulty ? INTERVIEW_DIFFICULTY_LABELS[difficulty] : "—"} ·{" "}
             {timeBudget} min
@@ -1479,9 +1479,9 @@ function PlanPreview({
         </div>
 
         {planError && (
-          <div className="mb-6 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+          <div className="mb-6 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
             <p className="font-medium">Plan generation failed</p>
-            <p className="mt-1 text-xs leading-relaxed text-amber-300/80">
+            <p className="mt-1 text-xs leading-relaxed text-amber-700 dark:text-amber-300/80">
               {planError}. You can still start the interview — the agent will
               use a generic outline calibrated to your settings.
             </p>
@@ -1490,11 +1490,11 @@ function PlanPreview({
 
         {plan && (
           <>
-            <Card className="mb-4 border-slate-800 bg-slate-900/60 p-6">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <Card className="mb-4 border-border bg-card p-6">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Why this outline
               </p>
-              <p className="text-sm leading-relaxed text-slate-200">
+              <p className="text-sm leading-relaxed text-foreground">
                 {plan.rationale}
               </p>
             </Card>
@@ -1503,17 +1503,17 @@ function PlanPreview({
               {plan.subareas.map((s, i) => (
                 <li
                   key={i}
-                  className="rounded-lg border border-slate-800 bg-slate-900/60 p-4"
+                  className="rounded-lg border border-border bg-card p-4"
                 >
                   <div className="flex items-start gap-3">
                     <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-xs font-bold text-primary">
                       {i + 1}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-base font-semibold text-slate-100">
+                      <h3 className="text-base font-semibold text-foreground">
                         {s.title}
                       </h3>
-                      <p className="mt-0.5 text-sm leading-relaxed text-slate-400">
+                      <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
                         {s.focus}
                       </p>
                     </div>
@@ -1522,7 +1522,7 @@ function PlanPreview({
               ))}
             </ol>
 
-            <p className="mb-6 text-xs text-slate-500">
+            <p className="mb-6 text-xs text-muted-foreground">
               {plan.subareas.length} subareas · up to{" "}
               {plan.maxFollowupsPerSubarea} follow-up
               {plan.maxFollowupsPerSubarea > 1 ? "s" : ""} per subarea
@@ -1531,9 +1531,9 @@ function PlanPreview({
         )}
 
         {!plan && !planError && (
-          <div className="mb-6 flex items-center justify-center gap-3 rounded-lg border border-slate-800 bg-slate-900/60 p-12">
-            <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
-            <span className="text-sm text-slate-400">
+          <div className="mb-6 flex items-center justify-center gap-3 rounded-lg border border-border bg-card p-12">
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            <span className="text-sm text-muted-foreground">
               Generating outline…
             </span>
           </div>

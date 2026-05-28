@@ -15,6 +15,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { retryOnUniqueConflict } from '../common/prisma/retry-on-unique-conflict';
+import { csvCell, toCsvRow } from '../common/csv/csv.util';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { ProblemGenerationQueueService } from '../coding-interview/problem-generation-queue.service';
 import { AuditService } from '../audit/audit.service';
@@ -495,9 +496,9 @@ export class JobsService {
       'completedAt',
     ];
     return [
-      header.join(','),
+      header.map(csvCell).join(','),
       ...rows.map((row) =>
-        [
+        toCsvRow([
           row.candidateLabel,
           row.targetRole ?? '',
           row.jobTitle ?? '',
@@ -506,20 +507,24 @@ export class JobsService {
           row.status,
           row.startedAt.toISOString(),
           row.completedAt?.toISOString() ?? '',
-        ]
-          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
-          .join(','),
+        ]),
       ),
     ].join('\n');
   }
 
   async getRecruiterAnalytics(
     clerkOrgId: string,
+    jobId?: string,
   ): Promise<RecruiterAnalyticsResponseDto> {
+    // When `jobId` is passed we still scope `jobs` by the same id so the
+    // header tiles (totalJobs / activeJobs / expiredJobs) reflect that
+    // ONE posting rather than every posting in the org.
+    const jobsWhere = jobId ? { clerkOrgId, id: jobId } : { clerkOrgId };
+    const flowsWhere = jobId ? { clerkOrgId, jobId } : { clerkOrgId };
     const [jobs, flows] = await Promise.all([
-      this.prisma.jobPosting.findMany({ where: { clerkOrgId } }),
+      this.prisma.jobPosting.findMany({ where: jobsWhere }),
       this.prisma.sequentialInterview.findMany({
-        where: { clerkOrgId },
+        where: flowsWhere,
         include: {
           candidate: {
             select: { id: true, email: true, targetRole: true },
@@ -562,7 +567,102 @@ export class JobsService {
       stages: this.stageAnalytics(rows),
       scoreBuckets: this.scoreBuckets(scored),
       interviewStatuses: this.interviewStatusCounts(rows),
+      weeklyActivity: this.weeklyActivity(rows),
     };
+  }
+
+  /**
+   * Per-job analytics flattened to one CSV row per posting — the most
+   * spreadsheet-useful slice of the dashboard data. Columns cover job
+   * health (status, expiry), funnel (total / completed / completion %),
+   * average overall score, and a per-pipeline-status breakdown. The
+   * export itself is recorded in the audit log.
+   */
+  async exportAnalyticsCsv(
+    clerkOrgId: string,
+    actorUserId: string,
+  ): Promise<string> {
+    const [jobs, flows] = await Promise.all([
+      this.prisma.jobPosting.findMany({
+        where: { clerkOrgId },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.sequentialInterview.findMany({
+        where: { clerkOrgId },
+        include: {
+          candidate: { select: { id: true, email: true, targetRole: true } },
+          job: { select: { id: true, title: true } },
+          recruiterReview: true,
+        },
+      }),
+    ]);
+    const rows = await this.shapeCandidateRows(flows);
+
+    const header = [
+      'jobTitle',
+      'jobStatus',
+      'expiresAt',
+      'totalCandidates',
+      'completedCandidates',
+      'completionRate',
+      'averageScore',
+      'pipeline.NEW',
+      'pipeline.SHORTLISTED',
+      'pipeline.ADVANCED',
+      'pipeline.REJECTED',
+      'pipeline.HIRED',
+    ];
+
+    const jobLines = jobs.map((job) => {
+      const jobRows = rows.filter((row) => row.jobId === job.id);
+      const scored = jobRows
+        .map((row) => row.overallScore)
+        .filter((score): score is number => score !== null);
+      const completed = jobRows.filter(
+        (row) =>
+          row.status === SequentialInterviewStatus.COMPLETED ||
+          row.completedAt !== null,
+      ).length;
+      const statusLabel = isJobExpired(job)
+        ? 'EXPIRED'
+        : isJobOpen(job)
+          ? 'OPEN'
+          : 'CLOSED';
+      const pipeline = this.pipelineCounts(jobRows);
+      const counts = Object.fromEntries(
+        pipeline.map((entry) => [entry.status, entry.count] as const),
+      ) as Record<CandidatePipelineStatus, number | undefined>;
+
+      return toCsvRow([
+        job.title,
+        statusLabel,
+        job.expiresAt ? job.expiresAt.toISOString() : '',
+        jobRows.length,
+        completed,
+        jobRows.length > 0 ? Math.round((completed / jobRows.length) * 100) : 0,
+        scored.length > 0
+          ? Math.round(
+              scored.reduce((sum, score) => sum + score, 0) / scored.length,
+            )
+          : '',
+        counts.NEW ?? 0,
+        counts.SHORTLISTED ?? 0,
+        counts.ADVANCED ?? 0,
+        counts.REJECTED ?? 0,
+        counts.HIRED ?? 0,
+      ]);
+    });
+
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId,
+      action: 'analytics.export.csv',
+      targetType: 'AnalyticsExport',
+      targetId: clerkOrgId,
+      metadata: { jobCount: jobs.length },
+    });
+
+    return [header.map(csvCell).join(','), ...jobLines].join('\n');
   }
 
   async sendCandidateCommunication(
@@ -1222,6 +1322,86 @@ export class JobsService {
       status,
       count: rows.filter((row) => row.status === status).length,
     }));
+  }
+
+  /** Width of the rolling window for the dashboard time-series chart. */
+  private static readonly WEEKLY_ACTIVITY_WINDOW_WEEKS = 12;
+
+  /**
+   * Roll the candidate rows up into a fixed-width weekly time series for
+   * trend charts. We always emit the last N weeks (oldest first) — even
+   * empty weeks — so the chart has stable x-axis ticks regardless of how
+   * much data the org has accumulated. Weeks are bucketed by Monday-of-
+   * week UTC (ISO 8601 alignment) which matches what almost every BI
+   * tool expects when joining external date dimensions.
+   */
+  private weeklyActivity(rows: RecruiterCandidateRowDto[]): {
+    weekStart: string;
+    started: number;
+    completed: number;
+    averageScore: number | null;
+  }[] {
+    const N = JobsService.WEEKLY_ACTIVITY_WINDOW_WEEKS;
+    const now = new Date();
+    const currentWeekStart = this.mondayUtc(now);
+    // Allocate the buckets oldest-first so the chart's x-axis renders
+    // left-to-right naturally.
+    const buckets = Array.from({ length: N }, (_unused, i) => {
+      const start = new Date(currentWeekStart);
+      start.setUTCDate(start.getUTCDate() - 7 * (N - 1 - i));
+      return {
+        weekStart: start,
+        started: 0,
+        completed: 0,
+        scoredSum: 0,
+        scoredCount: 0,
+      };
+    });
+    const earliest = buckets[0].weekStart.getTime();
+
+    const indexFor = (date: Date): number => {
+      const t = date.getTime();
+      if (t < earliest) return -1; // older than window — skip
+      const weekStart = this.mondayUtc(date).getTime();
+      const idx = Math.round(
+        (weekStart - earliest) / (7 * 24 * 60 * 60 * 1000),
+      );
+      return idx >= 0 && idx < N ? idx : -1;
+    };
+
+    for (const row of rows) {
+      const startedIdx = indexFor(row.startedAt);
+      if (startedIdx >= 0) buckets[startedIdx].started += 1;
+      if (row.completedAt) {
+        const completedIdx = indexFor(row.completedAt);
+        if (completedIdx >= 0) {
+          buckets[completedIdx].completed += 1;
+          if (row.overallScore !== null) {
+            buckets[completedIdx].scoredSum += row.overallScore;
+            buckets[completedIdx].scoredCount += 1;
+          }
+        }
+      }
+    }
+
+    return buckets.map((b) => ({
+      weekStart: b.weekStart.toISOString(),
+      started: b.started,
+      completed: b.completed,
+      averageScore:
+        b.scoredCount > 0 ? Math.round(b.scoredSum / b.scoredCount) : null,
+    }));
+  }
+
+  /** Monday-of-week (UTC, 00:00) for the given date — ISO 8601 alignment. */
+  private mondayUtc(date: Date): Date {
+    const d = new Date(
+      Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+    );
+    // getUTCDay returns 0 (Sun) … 6 (Sat). Shift so Monday = 0.
+    const dow = (d.getUTCDay() + 6) % 7;
+    d.setUTCDate(d.getUTCDate() - dow);
+    return d;
   }
 
   private toCommunicationResponse(

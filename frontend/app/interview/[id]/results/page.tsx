@@ -51,10 +51,10 @@ import { SkillRadarChart } from "@/components/charts/skill-radar-chart";
 import { cn } from "@/lib/utils";
 
 function scoreColor(score: number): string {
-  if (score >= 80) return "text-emerald-500 dark:text-emerald-400";
-  if (score >= 60) return "text-blue-500 dark:text-blue-400";
-  if (score >= 40) return "text-amber-500 dark:text-amber-400";
-  return "text-red-500 dark:text-red-400";
+  if (score >= 80) return "text-emerald-500 dark:text-emerald-600 dark:text-emerald-400";
+  if (score >= 60) return "text-blue-500 dark:text-blue-600 dark:text-blue-400";
+  if (score >= 40) return "text-amber-500 dark:text-amber-600 dark:text-amber-400";
+  return "text-red-500 dark:text-red-600 dark:text-red-400";
 }
 
 function scoreFill(score: number): string {
@@ -544,7 +544,7 @@ function ScoreRadial({
               endAngle={-270}
             >
               <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-              <RadialBar dataKey="value" cornerRadius={8} background={{ fill: "hsl(var(--muted))" }} />
+              <RadialBar dataKey="value" cornerRadius={8} background={{ fill: "var(--muted)" }} />
             </RadialBarChart>
           </ResponsiveContainer>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -695,19 +695,19 @@ const STRENGTH_TONE: Record<
   strong: {
     dot: "bg-emerald-500",
     label: "Strong",
-    chip: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
+    chip: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
     ring: "ring-emerald-500/20",
   },
   adequate: {
     dot: "bg-blue-500",
     label: "Adequate",
-    chip: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30",
+    chip: "bg-blue-500/10 text-blue-600 dark:text-blue-600 dark:text-blue-400 border-blue-500/30",
     ring: "ring-blue-500/20",
   },
   weak: {
     dot: "bg-amber-500",
     label: "Needs work",
-    chip: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30",
+    chip: "bg-amber-500/10 text-amber-600 dark:text-amber-600 dark:text-amber-400 border-amber-500/30",
     ring: "ring-amber-500/20",
   },
 };
@@ -903,19 +903,19 @@ const FEEDBACK_TONE_STYLES: Record<
     border: "border-emerald-500/20",
     bg: "bg-emerald-500/5",
     iconColor: "text-emerald-500",
-    labelColor: "text-emerald-600 dark:text-emerald-400",
+    labelColor: "text-emerald-600 dark:text-emerald-600 dark:text-emerald-400",
   },
   blue: {
     border: "border-blue-500/20",
     bg: "bg-blue-500/5",
     iconColor: "text-blue-500",
-    labelColor: "text-blue-600 dark:text-blue-400",
+    labelColor: "text-blue-600 dark:text-blue-600 dark:text-blue-400",
   },
   amber: {
     border: "border-amber-500/20",
     bg: "bg-amber-500/5",
     iconColor: "text-amber-500",
-    labelColor: "text-amber-600 dark:text-amber-400",
+    labelColor: "text-amber-600 dark:text-amber-600 dark:text-amber-400",
   },
   violet: {
     border: "border-violet-500/20",

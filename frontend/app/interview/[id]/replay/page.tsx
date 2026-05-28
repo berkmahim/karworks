@@ -243,7 +243,7 @@ export default function ReplayPage() {
         {/* Sticky audio bar */}
         <div className="sticky top-16 z-10 flex flex-col gap-2 rounded-xl border border-border bg-card/95 backdrop-blur p-3">
           {audioError && !audioUrl && (
-            <p className="text-xs text-amber-600 dark:text-amber-400">
+            <p className="text-xs text-amber-600 dark:text-amber-600 dark:text-amber-400">
               {audioError}
             </p>
           )}

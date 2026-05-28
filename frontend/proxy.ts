@@ -21,6 +21,7 @@ const isProtectedRoute = createRouteMatcher([
   "/billing(.*)",
   "/settings(.*)",
   "/resume-analysis(.*)",
+  "/auth/redirect",
 ]);
 
 const isPublicApplyRoute = createRouteMatcher([

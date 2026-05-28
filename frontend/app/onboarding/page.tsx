@@ -30,8 +30,8 @@ export default function OnboardingPage() {
       <div className="pointer-events-none absolute left-[-10%] top-10 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl" />
       <div className="pointer-events-none absolute bottom-10 right-[-8%] h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
 
-      <div className="relative z-10 mx-auto grid min-h-[calc(100vh-3rem)] w-full max-w-6xl overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/55 shadow-[0_28px_120px_rgb(0_0_0_/_0.32)] lg:grid-cols-[0.9fr_1.1fr]">
-        <section className="relative hidden flex-col justify-between border-r border-white/10 p-8 lg:flex">
+      <div className="relative z-10 mx-auto grid min-h-[calc(100vh-3rem)] w-full max-w-6xl overflow-hidden rounded-2xl border border-border bg-background/55 shadow-[0_28px_120px_rgb(0_0_0_/_0.32)] lg:grid-cols-[0.9fr_1.1fr]">
+        <section className="relative hidden flex-col justify-between border-r border-border p-8 lg:flex">
           <div>
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
@@ -48,7 +48,7 @@ export default function OnboardingPage() {
             </div>
 
             <div className="mt-16 max-w-md">
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-muted-foreground">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs text-muted-foreground">
                 <Radio className="h-3.5 w-3.5 text-primary" />
                 One route, two workspaces
               </div>
@@ -71,7 +71,7 @@ export default function OnboardingPage() {
             ].map(([label, text]) => (
               <div
                 key={label}
-                className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.035] p-4"
+                className="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-4"
               >
                 <CheckCircle2 className="mt-0.5 h-4 w-4 text-primary" />
                 <div>
@@ -120,13 +120,13 @@ export default function OnboardingPage() {
                     sharpen your skills for your next role.
                   </span>
                   <div className="mt-4 grid gap-2 text-xs text-muted-foreground sm:grid-cols-3">
-                    <span className="rounded-md border border-white/10 bg-black/20 px-2 py-1">
+                    <span className="rounded-md border border-border bg-black/20 px-2 py-1">
                       AI practice
                     </span>
-                    <span className="rounded-md border border-white/10 bg-black/20 px-2 py-1">
+                    <span className="rounded-md border border-border bg-black/20 px-2 py-1">
                       CV review
                     </span>
-                    <span className="rounded-md border border-white/10 bg-black/20 px-2 py-1">
+                    <span className="rounded-md border border-border bg-black/20 px-2 py-1">
                       Scorecards
                     </span>
                   </div>
@@ -137,10 +137,10 @@ export default function OnboardingPage() {
               <button
                 onClick={() => handleSelect("RECRUITER")}
                 disabled={isPending}
-                className="group relative grid gap-5 rounded-xl border border-white/10 bg-card/70 p-5 text-left shadow-[0_24px_80px_rgb(0_0_0_/_0.18)] transition-all duration-200 hover:border-blue-400/45 hover:bg-card disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70 sm:grid-cols-[auto_1fr_auto]"
+                className="group relative grid gap-5 rounded-xl border border-border bg-card/70 p-5 text-left shadow-[0_24px_80px_rgb(0_0_0_/_0.18)] transition-all duration-200 hover:border-blue-400/45 hover:bg-card disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70 sm:grid-cols-[auto_1fr_auto]"
               >
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-blue-400/20 bg-blue-500/10 transition-colors group-hover:bg-blue-500/15">
-                  <Briefcase className="w-5 h-5 text-blue-300" />
+                  <Briefcase className="w-5 h-5 text-blue-700 dark:text-blue-300" />
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="text-lg font-semibold text-foreground">
@@ -151,22 +151,22 @@ export default function OnboardingPage() {
                     review ranked scorecards at your pace.
                   </span>
                   <div className="mt-4 grid gap-2 text-xs text-muted-foreground sm:grid-cols-3">
-                    <span className="rounded-md border border-white/10 bg-black/20 px-2 py-1">
+                    <span className="rounded-md border border-border bg-black/20 px-2 py-1">
                       Job briefs
                     </span>
-                    <span className="rounded-md border border-white/10 bg-black/20 px-2 py-1">
+                    <span className="rounded-md border border-border bg-black/20 px-2 py-1">
                       Talent pool
                     </span>
-                    <span className="rounded-md border border-white/10 bg-black/20 px-2 py-1">
+                    <span className="rounded-md border border-border bg-black/20 px-2 py-1">
                       Reports
                     </span>
                   </div>
                 </div>
-                <ArrowRight className="hidden h-5 w-5 self-center text-blue-300 transition group-hover:translate-x-0.5 sm:block" />
+                <ArrowRight className="hidden h-5 w-5 self-center text-blue-700 dark:text-blue-300 transition group-hover:translate-x-0.5 sm:block" />
               </button>
             </div>
 
-            <div className="mt-6 rounded-xl border border-white/10 bg-black/20 p-4">
+            <div className="mt-6 rounded-xl border border-border bg-black/20 p-4">
               <div className="flex items-start gap-3">
                 <FileText className="mt-0.5 h-4 w-4 text-primary" />
                 <p className="text-xs leading-5 text-muted-foreground">

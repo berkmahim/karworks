@@ -19,6 +19,7 @@ import { CandidateInsightsModule } from './candidate-insights/candidate-insights
 import { JobsModule } from './jobs/jobs.module';
 import { EmailModule } from './email/email.module';
 import { OrgModule } from './org/org.module';
+import { RetentionModule } from './retention/retention.module';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { OrgModule } from './org/org.module';
     JobsModule,
     EmailModule,
     OrgModule,
+    RetentionModule,
   ],
   controllers: [AppController],
   providers: [

@@ -311,12 +311,16 @@ export class UsersController {
 
   @Get(':id')
   @ApiOperation({
-    summary: 'Get a user by Clerk userId',
-    description: 'Returns the full user profile for the given Clerk userId.',
+    summary: 'Get the authenticated user by Clerk userId',
+    description:
+      'Returns the full user profile. The `id` MUST match the authenticated ' +
+      'Clerk user — a recruiter reads candidate profiles through the ' +
+      'org-scoped /recruiter/candidates endpoints, never this one, so a ' +
+      'mismatch is rejected to prevent cross-account profile (PII) reads.',
   })
   @ApiParam({
     name: 'id',
-    description: 'Clerk userId',
+    description: 'Clerk userId (must be the caller’s own id)',
     example: 'user_2abc123xyz',
   })
   @ApiResponse({
@@ -325,21 +329,34 @@ export class UsersController {
     type: UserResponseDto,
   })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({
+    status: 403,
+    description: 'Requested id does not match the authenticated user',
+  })
   @ApiResponse({ status: 404, description: 'User not found' })
-  findOne(@Param('id') id: string): Promise<UserResponseDto> {
+  findOne(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+  ): Promise<UserResponseDto> {
+    if (id !== req.auth.sub) {
+      throw new ForbiddenException(
+        'Cannot read another user’s profile through this endpoint',
+      );
+    }
     return this.usersService.findOne(id);
   }
 
   @Patch(':id/role')
   @ApiOperation({
-    summary: "Update a user's platform role",
+    summary: "Update the authenticated user's platform role",
     description:
-      'Called during onboarding after Clerk publicMetadata has been updated. ' +
-      'Updates the role in the platform database to stay in sync.',
+      'Updates the role in the platform database. The `id` MUST match the ' +
+      'authenticated Clerk user — a caller can never change another ' +
+      "account's role through this endpoint.",
   })
   @ApiParam({
     name: 'id',
-    description: 'Clerk userId',
+    description: 'Clerk userId (must be the caller’s own id)',
     example: 'user_2abc123xyz',
   })
   @ApiResponse({
@@ -349,11 +366,21 @@ export class UsersController {
   })
   @ApiResponse({ status: 400, description: 'Validation error' })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({
+    status: 403,
+    description: 'Requested id does not match the authenticated user',
+  })
   @ApiResponse({ status: 404, description: 'User not found' })
   updateRole(
+    @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Body() dto: UpdateUserRoleDto,
   ): Promise<UserResponseDto> {
+    if (id !== req.auth.sub) {
+      throw new ForbiddenException(
+        'Cannot change another user’s role through this endpoint',
+      );
+    }
     return this.usersService.updateRole(id, dto);
   }
 }

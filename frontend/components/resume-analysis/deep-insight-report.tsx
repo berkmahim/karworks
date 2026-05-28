@@ -347,7 +347,7 @@ function AtsCard({
               {missingKeywords.map((k) => (
                 <Badge
                   key={k}
-                  className="border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-medium"
+                  className="border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-700 dark:text-amber-300 font-medium"
                 >
                   {k}
                 </Badge>
@@ -383,7 +383,7 @@ function StrengthsCard({ strengths }: { strengths: string[] }) {
                 key={i}
                 className="flex items-start gap-3 rounded-lg border border-emerald-500/15 bg-emerald-500/5 px-3 py-2.5"
               >
-                <Badge className="gap-1 flex-shrink-0 text-[10px] border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <Badge className="gap-1 flex-shrink-0 text-[10px] border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="h-3 w-3" /> Strength
                 </Badge>
                 <p className="text-sm text-foreground leading-relaxed">{s}</p>
@@ -417,7 +417,7 @@ function WeaknessesCard({ weaknesses }: { weaknesses: string[] }) {
                 key={i}
                 className="flex items-start gap-3 rounded-lg border border-red-500/15 bg-red-500/5 px-3 py-2.5"
               >
-                <Badge className="gap-1 flex-shrink-0 text-[10px] border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400">
+                <Badge className="gap-1 flex-shrink-0 text-[10px] border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-600 dark:text-red-400">
                   <AlertTriangle className="h-3 w-3" /> Gap
                 </Badge>
                 <p className="text-sm text-foreground leading-relaxed">{w}</p>
@@ -439,19 +439,19 @@ const SEVERITY_STYLES: Record<
   high: {
     border: "border-red-500/30",
     bg: "bg-red-500/5",
-    text: "text-red-600 dark:text-red-400",
+    text: "text-red-600 dark:text-red-600 dark:text-red-400",
     label: "High",
   },
   medium: {
     border: "border-amber-500/30",
     bg: "bg-amber-500/5",
-    text: "text-amber-600 dark:text-amber-400",
+    text: "text-amber-600 dark:text-amber-600 dark:text-amber-400",
     label: "Medium",
   },
   low: {
     border: "border-blue-500/30",
     bg: "bg-blue-500/5",
-    text: "text-blue-600 dark:text-blue-400",
+    text: "text-blue-600 dark:text-blue-600 dark:text-blue-400",
     label: "Low",
   },
 };
@@ -589,7 +589,7 @@ function StarRow({
     >
       <dt
         className={`text-[10px] font-semibold uppercase tracking-widest ${
-          tone === "success" ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
+          tone === "success" ? "text-emerald-600 dark:text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
         }`}
       >
         {label}
@@ -607,12 +607,12 @@ const DIFFICULTY_STYLES: Record<
 > = {
   easy: {
     border: "border-emerald-500/30",
-    text: "text-emerald-600 dark:text-emerald-400",
+    text: "text-emerald-600 dark:text-emerald-600 dark:text-emerald-400",
     label: "Easy",
   },
   medium: {
     border: "border-blue-500/30",
-    text: "text-blue-600 dark:text-blue-400",
+    text: "text-blue-600 dark:text-blue-600 dark:text-blue-400",
     label: "Medium",
   },
   hard: {

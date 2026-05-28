@@ -112,7 +112,7 @@ export function TalentComparison({
   return (
     <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
       <div className="rounded-xl border border-border bg-card">
-        <div className="flex flex-col gap-2 border-b border-white/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-sm font-semibold text-foreground">
               {title}
@@ -142,7 +142,7 @@ export function TalentComparison({
         </div>
 
         {error && (
-          <p className="px-4 pt-3 text-xs text-red-400">{error}</p>
+          <p className="px-4 pt-3 text-xs text-red-600 dark:text-red-400">{error}</p>
         )}
 
         {rows.length === 0 ? (
@@ -211,7 +211,7 @@ export function TalentComparison({
                         {candidate.stages.map((stage) => (
                           <span
                             key={`${candidate.sequentialInterviewId}-${stage.category}`}
-                            className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-muted-foreground"
+                            className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground"
                           >
                             {INTERVIEW_CATEGORY_LABELS[stage.category]}
                             {stage.score !== null ? ` · ${stage.score}` : ""}

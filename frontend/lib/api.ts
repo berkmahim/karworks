@@ -2244,6 +2244,14 @@ export interface RecruiterAnalyticsStatus {
   count: number;
 }
 
+export interface RecruiterAnalyticsWeekly {
+  /** Monday-of-week (UTC, ISO-8601). */
+  weekStart: string;
+  started: number;
+  completed: number;
+  averageScore: number | null;
+}
+
 export interface RecruiterAnalyticsSummary {
   totalJobs: number;
   activeJobs: number;
@@ -2256,6 +2264,8 @@ export interface RecruiterAnalyticsSummary {
   stages: RecruiterAnalyticsStage[];
   scoreBuckets: RecruiterAnalyticsScoreBucket[];
   interviewStatuses: RecruiterAnalyticsStatus[];
+  /** Rolling 12-week window, oldest first. Empty weeks emitted as zeros. */
+  weeklyActivity: RecruiterAnalyticsWeekly[];
 }
 
 export type RecruiterCommunicationType =
@@ -2460,12 +2470,19 @@ export async function fetchRecruiterCandidates(
 
 export async function fetchRecruiterAnalytics(
   token: string,
+  jobId?: string,
 ): Promise<RecruiterAnalyticsSummary | null> {
   try {
-    const res = await fetch(`${BACKEND_URL}/recruiter/analytics/summary`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
+    const query = jobId
+      ? `?jobId=${encodeURIComponent(jobId)}`
+      : "";
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/analytics/summary${query}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
     if (!res.ok) return null;
     return (await res.json()) as RecruiterAnalyticsSummary;
   } catch {
@@ -2829,6 +2846,9 @@ export async function fetchRecruiterRadarComparison(
 export interface AuditLogRow {
   id: string;
   actorUserId: string;
+  /** Resolved from local OrgMember snapshot; null for the synthetic
+   * `system` actor or members whose webhook hasn't landed yet. */
+  actorEmail: string | null;
   action: string;
   targetType: string;
   targetId: string;
@@ -2836,17 +2856,85 @@ export interface AuditLogRow {
   createdAt: string;
 }
 
-export async function fetchAuditLog(token: string): Promise<AuditLogRow[]> {
+export interface AuditLogPage {
+  rows: AuditLogRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AuditLogFilters {
+  action?: string;
+  actorUserId?: string;
+  targetType?: string;
+  search?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+function buildAuditQuery(filters: AuditLogFilters): string {
+  const params = new URLSearchParams();
+  if (filters.action) params.set("action", filters.action);
+  if (filters.actorUserId) params.set("actorUserId", filters.actorUserId);
+  if (filters.targetType) params.set("targetType", filters.targetType);
+  if (filters.search) params.set("search", filters.search);
+  if (filters.from) params.set("from", filters.from);
+  if (filters.to) params.set("to", filters.to);
+  if (filters.page) params.set("page", String(filters.page));
+  if (filters.pageSize) params.set("pageSize", String(filters.pageSize));
+  return params.size > 0 ? `?${params.toString()}` : "";
+}
+
+const EMPTY_AUDIT_PAGE: AuditLogPage = {
+  rows: [],
+  total: 0,
+  page: 1,
+  pageSize: 50,
+};
+
+export async function fetchAuditLog(
+  token: string,
+  filters: AuditLogFilters = {},
+): Promise<AuditLogPage> {
   try {
-    const res = await fetch(`${BACKEND_URL}/recruiter/audit`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
-    if (!res.ok) return [];
-    return (await res.json()) as AuditLogRow[];
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/audit${buildAuditQuery(filters)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return EMPTY_AUDIT_PAGE;
+    return (await res.json()) as AuditLogPage;
   } catch {
-    return [];
+    return EMPTY_AUDIT_PAGE;
   }
+}
+
+/** Trigger a CSV download for the audit log honoring the active filters
+ * (server still respects them; pagination is intentionally dropped so the
+ * download contains every matching row up to the server's hard cap). */
+export async function downloadAuditLogCsv(
+  token: string,
+  filters: AuditLogFilters = {},
+): Promise<void> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/audit/export.csv${buildAuditQuery({ ...filters, page: undefined, pageSize: undefined })}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  await downloadBlob(res, "karworks-audit-log.csv");
+}
+
+/** Trigger a CSV download with one row per job posting. */
+export async function downloadAnalyticsCsv(token: string): Promise<void> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/analytics/export.csv`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  await downloadBlob(res, "karworks-analytics.csv");
 }
 
 /**

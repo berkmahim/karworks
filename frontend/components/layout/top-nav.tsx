@@ -47,6 +47,9 @@ export function TopNav() {
           <Link href="/recruiter/jobs" className={navLinkCls("/recruiter/jobs")} onClick={() => setMobileOpen(false)}>
             {t("nav.jobs")}
           </Link>
+          <Link href="/recruiter/candidates" className={navLinkCls("/recruiter/candidates")} onClick={() => setMobileOpen(false)}>
+            Candidates
+          </Link>
           <Link href="/recruiter/team" className={navLinkCls("/recruiter/team")} onClick={() => setMobileOpen(false)}>
             Team
           </Link>

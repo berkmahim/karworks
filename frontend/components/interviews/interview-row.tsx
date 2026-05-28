@@ -36,15 +36,15 @@ export function InterviewRow({ interview }: { interview: InterviewListItem }) {
   });
 
   const statusBadge = interview.hasEvaluation ? (
-    <Badge className="gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] text-emerald-400">
+    <Badge className="gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] text-emerald-600 dark:text-emerald-400">
       <CheckCircle2 className="h-3 w-3" /> Evaluated
     </Badge>
   ) : interview.status === "PENDING" || interview.status === "IN_PROGRESS" ? (
-    <Badge className="gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] text-amber-400">
+    <Badge className="gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] text-amber-600 dark:text-amber-400">
       <Clock className="h-3 w-3" /> In progress
     </Badge>
   ) : (
-    <Badge className="gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[10px] text-red-400">
+    <Badge className="gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[10px] text-red-600 dark:text-red-400">
       <AlertCircle className="h-3 w-3" /> {interview.status}
     </Badge>
   );
@@ -61,7 +61,7 @@ export function InterviewRow({ interview }: { interview: InterviewListItem }) {
     <TableRow
       className={
         clickable
-          ? "cursor-pointer focus-visible:bg-white/[0.035] outline-none"
+          ? "cursor-pointer focus-visible:bg-muted/40 outline-none"
           : ""
       }
       role={clickable ? "link" : undefined}

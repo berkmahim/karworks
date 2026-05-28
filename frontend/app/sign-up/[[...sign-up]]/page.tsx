@@ -133,6 +133,7 @@ export default function SignUpPage() {
               </div>
 
               <SignUp
+                forceRedirectUrl="/onboarding"
                 fallbackRedirectUrl="/onboarding"
                 appearance={{
                   variables: {

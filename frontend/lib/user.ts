@@ -36,7 +36,17 @@ export function getDisplayName(user: ClerkUserLike | null): string {
 export function getUserRole(
   user: ClerkUserLike | null,
 ): "CANDIDATE" | "RECRUITER" | null {
-  const role = user?.publicMetadata?.role;
+  return normalizeUserRole(user?.publicMetadata?.role);
+}
+
+/**
+ * Normalizes untrusted role values from Clerk metadata or the platform API.
+ * This keeps routing code strict while letting older backend-synced users
+ * recover even when Clerk publicMetadata was not backfilled.
+ */
+export function normalizeUserRole(
+  role: unknown,
+): "CANDIDATE" | "RECRUITER" | null {
   if (role === "CANDIDATE" || role === "RECRUITER") return role;
   return null;
 }

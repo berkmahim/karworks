@@ -35,11 +35,11 @@ const TONES = {
     tooltipText: "var(--card-foreground)",
   },
   dark: {
-    card: "border-slate-800 bg-slate-900/60",
-    heading: "text-slate-100",
-    muted: "text-slate-400",
-    track: "bg-slate-800",
-    chartText: "text-slate-500",
+    card: "border-border bg-card",
+    heading: "text-foreground",
+    muted: "text-muted-foreground",
+    track: "bg-muted",
+    chartText: "text-muted-foreground",
     tooltipBg: "#0f172a",
     tooltipBorder: "#1e293b",
     tooltipText: "#e2e8f0",
@@ -189,10 +189,10 @@ export function SkillRadarChart({
 
 /** Text colour for a 0-100 score — green / blue / amber / red bands. */
 function scoreTone(score: number): string {
-  if (score >= 80) return "text-emerald-500 dark:text-emerald-400";
-  if (score >= 60) return "text-blue-500 dark:text-blue-400";
-  if (score >= 40) return "text-amber-500 dark:text-amber-400";
-  return "text-red-500 dark:text-red-400";
+  if (score >= 80) return "text-emerald-500 dark:text-emerald-600 dark:text-emerald-400";
+  if (score >= 60) return "text-blue-500 dark:text-blue-600 dark:text-blue-400";
+  if (score >= 40) return "text-amber-500 dark:text-amber-600 dark:text-amber-400";
+  return "text-red-500 dark:text-red-600 dark:text-red-400";
 }
 
 /** Progress-bar fill colour for a 0-100 score. */

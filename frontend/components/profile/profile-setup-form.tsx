@@ -448,7 +448,7 @@ export function ProfileSetupForm() {
   return (
     <div className="grid gap-6 xl:grid-cols-[360px_1fr]">
       <aside className="grid content-start gap-4">
-        <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-card/80 p-6 shadow-[0_28px_120px_rgb(0_0_0_/_0.24)]">
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-card/80 p-6 shadow-[0_28px_120px_rgb(0_0_0_/_0.24)]">
           <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
           <div className="relative">
             <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
@@ -468,7 +468,7 @@ export function ProfileSetupForm() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-card/70 p-5">
+        <div className="rounded-2xl border border-border bg-card/70 p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               Completion
@@ -477,7 +477,7 @@ export function ProfileSetupForm() {
               {Math.min(profileCompletion, 100)}%
             </span>
           </div>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted/60">
             <div
               className="h-full rounded-full bg-primary"
               style={{ width: `${Math.min(profileCompletion, 100)}%` }}
@@ -492,7 +492,7 @@ export function ProfileSetupForm() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
+        <div className="rounded-2xl border border-border bg-black/20 p-5">
           <div className="flex items-start gap-3">
             <Gauge className="mt-0.5 h-4 w-4 text-primary" />
             <div>
@@ -513,8 +513,8 @@ export function ProfileSetupForm() {
         </div>
       </aside>
 
-      <section className="rounded-2xl border border-white/10 bg-card/80 p-5 shadow-[0_28px_120px_rgb(0_0_0_/_0.22)] sm:p-6">
-        <div className="mb-8 flex flex-col gap-4 border-b border-white/10 pb-6 lg:flex-row lg:items-center lg:justify-between">
+      <section className="rounded-2xl border border-border bg-card/80 p-5 shadow-[0_28px_120px_rgb(0_0_0_/_0.22)] sm:p-6">
+        <div className="mb-8 flex flex-col gap-4 border-b border-border pb-6 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex items-center gap-2">
               <BrainCircuit className="h-5 w-5 text-primary" />
@@ -926,7 +926,7 @@ export function ProfileSetupForm() {
 
       {/* Error */}
       {error && (
-        <p className="text-sm text-red-400 bg-red-950/30 border border-red-900/40 rounded-lg px-4 py-2">
+        <p className="text-sm text-red-600 dark:text-red-400 bg-red-950/30 border border-red-900/40 rounded-lg px-4 py-2">
           {error}
         </p>
       )}
@@ -1043,7 +1043,7 @@ function ProfileSignal({ label, done }: { label: string; done: boolean }) {
         className={
           done
             ? "flex h-6 w-6 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary"
-            : "flex h-6 w-6 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-muted-foreground"
+            : "flex h-6 w-6 items-center justify-center rounded-full border border-border bg-muted/40 text-muted-foreground"
         }
       >
         <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1097,7 +1097,7 @@ function RelationCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 flex flex-col gap-3">
+    <div className="rounded-xl border border-border bg-muted/40 p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between mb-1">
         <span className="text-sm font-medium text-foreground truncate max-w-[200px]">
           {label}
@@ -1105,7 +1105,7 @@ function RelationCard({
         <button
           type="button"
           onClick={onRemove}
-          className="text-muted-foreground/60 hover:text-red-400 transition-colors"
+          className="text-muted-foreground/60 hover:text-red-600 dark:text-red-400 transition-colors"
           aria-label="Remove"
         >
           <Trash2 className="w-4 h-4" />
@@ -1118,7 +1118,7 @@ function RelationCard({
 
 function EmptySlot({ label }: { label: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-white/10 bg-black/10 py-6 flex items-center justify-center">
+    <div className="rounded-xl border border-dashed border-border bg-black/10 py-6 flex items-center justify-center">
       <p className="text-sm text-muted-foreground/60">{label}</p>
     </div>
   );
@@ -1242,11 +1242,11 @@ function ResumeUpload({
         </>
       ) : status.kind === "uploaded" ? (
         <>
-          <CheckCircle2 className="w-8 h-8 text-emerald-400" />
-          <p className="text-sm font-medium text-emerald-300 dark:text-emerald-200">
+          <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
+          <p className="text-sm font-medium text-emerald-300 dark:text-emerald-700 dark:text-emerald-200">
             {status.fileName}
           </p>
-          <p className="text-xs text-emerald-500/80 dark:text-emerald-400/80">
+          <p className="text-xs text-emerald-500/80 dark:text-emerald-600 dark:text-emerald-400/80">
             Parsed and ready for deep evaluation.
           </p>
           <div className="flex items-center gap-3 mt-1">
@@ -1270,8 +1270,8 @@ function ResumeUpload({
         </>
       ) : status.kind === "error" ? (
         <>
-          <AlertCircle className="w-8 h-8 text-red-400" />
-          <p className="text-sm text-red-300">{status.message}</p>
+          <AlertCircle className="w-8 h-8 text-red-600 dark:text-red-400" />
+          <p className="text-sm text-red-700 dark:text-red-300">{status.message}</p>
           <Button
             type="button"
             variant="outline"

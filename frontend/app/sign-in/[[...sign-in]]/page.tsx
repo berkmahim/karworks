@@ -1,4 +1,3 @@
-import { SignIn } from "@clerk/nextjs";
 import Link from "next/link";
 import {
   BarChart3,
@@ -9,6 +8,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { PasswordSignInForm } from "@/components/auth/password-sign-in-form";
 
 const proofPoints = [
   {
@@ -126,69 +126,7 @@ export default function SignInPage() {
                 </p>
               </div>
 
-              <SignIn
-                fallbackRedirectUrl="/onboarding"
-                appearance={{
-                  variables: {
-                    colorPrimary: "#34d399",
-                    colorBackground: "#18181b",
-                    colorInputBackground: "#09090b",
-                    colorInputText: "#f4f4f5",
-                    colorText: "#fafafa",
-                    colorTextSecondary: "#a1a1aa",
-                    borderRadius: "0.75rem",
-                  },
-                  elements: {
-                    rootBox: "w-full shadow-none",
-                    card:
-                      "w-full bg-transparent border-0 shadow-none p-0 gap-5",
-                    header: "hidden",
-                    headerTitle: "hidden",
-                    headerSubtitle: "hidden",
-                    main: "gap-5",
-                    socialButtonsBlockButton:
-                      "h-11 rounded-lg border border-white/10 bg-white/[0.04] px-4 text-zinc-100 shadow-none transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white",
-                    socialButtonsBlockButtonText:
-                      "text-sm font-medium text-zinc-100",
-                    socialButtonsProviderIcon: "text-zinc-100",
-                    dividerRow: "my-1",
-                    dividerLine: "bg-white/10 h-px",
-                    dividerText: "px-3 text-xs font-medium text-zinc-400",
-                    form: "gap-4",
-                    formField: "gap-2",
-                    formFieldLabel: "text-xs font-medium text-zinc-300",
-                    formFieldInput:
-                      "h-11 rounded-lg border border-white/10 bg-zinc-950/80 px-3 text-sm text-zinc-50 caret-emerald-300 placeholder:text-zinc-500 shadow-none outline-none transition focus:border-emerald-300/50 focus:ring-2 focus:ring-emerald-400/20",
-                    formFieldInputShowPasswordButton:
-                      "text-zinc-400 hover:text-zinc-100",
-                    formFieldAction:
-                      "text-xs font-medium text-emerald-300 hover:text-emerald-200",
-                    formFieldHintText: "text-xs leading-5 text-zinc-400",
-                    formButtonPrimary:
-                      "mt-1 h-11 rounded-lg bg-emerald-400 text-sm font-semibold text-zinc-950 shadow-none transition hover:bg-emerald-300 focus:ring-2 focus:ring-emerald-400/30",
-                    footer: "pt-1",
-                    footerAction: "justify-center gap-1 text-sm text-zinc-400",
-                    footerActionText: "text-zinc-400",
-                    footerActionLink:
-                      "font-medium text-emerald-300 hover:text-emerald-200",
-                    identityPreviewText: "text-sm text-zinc-200",
-                    identityPreviewEditButton:
-                      "text-emerald-300 hover:text-emerald-200",
-                    alternativeMethodsBlockButton:
-                      "h-11 rounded-lg border border-white/10 bg-white/[0.04] text-zinc-100 hover:bg-white/[0.08]",
-                    alternativeMethodsBlockButtonText:
-                      "text-sm font-medium text-zinc-100",
-                    otpCodeFieldInput:
-                      "h-12 rounded-lg border border-white/10 bg-zinc-950/80 text-zinc-50 focus:border-emerald-300/50 focus:ring-2 focus:ring-emerald-400/20",
-                    formResendCodeLink:
-                      "font-medium text-emerald-300 hover:text-emerald-200",
-                    formFieldErrorText: "text-red-300",
-                    alert:
-                      "rounded-lg border border-red-400/20 bg-red-400/10 text-red-100",
-                    alertText: "text-sm text-red-100",
-                  },
-                }}
-              />
+              <PasswordSignInForm />
 
               <div className="mt-5 rounded-lg border border-white/10 bg-black/20 p-3">
                 <div className="flex items-start gap-2 text-xs leading-5 text-zinc-400">

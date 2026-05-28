@@ -105,7 +105,7 @@ export default async function RecruiterJobsPage() {
         </DataPanelHeader>
 
         {jobs.length === 0 ? (
-          <div className="grid min-h-[260px] place-items-center border-t border-white/10 px-6 py-12 text-center">
+          <div className="grid min-h-[260px] place-items-center border-t border-border px-6 py-12 text-center">
             <div className="max-w-md">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
                 <BriefcaseBusiness className="h-5 w-5" />
@@ -168,7 +168,7 @@ function SummaryCard({
           </p>
           <p className="mt-1 text-2xl font-semibold text-foreground">{value}</p>
         </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-primary">
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-muted/40 text-primary">
           {icon}
         </div>
       </CardContent>
@@ -183,18 +183,18 @@ function SummaryCard({
  */
 function statusBadgeClasses(status: string, isExpired = false): string {
   if (isExpired) {
-    return "border-red-400/20 bg-red-400/10 text-red-300";
+    return "border-red-400/20 bg-red-400/10 text-red-700 dark:text-red-300";
   }
 
   switch (status) {
     case "ACTIVE":
-      return "border-emerald-400/20 bg-emerald-400/10 text-emerald-300";
+      return "border-emerald-400/20 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300";
     case "CLOSED":
-      return "border-white/10 bg-white/[0.04] text-muted-foreground";
+      return "border-border bg-muted/40 text-muted-foreground";
     case "DRAFT":
-      return "border-amber-400/20 bg-amber-400/10 text-amber-300";
+      return "border-amber-400/20 bg-amber-400/10 text-amber-700 dark:text-amber-300";
     default:
-      return "border-white/10 bg-white/[0.04] text-muted-foreground";
+      return "border-border bg-muted/40 text-muted-foreground";
   }
 }
 
@@ -220,7 +220,7 @@ function JobRow({ job }: { job: JobPosting }) {
           {job.stages.map((stage) => (
             <span
               key={stage}
-              className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-muted-foreground"
+              className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground"
             >
               {INTERVIEW_CATEGORY_LABELS[stage]}
             </span>

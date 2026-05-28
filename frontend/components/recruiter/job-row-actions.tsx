@@ -134,7 +134,7 @@ export function JobRowActions({
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            className="text-red-400 focus:text-red-300"
+            className="text-red-600 dark:text-red-400 focus:text-red-700 dark:text-red-300"
             onSelect={(e) => {
               // Don't let the menu's focus-close race the dialog open.
               e.preventDefault();
@@ -157,7 +157,7 @@ export function JobRowActions({
               unlinked from this posting. This can&apos;t be undone.
             </DialogDescription>
           </DialogHeader>
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           <DialogFooter>
             <Button
               variant="outline"

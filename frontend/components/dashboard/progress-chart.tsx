@@ -126,7 +126,7 @@ export function ProgressChart({
         </div>
       </DataPanelHeader>
       <DataPanelBody className="flex flex-col gap-4">
-        <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 rounded-xl border border-border bg-black/20 px-3 py-2 text-xs text-muted-foreground">
             {trendIcon}
             <span>{trendLabel}</span>
         </div>
@@ -147,7 +147,7 @@ export function ProgressChart({
                 vertical={false}
                 strokeDasharray="4 8"
                 stroke="currentColor"
-                className="text-white/10"
+                className="text-muted/40"
               />
               <XAxis
                 dataKey="label"
@@ -194,7 +194,7 @@ function ChartTooltip({ active, payload }: ChartTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
   const point = payload[0].payload;
   return (
-    <div className="rounded-xl border border-white/10 bg-zinc-950/95 px-3 py-2 text-xs shadow-2xl shadow-black/40">
+    <div className="rounded-xl border border-border bg-background/95 px-3 py-2 text-xs shadow-2xl shadow-black/40">
       <p className="font-medium text-foreground">
         {point.topic} · {point.difficulty}
       </p>

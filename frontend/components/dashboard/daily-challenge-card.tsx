@@ -99,7 +99,7 @@ export function DailyChallengeCard() {
             Daily challenge · {status.date}
           </div>
           {status.completed && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="h-3 w-3" /> Done
             </span>
           )}

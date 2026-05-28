@@ -91,11 +91,11 @@ export default async function CandidateDashboardPage() {
       {showProfileBanner && <ProfileBanner />}
 
       <section className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
-        <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-card/80 p-6 shadow-[0_28px_120px_rgb(0_0_0_/_0.28)] sm:p-8">
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-card/80 p-6 shadow-[0_28px_120px_rgb(0_0_0_/_0.28)] sm:p-8">
           <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
           <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-muted-foreground">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium text-muted-foreground">
                 <Gauge className="h-3.5 w-3.5 text-primary" />
                 Candidate command center
               </div>
@@ -108,7 +108,7 @@ export default async function CandidateDashboardPage() {
                 evidence from completed evaluations.
               </p>
             </div>
-            <div className="grid min-w-[280px] gap-3 rounded-xl border border-white/10 bg-black/20 p-4">
+            <div className="grid min-w-[280px] gap-3 rounded-xl border border-border bg-black/20 p-4">
               <StatusRow
                 icon={<UserCog className="h-4 w-4" />}
                 label="Profile readiness"
@@ -138,7 +138,7 @@ export default async function CandidateDashboardPage() {
           </div>
         </div>
 
-        <aside className="grid gap-3 rounded-2xl border border-white/10 bg-card/70 p-5 shadow-[0_28px_120px_rgb(0_0_0_/_0.2)]">
+        <aside className="grid gap-3 rounded-2xl border border-border bg-card/70 p-5 shadow-[0_28px_120px_rgb(0_0_0_/_0.2)]">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Readiness
           </p>
@@ -147,7 +147,7 @@ export default async function CandidateDashboardPage() {
             <ReadinessStep done={hasTechStack} label="Tech stack calibrated" />
             <ReadinessStep done={hasResume} label="CV uploaded for analysis" />
           </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted/60">
             <div
               className="h-full rounded-full bg-primary transition-all"
               style={{ width: `${profileCompletion}%` }}
@@ -188,7 +188,7 @@ export default async function CandidateDashboardPage() {
         />
         <KpiCard
           icon={<FileText className="h-4 w-4" />}
-          iconBg="bg-blue-500/10 text-blue-300"
+          iconBg="bg-blue-500/10 text-blue-700 dark:text-blue-300"
           label="CV Strength"
           value={cvStrength != null ? String(cvStrength) : hasResume ? "Pending" : "—"}
           sub={cvStrength != null ? "out of 100" : hasResume ? "Generate report to see" : "Upload CV first"}
@@ -336,7 +336,7 @@ function ReadinessStep({ done, label }: { done: boolean; label: string }) {
         className={
           done
             ? "flex h-6 w-6 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary"
-            : "flex h-6 w-6 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-muted-foreground"
+            : "flex h-6 w-6 items-center justify-center rounded-full border border-border bg-muted/40 text-muted-foreground"
         }
       >
         <CheckCircle2 className="h-3.5 w-3.5" />
@@ -368,14 +368,14 @@ function ActionTile({
       className={
         active
           ? "group flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 transition hover:border-primary/50 hover:bg-primary/10"
-          : "group flex items-center gap-3 rounded-xl border border-white/10 bg-card/75 p-4 transition hover:border-white/15 hover:bg-white/[0.05]"
+          : "group flex items-center gap-3 rounded-xl border border-border bg-card/75 p-4 transition hover:border-border hover:bg-muted/50"
       }
     >
       <div
         className={
           active
             ? "flex h-10 w-10 items-center justify-center rounded-lg bg-primary/15 text-primary"
-            : "flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-muted-foreground group-hover:text-foreground"
+            : "flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground group-hover:text-foreground"
         }
       >
         {icon}

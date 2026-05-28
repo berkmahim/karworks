@@ -105,8 +105,8 @@ export function BulkInvitePanel({
             Send invites
           </Button>
         </div>
-        {result && <p className="text-xs text-emerald-400">{result}</p>}
-        {error && <p className="text-xs text-red-400">{error}</p>}
+        {result && <p className="text-xs text-emerald-600 dark:text-emerald-400">{result}</p>}
+        {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
       </CardContent>
     </Card>
   );

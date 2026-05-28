@@ -5,29 +5,18 @@ import { ValidationPipe, Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
-
-/**
- * Variables the app cannot start without in production. In development we
- * still allow the dev defaults so a fresh clone keeps booting; in prod we
- * fail fast with an explicit list rather than serving traffic with broken
- * auth, a missing DB, or a wide-open CORS origin.
- */
-const REQUIRED_PROD_ENV = [
-  'DATABASE_URL',
-  'CLERK_SECRET_KEY',
-  'FRONTEND_URL',
-] as const;
+import {
+  findProductionEnvProblems,
+  resolveCorsOrigin,
+} from './common/config/production-env';
 
 function assertProductionEnv(logger: Logger): void {
-  if (process.env.NODE_ENV !== 'production') return;
-  const missing = REQUIRED_PROD_ENV.filter((key) => !process.env[key]?.trim());
-  if (missing.length === 0) return;
+  const problems = findProductionEnvProblems();
+  if (problems.length === 0) return;
   logger.error(
-    `Refusing to boot in production: missing required env vars: ${missing.join(', ')}`,
+    `Refusing to boot in production:\n  - ${problems.join('\n  - ')}`,
   );
-  throw new Error(
-    `Missing required production env vars: ${missing.join(', ')}`,
-  );
+  throw new Error(`Production env validation failed: ${problems.join('; ')}`);
 }
 
 async function bootstrap() {
@@ -57,9 +46,11 @@ async function bootstrap() {
     }),
   );
 
-  // CORS — tighten origin list per environment in production
+  // CORS — origin allowlist parsed from FRONTEND_URL (comma-separated for
+  // multi-origin setups). Production startup guarantees this is a real
+  // public origin (see assertProductionEnv).
   app.enableCors({
-    origin: process.env.FRONTEND_URL ?? 'http://localhost:3001',
+    origin: resolveCorsOrigin(),
     credentials: true,
   });
 

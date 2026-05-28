@@ -89,9 +89,9 @@ function DataMetric({
   const toneClass = {
     default: "text-foreground",
     primary: "text-primary",
-    success: "text-emerald-400",
-    warning: "text-amber-400",
-    danger: "text-red-400",
+    success: "text-emerald-600 dark:text-emerald-400",
+    warning: "text-amber-600 dark:text-amber-400",
+    danger: "text-red-600 dark:text-red-400",
   }[tone];
 
   return (
@@ -141,12 +141,12 @@ function ScoreToken({
     value == null
       ? "border-border bg-muted/35 text-muted-foreground"
       : value >= 80
-        ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300"
+        ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300"
         : value >= 60
-          ? "border-blue-400/20 bg-blue-400/10 text-blue-300"
+          ? "border-blue-400/20 bg-blue-400/10 text-blue-700 dark:text-blue-300"
           : value >= 40
-            ? "border-amber-400/20 bg-amber-400/10 text-amber-300"
-            : "border-red-400/20 bg-red-400/10 text-red-300";
+            ? "border-amber-400/20 bg-amber-400/10 text-amber-700 dark:text-amber-300"
+            : "border-red-400/20 bg-red-400/10 text-red-700 dark:text-red-300";
 
   return (
     <span

@@ -66,7 +66,7 @@ export function CandidateCollaborationPanel({
           }
         />
         <div className="flex items-center justify-between gap-3">
-          {error ? <p className="text-xs text-red-400">{error}</p> : <span />}
+          {error ? <p className="text-xs text-red-600 dark:text-red-400">{error}</p> : <span />}
           <Button
             type="button"
             className="gap-2"

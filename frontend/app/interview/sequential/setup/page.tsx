@@ -39,7 +39,7 @@ export default async function SequentialJobSetupPage({
       <PublicShell>
         <Card className="border-amber-500/25 bg-amber-500/5">
           <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
-            <AlertTriangle className="h-10 w-10 text-amber-400" />
+            <AlertTriangle className="h-10 w-10 text-amber-600 dark:text-amber-400" />
             <div>
               <h1 className="text-xl font-semibold text-foreground">
                 Job link unavailable
@@ -61,10 +61,10 @@ export default async function SequentialJobSetupPage({
   return (
     <PublicShell>
       <div className="grid gap-6 lg:grid-cols-[1.25fr_0.75fr]">
-        <Card className="overflow-hidden border-white/10 bg-card/85 shadow-[0_28px_120px_rgb(0_0_0_/_0.28)]">
+        <Card className="overflow-hidden border-border bg-card/85 shadow-[0_28px_120px_rgb(0_0_0_/_0.28)]">
           <CardContent className="p-0">
-            <div className="border-b border-white/10 p-6 sm:p-8">
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-300">
+            <div className="border-b border-border p-6 sm:p-8">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                 <BriefcaseBusiness className="h-3.5 w-3.5" />
                 Recruiter interview link
               </div>
@@ -94,10 +94,10 @@ export default async function SequentialJobSetupPage({
                   {job.stages.map((stage, index) => (
                     <div
                       key={stage}
-                      className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
+                      className="rounded-xl border border-border bg-muted/40 p-4"
                     >
                       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-md border border-emerald-400/25 bg-emerald-400/10 text-emerald-300">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-md border border-emerald-400/25 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300">
                           {index + 1}
                         </span>
                         Stage
@@ -173,13 +173,13 @@ export default async function SequentialJobSetupPage({
 
 function PublicShell({ children }: { children: ReactNode }) {
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.13),transparent_32rem),linear-gradient(180deg,#09090b,#0f1115)] px-4 py-10 text-foreground sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-background px-4 py-10 text-foreground sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
         <Link
           href="/"
-          className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-white"
+          className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-foreground"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-md border border-white/10 bg-white/[0.06] text-emerald-300">
+          <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-muted/50 text-emerald-700 dark:text-emerald-300">
             k
           </span>
           karworks

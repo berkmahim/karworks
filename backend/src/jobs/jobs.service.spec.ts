@@ -436,6 +436,31 @@ describe('JobsService', () => {
         label: '70-84',
         count: 1,
       });
+      // Time series is always a fixed-width 12-week window.
+      expect(result.weeklyActivity).toHaveLength(12);
+      // Every bucket has the expected shape regardless of activity volume.
+      expect(result.weeklyActivity[0]).toMatchObject({
+        weekStart: expect.any(String),
+        started: expect.any(Number),
+        completed: expect.any(Number),
+      });
+    });
+
+    it('scopes every panel to a single posting when jobId is passed', async () => {
+      prisma.jobPosting.findMany.mockResolvedValue([makeJob()]);
+      prisma.sequentialInterview.findMany.mockResolvedValue([]);
+      prisma.interview.findMany.mockResolvedValue([]);
+
+      await service.getRecruiterAnalytics(ORG_A, 'job_x');
+
+      expect(prisma.jobPosting.findMany).toHaveBeenCalledWith({
+        where: { clerkOrgId: ORG_A, id: 'job_x' },
+      });
+      expect(prisma.sequentialInterview.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { clerkOrgId: ORG_A, jobId: 'job_x' },
+        }),
+      );
     });
   });
 

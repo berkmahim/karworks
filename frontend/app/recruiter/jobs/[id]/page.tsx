@@ -14,8 +14,10 @@ import { BulkInvitePanel } from "@/components/recruiter/bulk-invite-panel";
 import { ExportCandidatesPdfButton } from "@/components/recruiter/export-candidates-pdf-button";
 import { OrgRequired } from "@/components/recruiter/org-required";
 import { TalentComparison } from "@/components/recruiter/talent-comparison";
+import { RecruiterAnalyticsPanel } from "@/components/recruiter/recruiter-analytics-panel";
 import {
   fetchJob,
+  fetchRecruiterAnalytics,
   fetchRecruiterCandidates,
   fetchRecruiterRadarComparison,
   INTERVIEW_CATEGORY_LABELS,
@@ -39,12 +41,13 @@ export default async function RecruiterJobDetailPage({
   }
 
   const token = await getToken();
-  const [job, candidates] = token
+  const [job, candidates, analytics] = token
     ? await Promise.all([
         fetchJob(id, token),
         fetchRecruiterCandidates(token, id),
+        fetchRecruiterAnalytics(token, id),
       ])
-    : [null, []];
+    : [null, [], null];
 
   if (!job) {
     notFound();
@@ -95,13 +98,13 @@ export default async function RecruiterJobDetailPage({
             {job.description}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs text-muted-foreground">
+            <span className="rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground">
               {INTERVIEW_DIFFICULTY_LABELS[job.seniority]}
             </span>
             {job.stages.map((stage) => (
               <span
                 key={stage}
-                className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-xs text-emerald-300"
+                className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-xs text-emerald-700 dark:text-emerald-300"
               >
                 {INTERVIEW_CATEGORY_LABELS[stage]}
               </span>
@@ -140,6 +143,22 @@ export default async function RecruiterJobDetailPage({
         />
       </section>
 
+      <section className="flex flex-col gap-4">
+        <header>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            Job analytics
+          </p>
+          <h2 className="mt-1 text-lg font-semibold tracking-tight text-foreground">
+            Funnel & activity for this posting
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Pipeline counts, score distribution, stage completion and the
+            12-week activity trend — scoped to this job only.
+          </p>
+        </header>
+        <RecruiterAnalyticsPanel analytics={analytics} />
+      </section>
+
       <BulkInvitePanel jobId={job.id} jobTitle={job.title} />
 
       <TalentComparison
@@ -172,7 +191,7 @@ function SummaryCard({
           </p>
           <p className="mt-1 text-2xl font-semibold text-foreground">{value}</p>
         </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-primary">
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-muted/40 text-primary">
           {icon}
         </div>
       </CardContent>

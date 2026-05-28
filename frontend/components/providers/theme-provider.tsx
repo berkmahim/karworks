@@ -4,28 +4,25 @@ import * as React from "react";
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 
 /**
- * Application theme provider — wraps `next-themes` and defers attribute
- * injection until after mount.
+ * Application theme provider — thin wrapper around `next-themes`.
  *
- * Why the `mounted` gate? On the very first client render, `next-themes`
- * cannot know the user's preferred colour scheme until it reads localStorage,
- * which is unavailable during SSR. Without the gate, the server emits a
- * bare `<html>` while the client immediately swaps in `class="dark"`, causing
- * React to discard the hydrated DOM. In some flows (e.g. Clerk's
- * `afterSignUpUrl` → /onboarding redirect) this manifests as a black screen
- * because the hydration error unmounts the entire tree.
+ * The root layout sets `suppressHydrationWarning` on `<html>` so the
+ * theme-attribute mismatch between the server (no theme known) and the
+ * client (theme read from localStorage / system) is silenced. That's the
+ * pattern next-themes documents.
  *
- * By rendering children transparently until mount, hydration matches the
- * server output exactly and `next-themes` applies the theme on the next
- * client-only render cycle.
+ * We deliberately do NOT gate `children` behind a `mounted` flag. The
+ * previous implementation wrapped children in a hidden `<div>` until
+ * mount, which changed the DOM hierarchy on the next render and forced
+ * the entire client subtree (including `useTransition` state on the
+ * onboarding page) to unmount + remount — surfacing as an apparently
+ * stuck page after `afterSignInUrl` / `afterSignUpUrl` redirect.
+ *
+ * If you need a "theme-aware" UI bit that only renders after mount
+ * (e.g. a current-theme indicator that calls `useTheme()`), gate THAT
+ * component, not the whole tree.
  */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [mounted, setMounted] = React.useState(false);
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
-
   return (
     <NextThemesProvider
       attribute="class"
@@ -33,7 +30,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       enableSystem
       disableTransitionOnChange
     >
-      {mounted ? children : <div style={{ visibility: "hidden" }}>{children}</div>}
+      {children}
     </NextThemesProvider>
   );
 }

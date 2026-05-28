@@ -143,7 +143,7 @@ function StageCard({ stage }: { stage: RecruiterStageScorecard }) {
                 <span className="w-40 shrink-0 truncate text-xs text-muted-foreground">
                   {axis.skill}
                 </span>
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted/50">
                   <div
                     className="h-full rounded-full bg-emerald-400/70"
                     style={{ width: `${Math.max(0, Math.min(100, axis.score))}%` }}
@@ -162,7 +162,7 @@ function StageCard({ stage }: { stage: RecruiterStageScorecard }) {
           <div className="grid gap-4 sm:grid-cols-2">
             {stage.pros.length > 0 && (
               <div>
-                <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                   <ThumbsUp className="h-3.5 w-3.5" /> Strengths
                 </h3>
                 <ul className="flex flex-col gap-1.5">
@@ -176,7 +176,7 @@ function StageCard({ stage }: { stage: RecruiterStageScorecard }) {
             )}
             {stage.cons.length > 0 && (
               <div>
-                <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-400">
+                <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
                   <ThumbsDown className="h-3.5 w-3.5" /> Areas to improve
                 </h3>
                 <ul className="flex flex-col gap-1.5">

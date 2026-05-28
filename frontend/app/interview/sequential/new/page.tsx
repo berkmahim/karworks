@@ -78,7 +78,7 @@ const STAGES_PREVIEW = [
     blurb:
       "30-minute voice interview tailored to your CV + JD. The AI agent asks domain questions calibrated to your seniority.",
     Icon: Wrench,
-    accent: "border-emerald-500/40 text-emerald-300",
+    accent: "border-emerald-500/40 text-emerald-700 dark:text-emerald-300",
     badge: "AI voice",
   },
   {
@@ -111,13 +111,13 @@ const DIFFICULTY_OPTIONS: DifficultyOption[] = [
     level: "JUNIOR",
     blurb: "0-2 years professional.",
     Icon: Briefcase,
-    accent: "border-emerald-500/40 text-emerald-300",
+    accent: "border-emerald-500/40 text-emerald-700 dark:text-emerald-300",
   },
   {
     level: "MID",
     blurb: "2-5 years — production stories, tradeoffs.",
     Icon: Building2,
-    accent: "border-amber-500/40 text-amber-300",
+    accent: "border-amber-500/40 text-amber-700 dark:text-amber-300",
   },
   {
     level: "SENIOR",
@@ -264,11 +264,11 @@ export default function NewSequentialInterviewPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 px-4 py-10 text-slate-100">
+    <div className="min-h-screen bg-background px-4 py-10 text-foreground">
       <div className="mx-auto max-w-4xl">
         <Link
           href="/dashboard"
-          className="mb-8 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200"
+          className="mb-8 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to dashboard
@@ -278,7 +278,7 @@ export default function NewSequentialInterviewPage() {
         <div className="mb-10">
           <Badge
             variant="outline"
-            className="mb-4 border-slate-700 text-slate-400"
+            className="mb-4 border-border text-muted-foreground"
           >
             <Layers className="mr-1.5 h-3 w-3" />
             Full interview pipeline
@@ -286,7 +286,7 @@ export default function NewSequentialInterviewPage() {
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
             Run a complete interview pipeline.
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400 sm:text-base">
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
             HR → Technical → Live Coding, all in order. The AI handles every
             stage; you only pick the role and seniority once.
           </p>
@@ -297,7 +297,7 @@ export default function NewSequentialInterviewPage() {
           {STAGES_PREVIEW.map(({ title, blurb, Icon, accent, badge }, i) => (
             <Card
               key={title}
-              className="relative overflow-hidden border-slate-800 bg-slate-900/60 p-4"
+              className="relative overflow-hidden border-border bg-card p-4"
             >
               <div className="mb-2 flex items-center justify-between">
                 <div
@@ -308,17 +308,17 @@ export default function NewSequentialInterviewPage() {
                 >
                   <Icon className="h-4 w-4" />
                 </div>
-                <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 text-[9px] uppercase tracking-wider text-slate-400">
+                <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[9px] uppercase tracking-wider text-muted-foreground">
                   {badge}
                 </span>
               </div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Stage {i + 1}
               </div>
-              <div className="mt-0.5 text-sm font-semibold text-slate-100">
+              <div className="mt-0.5 text-sm font-semibold text-foreground">
                 {title}
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-400">
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                 {blurb}
               </p>
             </Card>
@@ -328,16 +328,16 @@ export default function NewSequentialInterviewPage() {
         {/* Step 1 — Seniority */}
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-lg font-medium text-slate-200">
+            <h2 className="text-lg font-medium text-foreground">
               1. Seniority
             </h2>
             {difficulty && (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-muted-foreground">
                 {INTERVIEW_DIFFICULTY_LABELS[difficulty]}
               </span>
             )}
           </div>
-          <p className="mb-4 text-xs text-slate-400">
+          <p className="mb-4 text-xs text-muted-foreground">
             Calibrates both the technical interview's depth and the coding
             problem we pick from the bank. All three stages share this bar.
           </p>
@@ -350,8 +350,8 @@ export default function NewSequentialInterviewPage() {
                   type="button"
                   onClick={() => setDifficulty(level)}
                   className={cn(
-                    "group relative rounded-xl border bg-slate-900 p-3 text-left transition",
-                    "border-slate-800 hover:border-slate-700",
+                    "group relative rounded-xl border bg-card p-3 text-left transition",
+                    "border-border hover:border-border",
                     selected && [
                       "ring-2 ring-offset-2 ring-offset-slate-950",
                       accent,
@@ -364,15 +364,15 @@ export default function NewSequentialInterviewPage() {
                       "mb-2 inline-flex h-8 w-8 items-center justify-center rounded-lg border",
                       selected
                         ? accent
-                        : "border-slate-800 text-slate-400 group-hover:text-slate-200",
+                        : "border-border text-muted-foreground group-hover:text-foreground",
                     )}
                   >
                     <Icon className="h-3.5 w-3.5" />
                   </div>
-                  <div className="text-sm font-semibold text-slate-100">
+                  <div className="text-sm font-semibold text-foreground">
                     {INTERVIEW_DIFFICULTY_LABELS[level]}
                   </div>
-                  <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
+                  <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
                     {blurb}
                   </p>
                 </button>
@@ -384,19 +384,19 @@ export default function NewSequentialInterviewPage() {
         {/* Step 2 — JD */}
         <section className="mb-10">
           <div className="mb-2 flex items-baseline justify-between">
-            <h2 className="text-lg font-medium text-slate-200">
+            <h2 className="text-lg font-medium text-foreground">
               2. Job description{" "}
-              <span className="ml-1 text-xs font-normal text-emerald-400">
+              <span className="ml-1 text-xs font-normal text-emerald-600 dark:text-emerald-400">
                 ★ recommended
               </span>
             </h2>
             {jobDescription.trim().length > 0 && (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-muted-foreground">
                 {jobDescription.trim().length} chars
               </span>
             )}
           </div>
-          <p className="mb-3 text-xs text-slate-400">
+          <p className="mb-3 text-xs text-muted-foreground">
             Paste the JD you're preparing for. Every stage uses this — the
             technical agent biases its probing toward the role's skills, and
             the coding stage picks a problem that matches.
@@ -411,21 +411,21 @@ export default function NewSequentialInterviewPage() {
             placeholder="Title, requirements, tech stack, day-to-day responsibilities. The more detail, the sharper the questions."
             maxLength={8000}
             rows={8}
-            className="w-full resize-y rounded-lg border border-slate-800 bg-slate-900 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-600 focus:border-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-700"
+            className="w-full resize-y rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-border focus:outline-none focus:ring-1 focus:ring-border"
           />
         </section>
 
         {/* Step 3 — Spoken language */}
         <section className="mb-10">
           <div className="mb-2 flex items-baseline justify-between">
-            <h2 className="text-lg font-medium text-slate-200">
+            <h2 className="text-lg font-medium text-foreground">
               3. Spoken language
             </h2>
             {language && (
-              <span className="text-xs text-slate-500">{language}</span>
+              <span className="text-xs text-muted-foreground">{language}</span>
             )}
           </div>
-          <p className="mb-3 text-xs text-slate-400">
+          <p className="mb-3 text-xs text-muted-foreground">
             The agent speaks and listens in this language for both voice
             stages (HR + Technical). Pre-filled from your profile.
           </p>
@@ -435,7 +435,7 @@ export default function NewSequentialInterviewPage() {
           <Select value={language} onValueChange={setLanguage}>
             <SelectTrigger
               id="spoken-language"
-              className="w-full max-w-xs border-slate-800 bg-slate-900 text-slate-100"
+              className="w-full max-w-xs border-border bg-card text-foreground"
             >
               <SelectValue placeholder="Choose language" />
             </SelectTrigger>
@@ -451,10 +451,10 @@ export default function NewSequentialInterviewPage() {
 
         {/* Step 4 — Preferred coding language */}
         <section className="mb-10">
-          <h2 className="mb-2 text-lg font-medium text-slate-200">
+          <h2 className="mb-2 text-lg font-medium text-foreground">
             4. Preferred coding language
           </h2>
-          <p className="mb-4 text-xs text-slate-400">
+          <p className="mb-4 text-xs text-muted-foreground">
             Opens the editor in this language when you reach the coding
             stage. You can still switch languages inside the editor.
           </p>
@@ -468,7 +468,7 @@ export default function NewSequentialInterviewPage() {
                   "rounded-lg border px-4 py-2 text-sm font-medium transition",
                   codingLanguage === lang
                     ? "border-primary/60 bg-primary/10 text-primary"
-                    : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700",
+                    : "border-border bg-card text-muted-foreground hover:border-border",
                 )}
               >
                 {CODING_LANGUAGE_LABELS[lang]}
@@ -485,11 +485,11 @@ export default function NewSequentialInterviewPage() {
           <button
             type="button"
             onClick={() => setShowAdvanced((v) => !v)}
-            className="flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200"
+            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
           >
             <SlidersHorizontal className="h-4 w-4" />
             {showAdvanced ? "Hide" : "Show"} advanced settings
-            <span className="text-xs text-slate-600">
+            <span className="text-xs text-muted-foreground">
               · force a specific track for the Technical stage
             </span>
           </button>
@@ -498,11 +498,11 @@ export default function NewSequentialInterviewPage() {
             <div className="mt-5 flex flex-col gap-6">
               <div>
                 <div className="mb-3 flex items-baseline justify-between">
-                  <h3 className="text-sm font-medium text-slate-300">
+                  <h3 className="text-sm font-medium text-muted-foreground">
                     Discipline (optional)
                   </h3>
                   {discipline && (
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-muted-foreground">
                       {DISCIPLINE_LABELS[discipline]}
                     </span>
                   )}
@@ -523,7 +523,7 @@ export default function NewSequentialInterviewPage() {
                         "rounded-lg border px-3 py-1.5 text-xs font-medium transition",
                         discipline === d
                           ? "border-primary/60 bg-primary/10 text-primary"
-                          : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700",
+                          : "border-border bg-card text-muted-foreground hover:border-border",
                       )}
                     >
                       {DISCIPLINE_LABELS[d]}
@@ -535,11 +535,11 @@ export default function NewSequentialInterviewPage() {
               {discipline && (
                 <div>
                   <div className="mb-3 flex items-baseline justify-between">
-                    <h3 className="text-sm font-medium text-slate-300">
+                    <h3 className="text-sm font-medium text-muted-foreground">
                       Specialization (optional)
                     </h3>
                     {specialization && (
-                      <span className="text-xs text-slate-500">
+                      <span className="text-xs text-muted-foreground">
                         {SPECIALIZATION_LABELS[specialization]}
                       </span>
                     )}
@@ -554,19 +554,19 @@ export default function NewSequentialInterviewPage() {
                           type="button"
                           onClick={() => setSpecialization(spec)}
                           className={cn(
-                            "rounded-lg border bg-slate-900 p-3 text-left text-sm transition",
-                            "border-slate-800 hover:border-slate-700",
+                            "rounded-lg border bg-card p-3 text-left text-sm transition",
+                            "border-border hover:border-border",
                             selected &&
                               "border-primary/60 bg-primary/10 ring-1 ring-primary/40",
                             isGeneral && !selected && "border-dashed",
                           )}
                         >
                           <div className="flex items-center justify-between gap-3">
-                            <span className="font-medium text-slate-100">
+                            <span className="font-medium text-foreground">
                               {SPECIALIZATION_LABELS[spec]}
                             </span>
                             {isGeneral && (
-                              <span className="text-[10px] uppercase tracking-wider text-slate-500">
+                              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
                                 generic
                               </span>
                             )}
@@ -582,19 +582,19 @@ export default function NewSequentialInterviewPage() {
         </section>
 
         {/* Submit */}
-        <Card className="border-slate-800 bg-slate-900/60 p-6">
+        <Card className="border-border bg-card p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-muted-foreground">
                 You're about to start a full pipeline
               </p>
-              <p className="mt-1 text-lg font-semibold text-slate-100">
+              <p className="mt-1 text-lg font-semibold text-foreground">
                 HR · Technical · Coding ·{" "}
                 {difficulty
                   ? INTERVIEW_DIFFICULTY_LABELS[difficulty]
                   : "—"}
               </p>
-              {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
+              {error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
             </div>
             <Button
               size="lg"

@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -95,6 +96,10 @@ export class RecruiterCandidatesController {
   }
 
   @Get('export/pdf')
+  // Bulk PDF is the heaviest endpoint here: one getCandidateDetail DB
+  // round-trip per candidate plus a full @react-pdf render. Cap tighter
+  // than the global 60/min so a scripted loop can't pin the event loop.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Export candidate scorecards as a branded PDF' })
   async exportPdf(
     @Req() req: AuthenticatedRequest,

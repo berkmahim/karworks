@@ -170,7 +170,7 @@ function Row({ interview }: { interview: InterviewListItem }) {
         {interview.hasEvaluation ? (
           <Link
             href={`/interview/${interview.id}/results`}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/10 hover:text-primary"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-muted/40 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/10 hover:text-primary"
             aria-label="View scorecard"
           >
             <ArrowRight className="h-4 w-4" />
@@ -210,20 +210,20 @@ function StatusBadge({
 }) {
   if (hasEvaluation) {
     return (
-      <Badge className="gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] text-emerald-400">
+      <Badge className="gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] text-emerald-600 dark:text-emerald-400">
         <CheckCircle2 className="h-3 w-3" /> Evaluated
       </Badge>
     );
   }
   if (status === "PENDING" || status === "IN_PROGRESS") {
     return (
-      <Badge className="gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] text-amber-400">
+      <Badge className="gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] text-amber-600 dark:text-amber-400">
         <Clock className="h-3 w-3" /> In progress
       </Badge>
     );
   }
   return (
-    <Badge className="gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[10px] text-red-400">
+    <Badge className="gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[10px] text-red-600 dark:text-red-400">
       <AlertCircle className="h-3 w-3" /> {status}
     </Badge>
   );

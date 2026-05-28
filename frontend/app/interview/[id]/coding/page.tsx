@@ -507,10 +507,10 @@ export default function CodingInterviewPage() {
 
   if (problemError) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4 text-slate-100">
+      <div className="min-h-screen bg-background flex items-center justify-center px-4 text-foreground">
         <div className="max-w-md text-center flex flex-col gap-4">
-          <AlertTriangle className="h-10 w-10 text-amber-400 mx-auto" />
-          <p className="text-sm text-slate-300">{problemError}</p>
+          <AlertTriangle className="h-10 w-10 text-amber-600 dark:text-amber-400 mx-auto" />
+          <p className="text-sm text-muted-foreground">{problemError}</p>
           <Button
             variant="outline"
             // Live coding and the voice interview are TWO independent
@@ -532,16 +532,16 @@ export default function CodingInterviewPage() {
 
   if (!problem) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400">
+      <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground">
         <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
   }
 
   return (
-    <main className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
+    <main className="flex min-h-screen flex-col bg-background text-foreground">
       {/* Header */}
-      <header className="flex flex-shrink-0 flex-col gap-3 border-b border-slate-800 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+      <header className="flex flex-shrink-0 flex-col gap-3 border-b border-border px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <Button
             variant="ghost"
@@ -553,19 +553,19 @@ export default function CodingInterviewPage() {
             // is /dashboard; sequential coding stages route to the
             // pipeline overview via the ?sequentialId= query param.
             onClick={() => router.push(backDestination)}
-            className="min-h-11 gap-1.5 text-slate-400 hover:text-slate-200"
+            className="min-h-11 gap-1.5 text-muted-foreground hover:text-foreground"
             aria-label={backLabel}
           >
             <ArrowLeft className="h-4 w-4" />
             Back
           </Button>
-          <div className="h-5 w-px bg-slate-800" />
+          <div className="h-5 w-px bg-muted" />
           <h1 className="min-w-0 max-w-full truncate text-base font-semibold">
             {problem.title}
           </h1>
           <Badge
             variant="outline"
-            className="border-slate-700 text-slate-300 text-[10px] uppercase tracking-wider"
+            className="border-border text-muted-foreground text-[10px] uppercase tracking-wider"
           >
             {problem.difficulty}
           </Badge>
@@ -592,7 +592,7 @@ export default function CodingInterviewPage() {
               header isn't cluttered before the candidate has typed. */}
           {saveStatus !== "idle" && (
             <span
-              className="text-[10px] text-slate-500 tabular-nums"
+              className="text-[10px] text-muted-foreground tabular-nums"
               aria-live="polite"
             >
               {saveStatus === "saving" ? "Saving…" : "Saved"}
@@ -602,7 +602,7 @@ export default function CodingInterviewPage() {
             value={language}
             onValueChange={(v) => handleLanguageChange(v as CodingLanguage)}
           >
-            <SelectTrigger className="min-h-11 w-[140px] border-slate-800 bg-slate-900 text-slate-100">
+            <SelectTrigger className="min-h-11 w-[140px] border-border bg-card text-foreground">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -621,7 +621,7 @@ export default function CodingInterviewPage() {
             size="sm"
             onClick={handleHintRequest}
             disabled={hintLoading || running || submitting}
-            className="min-h-11 gap-1.5 text-slate-400 hover:text-amber-300"
+            className="min-h-11 gap-1.5 text-muted-foreground hover:text-amber-700 dark:text-amber-300"
             title="Ask the AI for a one-sentence nudge — recorded for transparency"
           >
             {hintLoading ? (
@@ -631,7 +631,7 @@ export default function CodingInterviewPage() {
             )}
             Hint
             {hints.length > 0 && (
-              <span className="ml-0.5 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+              <span className="ml-0.5 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
                 {hints.length}
               </span>
             )}
@@ -683,7 +683,7 @@ export default function CodingInterviewPage() {
       {/* Split body */}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Left: problem statement */}
-        <aside className="max-h-[42vh] overflow-y-auto border-b border-slate-800 p-4 lg:max-h-none lg:w-[42%] lg:min-w-[360px] lg:max-w-[640px] lg:border-b-0 lg:border-r lg:p-6">
+        <aside className="max-h-[42vh] overflow-y-auto border-b border-border p-4 lg:max-h-none lg:w-[42%] lg:min-w-[360px] lg:max-w-[640px] lg:border-b-0 lg:border-r lg:p-6">
           <ProblemStatement problem={problem} />
           {/* Hint history — appears below the problem statement once
               the candidate has asked for at least one hint. Sits in
@@ -693,7 +693,7 @@ export default function CodingInterviewPage() {
               results down. */}
           {(hints.length > 0 || hintError) && (
             <section className="mt-6 flex flex-col gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
                 <Lightbulb className="h-3.5 w-3.5" />
                 Hints used ({hints.length})
               </h3>
@@ -703,17 +703,17 @@ export default function CodingInterviewPage() {
                     key={h.hintNumber}
                     className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs"
                   >
-                    <div className="font-semibold text-amber-300 mb-0.5">
+                    <div className="font-semibold text-amber-700 dark:text-amber-300 mb-0.5">
                       Hint {h.hintNumber}
                     </div>
-                    <div className="text-slate-200 leading-relaxed">
+                    <div className="text-foreground leading-relaxed">
                       {h.content}
                     </div>
                   </li>
                 ))}
               </ul>
               {hintError && (
-                <p className="text-xs text-red-400">{hintError}</p>
+                <p className="text-xs text-red-600 dark:text-red-400">{hintError}</p>
               )}
             </section>
           )}
@@ -743,7 +743,7 @@ export default function CodingInterviewPage() {
               }}
             />
           </div>
-          <div className="flex-shrink-0 border-t border-slate-800 max-h-[40%] overflow-y-auto bg-slate-900/40">
+          <div className="flex-shrink-0 border-t border-border max-h-[40%] overflow-y-auto bg-card">
             <TestResultsPanel
               result={lastResult}
               mode={lastResultMode}
@@ -797,7 +797,7 @@ function ProblemStatement({ problem }: { problem: CodingProblem }) {
     <div className="flex flex-col gap-5">
       <div>
         <div className="flex items-center gap-2 mb-2">
-          <h2 className="text-xl font-semibold text-slate-100">
+          <h2 className="text-xl font-semibold text-foreground">
             {problem.title}
           </h2>
         </div>
@@ -806,7 +806,7 @@ function ProblemStatement({ problem }: { problem: CodingProblem }) {
             <Badge
               key={t}
               variant="outline"
-              className="border-slate-700 bg-slate-900 text-[10px] uppercase tracking-wider text-slate-400"
+              className="border-border bg-card text-[10px] uppercase tracking-wider text-muted-foreground"
             >
               {t}
             </Badge>
@@ -818,31 +818,31 @@ function ProblemStatement({ problem }: { problem: CodingProblem }) {
           renderer (rehype-react / @next/mdx) when we have problems with
           richer formatting. For Two Sum the description is plain enough that
           newline-paragraph rendering is fine. */}
-      <div className="text-sm leading-relaxed text-slate-300 whitespace-pre-wrap">
+      <div className="text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap">
         {problem.description}
       </div>
 
       {problem.examples.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Examples
           </h3>
           {problem.examples.map((ex, i) => (
             <Card
               key={i}
-              className="border-slate-800 bg-slate-900/40 p-3 text-xs space-y-1.5"
+              className="border-border bg-card p-3 text-xs space-y-1.5"
             >
-              <div className="font-mono text-slate-200">
-                <span className="text-slate-500">Input: </span>
+              <div className="font-mono text-foreground">
+                <span className="text-muted-foreground">Input: </span>
                 {ex.input}
               </div>
-              <div className="font-mono text-slate-200">
-                <span className="text-slate-500">Output: </span>
+              <div className="font-mono text-foreground">
+                <span className="text-muted-foreground">Output: </span>
                 {ex.output}
               </div>
               {ex.explanation && (
-                <div className="text-slate-400">
-                  <span className="text-slate-500">Why: </span>
+                <div className="text-muted-foreground">
+                  <span className="text-muted-foreground">Why: </span>
                   {ex.explanation}
                 </div>
               )}
@@ -853,10 +853,10 @@ function ProblemStatement({ problem }: { problem: CodingProblem }) {
 
       {problem.constraints.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Constraints
           </h3>
-          <ul className="text-xs text-slate-400 space-y-1">
+          <ul className="text-xs text-muted-foreground space-y-1">
             {problem.constraints.map((c, i) => (
               <li key={i} className="font-mono">
                 · {c}
@@ -867,7 +867,7 @@ function ProblemStatement({ problem }: { problem: CodingProblem }) {
       )}
 
       {problem.hiddenTestCount > 0 && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted-foreground">
           {problem.hiddenTestCount} hidden test case
           {problem.hiddenTestCount === 1 ? "" : "s"} will be graded on
           submit.
@@ -909,10 +909,10 @@ function TestResultsPanel({
 }) {
   if (!result) {
     return (
-      <div className="px-4 py-6 text-xs text-slate-500">
-        Click <span className="font-medium text-slate-400">Run</span> to
+      <div className="px-4 py-6 text-xs text-muted-foreground">
+        Click <span className="font-medium text-muted-foreground">Run</span> to
         execute against the visible test cases, or{" "}
-        <span className="font-medium text-slate-400">Submit</span> for the
+        <span className="font-medium text-muted-foreground">Submit</span> for the
         hidden cases too.
       </div>
     );
@@ -921,12 +921,12 @@ function TestResultsPanel({
   if (result.topLevelError) {
     return (
       <div className="p-4 flex items-start gap-3">
-        <XCircle className="h-4 w-4 text-red-400 mt-0.5 flex-shrink-0" />
+        <XCircle className="h-4 w-4 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
         <div className="flex flex-col gap-1 min-w-0">
-          <p className="text-sm font-semibold text-red-400">
+          <p className="text-sm font-semibold text-red-600 dark:text-red-400">
             {humaniseErrorKind(result.topLevelError.kind)}
           </p>
-          <pre className="text-xs text-slate-300 whitespace-pre-wrap break-all font-mono">
+          <pre className="text-xs text-muted-foreground whitespace-pre-wrap break-all font-mono">
             {result.topLevelError.message}
           </pre>
         </div>
@@ -949,23 +949,23 @@ function TestResultsPanel({
       >
         <div className="flex items-center gap-2">
           {allPassed ? (
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           ) : (
-            <XCircle className="h-4 w-4 text-amber-400" />
+            <XCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           )}
           <span
             className={cn(
               "text-sm font-semibold",
-              allPassed ? "text-emerald-400" : "text-amber-400",
+              allPassed ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400",
             )}
           >
             {result.passedCount} / {result.totalCount} passed
           </span>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-muted-foreground">
             · {mode === "submit" ? "Final submission" : "Run (visible only)"}
           </span>
         </div>
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-muted-foreground">
           {result.totalRuntimeMs} ms
           {result.totalMemoryKb !== null
             ? ` · ${(result.totalMemoryKb / 1024).toFixed(1)} MB`
@@ -980,8 +980,8 @@ function TestResultsPanel({
           instinct after Submit is to scan the test-results panel
           inline; ripping them to a new page would feel jarring. */}
       {mode === "submit" && (
-        <div className="border-b border-slate-800 bg-primary/5 px-4 py-2.5 flex items-center justify-between gap-3">
-          <span className="text-xs text-slate-300">
+        <div className="border-b border-border bg-primary/5 px-4 py-2.5 flex items-center justify-between gap-3">
+          <span className="text-xs text-muted-foreground">
             Want a deeper look? View the AI code review for this
             submission.
           </span>
@@ -1007,8 +1007,8 @@ function TestResultsPanel({
           finishing the current SESSION's problems before bouncing
           back to the sequential overview. */}
       {mode === "submit" && nextProblemId && (
-        <div className="border-b border-slate-800 bg-primary/5 px-4 py-2.5 flex items-center justify-between gap-3">
-          <span className="text-xs text-slate-300">
+        <div className="border-b border-border bg-primary/5 px-4 py-2.5 flex items-center justify-between gap-3">
+          <span className="text-xs text-muted-foreground">
             Submission locked in. Ready for the next problem in this
             session?
           </span>
@@ -1027,8 +1027,8 @@ function TestResultsPanel({
           Suppressed when there's a next problem in THIS session, since
           the candidate should finish the session's problems first. */}
       {mode === "submit" && sequentialId && !nextProblemId && (
-        <div className="border-b border-slate-800 bg-primary/5 px-4 py-2.5 flex items-center justify-between gap-3">
-          <span className="text-xs text-slate-300">
+        <div className="border-b border-border bg-primary/5 px-4 py-2.5 flex items-center justify-between gap-3">
+          <span className="text-xs text-muted-foreground">
             Your submission is locked in. Head back to see your combined
             score and review your stages.
           </span>
@@ -1043,7 +1043,7 @@ function TestResultsPanel({
       )}
 
       {/* Per-test rows */}
-      <ul className="divide-y divide-slate-800">
+      <ul className="divide-y divide-border">
         {result.perTest.map((t) => (
           <li
             key={t.testId}
@@ -1053,44 +1053,44 @@ function TestResultsPanel({
             )}
           >
             {t.passed ? (
-              <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 text-emerald-400 flex-shrink-0" />
+              <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
             ) : (
-              <XCircle className="h-3.5 w-3.5 mt-0.5 text-red-400 flex-shrink-0" />
+              <XCircle className="h-3.5 w-3.5 mt-0.5 text-red-600 dark:text-red-400 flex-shrink-0" />
             )}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-medium text-slate-200">
+                <span className="font-medium text-foreground">
                   Test {t.ordinal}
                 </span>
                 {t.isHidden ? (
-                  <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-slate-500">
+                  <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground">
                     <EyeOff className="h-2.5 w-2.5" />
                     Hidden
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-slate-500">
+                  <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground">
                     <Eye className="h-2.5 w-2.5" />
                     Visible
                   </span>
                 )}
-                <span className="text-slate-600">· {t.runtimeMs} ms</span>
+                <span className="text-muted-foreground">· {t.runtimeMs} ms</span>
               </div>
               {!t.passed && (
-                <div className="mt-1 font-mono text-slate-400 space-y-0.5">
+                <div className="mt-1 font-mono text-muted-foreground space-y-0.5">
                   {t.error && (
-                    <div className="text-red-300 whitespace-pre-wrap">
+                    <div className="text-red-700 dark:text-red-300 whitespace-pre-wrap">
                       {t.error}
                     </div>
                   )}
                   {t.expected !== null && (
                     <div>
-                      <span className="text-slate-500">expected: </span>
+                      <span className="text-muted-foreground">expected: </span>
                       {t.expected}
                     </div>
                   )}
                   {t.actual !== null && (
                     <div>
-                      <span className="text-slate-500">got:      </span>
+                      <span className="text-muted-foreground">got:      </span>
                       {t.actual}
                     </div>
                   )}

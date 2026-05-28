@@ -43,6 +43,27 @@ export class RecruiterAnalyticsStatusDto {
   count: number;
 }
 
+/**
+ * One bucket in the weekly activity time series. `weekStart` is the
+ * Monday of an ISO week (UTC). `started` counts interview FLOWS created
+ * inside the bucket; `completed` counts flows whose `completedAt` falls
+ * inside the bucket; `averageScore` is the mean overallScore across
+ * those completions (null when no scored completions in the week).
+ */
+export class RecruiterAnalyticsWeeklyDto {
+  @ApiProperty({ example: '2025-09-01T00:00:00.000Z' })
+  weekStart: string;
+
+  @ApiProperty({ example: 7 })
+  started: number;
+
+  @ApiProperty({ example: 5 })
+  completed: number;
+
+  @ApiProperty({ example: 74, nullable: true })
+  averageScore: number | null;
+}
+
 export class RecruiterAnalyticsResponseDto {
   @ApiProperty({ example: 8 })
   totalJobs: number;
@@ -79,4 +100,12 @@ export class RecruiterAnalyticsResponseDto {
 
   @ApiProperty({ type: [RecruiterAnalyticsStatusDto] })
   interviewStatuses: RecruiterAnalyticsStatusDto[];
+
+  @ApiProperty({
+    type: [RecruiterAnalyticsWeeklyDto],
+    description:
+      'Last 12 ISO weeks of activity (oldest first). Useful for trend ' +
+      'charts on the dashboard and per-job detail page.',
+  })
+  weeklyActivity: RecruiterAnalyticsWeeklyDto[];
 }

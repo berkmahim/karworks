@@ -88,7 +88,7 @@ export default function SequentialOverviewPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400">
+      <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground">
         <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
@@ -96,10 +96,10 @@ export default function SequentialOverviewPage() {
 
   if (error || !session) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4 text-slate-100">
+      <div className="min-h-screen bg-background flex items-center justify-center px-4 text-foreground">
         <div className="max-w-md text-center flex flex-col gap-4">
-          <AlertTriangle className="h-10 w-10 text-amber-400 mx-auto" />
-          <p className="text-sm text-slate-300">
+          <AlertTriangle className="h-10 w-10 text-amber-600 dark:text-amber-400 mx-auto" />
+          <p className="text-sm text-muted-foreground">
             {error ?? "Sequential interview unavailable."}
           </p>
           <Button variant="outline" onClick={() => router.push("/dashboard")}>
@@ -118,13 +118,13 @@ export default function SequentialOverviewPage() {
   ].filter((stage) => hasConfiguredStage(session.configuredStages, stage));
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 px-4 py-10 text-slate-100">
+    <div className="min-h-screen bg-background px-4 py-10 text-foreground">
       <div className="mx-auto max-w-3xl">
         {/* Header */}
         <button
           type="button"
           onClick={() => router.push("/dashboard")}
-          className="mb-8 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200"
+          className="mb-8 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to dashboard
@@ -133,14 +133,14 @@ export default function SequentialOverviewPage() {
         <div className="mb-8">
           <Badge
             variant="outline"
-            className="mb-4 border-slate-700 text-slate-400"
+            className="mb-4 border-border text-muted-foreground"
           >
             Sequential pipeline · {INTERVIEW_DIFFICULTY_LABELS[session.difficulty]}
           </Badge>
           <h1 className="text-3xl font-semibold tracking-tight">
             {isCompleted ? "Pipeline complete." : "Your interview pipeline."}
           </h1>
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-muted-foreground">
             {isCompleted
               ? "You've finished every stage. Combined score below — click any stage to view its full scorecard."
               : "Complete each stage in order. The next stage is highlighted; you can take a break between them."}
@@ -218,21 +218,21 @@ function CombinedScoreCard({
 }) {
   const tone =
     score >= 80
-      ? "text-emerald-400 border-emerald-500/40 bg-emerald-500/5"
+      ? "text-emerald-600 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/5"
       : score >= 60
-        ? "text-amber-400 border-amber-500/40 bg-amber-500/5"
+        ? "text-amber-600 dark:text-amber-400 border-amber-500/40 bg-amber-500/5"
         : "text-rose-400 border-rose-500/40 bg-rose-500/5";
   return (
     <Card className={cn("p-5 flex items-center justify-between", tone)}>
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {isCompleted ? "Combined pipeline score" : "Combined score so far"}
         </div>
         <div className={cn("mt-1 text-3xl font-bold tabular-nums", tone)}>
           {score}
-          <span className="text-base font-normal text-slate-500"> / 100</span>
+          <span className="text-base font-normal text-muted-foreground"> / 100</span>
         </div>
-        <div className="mt-1 text-xs text-slate-500">
+        <div className="mt-1 text-xs text-muted-foreground">
           Average of every stage that has produced a score.
         </div>
       </div>
@@ -307,10 +307,10 @@ function StageCard({
       : "Locked";
 
   const stateColor = isScored
-    ? "text-emerald-400 border-emerald-500/40 bg-emerald-500/10"
+    ? "text-emerald-600 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/10"
     : isNext
       ? "text-primary border-primary/40 bg-primary/10"
-      : "text-slate-600 border-slate-800";
+      : "text-muted-foreground border-border";
 
   // Per-stage primary action.
   // Note: We deliberately keep the destination URLs hard-coded by stage
@@ -395,9 +395,9 @@ function StageCard({
   return (
     <li
       className={cn(
-        "rounded-xl border bg-slate-900/60 p-4 transition",
+        "rounded-xl border bg-card p-4 transition",
         isNext && "border-primary/50 ring-1 ring-primary/30",
-        !isNext && !isScored && "border-slate-800",
+        !isNext && !isScored && "border-border",
         isScored && "border-emerald-500/30",
       )}
     >
@@ -408,10 +408,10 @@ function StageCard({
             className={cn(
               "flex h-10 w-10 items-center justify-center rounded-full border",
               isScored
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                 : isNext
                   ? "border-primary/50 bg-primary/10 text-primary"
-                  : "border-slate-800 bg-slate-900 text-slate-600",
+                  : "border-border bg-card text-muted-foreground",
             )}
           >
             {isScored ? (
@@ -420,7 +420,7 @@ function StageCard({
               <Icon className="h-5 w-5" />
             )}
           </div>
-          <span className="text-[10px] uppercase tracking-wider text-slate-600">
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
             Stage {stageIndex}
           </span>
         </div>
@@ -431,7 +431,7 @@ function StageCard({
             <h3
               className={cn(
                 "text-base font-semibold",
-                isLocked ? "text-slate-500" : "text-slate-100",
+                isLocked ? "text-muted-foreground" : "text-foreground",
               )}
             >
               {presentation.title}
@@ -445,7 +445,7 @@ function StageCard({
               {stateLabel}
             </span>
             {stage.score !== null && (
-              <span className="text-xs font-semibold text-slate-300 tabular-nums">
+              <span className="text-xs font-semibold text-muted-foreground tabular-nums">
                 {stage.score} / 100
               </span>
             )}
@@ -453,7 +453,7 @@ function StageCard({
           <p
             className={cn(
               "mt-0.5 text-xs leading-relaxed",
-              isLocked ? "text-slate-600" : "text-slate-400",
+              isLocked ? "text-muted-foreground" : "text-muted-foreground",
             )}
           >
             {presentation.subtitle}
@@ -462,7 +462,7 @@ function StageCard({
               "Locked" badge as "did I miss a step?". Cheap one-liner that
               tells them exactly what gates this stage. */}
           {isLocked && (
-            <p className="mt-1.5 text-[11px] text-slate-500">
+            <p className="mt-1.5 text-[11px] text-muted-foreground">
               {stage.stage === "coding"
                 ? "Available after the Technical interview is scored."
                 : stage.stage === "technical"

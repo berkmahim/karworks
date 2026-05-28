@@ -65,7 +65,7 @@ export function StartJobPipelineButton({ jobId }: { jobId: string }) {
         )}
         {submitting ? "Starting pipeline..." : "Start interview pipeline"}
       </Button>
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
     </div>
   );
 }

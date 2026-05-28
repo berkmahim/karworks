@@ -78,8 +78,8 @@ export function DeleteInterviewButton({
         disabled={state === "deleting"}
         className={
           state === "confirming"
-            ? "inline-flex items-center gap-1 rounded-md border border-red-500/40 bg-red-500/10 px-2 py-1 text-xs font-medium text-red-400 hover:bg-red-500/20"
-            : "inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-1 text-xs text-muted-foreground hover:border-red-500/30 hover:bg-red-500/5 hover:text-red-400"
+            ? "inline-flex items-center gap-1 rounded-md border border-red-500/40 bg-red-500/10 px-2 py-1 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/20"
+            : "inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-1 text-xs text-muted-foreground hover:border-red-500/30 hover:bg-red-500/5 hover:text-red-600 dark:text-red-400"
         }
         title={
           state === "confirming"
@@ -95,7 +95,7 @@ export function DeleteInterviewButton({
         {state === "confirming" ? "Confirm?" : "Delete"}
       </button>
       {error && (
-        <p className="mt-1 text-[10px] text-red-400">{error}</p>
+        <p className="mt-1 text-[10px] text-red-600 dark:text-red-400">{error}</p>
       )}
     </div>
   );

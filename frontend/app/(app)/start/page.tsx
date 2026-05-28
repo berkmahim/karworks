@@ -419,7 +419,7 @@ export default function StartInterviewPage() {
               <button
                 type="button"
                 onClick={handleBackToCategories}
-                className="inline-flex items-center gap-1.5 self-start rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-white/20 hover:text-foreground sm:self-auto"
+                className="inline-flex items-center gap-1.5 self-start rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground sm:self-auto"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Choose a different category
@@ -468,7 +468,7 @@ export default function StartInterviewPage() {
                   <Select value={language} onValueChange={setLanguage}>
                     <SelectTrigger
                       id="language"
-                      className="w-full max-w-xs border-white/10 bg-black/20"
+                      className="w-full max-w-xs border-border bg-black/20"
                     >
                       <SelectValue placeholder="Choose language" />
                     </SelectTrigger>
@@ -521,7 +521,7 @@ export default function StartInterviewPage() {
                     placeholder="Title, requirements, tech stack, day-to-day responsibilities — the more, the sharper the questions."
                     maxLength={8000}
                     rows={6}
-                    className="w-full resize-y rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/30"
+                    className="w-full resize-y rounded-lg border border-border bg-black/20 px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/30"
                   />
                   {jobDescription.trim().length > 0 && (
                     <span className="text-[10px] text-muted-foreground">
@@ -582,7 +582,7 @@ export default function StartInterviewPage() {
                                     "rounded-lg border bg-black/20 px-3 py-2.5 text-left text-sm transition-colors",
                                     selected
                                       ? "border-primary/40 bg-primary/[0.08] text-foreground"
-                                      : "border-white/10 text-muted-foreground hover:border-white/20 hover:text-foreground",
+                                      : "border-border text-muted-foreground hover:border-border hover:text-foreground",
                                     isGeneral && !selected && "border-dashed",
                                   )}
                                 >
@@ -627,7 +627,7 @@ export default function StartInterviewPage() {
                   {isCoding && ` · ${CODING_LANGUAGE_LABELS[codingLanguage]}`}
                 </p>
                 {error && (
-                  <p className="mt-2 text-xs text-red-400">{error}</p>
+                  <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>
                 )}
               </div>
               <Button
@@ -674,11 +674,11 @@ export default function StartInterviewPage() {
 
 function HeroSection() {
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-card/80 p-6 shadow-[0_28px_120px_rgb(0_0_0_/_0.28)] sm:p-8">
+    <section className="relative overflow-hidden rounded-2xl border border-border bg-card/80 p-6 shadow-[0_28px_120px_rgb(0_0_0_/_0.28)] sm:p-8">
       <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
       <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-xl">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-muted-foreground">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium text-muted-foreground">
             <Sparkles className="h-3.5 w-3.5 text-primary" />
             New interview
           </div>
@@ -693,9 +693,9 @@ function HeroSection() {
         </div>
         <Link
           href="/interview/sequential/new"
-          className="group inline-flex items-center gap-3 self-start rounded-xl border border-white/10 bg-black/20 p-4 transition-colors hover:border-primary/30 hover:bg-primary/[0.04]"
+          className="group inline-flex items-center gap-3 self-start rounded-xl border border-border bg-black/20 p-4 transition-colors hover:border-primary/30 hover:bg-primary/[0.04]"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-md border border-white/10 bg-white/[0.06] text-primary">
+          <div className="flex h-10 w-10 items-center justify-center rounded-md border border-border bg-muted/50 text-primary">
             <Layers className="h-5 w-5" />
           </div>
           <div>
@@ -747,10 +747,10 @@ function CategoryPicker({
               className={cn(
                 "group relative overflow-hidden rounded-2xl border p-5 text-left transition-colors",
                 comingSoon
-                  ? "cursor-not-allowed border-white/10 bg-card/40 opacity-60"
+                  ? "cursor-not-allowed border-border bg-card/40 opacity-60"
                   : active
                     ? "border-primary/40 bg-primary/[0.08] shadow-[0_0_0_1px_rgb(16_185_129_/_0.18)_inset]"
-                    : "border-white/10 bg-card/60 hover:border-primary/30 hover:bg-primary/[0.04]",
+                    : "border-border bg-card/60 hover:border-primary/30 hover:bg-primary/[0.04]",
               )}
             >
               <div className="flex items-start justify-between gap-3">
@@ -759,13 +759,13 @@ function CategoryPicker({
                     "flex h-10 w-10 items-center justify-center rounded-md border",
                     active
                       ? "border-primary/30 bg-primary/10 text-primary"
-                      : "border-white/10 bg-white/[0.06] text-primary",
+                      : "border-border bg-muted/50 text-primary",
                   )}
                 >
                   <Icon className="h-5 w-5" />
                 </div>
                 {comingSoon && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-amber-300">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-amber-700 dark:text-amber-300">
                     <Lock className="h-2.5 w-2.5" />
                     Coming soon
                   </span>
@@ -832,7 +832,7 @@ function DifficultyGrid({
                 "group relative rounded-xl border p-3 text-left transition-colors",
                 selected
                   ? "border-primary/40 bg-primary/[0.08]"
-                  : "border-white/10 bg-black/20 hover:border-white/20 hover:bg-white/[0.03]",
+                  : "border-border bg-black/20 hover:border-border hover:bg-muted/40",
               )}
             >
               {isSuggested && !selected && (
@@ -845,7 +845,7 @@ function DifficultyGrid({
                   "mb-2 inline-flex h-8 w-8 items-center justify-center rounded-md border",
                   selected
                     ? "border-primary/30 bg-primary/10 text-primary"
-                    : "border-white/10 bg-white/[0.04] text-muted-foreground group-hover:text-foreground",
+                    : "border-border bg-muted/40 text-muted-foreground group-hover:text-foreground",
                 )}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -892,7 +892,7 @@ function PreviewSection({
           <button
             type="button"
             onClick={onAdjust}
-            className="inline-flex items-center gap-1.5 self-start rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-white/20 hover:text-foreground sm:self-auto"
+            className="inline-flex items-center gap-1.5 self-start rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground sm:self-auto"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Adjust settings
@@ -900,9 +900,9 @@ function PreviewSection({
         </DataPanelHeader>
         <DataPanelBody className="flex flex-col gap-5">
           {planError && (
-            <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-300">
+            <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
               <p className="font-medium">Plan generation failed</p>
-              <p className="mt-1 text-xs leading-relaxed text-amber-300/80">
+              <p className="mt-1 text-xs leading-relaxed text-amber-700 dark:text-amber-300/80">
                 {planError}. You can still start the interview — the agent
                 will use a generic outline calibrated to your settings.
               </p>
@@ -911,7 +911,7 @@ function PreviewSection({
 
           {plan && (
             <>
-              <div className="rounded-xl border border-white/10 bg-black/20 p-4">
+              <div className="rounded-xl border border-border bg-black/20 p-4">
                 <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">
                   Why this outline
                 </p>
@@ -923,7 +923,7 @@ function PreviewSection({
                 {plan.subareas.map((s, i) => (
                   <li
                     key={i}
-                    className="rounded-lg border border-white/10 bg-white/[0.02] p-4"
+                    className="rounded-lg border border-border bg-muted/40 p-4"
                   >
                     <div className="flex items-start gap-3">
                       <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-xs font-bold text-primary">
@@ -950,7 +950,7 @@ function PreviewSection({
           )}
 
           {!plan && !planError && (
-            <div className="flex items-center justify-center gap-3 rounded-lg border border-white/10 bg-black/20 p-12">
+            <div className="flex items-center justify-center gap-3 rounded-lg border border-border bg-black/20 p-12">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
               <span className="text-sm text-muted-foreground">
                 Generating outline…
@@ -967,7 +967,7 @@ function PreviewSection({
               variant="outline"
               onClick={onRegenerate}
               disabled={regenerating}
-              className="gap-2 border-white/10"
+              className="gap-2 border-border"
             >
               {regenerating ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1037,7 +1037,7 @@ function Pill({
         "rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors",
         active
           ? "border-primary/40 bg-primary/[0.08] text-primary"
-          : "border-white/10 bg-black/20 text-muted-foreground hover:border-white/20 hover:text-foreground",
+          : "border-border bg-black/20 text-muted-foreground hover:border-border hover:text-foreground",
       )}
     >
       {children}

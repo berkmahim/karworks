@@ -66,7 +66,7 @@ export function CandidateRadarComparison({
           {radar.candidates.map((candidate, index) => (
             <span
               key={candidate.sequentialInterviewId}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] text-muted-foreground"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground"
             >
               <span
                 className="h-2 w-2 rounded-full"

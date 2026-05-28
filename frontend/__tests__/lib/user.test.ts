@@ -1,4 +1,4 @@
-import { getDisplayName, getUserRole } from '@/lib/user';
+import { getDisplayName, getUserRole, normalizeUserRole } from '@/lib/user';
 import type { ClerkUserLike } from '@/lib/user';
 
 // ---------------------------------------------------------------------------
@@ -115,6 +115,22 @@ describe('getUserRole', () => {
       publicMetadata: { role: 42 },
     };
     expect(getUserRole(user)).toBeNull();
+  });
+});
+
+describe('normalizeUserRole', () => {
+  it('accepts a candidate role from any trusted source', () => {
+    expect(normalizeUserRole('CANDIDATE')).toBe('CANDIDATE');
+  });
+
+  it('accepts a recruiter role from any trusted source', () => {
+    expect(normalizeUserRole('RECRUITER')).toBe('RECRUITER');
+  });
+
+  it('rejects unknown or malformed role values', () => {
+    expect(normalizeUserRole('candidate')).toBeNull();
+    expect(normalizeUserRole('ADMIN')).toBeNull();
+    expect(normalizeUserRole(undefined)).toBeNull();
   });
 });
 

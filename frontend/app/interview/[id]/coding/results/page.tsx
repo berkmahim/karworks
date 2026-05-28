@@ -138,17 +138,17 @@ export default function CodingResultsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400">
+      <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground">
         <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
   }
   if (error || !results) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4 text-slate-100">
+      <div className="min-h-screen bg-background flex items-center justify-center px-4 text-foreground">
         <div className="max-w-md text-center flex flex-col gap-4">
-          <AlertTriangle className="h-10 w-10 text-amber-400 mx-auto" />
-          <p className="text-sm text-slate-300">
+          <AlertTriangle className="h-10 w-10 text-amber-600 dark:text-amber-400 mx-auto" />
+          <p className="text-sm text-muted-foreground">
             {error ?? "Coding results unavailable."}
           </p>
           <Button
@@ -175,12 +175,12 @@ export default function CodingResultsPage() {
   const backLabel = sequentialId ? "Back to pipeline" : "Back to dashboard";
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 px-4 py-10 text-slate-100">
+    <div className="min-h-screen bg-background px-4 py-10 text-foreground">
       <div className="mx-auto max-w-5xl flex flex-col gap-6">
         <button
           type="button"
           onClick={() => router.push(backDestination)}
-          className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200 w-fit"
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground w-fit"
         >
           <ArrowLeft className="h-4 w-4" />
           {backLabel}
@@ -190,19 +190,19 @@ export default function CodingResultsPage() {
         <div>
           <Badge
             variant="outline"
-            className="mb-3 border-slate-700 text-slate-400"
+            className="mb-3 border-border text-muted-foreground"
           >
             Coding scorecard
           </Badge>
           <h1 className="text-3xl font-semibold tracking-tight flex items-center gap-3 flex-wrap">
             {allPassed ? (
-              <CheckCircle2 className="h-7 w-7 text-emerald-400" />
+              <CheckCircle2 className="h-7 w-7 text-emerald-600 dark:text-emerald-400" />
             ) : (
-              <XCircle className="h-7 w-7 text-amber-400" />
+              <XCircle className="h-7 w-7 text-amber-600 dark:text-amber-400" />
             )}
             {results.passedCount} / {results.totalCount} tests passed
           </h1>
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-muted-foreground">
             Submitted {new Date(results.createdAt).toLocaleString()} ·{" "}
             {results.language} · {results.totalRuntimeMs}ms
             {results.totalMemoryKb !== null
@@ -211,7 +211,7 @@ export default function CodingResultsPage() {
             {results.hints.length > 0 && (
               <>
                 {" · "}
-                <span className="text-amber-400">
+                <span className="text-amber-600 dark:text-amber-400">
                   {results.hints.length} hint
                   {results.hints.length === 1 ? "" : "s"} used
                 </span>
@@ -236,15 +236,14 @@ export default function CodingResultsPage() {
           title="Skill breakdown"
           description="How this submission rated across core coding competencies."
           accentColor="#38bdf8"
-          tone="dark"
         />
 
         {/* ── Per-test breakdown ───────────────────────────────────────── */}
-        <Card className="p-5 border-slate-800 bg-slate-900/60">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-3">
+        <Card className="p-5 border-border bg-card">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">
             Test cases
           </h2>
-          <ul className="divide-y divide-slate-800">
+          <ul className="divide-y divide-border">
             {results.perTestResults.map((t) => (
               <li
                 key={t.testId}
@@ -254,16 +253,16 @@ export default function CodingResultsPage() {
                 )}
               >
                 {t.passed ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 text-emerald-400 flex-shrink-0" />
+                  <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
                 ) : (
-                  <XCircle className="h-3.5 w-3.5 mt-0.5 text-red-400 flex-shrink-0" />
+                  <XCircle className="h-3.5 w-3.5 mt-0.5 text-red-600 dark:text-red-400 flex-shrink-0" />
                 )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium text-slate-200">
+                    <span className="font-medium text-foreground">
                       Test {t.ordinal}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-slate-500">
+                    <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground">
                       {t.isHidden ? (
                         <EyeOff className="h-2.5 w-2.5" />
                       ) : (
@@ -271,24 +270,24 @@ export default function CodingResultsPage() {
                       )}
                       {t.isHidden ? "Hidden" : "Visible"}
                     </span>
-                    <span className="text-slate-600">· {t.runtimeMs} ms</span>
+                    <span className="text-muted-foreground">· {t.runtimeMs} ms</span>
                   </div>
                   {!t.passed && (
-                    <div className="mt-1 font-mono text-slate-400 space-y-0.5">
+                    <div className="mt-1 font-mono text-muted-foreground space-y-0.5">
                       {t.error && (
-                        <div className="text-red-300 whitespace-pre-wrap">
+                        <div className="text-red-700 dark:text-red-300 whitespace-pre-wrap">
                           {t.error}
                         </div>
                       )}
                       {t.expected !== null && (
                         <div>
-                          <span className="text-slate-500">expected: </span>
+                          <span className="text-muted-foreground">expected: </span>
                           {t.expected}
                         </div>
                       )}
                       {t.actual !== null && (
                         <div>
-                          <span className="text-slate-500">got:      </span>
+                          <span className="text-muted-foreground">got:      </span>
                           {t.actual}
                         </div>
                       )}
@@ -301,9 +300,9 @@ export default function CodingResultsPage() {
         </Card>
 
         {/* ── Your submitted code (read-only Monaco) ───────────────────── */}
-        <Card className="p-0 border-slate-800 bg-slate-900/60 overflow-hidden">
-          <div className="border-b border-slate-800 px-5 py-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
+        <Card className="p-0 border-border bg-card overflow-hidden">
+          <div className="border-b border-border px-5 py-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
               Your submission ({results.language})
             </h2>
           </div>
@@ -329,21 +328,21 @@ export default function CodingResultsPage() {
         {/* ── Hint history (if any) ────────────────────────────────────── */}
         {results.hints.length > 0 && (
           <Card className="p-5 border-amber-500/20 bg-amber-500/5">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-amber-400 mb-3 flex items-center gap-2">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-3 flex items-center gap-2">
               <Lightbulb className="h-3.5 w-3.5" />
               Hints used ({results.hints.length})
             </h2>
             <ul className="flex flex-col gap-2">
               {results.hints.map((h) => (
                 <li key={h.hintNumber} className="text-sm">
-                  <span className="font-semibold text-amber-300">
+                  <span className="font-semibold text-amber-700 dark:text-amber-300">
                     Hint {h.hintNumber}:
                   </span>{" "}
-                  <span className="text-slate-200">{h.content}</span>
+                  <span className="text-foreground">{h.content}</span>
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-[11px] text-slate-500">
+            <p className="mt-3 text-[11px] text-muted-foreground">
               Hints don't affect your score today — they're recorded for
               transparency so you (and any recruiter reviewing this
               session) see what assistance you received.
@@ -390,11 +389,11 @@ function CodeReviewSection({
       <Card className="p-5 border-primary/30 bg-primary/5">
         <div className="flex items-center gap-3">
           <Loader2 className="h-4 w-4 animate-spin text-primary" />
-          <p className="text-sm text-slate-200">
+          <p className="text-sm text-foreground">
             Generating your AI code review…
           </p>
         </div>
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-muted-foreground">
           Usually takes 2-4 seconds. Cached after first generation so
           re-visits are instant.
         </p>
@@ -407,10 +406,10 @@ function CodeReviewSection({
       <Card className="p-5 border-amber-500/30 bg-amber-500/5">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-amber-300">
+            <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">
               Code review failed
             </p>
-            <p className="mt-0.5 text-xs text-amber-300/80">{error}</p>
+            <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-300/80">{error}</p>
           </div>
           <Button size="sm" variant="outline" onClick={onRetry}>
             Retry
@@ -426,9 +425,9 @@ function CodeReviewSection({
     CodingCodeReview["codeQualityRating"],
     string
   > = {
-    excellent: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
+    excellent: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
     good: "border-sky-500/40 bg-sky-500/10 text-sky-300",
-    adequate: "border-amber-500/40 bg-amber-500/10 text-amber-300",
+    adequate: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
     needs_work: "border-rose-500/40 bg-rose-500/10 text-rose-300",
   };
 
@@ -449,7 +448,7 @@ function CodeReviewSection({
         </span>
       </div>
 
-      <p className="text-sm text-slate-200 leading-relaxed">
+      <p className="text-sm text-foreground leading-relaxed">
         {review.summary}
       </p>
 
@@ -475,10 +474,10 @@ function CodeReviewSection({
       )}
 
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
           Complexity analysis
         </h3>
-        <p className="text-sm text-slate-300 leading-relaxed">
+        <p className="text-sm text-muted-foreground leading-relaxed">
           {review.bigOAnalysis}
         </p>
       </div>
@@ -496,8 +495,8 @@ function ReviewList({
   tone: "emerald" | "amber" | "sky";
 }) {
   const titleColor = {
-    emerald: "text-emerald-400",
-    amber: "text-amber-400",
+    emerald: "text-emerald-600 dark:text-emerald-400",
+    amber: "text-amber-600 dark:text-amber-400",
     sky: "text-sky-400",
   }[tone];
   if (items.length === 0) return null;
@@ -511,7 +510,7 @@ function ReviewList({
       >
         {title}
       </h3>
-      <ul className="space-y-1.5 text-sm text-slate-200">
+      <ul className="space-y-1.5 text-sm text-foreground">
         {items.map((item, i) => (
           <li key={i} className="leading-relaxed flex gap-1.5">
             <span className={titleColor}>·</span>
