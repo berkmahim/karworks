@@ -7,7 +7,9 @@ import { CandidateReviewControls } from "@/components/recruiter/candidate-review
 import { CandidateCollaborationPanel } from "@/components/recruiter/candidate-collaboration-panel";
 import { OrgRequired } from "@/components/recruiter/org-required";
 import { PrintScorecardButton } from "@/components/recruiter/print-scorecard-button";
+import { SyncToAtsButton } from "@/components/recruiter/sync-to-ats-button";
 import {
+  fetchAtsIntegrations,
   fetchCandidateCollaboration,
   fetchRecruiterCandidateDetail,
   INTERVIEW_CATEGORY_LABELS,
@@ -33,15 +35,21 @@ export default async function RecruiterCandidateDetailPage({
   }
 
   const token = await getToken();
-  const [detail, collaboration] = token
+  const [detail, collaboration, integrations] = token
     ? await Promise.all([
         fetchRecruiterCandidateDetail(token, id),
         fetchCandidateCollaboration(token, id),
+        fetchAtsIntegrations(token),
       ])
-    : [null, []];
+    : [null, [], []];
   if (!detail) {
     notFound();
   }
+
+  // Only providers with stored credentials can receive a candidate push.
+  const connectedAtsProviders = integrations
+    .filter((row) => row.hasCredentials)
+    .map((row) => row.provider);
 
   return (
     <div className="flex flex-col gap-8">
@@ -71,6 +79,10 @@ export default async function RecruiterCandidateDetailPage({
         <div className="flex flex-col items-start gap-3 sm:items-end">
           <PrintScorecardButton
             sequentialInterviewId={detail.sequentialInterviewId}
+          />
+          <SyncToAtsButton
+            sequentialInterviewId={detail.sequentialInterviewId}
+            providers={connectedAtsProviders}
           />
           <div className="text-left sm:text-right">
             <p className="text-xs uppercase tracking-wider text-muted-foreground">

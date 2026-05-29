@@ -48,6 +48,7 @@ import { InterviewResponseDto } from './dto/interview-response.dto';
 import { EvaluationResponseDto } from './dto/evaluation-response.dto';
 import { EvaluationStatusDto } from './dto/evaluation-status.dto';
 import { EvaluationQueueService } from './evaluation-queue.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   fenceUntrusted,
   UNTRUSTED_INPUT_DIRECTIVE,
@@ -357,6 +358,7 @@ export class InterviewsService implements OnModuleInit {
     private readonly problemSelector: CodingProblemSelectorService,
     private readonly codingSubmissions: CodingSubmissionService,
     private readonly evaluationQueue: EvaluationQueueService,
+    private readonly notifications: NotificationsService,
   ) {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
     if (!apiKey) {
@@ -1336,6 +1338,20 @@ export class InterviewsService implements OnModuleInit {
         conversationId,
       },
     });
+
+    // Self-practice scorecards are candidate-owned: notify them their results
+    // are ready with a deep link. Recruiter-flow runs (jobId set) are owned by
+    // the recruiter — we deliberately skip the in-app score notification there
+    // to mirror the neutral candidate email the sequential flow sends.
+    if (!interview.jobId) {
+      await this.notifications.notify({
+        userId: interview.candidateId,
+        type: 'EVALUATION_READY',
+        title: 'Your scorecard is ready',
+        body: `Your interview was scored ${saved.overallScore}/100. Open it for full feedback.`,
+        link: `/interview/${interview.id}/results`,
+      });
+    }
 
     this.logger.log(
       `Evaluation saved for interview ${interview.id} (overall=${saved.overallScore})`,

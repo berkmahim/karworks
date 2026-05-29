@@ -2,10 +2,16 @@ import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mock, MockProxy } from 'jest-mock-extended';
 import { UserRole } from '@prisma/client';
+import type { Response } from 'express';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
+import { GdprService } from './gdpr.service';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { UserResponseDto } from './dto/user-response.dto';
+import {
+  AnonymizeAccountResponseDto,
+  DataExportResponseDto,
+} from './dto/data-export.dto';
 
 /**
  * Controller-level authorization tests.
@@ -17,15 +23,20 @@ import { UserResponseDto } from './dto/user-response.dto';
 describe('UsersController (authorization)', () => {
   let controller: UsersController;
   let service: MockProxy<UsersService>;
+  let gdpr: MockProxy<GdprService>;
 
   const req = (sub: string): AuthenticatedRequest =>
     ({ auth: { sub } }) as AuthenticatedRequest;
 
   beforeEach(async () => {
     service = mock<UsersService>();
+    gdpr = mock<GdprService>();
     const moduleRef: TestingModule = await Test.createTestingModule({
       controllers: [UsersController],
-      providers: [{ provide: UsersService, useValue: service }],
+      providers: [
+        { provide: UsersService, useValue: service },
+        { provide: GdprService, useValue: gdpr },
+      ],
     }).compile();
     controller = moduleRef.get(UsersController);
   });
@@ -71,6 +82,50 @@ describe('UsersController (authorization)', () => {
         }),
       ).toThrow(ForbiddenException);
       expect(service.updateRole).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('GET /users/me/export', () => {
+    it('streams the caller’s own export as a JSON attachment', async () => {
+      const payload = {
+        schemaVersion: 1,
+        user: { id: 'user_self' },
+      } as unknown as DataExportResponseDto;
+      gdpr.exportUserData.mockResolvedValue(payload);
+
+      const res = {
+        setHeader: jest.fn(),
+        send: jest.fn(),
+      } as unknown as Response;
+
+      await controller.exportMyData(req('user_self'), res);
+
+      expect(gdpr.exportUserData).toHaveBeenCalledWith('user_self');
+      expect(res.setHeader).toHaveBeenCalledWith(
+        'Content-Type',
+        'application/json; charset=utf-8',
+      );
+      expect(res.setHeader).toHaveBeenCalledWith(
+        'Content-Disposition',
+        'attachment; filename="karworks-data-export.json"',
+      );
+      expect(res.send).toHaveBeenCalledWith(JSON.stringify(payload, null, 2));
+    });
+  });
+
+  describe('DELETE /users/me', () => {
+    it('anonymizes the caller’s own account', async () => {
+      const dto: AnonymizeAccountResponseDto = {
+        status: 'ANONYMIZED',
+        anonymizedAt: '2026-05-29T12:00:00.000Z',
+        scrubbed: { interviews: 0 },
+      };
+      gdpr.anonymizeAccount.mockResolvedValue(dto);
+
+      await expect(controller.deleteMyAccount(req('user_self'))).resolves.toBe(
+        dto,
+      );
+      expect(gdpr.anonymizeAccount).toHaveBeenCalledWith('user_self');
     });
   });
 

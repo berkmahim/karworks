@@ -140,6 +140,59 @@ export async function updateMyProfile(
 }
 
 // ---------------------------------------------------------------------------
+// GDPR self-service (Articles 15 / 17 / 20)
+// ---------------------------------------------------------------------------
+
+export interface AnonymizeAccountResult {
+  status: "ANONYMIZED";
+  anonymizedAt: string;
+  scrubbed: Record<string, number>;
+}
+
+/**
+ * Fetch the full account data export (GET /users/me/export) as text and trigger
+ * a browser download of `karworks-data-export.json`. The endpoint streams an
+ * attachment; we re-wrap as a Blob so the Bearer token can be sent.
+ */
+export async function downloadMyDataExport(token: string): Promise<void> {
+  const res = await fetch(`${BACKEND_URL}/users/me/export`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`Could not export data (${res.status})`);
+  }
+  const text = await res.text();
+  const blob = new Blob([text], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  try {
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "karworks-data-export.json";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Soft-delete (anonymize) the signed-in account (DELETE /users/me). */
+export async function deleteMyAccount(
+  token: string,
+): Promise<AnonymizeAccountResult> {
+  const res = await fetch(`${BACKEND_URL}/users/me`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`Could not delete account (${res.status})`);
+  }
+  return (await res.json()) as AnonymizeAccountResult;
+}
+
+// ---------------------------------------------------------------------------
 // Deep Evaluation Scorecard
 // ---------------------------------------------------------------------------
 
@@ -481,6 +534,195 @@ export async function fetchReplayInsights(
     return (await res.json()) as ReplayInsightsResponse;
   } catch {
     return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Candidate growth — progress timeline + skill-gap tracker
+// ---------------------------------------------------------------------------
+
+export interface ProgressPoint {
+  interviewId: string;
+  date: string;
+  category: InterviewCategory;
+  difficulty: InterviewDifficulty | null;
+  cvScore: number;
+  interviewScore: number;
+  overallScore: number;
+  deliveryScore: number | null;
+}
+
+export interface ProgressSummary {
+  totalEvaluated: number;
+  averageOverall: number;
+  bestOverall: number;
+  latestOverall: number;
+  firstOverall: number;
+  trend: number;
+  trendDirection: "up" | "down" | "flat";
+}
+
+export interface ProgressCategory {
+  category: InterviewCategory;
+  count: number;
+  averageOverall: number;
+}
+
+export interface ProgressResponse {
+  timeline: ProgressPoint[];
+  summary: ProgressSummary | null;
+  categories: ProgressCategory[];
+}
+
+export interface SkillGap {
+  skill: string;
+  category: InterviewCategory;
+  averageScore: number;
+  latestScore: number;
+  sessionCount: number;
+  trend: number;
+  priority: "focus" | "developing" | "strong";
+  actionHint: string;
+}
+
+export interface SkillGapResponse {
+  gaps: SkillGap[];
+  strengths: SkillGap[];
+  focusInterviewId: string | null;
+  summary: string;
+}
+
+export async function fetchProgress(
+  token: string,
+): Promise<ProgressResponse | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/candidate-insights/progress`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as ProgressResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchSkillGaps(
+  token: string,
+): Promise<SkillGapResponse | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/candidate-insights/skill-gaps`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as SkillGapResponse;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// In-app notification center
+// ---------------------------------------------------------------------------
+
+export type NotificationType =
+  | "EVALUATION_READY"
+  | "GLOBAL_REPORT_READY"
+  | "SKILL_MILESTONE"
+  | "DAILY_CHALLENGE"
+  | "GENERIC";
+
+export interface NotificationItem {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface UnreadCountResponse {
+  unread: number;
+}
+
+export interface MarkAllReadResponse {
+  updated: number;
+}
+
+export async function fetchNotifications(
+  token: string,
+  options: { unreadOnly?: boolean; limit?: number } = {},
+): Promise<NotificationItem[]> {
+  try {
+    const params = new URLSearchParams();
+    if (options.unreadOnly) params.set("unreadOnly", "true");
+    if (options.limit) params.set("limit", String(options.limit));
+    const query = params.toString();
+    const res = await fetch(
+      `${BACKEND_URL}/notifications${query ? `?${query}` : ""}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as NotificationItem[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchUnreadNotificationCount(
+  token: string,
+): Promise<number> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/notifications/unread-count`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return 0;
+    const data = (await res.json()) as UnreadCountResponse;
+    return data.unread;
+  } catch {
+    return 0;
+  }
+}
+
+export async function markNotificationRead(
+  id: string,
+  token: string,
+): Promise<NotificationItem | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/notifications/${id}/read`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as NotificationItem;
+  } catch {
+    return null;
+  }
+}
+
+export async function markAllNotificationsRead(
+  token: string,
+): Promise<number> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/notifications/read-all`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({}),
+    });
+    if (!res.ok) return 0;
+    const data = (await res.json()) as MarkAllReadResponse;
+    return data.updated;
+  } catch {
+    return 0;
   }
 }
 
@@ -2326,10 +2568,25 @@ export interface AtsIntegration {
   status: IntegrationStatus;
   externalTenantId: string | null;
   lastSyncAt: string | null;
+  /** True when encrypted API credentials are stored. The secret is never returned. */
+  hasCredentials: boolean;
+  /** Reason the last test/sync failed, if any. */
+  lastError: string | null;
   createdByUserId: string;
   updatedByUserId: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AtsConnectionResult {
+  ok: boolean;
+  message: string;
+}
+
+export interface AtsSyncResult {
+  ok: boolean;
+  externalId: string | null;
+  message: string;
 }
 
 export interface CreateJobInput {
@@ -2608,6 +2865,35 @@ export async function updateRecruiterCandidateStatus(
   return (await res.json()) as RecruiterCandidateDetail;
 }
 
+export interface BulkUpdateCandidateStatusResult {
+  updated: number;
+  pipelineStatus: CandidatePipelineStatus;
+}
+
+/**
+ * Move many candidate pipelines to one stage in a single request — the kanban
+ * board's bulk action. The backend validates org ownership of every id and
+ * applies all-or-nothing.
+ */
+export async function bulkUpdateRecruiterCandidateStatus(
+  token: string,
+  sequentialInterviewIds: string[],
+  pipelineStatus: CandidatePipelineStatus,
+): Promise<BulkUpdateCandidateStatusResult> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/candidates/bulk-status`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ sequentialInterviewIds, pipelineStatus }),
+  });
+  if (!res.ok) {
+    throw new Error(`Could not bulk-update candidate status (${res.status})`);
+  }
+  return (await res.json()) as BulkUpdateCandidateStatusResult;
+}
+
 export async function updateRecruiterCandidateNote(
   token: string,
   sequentialInterviewId: string,
@@ -2821,6 +3107,67 @@ export async function fetchAtsIntegrations(
   }
 }
 
+/**
+ * Store (encrypt at rest) API credentials for an ATS provider. Org-admin only.
+ * Returns the updated integration row (credentials are never echoed back).
+ */
+export async function storeAtsCredentials(
+  token: string,
+  provider: AtsProvider,
+  credentials: string,
+): Promise<AtsIntegration> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/ats/${provider}/credentials`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    cache: "no-store",
+    body: JSON.stringify({ credentials }),
+  });
+  if (!res.ok) {
+    throw new Error(`Could not store ATS credentials (${res.status})`);
+  }
+  return (await res.json()) as AtsIntegration;
+}
+
+/** Test the stored credentials for a provider against its API. */
+export async function testAtsConnection(
+  token: string,
+  provider: AtsProvider,
+): Promise<AtsConnectionResult> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/ats/${provider}/test`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`Could not test ATS connection (${res.status})`);
+  }
+  return (await res.json()) as AtsConnectionResult;
+}
+
+/** Push a completed candidate flow to the provider's ATS. */
+export async function syncCandidateToAts(
+  token: string,
+  provider: AtsProvider,
+  sequentialInterviewId: string,
+): Promise<AtsSyncResult> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/ats/${provider}/sync`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    cache: "no-store",
+    body: JSON.stringify({ sequentialInterviewId }),
+  });
+  if (!res.ok) {
+    throw new Error(`Could not sync candidate to ATS (${res.status})`);
+  }
+  return (await res.json()) as AtsSyncResult;
+}
+
 /** Compare 2-3 selected recruiter candidate flows on shared radar axes. */
 export async function fetchRecruiterRadarComparison(
   token: string,
@@ -2988,5 +3335,271 @@ export async function fetchSequentialInterview(
     return (await res.json()) as SequentialInterviewSession;
   } catch {
     return null;
+  }
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// RECRUITER — JOB TEMPLATES
+// ───────────────────────────────────────────────────────────────────────────
+
+/**
+ * A reusable job-posting blueprint owned by the organization. Every field
+ * except `name` is an optional default the create-job form merges in.
+ */
+export interface JobTemplate {
+  id: string;
+  name: string;
+  title: string | null;
+  description: string | null;
+  seniority: InterviewDifficulty | null;
+  stages: JobStage[];
+  discipline: Discipline | null;
+  specialization: Specialization | null;
+  codingLanguage: string | null;
+  language: string | null;
+  scorecardTemplate: ScorecardTemplate | null;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateJobTemplateInput {
+  name: string;
+  title?: string;
+  description?: string;
+  seniority?: InterviewDifficulty;
+  stages?: JobStage[];
+  discipline?: Discipline;
+  specialization?: Specialization;
+  codingLanguage?: CodingLanguage;
+  language?: string;
+  scorecardTemplate?: ScorecardTemplate;
+}
+
+/**
+ * Partial update. `null` clears a nullable field (title, description,
+ * seniority, stages, discipline, specialization, codingLanguage, language,
+ * scorecardTemplate).
+ */
+export type UpdateJobTemplateInput = {
+  name?: string;
+  title?: string | null;
+  description?: string | null;
+  seniority?: InterviewDifficulty | null;
+  stages?: JobStage[] | null;
+  discipline?: Discipline | null;
+  specialization?: Specialization | null;
+  codingLanguage?: CodingLanguage | null;
+  language?: string | null;
+  scorecardTemplate?: ScorecardTemplate | null;
+};
+
+/** List the org's job templates (recruiter, most-recently-updated first). */
+export async function fetchJobTemplates(token: string): Promise<JobTemplate[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/recruiter/job-templates`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as JobTemplate[];
+  } catch {
+    return [];
+  }
+}
+
+/** Fetch a single template owned by the caller's org. Null on any failure. */
+export async function fetchJobTemplate(
+  id: string,
+  token: string,
+): Promise<JobTemplate | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/recruiter/job-templates/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as JobTemplate;
+  } catch {
+    return null;
+  }
+}
+
+/** Create a reusable job template in the caller's active organization. */
+export async function createJobTemplate(
+  token: string,
+  input: CreateJobTemplateInput,
+): Promise<JobTemplate> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/job-templates`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not create job template (${res.status}): ${body}`);
+  }
+  return (await res.json()) as JobTemplate;
+}
+
+/** Update a template (partial). `null` clears a nullable field. */
+export async function updateJobTemplate(
+  token: string,
+  id: string,
+  input: UpdateJobTemplateInput,
+): Promise<JobTemplate> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/job-templates/${id}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update job template (${res.status}): ${body}`);
+  }
+  return (await res.json()) as JobTemplate;
+}
+
+/** Delete a template owned by the caller's org. */
+export async function deleteJobTemplate(
+  token: string,
+  id: string,
+): Promise<void> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/job-templates/${id}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok && res.status !== 204) {
+    const body = await res.text();
+    throw new Error(`Could not delete job template (${res.status}): ${body}`);
+  }
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// RECRUITER — QUESTION BANK
+// ───────────────────────────────────────────────────────────────────────────
+
+/** A reusable interview question owned by the organization. */
+export interface QuestionBankItem {
+  id: string;
+  prompt: string;
+  category: InterviewCategory;
+  difficulty: InterviewDifficulty | null;
+  tags: string[];
+  notes: string | null;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateQuestionBankItemInput {
+  prompt: string;
+  category: InterviewCategory;
+  difficulty?: InterviewDifficulty;
+  tags?: string[];
+  notes?: string;
+}
+
+/** Partial update. `null` clears `difficulty` / `notes`. */
+export type UpdateQuestionBankItemInput = {
+  prompt?: string;
+  category?: InterviewCategory;
+  difficulty?: InterviewDifficulty | null;
+  tags?: string[];
+  notes?: string | null;
+};
+
+/** Optional list filters: a single stage and a prompt substring match. */
+export interface QuestionBankQuery {
+  category?: InterviewCategory;
+  search?: string;
+}
+
+/**
+ * List the org's question bank, newest-first, with optional category +
+ * case-insensitive prompt search.
+ */
+export async function fetchQuestionBank(
+  token: string,
+  query: QuestionBankQuery = {},
+): Promise<QuestionBankItem[]> {
+  try {
+    const params = new URLSearchParams();
+    if (query.category) params.set("category", query.category);
+    if (query.search) params.set("search", query.search);
+    const qs = params.toString();
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/question-bank${qs ? `?${qs}` : ""}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as QuestionBankItem[];
+  } catch {
+    return [];
+  }
+}
+
+/** Create a reusable question in the caller's active organization. */
+export async function createQuestionBankItem(
+  token: string,
+  input: CreateQuestionBankItemInput,
+): Promise<QuestionBankItem> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/question-bank`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not create question (${res.status}): ${body}`);
+  }
+  return (await res.json()) as QuestionBankItem;
+}
+
+/** Update a question (partial). `null` clears `difficulty` / `notes`. */
+export async function updateQuestionBankItem(
+  token: string,
+  id: string,
+  input: UpdateQuestionBankItemInput,
+): Promise<QuestionBankItem> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/question-bank/${id}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update question (${res.status}): ${body}`);
+  }
+  return (await res.json()) as QuestionBankItem;
+}
+
+/** Delete a question owned by the caller's org. */
+export async function deleteQuestionBankItem(
+  token: string,
+  id: string,
+): Promise<void> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/question-bank/${id}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok && res.status !== 204) {
+    const body = await res.text();
+    throw new Error(`Could not delete question (${res.status}): ${body}`);
   }
 }

@@ -21,6 +21,15 @@ describe("i18n helpers", () => {
     expect(translate("tr", "nav.settings")).toBe("Ayarlar");
   });
 
+  it("translates candidate-growth and notification surfaces in both locales", () => {
+    expect(translate("en", "nav.growth")).toBe("Growth");
+    expect(translate("tr", "nav.growth")).toBe("Gelişim");
+    expect(translate("en", "growth.title")).toBe("Your Growth");
+    expect(translate("tr", "growth.title")).toBe("Gelişiminiz");
+    expect(translate("en", "notifications.title")).toBe("Notifications");
+    expect(translate("tr", "notifications.title")).toBe("Bildirimler");
+  });
+
   it("contains Turkish legacy translations for high-traffic hardcoded screens", () => {
     expect(LEGACY_TR_PHRASES["Start Interview"]).toBe("Mülakata Başla");
     expect(LEGACY_TR_PHRASES["Interview History"]).toBe("Mülakat Geçmişi");

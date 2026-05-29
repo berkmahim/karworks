@@ -1,12 +1,13 @@
 import { auth } from "@clerk/nextjs/server";
 import { OrgRequired } from "@/components/recruiter/org-required";
-import { CandidateLeaderboard } from "@/components/recruiter/candidate-leaderboard";
+import { CandidatesView } from "@/components/recruiter/candidates-view";
 import { fetchJobs, fetchRecruiterCandidates } from "@/lib/api";
 
 /**
- * Standalone candidate leaderboard. Complements the dashboard's
- * radar-comparison widget — that one's for picking two candidates to
- * compare; this one's for browsing the whole pipeline with sort/filter.
+ * Standalone candidate pipeline surface. Offers a drag-and-drop kanban board
+ * and a sortable leaderboard table over the same org-scoped read model.
+ * Complements the dashboard's radar-comparison widget (which is for picking two
+ * candidates to compare).
  */
 export default async function RecruiterCandidatesPage() {
   const { getToken, orgId } = await auth();
@@ -25,16 +26,16 @@ export default async function RecruiterCandidatesPage() {
           Candidates
         </p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight text-foreground">
-          Pipeline leaderboard
+          Candidate pipeline
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Sortable, filterable view of every candidate in the active
-          organization. Open a row to review the scorecard and update pipeline
-          status.
+          Drag candidates across stages on the board, or switch to the sortable
+          leaderboard. Open a card to review the scorecard. Tick cards to move
+          several at once.
         </p>
       </section>
 
-      <CandidateLeaderboard candidates={candidates} jobs={jobs} />
+      <CandidatesView candidates={candidates} jobs={jobs} />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { OrgRequired } from "@/components/recruiter/org-required";
+import { AtsIntegrationPanel } from "@/components/recruiter/ats-integration-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { fetchAtsIntegrations, fetchRecruiterOrgSettings } from "@/lib/api";
@@ -73,22 +74,14 @@ export default async function RecruiterSettingsPage() {
       <Card className="border-border bg-card">
         <CardHeader>
           <CardTitle>ATS integrations</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Store provider API credentials (encrypted at rest) and test the
+            connection. Push individual candidates to a connected ATS from their
+            scorecard page. Org-admins only.
+          </p>
         </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {(["GREENHOUSE", "LEVER", "ASHBY", "WORKABLE"] as const).map(
-            (provider) => {
-              const integration = integrations.find(
-                (item) => item.provider === provider,
-              );
-              return (
-                <PolicyItem
-                  key={provider}
-                  label={provider}
-                  value={integration?.status ?? "DISCONNECTED"}
-                />
-              );
-            },
-          )}
+        <CardContent>
+          <AtsIntegrationPanel initial={integrations} />
         </CardContent>
       </Card>
 

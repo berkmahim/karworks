@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/providers/language-provider";
+import { DataPrivacyCard } from "@/components/account/data-privacy-card";
 import { LOCALE_LABELS, SUPPORTED_LOCALES, type Locale } from "@/lib/i18n";
 import { fetchUserProfile, updateMyProfile } from "@/lib/api";
 
@@ -309,6 +310,8 @@ export default function SettingsPage() {
           </Button>
         </CardContent>
       </Card>
+
+      <DataPrivacyCard />
 
       <p className="text-xs text-muted-foreground">{t("settings.saved")}</p>
     </div>

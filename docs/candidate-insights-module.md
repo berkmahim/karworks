@@ -8,7 +8,7 @@ surfaces. It is intentionally deterministic in this first version: it does not
 call an LLM, create new database tables, or expose public candidate data without
 an explicit publish-consent model.
 
-The module powers five feature tracks:
+The module powers these feature tracks:
 
 - Interview calibration mode: recommended category, discipline,
   specialization, difficulty, and copy for the pre-interview setup flow.
@@ -20,6 +20,12 @@ The module powers five feature tracks:
   the replay page.
 - Benchmarking: candidate scores compared with the current matching
   category/difficulty cohort.
+- Progress dashboard: a chronological score timeline, a first/latest/best/average
+  roll-up with trend direction, and a per-category breakdown across every
+  evaluated interview.
+- Skill-gap tracker: per-axis skill ratings aggregated across all sessions,
+  bucketed into focus/developing/strong, weakest first, with a learning-plan
+  deep link (`focusInterviewId`).
 
 ## API Surface
 
@@ -33,6 +39,8 @@ subject as the candidate id.
 | `GET` | `/candidate-insights/benchmarks` | Returns cohort metrics and percentile-style comparisons. |
 | `GET` | `/candidate-insights/portfolio` | Returns authenticated portfolio preview data. |
 | `GET` | `/candidate-insights/interviews/:id/replay-insights` | Returns replay moments and practice prompts for one owned interview. |
+| `GET` | `/candidate-insights/progress` | Returns the score timeline, roll-up summary, and per-category breakdown. |
+| `GET` | `/candidate-insights/skill-gaps` | Returns weakest-first skill gaps, strengths, and a learning-plan deep link. |
 
 ## Data Flow
 
@@ -57,6 +65,23 @@ Replay intelligence reads one owned evaluated interview. It maps per-question
 feedback into replay moments and builds practice prompts from the same source,
 with delivery notes passed through from evaluation metrics.
 
+Progress reads every completed evaluated interview ordered oldest-first. Each
+becomes a timeline point (CV / interview / overall / delivery scores). The
+summary computes total, average, best, first, and latest overall plus a signed
+`trend` and `trendDirection` (`up` / `down` / `flat`). Categories aggregate the
+overall score per `InterviewCategory`. An empty history returns
+`{ timeline: [], summary: null, categories: [] }`.
+
+Skill gaps aggregate the per-axis `skillRatings` JSON we persist on each voice
+evaluation, keyed by `category::skill` so the same axis name in two categories
+stays distinct. Each axis carries an average score, latest score, session count,
+and a `trend` (latest minus earliest). Axes are bucketed by two thresholds —
+focus (`< 65`), developing (`< 80`), strong (`>= 80`). `gaps` are the non-strong
+axes weakest-first (capped at 8); `strengths` are strong axes (capped at 8).
+`focusInterviewId` is the most recent evaluated interview so the UI can deep-link
+"build a learning plan" straight from a gap. Coding `skillRatings` (nested inside
+the code-review JSON) are deliberately excluded in v1 for simplicity.
+
 ## Design Constraints
 
 - No schema migration in v1. The module derives value from already persisted
@@ -78,7 +103,9 @@ with delivery notes passed through from evaluation metrics.
 - learning-plan generation and ownership rejection;
 - benchmark unlock state and cohort comparison;
 - portfolio preview shaping;
-- replay moment and prompt generation.
+- replay moment and prompt generation;
+- progress empty state, timeline ordering, summary trend, and category roll-up;
+- skill-gap empty state, focus/strength bucketing, and cross-session averaging.
 
 The frontend typed clients live in `frontend/lib/api.ts` and are covered in
 `frontend/__tests__/lib/api.test.ts`.
@@ -91,3 +118,8 @@ The frontend typed clients live in `frontend/lib/api.ts` and are covered in
   scorecard loads and displays the 7-day plan below question coaching.
 - `/interview/[id]/replay` reads replay intelligence alongside the transcript
   and evaluation, then shows the top review moment and next practice prompt.
+- `/growth` reads `/candidate-insights/progress` and `/candidate-insights/skill-gaps`
+  to render the candidate growth dashboard: progress summary, score timeline,
+  per-category breakdown, and the skill-gap tracker with a "build a learning
+  plan" deep link. An empty history shows a "start an interview" call to action.
+  The page is reachable from the candidate sidebar ("Growth", `TrendingUp` icon).

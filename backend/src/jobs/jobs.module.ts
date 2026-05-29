@@ -7,11 +7,15 @@ import { RecruiterAnalyticsController } from './recruiter-analytics.controller';
 import { RecruiterCommunicationsController } from './recruiter-communications.controller';
 import { RecruiterSettingsController } from './recruiter-settings.controller';
 import { RecruiterIntegrationsController } from './recruiter-integrations.controller';
+import { JobTemplatesController } from './job-templates.controller';
+import { QuestionBankController } from './question-bank.controller';
 import { CodingInterviewModule } from '../coding-interview/coding-interview.module';
 import { AuditModule } from '../audit/audit.module';
 import { EmailModule } from '../email/email.module';
 import { OrgModule } from '../org/org.module';
 import { PdfService } from './pdf.service';
+import { JobTemplatesService } from './job-templates.service';
+import { QuestionBankService } from './question-bank.service';
 
 /**
  * Recruiter job-posting module. Exposes the tenant-scoped management API
@@ -29,8 +33,15 @@ import { PdfService } from './pdf.service';
     RecruiterCommunicationsController,
     RecruiterSettingsController,
     RecruiterIntegrationsController,
+    JobTemplatesController,
+    QuestionBankController,
   ],
-  providers: [JobsService, PdfService],
+  providers: [
+    JobsService,
+    PdfService,
+    JobTemplatesService,
+    QuestionBankService,
+  ],
   exports: [JobsService],
 })
 export class JobsModule {}

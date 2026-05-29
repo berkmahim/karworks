@@ -20,6 +20,8 @@ import { JobsModule } from './jobs/jobs.module';
 import { EmailModule } from './email/email.module';
 import { OrgModule } from './org/org.module';
 import { RetentionModule } from './retention/retention.module';
+import { AtsModule } from './ats/ats.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -46,6 +48,8 @@ import { RetentionModule } from './retention/retention.module';
     EmailModule,
     OrgModule,
     RetentionModule,
+    AtsModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [

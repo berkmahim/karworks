@@ -16,6 +16,7 @@ import { GlobalReportResponseDto } from './dto/global-report-response.dto';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { InterviewCategory } from '@prisma/client';
 import { retryOnUniqueConflict } from '../common/prisma/retry-on-unique-conflict';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const PROFILE_INCLUDE = {
   education: true,
@@ -94,6 +95,7 @@ export class CompositeService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly codingSubmissions: CodingSubmissionService,
+    private readonly notifications: NotificationsService,
   ) {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
     if (!apiKey) {
@@ -245,6 +247,17 @@ export class CompositeService {
       `Global report saved for user ${userId} ` +
         `(${evaluations.length} voice eval(s), ${codingScores.length} coding score(s))`,
     );
+
+    // Best-effort fan-out: tell the candidate their refreshed career report is
+    // ready. Never blocks or fails report generation (notify swallows errors).
+    await this.notifications.notify({
+      userId,
+      type: 'GLOBAL_REPORT_READY',
+      title: 'Your career report is ready',
+      body: `We refreshed your career DNA across ${saved.interviewCount} interview(s). See where you stand.`,
+      link: '/reports/global',
+    });
+
     return this.toDto(saved);
   }
 

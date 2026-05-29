@@ -50,6 +50,8 @@ Recruiter routes are protected by `ClerkAuthGuard` and `RecruiterGuard`.
 | `GET` | `/public/jobs/:id` | Public candidate-facing projection for magic-link landing. |
 | `POST` | `/sequential-interviews/from-job` | Candidate starts the posting's configured pipeline. |
 | `GET` | `/recruiter/candidates?jobId=` | Organization-scoped candidate leaderboard rows. |
+| `PATCH` | `/recruiter/candidates/:id/status` | Move one candidate to a pipeline stage. |
+| `POST` | `/recruiter/candidates/bulk-status` | Move many candidates to one stage in a single transaction. |
 | `POST` | `/recruiter/candidates/radar` | Batch radar comparison for 2-3 selected candidate flows. |
 
 ## Data Flow
@@ -89,11 +91,41 @@ Recruiter routes are protected by `ClerkAuthGuard` and `RecruiterGuard`.
   server-side with the top two scored candidates and refetches on re-selection.
 - `/interview/sequential/setup?jobId=<uuid>` renders the public candidate
   landing and starts the tagged pipeline after sign-in.
+- `/recruiter/candidates` is the standalone pipeline surface. A client-side
+  toggle (`components/recruiter/candidates-view.tsx`) switches between a
+  drag-and-drop **kanban board** (`pipeline-kanban.tsx`, default) and the
+  sortable **leaderboard** table (`candidate-leaderboard.tsx`). Both consume the
+  same org-scoped read model so switching never re-fetches.
 - `/recruiter/candidates/[id]` is the candidate drill-down: leaderboard names
   link here to show per-stage scorecards (score, strengths, weaknesses,
   detailed feedback and skill axes), backed by
   `GET /recruiter/candidates/:sequentialInterviewId` (org-scoped, 404 across
   tenants).
+
+## Pipeline Kanban + Bulk Actions
+
+The kanban board renders one column per `CandidatePipelineStatus`
+(NEW → SHORTLISTED → ADVANCED → HIRED → REJECTED) over the leaderboard read
+model, with an optional job filter. There are three ways to move candidates:
+
+1. **Drag a card** onto a target column (native HTML5 drag-and-drop).
+2. **Per-card `<select>`** — the keyboard-accessible fallback for drag.
+3. **Multi-select + bulk bar** — tick cards, pick a target stage, "Move
+   selected".
+
+Single moves call `PATCH /recruiter/candidates/:id/status`; bulk moves call
+`POST /recruiter/candidates/bulk-status` with the selected
+`sequentialInterviewIds` and a target `pipelineStatus`. The board updates local
+state **optimistically** and rolls back on error, then `router.refresh()`
+re-syncs the server read model.
+
+Bulk semantics are **all-or-nothing**: the service de-duplicates ids, validates
+that every id belongs to the active org in one `findMany`, and 404s the whole
+request on any mismatch (no partial apply). The status upserts run inside a
+single `$transaction` wrapped in `retryOnUniqueConflict`, the action is audited
+as `candidate.status.bulk-update`, and the response returns `{ updated,
+pipelineStatus }` (a count, not rows) so the client re-fetches rather than
+trusting echoed data. The bulk DTO caps a single request at 200 ids.
 
 ## Phase 2 Read Models
 

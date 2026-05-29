@@ -1,0 +1,960 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  FileText,
+  Loader2,
+  MessageSquareText,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  DataPanel,
+  DataPanelHeader,
+  DataPanelTitle,
+} from "@/components/ui/data-display";
+import { cn } from "@/lib/utils";
+import {
+  createJobTemplateAction,
+  createQuestionBankItemAction,
+  deleteJobTemplateAction,
+  deleteQuestionBankItemAction,
+  updateJobTemplateAction,
+  updateQuestionBankItemAction,
+} from "@/app/actions/templates";
+import {
+  CODING_LANGUAGE_LABELS,
+  DISCIPLINE_LABELS,
+  INTERVIEW_CATEGORY_LABELS,
+  INTERVIEW_DIFFICULTY_LABELS,
+  SPECIALIZATIONS_BY_DISCIPLINE,
+  SPECIALIZATION_LABELS,
+  type CodingLanguage,
+  type Discipline,
+  type InterviewCategory,
+  type InterviewDifficulty,
+  type JobStage,
+  type JobTemplate,
+  type QuestionBankItem,
+  type Specialization,
+} from "@/lib/api";
+
+const STAGE_OPTIONS: JobStage[] = ["HR", "TECHNICAL", "LIVE_CODING"];
+const DIFFICULTY_OPTIONS: InterviewDifficulty[] = [
+  "INTERN",
+  "JUNIOR",
+  "MID",
+  "SENIOR",
+  "STAFF",
+];
+const LANGUAGE_OPTIONS = ["English", "Turkish", "German", "French", "Spanish"];
+const CODING_LANGUAGE_OPTIONS: CodingLanguage[] = [
+  "javascript",
+  "typescript",
+  "python",
+  "java",
+  "go",
+  "csharp",
+  "cpp",
+];
+const DISCIPLINES: Discipline[] = [
+  "FRONTEND",
+  "BACKEND",
+  "FULLSTACK",
+  "MOBILE",
+  "DEVOPS",
+  "DATA",
+];
+const QUESTION_CATEGORIES: InterviewCategory[] = [
+  "HR",
+  "TECHNICAL",
+  "LIVE_CODING",
+  "SYSTEM_DESIGN",
+];
+
+type Tab = "templates" | "questions";
+
+/**
+ * Recruiter management surface for reusable job-posting blueprints and the
+ * interview question bank. Two tabs share a layout; each is a list with
+ * create/edit dialogs and inline delete. All writes route through server
+ * actions that re-validate `/recruiter/templates`.
+ */
+export function TemplatesManager({
+  templates,
+  questions,
+}: {
+  templates: JobTemplate[];
+  questions: QuestionBankItem[];
+}) {
+  const [tab, setTab] = useState<Tab>("templates");
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap gap-2">
+        <TabButton
+          active={tab === "templates"}
+          onClick={() => setTab("templates")}
+          icon={<FileText className="h-4 w-4" />}
+          label="Job templates"
+          count={templates.length}
+        />
+        <TabButton
+          active={tab === "questions"}
+          onClick={() => setTab("questions")}
+          icon={<MessageSquareText className="h-4 w-4" />}
+          label="Question bank"
+          count={questions.length}
+        />
+      </div>
+
+      {tab === "templates" ? (
+        <JobTemplatesPanel templates={templates} />
+      ) : (
+        <QuestionBankPanel questions={questions} />
+      )}
+    </div>
+  );
+}
+
+function TabButton({
+  active,
+  onClick,
+  icon,
+  label,
+  count,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+  count: number;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        "inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition",
+        active
+          ? "border-primary/60 bg-primary/10 text-primary"
+          : "border-border bg-card text-muted-foreground hover:border-primary/40",
+      )}
+    >
+      {icon}
+      {label}
+      <span className="rounded-full bg-muted/70 px-1.5 text-xs text-muted-foreground">
+        {count}
+      </span>
+    </button>
+  );
+}
+
+// ── Job templates ─────────────────────────────────────────────────────────
+
+function JobTemplatesPanel({ templates }: { templates: JobTemplate[] }) {
+  const [editing, setEditing] = useState<JobTemplate | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  return (
+    <DataPanel>
+      <DataPanelHeader className="flex flex-row items-center justify-between gap-3">
+        <DataPanelTitle
+          eyebrow="Reusable"
+          title="Job templates"
+          description="Blueprints recruiters merge into the create-job form."
+        />
+        <Button className="gap-2" onClick={() => setCreating(true)}>
+          <Plus className="h-4 w-4" />
+          New template
+        </Button>
+      </DataPanelHeader>
+
+      {templates.length === 0 ? (
+        <EmptyState
+          icon={<FileText className="h-5 w-5" />}
+          title="No templates yet"
+          description="Create a template to pre-fill the seniority, stages, and rubric on new postings."
+        />
+      ) : (
+        <ul className="divide-y divide-border border-t border-border">
+          {templates.map((template) => (
+            <li
+              key={template.id}
+              className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <p className="font-medium text-foreground">{template.name}</p>
+                <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                  {template.title || "No default title"}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {template.seniority && (
+                    <Badge variant="outline">
+                      {INTERVIEW_DIFFICULTY_LABELS[template.seniority]}
+                    </Badge>
+                  )}
+                  {template.stages.map((stage) => (
+                    <Badge key={stage} variant="secondary">
+                      {INTERVIEW_CATEGORY_LABELS[stage]}
+                    </Badge>
+                  ))}
+                  {template.scorecardTemplate && (
+                    <Badge variant="outline">Rubric</Badge>
+                  )}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  aria-label={`Edit ${template.name}`}
+                  onClick={() => setEditing(template)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <DeleteButton
+                  label={`Delete ${template.name}`}
+                  onConfirm={() => deleteJobTemplateAction(template.id)}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {creating && (
+        <JobTemplateDialog onClose={() => setCreating(false)} />
+      )}
+      {editing && (
+        <JobTemplateDialog
+          template={editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </DataPanel>
+  );
+}
+
+function JobTemplateDialog({
+  template,
+  onClose,
+}: {
+  template?: JobTemplate;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const isEdit = template !== undefined;
+  const [name, setName] = useState(template?.name ?? "");
+  const [title, setTitle] = useState(template?.title ?? "");
+  const [description, setDescription] = useState(template?.description ?? "");
+  const [seniority, setSeniority] = useState<InterviewDifficulty | "">(
+    template?.seniority ?? "",
+  );
+  const [stages, setStages] = useState<JobStage[]>(template?.stages ?? []);
+  const [language, setLanguage] = useState(template?.language ?? "");
+  const [codingLanguage, setCodingLanguage] = useState<CodingLanguage | "">(
+    (template?.codingLanguage as CodingLanguage | undefined) ?? "",
+  );
+  const [discipline, setDiscipline] = useState<Discipline | "">(
+    template?.discipline ?? "",
+  );
+  const [specialization, setSpecialization] = useState<Specialization | "">(
+    template?.specialization ?? "",
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const specializationOptions = useMemo(
+    () => (discipline ? SPECIALIZATIONS_BY_DISCIPLINE[discipline] : []),
+    [discipline],
+  );
+  const canSubmit = name.trim().length >= 2 && !submitting;
+
+  const toggleStage = (stage: JobStage) =>
+    setStages((prev) =>
+      prev.includes(stage) ? prev.filter((s) => s !== stage) : [...prev, stage],
+    );
+
+  const handleSubmit = async () => {
+    if (!canSubmit) return;
+    setError(null);
+    setSubmitting(true);
+
+    // Only stages that are present gate the track / coding fields.
+    const hasCoding = stages.includes("LIVE_CODING");
+    const hasTechnical = stages.includes("TECHNICAL");
+    const codingValue = hasCoding && codingLanguage ? codingLanguage : null;
+    const disciplineValue = hasTechnical && discipline ? discipline : null;
+    const specializationValue =
+      hasTechnical && discipline && specialization ? specialization : null;
+
+    try {
+      if (template) {
+        // PATCH: send `null` to clear a nullable field.
+        await updateJobTemplateAction(template.id, {
+          name: name.trim(),
+          title: title.trim() || null,
+          description: description.trim() || null,
+          seniority: seniority || null,
+          stages,
+          language: language.trim() || null,
+          codingLanguage: codingValue,
+          discipline: disciplineValue,
+          specialization: specializationValue,
+        });
+      } else {
+        // POST: omit empties so the create payload stays minimal.
+        await createJobTemplateAction({
+          name: name.trim(),
+          ...(title.trim() ? { title: title.trim() } : {}),
+          ...(description.trim() ? { description: description.trim() } : {}),
+          ...(seniority ? { seniority } : {}),
+          stages,
+          ...(language.trim() ? { language: language.trim() } : {}),
+          ...(codingValue ? { codingLanguage: codingValue } : {}),
+          ...(disciplineValue ? { discipline: disciplineValue } : {}),
+          ...(specializationValue
+            ? { specialization: specializationValue }
+            : {}),
+        });
+      }
+      router.refresh();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
+            {isEdit ? "Edit template" : "New job template"}
+          </DialogTitle>
+          <DialogDescription>
+            Defaults the create-job form merges in. Only the name is required.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-4">
+          <Field label="Template name" htmlFor="tpl-name">
+            <Input
+              id="tpl-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Senior Frontend (EU)"
+              maxLength={120}
+            />
+          </Field>
+
+          <Field label="Default job title" htmlFor="tpl-title">
+            <Input
+              id="tpl-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Senior Frontend Engineer"
+              maxLength={200}
+            />
+          </Field>
+
+          <Field label="Default description" htmlFor="tpl-desc">
+            <Textarea
+              id="tpl-desc"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={4}
+              maxLength={8000}
+            />
+          </Field>
+
+          <Field label="Default seniority">
+            <div className="flex flex-wrap gap-2">
+              {DIFFICULTY_OPTIONS.map((level) => (
+                <Chip
+                  key={level}
+                  active={seniority === level}
+                  onClick={() =>
+                    setSeniority((prev) => (prev === level ? "" : level))
+                  }
+                >
+                  {INTERVIEW_DIFFICULTY_LABELS[level]}
+                </Chip>
+              ))}
+            </div>
+          </Field>
+
+          <Field label="Default stages">
+            <div className="flex flex-wrap gap-2">
+              {STAGE_OPTIONS.map((stage) => (
+                <Chip
+                  key={stage}
+                  active={stages.includes(stage)}
+                  onClick={() => toggleStage(stage)}
+                  tone="emerald"
+                >
+                  {INTERVIEW_CATEGORY_LABELS[stage]}
+                </Chip>
+              ))}
+            </div>
+          </Field>
+
+          <Field label="Spoken language" htmlFor="tpl-language">
+            <Select
+              value={language || "none"}
+              onValueChange={(v) => setLanguage(v === "none" ? "" : v)}
+            >
+              <SelectTrigger id="tpl-language">
+                <SelectValue placeholder="No default" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No default</SelectItem>
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <SelectItem key={opt} value={opt}>
+                    {opt}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+
+          {stages.includes("LIVE_CODING") && (
+            <Field label="Coding stage language">
+              <div className="flex flex-wrap gap-2">
+                {CODING_LANGUAGE_OPTIONS.map((lang) => (
+                  <Chip
+                    key={lang}
+                    active={codingLanguage === lang}
+                    onClick={() =>
+                      setCodingLanguage((prev) => (prev === lang ? "" : lang))
+                    }
+                  >
+                    {CODING_LANGUAGE_LABELS[lang]}
+                  </Chip>
+                ))}
+              </div>
+            </Field>
+          )}
+
+          {stages.includes("TECHNICAL") && (
+            <Field label="Technical track">
+              <div className="flex flex-wrap gap-2">
+                {DISCIPLINES.map((d) => (
+                  <Chip
+                    key={d}
+                    active={discipline === d}
+                    onClick={() => {
+                      setDiscipline((prev) => (prev === d ? "" : d));
+                      setSpecialization("");
+                    }}
+                  >
+                    {DISCIPLINE_LABELS[d]}
+                  </Chip>
+                ))}
+              </div>
+              {discipline && (
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {specializationOptions.map((spec) => (
+                    <Chip
+                      key={spec}
+                      active={specialization === spec}
+                      onClick={() =>
+                        setSpecialization((prev) =>
+                          prev === spec ? "" : spec,
+                        )
+                      }
+                    >
+                      {SPECIALIZATION_LABELS[spec]}
+                    </Chip>
+                  ))}
+                </div>
+              )}
+            </Field>
+          )}
+
+          {error && (
+            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          )}
+
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose} disabled={submitting}>
+              Cancel
+            </Button>
+            <Button
+              className="gap-2"
+              onClick={handleSubmit}
+              disabled={!canSubmit}
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isEdit ? "Save changes" : "Create template"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Question bank ────────────────────────────────────────────────────────────
+
+function QuestionBankPanel({ questions }: { questions: QuestionBankItem[] }) {
+  const [editing, setEditing] = useState<QuestionBankItem | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<InterviewCategory | "">(
+    "",
+  );
+  const [search, setSearch] = useState("");
+
+  const filtered = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return questions.filter((q) => {
+      if (categoryFilter && q.category !== categoryFilter) return false;
+      if (needle && !q.prompt.toLowerCase().includes(needle)) return false;
+      return true;
+    });
+  }, [questions, categoryFilter, search]);
+
+  return (
+    <DataPanel>
+      <DataPanelHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <DataPanelTitle
+          eyebrow="Reusable"
+          title="Question bank"
+          description="A library of prompts interviewers can pull into stages."
+        />
+        <Button className="gap-2" onClick={() => setCreating(true)}>
+          <Plus className="h-4 w-4" />
+          New question
+        </Button>
+      </DataPanelHeader>
+
+      <div className="flex flex-col gap-3 border-t border-border px-6 py-4 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search prompts…"
+            className="pl-9"
+            aria-label="Search questions"
+          />
+        </div>
+        <Select
+          value={categoryFilter || "all"}
+          onValueChange={(v) =>
+            setCategoryFilter(v === "all" ? "" : (v as InterviewCategory))
+          }
+        >
+          <SelectTrigger className="sm:w-48" aria-label="Filter by stage">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All stages</SelectItem>
+            {QUESTION_CATEGORIES.map((cat) => (
+              <SelectItem key={cat} value={cat}>
+                {INTERVIEW_CATEGORY_LABELS[cat]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={<MessageSquareText className="h-5 w-5" />}
+          title={questions.length === 0 ? "No questions yet" : "No matches"}
+          description={
+            questions.length === 0
+              ? "Add reusable prompts so interviewers don't start from a blank page."
+              : "Try a different search or stage filter."
+          }
+        />
+      ) : (
+        <ul className="divide-y divide-border border-t border-border">
+          {filtered.map((q) => (
+            <li
+              key={q.id}
+              className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-start sm:justify-between"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground">
+                  {q.prompt}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <Badge variant="secondary">
+                    {INTERVIEW_CATEGORY_LABELS[q.category]}
+                  </Badge>
+                  {q.difficulty && (
+                    <Badge variant="outline">
+                      {INTERVIEW_DIFFICULTY_LABELS[q.difficulty]}
+                    </Badge>
+                  )}
+                  {q.tags.map((tag) => (
+                    <Badge key={tag} variant="ghost">
+                      {tag}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  aria-label="Edit question"
+                  onClick={() => setEditing(q)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <DeleteButton
+                  label="Delete question"
+                  onConfirm={() => deleteQuestionBankItemAction(q.id)}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {creating && <QuestionDialog onClose={() => setCreating(false)} />}
+      {editing && (
+        <QuestionDialog item={editing} onClose={() => setEditing(null)} />
+      )}
+    </DataPanel>
+  );
+}
+
+function QuestionDialog({
+  item,
+  onClose,
+}: {
+  item?: QuestionBankItem;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const isEdit = item !== undefined;
+  const [prompt, setPrompt] = useState(item?.prompt ?? "");
+  const [category, setCategory] = useState<InterviewCategory>(
+    item?.category ?? "TECHNICAL",
+  );
+  const [difficulty, setDifficulty] = useState<InterviewDifficulty | "">(
+    item?.difficulty ?? "",
+  );
+  const [tagsInput, setTagsInput] = useState((item?.tags ?? []).join(", "));
+  const [notes, setNotes] = useState(item?.notes ?? "");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const canSubmit = prompt.trim().length >= 4 && !submitting;
+
+  const parsedTags = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          tagsInput
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean),
+        ),
+      ).slice(0, 20),
+    [tagsInput],
+  );
+
+  const handleSubmit = async () => {
+    if (!canSubmit) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      if (isEdit) {
+        await updateQuestionBankItemAction(item.id, {
+          prompt: prompt.trim(),
+          category,
+          difficulty: difficulty || null,
+          tags: parsedTags,
+          notes: notes.trim() || null,
+        });
+      } else {
+        await createQuestionBankItemAction({
+          prompt: prompt.trim(),
+          category,
+          ...(difficulty ? { difficulty } : {}),
+          tags: parsedTags,
+          ...(notes.trim() ? { notes: notes.trim() } : {}),
+        });
+      }
+      router.refresh();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
+            {isEdit ? "Edit question" : "New question"}
+          </DialogTitle>
+          <DialogDescription>
+            Reusable interview prompt. Notes stay internal — never shown to
+            candidates.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-4">
+          <Field label="Prompt" htmlFor="q-prompt">
+            <Textarea
+              id="q-prompt"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              rows={3}
+              maxLength={2000}
+              placeholder="Walk me through how you would design a rate limiter."
+            />
+          </Field>
+
+          <Field label="Stage" htmlFor="q-category">
+            <Select
+              value={category}
+              onValueChange={(v) => setCategory(v as InterviewCategory)}
+            >
+              <SelectTrigger id="q-category">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {QUESTION_CATEGORIES.map((cat) => (
+                  <SelectItem key={cat} value={cat}>
+                    {INTERVIEW_CATEGORY_LABELS[cat]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+
+          <Field label="Target seniority">
+            <div className="flex flex-wrap gap-2">
+              {DIFFICULTY_OPTIONS.map((level) => (
+                <Chip
+                  key={level}
+                  active={difficulty === level}
+                  onClick={() =>
+                    setDifficulty((prev) => (prev === level ? "" : level))
+                  }
+                >
+                  {INTERVIEW_DIFFICULTY_LABELS[level]}
+                </Chip>
+              ))}
+            </div>
+          </Field>
+
+          <Field label="Tags (comma-separated)" htmlFor="q-tags">
+            <Input
+              id="q-tags"
+              value={tagsInput}
+              onChange={(e) => setTagsInput(e.target.value)}
+              placeholder="system-design, backend"
+            />
+            {parsedTags.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {parsedTags.map((tag) => (
+                  <Badge key={tag} variant="ghost">
+                    {tag}
+                  </Badge>
+                ))}
+              </div>
+            )}
+          </Field>
+
+          <Field label="Reviewer notes" htmlFor="q-notes">
+            <Textarea
+              id="q-notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={3}
+              maxLength={4000}
+              placeholder="Ideal-answer guidance for the interviewer."
+            />
+          </Field>
+
+          {error && (
+            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          )}
+
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose} disabled={submitting}>
+              Cancel
+            </Button>
+            <Button
+              className="gap-2"
+              onClick={handleSubmit}
+              disabled={!canSubmit}
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isEdit ? "Save changes" : "Create question"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Shared primitives ────────────────────────────────────────────────────────
+
+function Field({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {children}
+    </div>
+  );
+}
+
+function Chip({
+  active,
+  onClick,
+  tone = "primary",
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  tone?: "primary" | "emerald";
+  children: React.ReactNode;
+}) {
+  const activeCls =
+    tone === "emerald"
+      ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300"
+      : "border-primary/60 bg-primary/10 text-primary";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "rounded-lg border px-3 py-1.5 text-xs font-medium transition",
+        active
+          ? activeCls
+          : "border-border bg-card text-muted-foreground hover:border-primary/40",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function EmptyState({
+  icon,
+  title,
+  description,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="grid min-h-[220px] place-items-center border-t border-border px-6 py-12 text-center">
+      <div className="max-w-md">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+          {icon}
+        </div>
+        <h2 className="mt-4 text-lg font-semibold text-foreground">{title}</h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          {description}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function DeleteButton({
+  label,
+  onConfirm,
+}: {
+  label: string;
+  onConfirm: () => Promise<void>;
+}) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const handleDelete = async () => {
+    setBusy(true);
+    try {
+      await onConfirm();
+      router.refresh();
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  };
+
+  if (confirming) {
+    return (
+      <div className="flex items-center gap-1">
+        <Button
+          variant="destructive"
+          size="sm"
+          onClick={handleDelete}
+          disabled={busy}
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setConfirming(false)}
+          disabled={busy}
+        >
+          Cancel
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="h-8 w-8 text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
+      aria-label={label}
+      onClick={() => setConfirming(true)}
+    >
+      <Trash2 className="h-4 w-4" />
+    </Button>
+  );
+}

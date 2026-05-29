@@ -33,6 +33,8 @@ import {
   RecruiterRadarResponseDto,
 } from './dto/recruiter-radar.dto';
 import {
+  BulkUpdateCandidateStatusDto,
+  BulkUpdateCandidateStatusResponseDto,
   UpdateCandidateNoteDto,
   UpdateCandidateStatusDto,
 } from './dto/update-candidate-review.dto';
@@ -157,6 +159,26 @@ export class RecruiterCandidatesController {
       req.auth.orgId!,
       id,
       req.auth.sub,
+      dto.pipelineStatus,
+    );
+  }
+
+  @Post('bulk-status')
+  @ApiOperation({
+    summary: 'Bulk-move candidates to one pipeline stage',
+    description:
+      'Kanban bulk action. Every id must belong to the active org or the ' +
+      'whole request 404s (no partial apply).',
+  })
+  @ApiResponse({ status: 201, type: BulkUpdateCandidateStatusResponseDto })
+  bulkUpdateStatus(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: BulkUpdateCandidateStatusDto,
+  ): Promise<BulkUpdateCandidateStatusResponseDto> {
+    return this.jobs.bulkUpdateCandidateStatus(
+      req.auth.orgId!,
+      req.auth.sub,
+      dto.sequentialInterviewIds,
       dto.pipelineStatus,
     );
   }

@@ -14,6 +14,7 @@ import {
   Sparkles,
   Settings,
   UserCog,
+  TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -64,6 +65,12 @@ const NAV_ITEMS: NavItem[] = [
     href: "/reports/global",
     icon: <BrainCircuit className="h-[18px] w-[18px]" />,
     matchPrefix: "/reports",
+  },
+  {
+    labelKey: "nav.growth",
+    href: "/growth",
+    icon: <TrendingUp className="h-[18px] w-[18px]" />,
+    matchPrefix: "/growth",
   },
   {
     labelKey: "nav.billing",

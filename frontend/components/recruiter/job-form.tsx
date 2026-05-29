@@ -29,6 +29,7 @@ import {
   type InterviewDifficulty,
   type JobPosting,
   type JobStage,
+  type JobTemplate,
   type ScorecardCriterion,
   type Specialization,
 } from "@/lib/api";
@@ -95,8 +96,17 @@ const DEFAULT_CRITERIA: ScorecardCriterion[] = [
  * Pass `job` to edit an existing posting (pre-fills fields, PATCHes on save);
  * omit it to create a new one. On success, routes back to the job list where
  * the magic link can be copied.
+ *
+ * Pass `templates` (create mode only) to offer a "start from a template"
+ * picker that merges a saved blueprint's defaults into the form.
  */
-export function JobForm({ job }: { job?: JobPosting }) {
+export function JobForm({
+  job,
+  templates = [],
+}: {
+  job?: JobPosting;
+  templates?: JobTemplate[];
+}) {
   const router = useRouter();
   const isEdit = job !== undefined;
   const [title, setTitle] = useState(job?.title ?? "");
@@ -156,6 +166,36 @@ export function JobForm({ job }: { job?: JobPosting }) {
     );
   };
 
+  /**
+   * Merge a saved template's defaults into the form. Only non-empty template
+   * fields overwrite the current values, so picking a template never wipes
+   * something the recruiter already typed with a blank default.
+   */
+  const applyTemplate = (templateId: string) => {
+    const template = templates.find((t) => t.id === templateId);
+    if (!template) return;
+    if (template.title) setTitle(template.title);
+    if (template.description) setDescription(template.description);
+    if (template.seniority) setSeniority(template.seniority);
+    if (template.stages.length > 0) setStages(template.stages);
+    if (template.language) setLanguage(template.language);
+    if (template.codingLanguage)
+      setCodingLanguage(template.codingLanguage as CodingLanguage);
+    if (template.discipline) {
+      setDiscipline(template.discipline);
+      setSpecialization(template.specialization ?? "");
+    }
+    const rubric = template.scorecardTemplate;
+    if (rubric) {
+      setRubricName(rubric.name);
+      if (rubric.passThreshold !== undefined)
+        setPassThreshold(String(rubric.passThreshold));
+      if (rubric.minimumCriterionScore !== undefined)
+        setMinimumCriterionScore(String(rubric.minimumCriterionScore));
+      if (rubric.criteria.length > 0) setCriteria(rubric.criteria);
+    }
+  };
+
   const canSubmit =
     title.trim().length >= 2 &&
     description.trim().length > 0 &&
@@ -210,6 +250,29 @@ export function JobForm({ job }: { job?: JobPosting }) {
 
   return (
     <div className="flex flex-col gap-8">
+      {/* Start from a template — create mode only */}
+      {!isEdit && templates.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border bg-muted/30 p-4">
+          <Label htmlFor="template-picker">Start from a template</Label>
+          <p className="text-xs text-muted-foreground">
+            Pre-fill this form from a saved blueprint. You can still tweak every
+            field before creating the posting.
+          </p>
+          <Select onValueChange={applyTemplate}>
+            <SelectTrigger id="template-picker" className="w-full max-w-sm">
+              <SelectValue placeholder="Choose a template…" />
+            </SelectTrigger>
+            <SelectContent>
+              {templates.map((template) => (
+                <SelectItem key={template.id} value={template.id}>
+                  {template.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
       {/* Title */}
       <div className="flex flex-col gap-2">
         <Label htmlFor="title">Position title</Label>

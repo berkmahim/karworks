@@ -42,6 +42,17 @@ enum EvaluationStatus {
   FAILED
 }
 
+/// Kinds of in-app notification surfaced in the candidate notification
+/// center. The `type` drives the icon/colour the frontend renders; the
+/// human-readable copy lives on the row itself so the enum can stay small.
+enum NotificationType {
+  EVALUATION_READY
+  GLOBAL_REPORT_READY
+  SKILL_MILESTONE
+  DAILY_CHALLENGE
+  GENERIC
+}
+
 enum CodingProblemSource {
   CURATED
   GENERATED
@@ -204,6 +215,13 @@ model User {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  /// GDPR soft-delete marker. Set by the self-service "delete my account"
+  /// flow (see GdprService.anonymizeAccount). When non-null the row's PII
+  /// has been scrubbed in place — the row itself is retained so aggregate
+  /// analytics and audit trails stay intact, but the account is treated as
+  /// deleted. Null = live account.
+  anonymizedAt    DateTime?
+
   // Candidate profile fields (progressive profiling — all optional)
   bio             String?  @db.Text
   targetRole      String?
@@ -235,6 +253,10 @@ model User {
   /// three child Interview rows (hr/technical/coding); see the
   /// SequentialInterview model at the bottom of this file.
   sequentialInterviews SequentialInterview[]
+
+  /// In-app notifications addressed to this candidate (scorecard ready,
+  /// career report ready, skill milestones, …). See the Notification model.
+  notifications        Notification[]
 }
 
 /// A single education entry on the candidate's profile.
@@ -379,6 +401,64 @@ model OrgMember {
   @@index([clerkOrgId, role])
 }
 
+/// Reusable job-posting blueprint. A recruiter saves a frequently-used
+/// configuration once and the create-job form pre-fills from it. Every field
+/// (besides name) is optional so a template can capture as much or as little
+/// of the posting as the recruiter wants. Org-scoped; no candidate data.
+model JobTemplate {
+  id              String @id @default(uuid())
+  /// Clerk Organization id — the tenant boundary for all reads/writes.
+  clerkOrgId      String
+  /// Clerk userId of the recruiter who created it. Snapshot only (no FK) so the
+  /// shared org template survives the author leaving the organization.
+  createdByUserId String
+  /// Recruiter-facing template name, e.g. "Senior Frontend (EU)".
+  name            String
+  /// Pre-filled posting config. Mirrors the JobPosting authoring fields.
+  title             String?
+  description       String?              @db.Text
+  seniority         InterviewDifficulty?
+  stages            InterviewCategory[]
+  discipline        Discipline?
+  specialization    Specialization?
+  codingLanguage    String?
+  language          String?
+  /// Optional enterprise rubric captured with the template (same JSON shape as
+  /// JobPosting.scorecardTemplate). Validated by the DTO contract.
+  scorecardTemplate Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  /// Hot path: list a company's templates, most-recently-updated first.
+  @@index([clerkOrgId, updatedAt])
+}
+
+/// A saved interview question the organization reuses across postings. Lives
+/// in an org-scoped bank recruiters can curate, filter, and pull from when
+/// building interviews. Reviewer-only — `notes` are never shown to candidates.
+model QuestionBankItem {
+  id              String              @id @default(uuid())
+  /// Clerk Organization id — the tenant boundary.
+  clerkOrgId      String
+  /// Clerk userId of the recruiter who authored the question (snapshot only).
+  createdByUserId String
+  /// The interview question / prompt text.
+  prompt          String              @db.Text
+  /// Which interview stage this question belongs to.
+  category        InterviewCategory
+  /// Optional seniority bar this question targets.
+  difficulty      InterviewDifficulty?
+  /// Free-form tags for filtering (e.g. "react", "leadership", "system-design").
+  tags            String[]
+  /// Reviewer guidance / ideal-answer notes. Never surfaced to candidates.
+  notes           String?             @db.Text
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  /// Hot path: list/filter a company's bank by stage.
+  @@index([clerkOrgId, category])
+}
+
 model AtsIntegration {
   id               String            @id @default(uuid())
   clerkOrgId       String
@@ -386,6 +466,20 @@ model AtsIntegration {
   status           IntegrationStatus @default(DISCONNECTED)
   externalTenantId String?
   lastSyncAt       DateTime?
+
+  /// AES-256-GCM ciphertext of the provider API credentials (token / key),
+  /// encrypted at rest with `ATS_CREDENTIAL_KEY` via
+  /// `common/crypto/credential-cipher.ts`. Never returned to clients — only
+  /// decrypted in-process by AtsSyncService when calling a provider adapter.
+  /// Null until credentials are stored. The plaintext shape is opaque to the
+  /// schema; each adapter defines what it expects.
+  encryptedCredentials String?      @db.Text
+
+  /// Human-readable reason the last sync/test failed (provider error, missing
+  /// credentials, NOT_IMPLEMENTED adapter). Null on success or before first
+  /// attempt. Surfaced to the recruiter UI alongside `status = ERROR`.
+  lastError        String?           @db.Text
+
   createdByUserId  String
   updatedByUserId  String?
   createdAt        DateTime          @default(now())
@@ -947,6 +1041,31 @@ model AuditLog {
 
   @@index([clerkOrgId, createdAt])
   @@index([clerkOrgId, targetType, targetId])
+}
+
+/// An in-app notification addressed to a single candidate. Powers the
+/// notification center / bell in the candidate app shell. Rows are created
+/// best-effort by other services (e.g. when an evaluation lands COMPLETED or
+/// a career report is regenerated) — notification failures must never break
+/// the originating flow. `readAt` is null until the candidate opens or
+/// dismisses the item; `link` is an in-app relative path the bell deep-links
+/// to on click.
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType @default(GENERIC)
+  title     String
+  body      String           @db.Text
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Hot path: list a candidate's notifications newest-first.
+  @@index([userId, createdAt])
+  /// Unread-count + unread-only list filter.
+  @@index([userId, readAt])
 }
 
 /// A single hint the candidate requested during a live-coding session.

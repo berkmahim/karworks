@@ -34,6 +34,16 @@ import {
   ReplayInsightsResponseDto,
   ReplayMomentDto,
 } from './dto/replay-insights-response.dto';
+import {
+  ProgressCategoryDto,
+  ProgressPointDto,
+  ProgressResponseDto,
+  ProgressSummaryDto,
+} from './dto/progress-response.dto';
+import {
+  SkillGapDto,
+  SkillGapResponseDto,
+} from './dto/skill-gap-response.dto';
 
 const PROFILE_INCLUDE = {
   projects: true,
@@ -70,6 +80,11 @@ interface SkillRatingShape {
 interface DeliveryMetricsShape {
   notes?: string[];
 }
+
+/** Below this average a skill axis is a "focus" gap. */
+const SKILL_FOCUS_THRESHOLD = 65;
+/** At or above this average a skill axis counts as a strength. */
+const SKILL_STRONG_THRESHOLD = 80;
 
 @Injectable()
 export class CandidateInsightsService {
@@ -388,6 +403,189 @@ export class CandidateInsightsService {
         .slice(0, 3)
         .map((q) => `Re-answer: ${q.question}`),
     };
+  }
+
+  /**
+   * Candidate progress dashboard read model. Returns a chronological score
+   * timeline, a roll-up summary (first/latest/best/average + trend), and a
+   * per-category breakdown — all derived from already-persisted evaluations,
+   * no LLM call.
+   */
+  async getProgress(userId: string): Promise<ProgressResponseDto> {
+    const interviews = await this.prisma.interview.findMany({
+      where: {
+        candidateId: userId,
+        status: 'COMPLETED',
+        evaluation: { isNot: null },
+      },
+      include: { evaluation: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const timeline: ProgressPointDto[] = interviews
+      .filter((i) => i.evaluation !== null)
+      .map((i) => ({
+        interviewId: i.id,
+        date: i.createdAt.toISOString(),
+        category: i.category,
+        difficulty: i.difficulty,
+        cvScore: i.evaluation!.cvScore,
+        interviewScore: i.evaluation!.interviewScore,
+        overallScore: i.evaluation!.overallScore,
+        deliveryScore: i.evaluation!.deliveryScore,
+      }));
+
+    if (timeline.length === 0) {
+      return { timeline: [], summary: null, categories: [] };
+    }
+
+    const overalls = timeline.map((p) => p.overallScore);
+    const firstOverall = overalls[0];
+    const latestOverall = overalls[overalls.length - 1];
+    const trend = latestOverall - firstOverall;
+    const summary: ProgressSummaryDto = {
+      totalEvaluated: timeline.length,
+      averageOverall: Math.round(
+        overalls.reduce((sum, s) => sum + s, 0) / overalls.length,
+      ),
+      bestOverall: Math.max(...overalls),
+      latestOverall,
+      firstOverall,
+      trend,
+      trendDirection: trend > 0 ? 'up' : trend < 0 ? 'down' : 'flat',
+    };
+
+    const byCategory = new Map<InterviewCategory, number[]>();
+    for (const point of timeline) {
+      const bucket = byCategory.get(point.category) ?? [];
+      bucket.push(point.overallScore);
+      byCategory.set(point.category, bucket);
+    }
+    const categories: ProgressCategoryDto[] = Array.from(
+      byCategory.entries(),
+    ).map(([category, scores]) => ({
+      category,
+      count: scores.length,
+      averageOverall: Math.round(
+        scores.reduce((sum, s) => sum + s, 0) / scores.length,
+      ),
+    }));
+
+    return { timeline, summary, categories };
+  }
+
+  /**
+   * Skill-gap tracker. Aggregates the per-axis `skillRatings` we persist on
+   * every voice evaluation across all of a candidate's sessions, then buckets
+   * each axis into focus / developing / strong and surfaces the weakest ones
+   * first. Ties back to the per-interview learning plan via `focusInterviewId`
+   * (the most recent evaluated interview) so the UI can deep-link "build a
+   * plan" straight from a gap. Deterministic — no LLM call.
+   */
+  async getSkillGaps(userId: string): Promise<SkillGapResponseDto> {
+    const interviews = await this.prisma.interview.findMany({
+      where: {
+        candidateId: userId,
+        status: 'COMPLETED',
+        evaluation: { isNot: null },
+      },
+      include: { evaluation: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    // Key by category::skill so the same axis name in two categories stays
+    // distinct. Track sum/count for the average plus first/latest for trend.
+    const acc = new Map<
+      string,
+      {
+        skill: string;
+        category: InterviewCategory;
+        sum: number;
+        count: number;
+        firstScore: number;
+        latestScore: number;
+      }
+    >();
+
+    for (const interview of interviews) {
+      const ratings = this.skillRatings(
+        interview.evaluation?.skillRatings ?? null,
+      );
+      for (const rating of ratings) {
+        const key = `${interview.category}::${rating.skill}`;
+        const existing = acc.get(key);
+        if (!existing) {
+          acc.set(key, {
+            skill: rating.skill,
+            category: interview.category,
+            sum: rating.score,
+            count: 1,
+            firstScore: rating.score,
+            latestScore: rating.score,
+          });
+        } else {
+          existing.sum += rating.score;
+          existing.count += 1;
+          // Interviews are ordered asc, so the last write is the latest.
+          existing.latestScore = rating.score;
+        }
+      }
+    }
+
+    const focusInterviewId =
+      interviews.length > 0 ? interviews[interviews.length - 1].id : null;
+
+    const all: SkillGapDto[] = Array.from(acc.values()).map((entry) => {
+      const averageScore = Math.round(entry.sum / entry.count);
+      const priority: SkillGapDto['priority'] =
+        averageScore < SKILL_FOCUS_THRESHOLD
+          ? 'focus'
+          : averageScore < SKILL_STRONG_THRESHOLD
+            ? 'developing'
+            : 'strong';
+      return {
+        skill: entry.skill,
+        category: entry.category,
+        averageScore,
+        latestScore: entry.latestScore,
+        sessionCount: entry.count,
+        trend: entry.latestScore - entry.firstScore,
+        priority,
+        actionHint: this.skillActionHint(entry.skill, priority),
+      };
+    });
+
+    const gaps = all
+      .filter((s) => s.priority !== 'strong')
+      .sort((a, b) => a.averageScore - b.averageScore)
+      .slice(0, 8);
+    const strengths = all
+      .filter((s) => s.priority === 'strong')
+      .sort((a, b) => b.averageScore - a.averageScore)
+      .slice(0, 8);
+
+    const summary =
+      all.length === 0
+        ? 'Complete an evaluated interview to start tracking skill gaps.'
+        : gaps.length === 0
+          ? `All ${all.length} tracked skill${all.length === 1 ? '' : 's'} are in good shape — keep reinforcing them.`
+          : `${gaps.length} skill${gaps.length === 1 ? '' : 's'} need focus. Start with ${gaps[0].skill}.`;
+
+    return { gaps, strengths, focusInterviewId, summary };
+  }
+
+  private skillActionHint(
+    skill: string,
+    priority: SkillGapDto['priority'],
+  ): string {
+    switch (priority) {
+      case 'focus':
+        return `Prioritize ${skill}: drill it this week and prepare two concrete examples that prove it.`;
+      case 'developing':
+        return `Keep building ${skill} — you are close. Target it in your next practice interview.`;
+      case 'strong':
+        return `${skill} is a strength. Use it as an anchor story in interviews.`;
+    }
   }
 
   private async getOwnedEvaluatedInterview(

@@ -835,6 +835,72 @@ describe('JobsService', () => {
     });
   });
 
+  describe('bulkUpdateCandidateStatus', () => {
+    it('moves every owned flow to the target stage in one transaction', async () => {
+      prisma.sequentialInterview.findMany.mockResolvedValue([
+        makeFlow({ id: 'seq_1' }),
+        makeFlow({ id: 'seq_2' }),
+      ]);
+      prisma.$transaction.mockResolvedValue([] as never);
+
+      const result = await service.bulkUpdateCandidateStatus(
+        ORG_A,
+        RECRUITER,
+        ['seq_1', 'seq_2'],
+        CandidatePipelineStatus.SHORTLISTED,
+      );
+
+      expect(result).toEqual({
+        updated: 2,
+        pipelineStatus: CandidatePipelineStatus.SHORTLISTED,
+      });
+      expect(prisma.sequentialInterview.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['seq_1', 'seq_2'] }, clerkOrgId: ORG_A },
+        select: { id: true },
+      });
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'candidate.status.bulk-update' }),
+      );
+    });
+
+    it('dedupes ids and reports the unique applied count', async () => {
+      prisma.sequentialInterview.findMany.mockResolvedValue([
+        makeFlow({ id: 'seq_1' }),
+      ]);
+      prisma.$transaction.mockResolvedValue([] as never);
+
+      const result = await service.bulkUpdateCandidateStatus(
+        ORG_A,
+        RECRUITER,
+        ['seq_1', 'seq_1'],
+        CandidatePipelineStatus.HIRED,
+      );
+
+      expect(result.updated).toBe(1);
+      expect(prisma.sequentialInterview.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['seq_1'] }, clerkOrgId: ORG_A },
+        select: { id: true },
+      });
+    });
+
+    it('404s without applying when any id is outside the org', async () => {
+      prisma.sequentialInterview.findMany.mockResolvedValue([
+        makeFlow({ id: 'seq_1' }),
+      ]);
+
+      await expect(
+        service.bulkUpdateCandidateStatus(
+          ORG_A,
+          RECRUITER,
+          ['seq_1', 'seq_missing'],
+          CandidatePipelineStatus.REJECTED,
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getCandidateDetail', () => {
     it('returns per-stage scorecards with pros/cons/feedback for the owning org', async () => {
       prisma.sequentialInterview.findUnique.mockResolvedValue(makeFlow());

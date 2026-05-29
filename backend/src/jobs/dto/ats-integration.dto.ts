@@ -29,6 +29,17 @@ export class AtsIntegrationResponseDto {
   @ApiProperty({ enum: IntegrationStatus }) status: IntegrationStatus;
   @ApiPropertyOptional({ nullable: true }) externalTenantId: string | null;
   @ApiPropertyOptional({ nullable: true }) lastSyncAt: Date | null;
+  @ApiProperty({
+    description:
+      'True when encrypted API credentials are stored for this provider. ' +
+      'The credentials themselves are NEVER returned.',
+  })
+  hasCredentials: boolean;
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Reason the last test/sync failed, if any.',
+  })
+  lastError: string | null;
   @ApiProperty() createdByUserId: string;
   @ApiPropertyOptional({ nullable: true }) updatedByUserId: string | null;
   @ApiProperty() createdAt: Date;

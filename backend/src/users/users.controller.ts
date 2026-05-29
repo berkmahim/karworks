@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
   Param,
@@ -9,6 +10,7 @@ import {
   Patch,
   Post,
   Req,
+  Res,
   UploadedFile,
   UseFilters,
   UseGuards,
@@ -16,25 +18,30 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { FileFilterCallback } from 'multer';
+import type { Response } from 'express';
 import { MulterExceptionFilter } from '../common/filters/multer-exception.filter';
 import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiBody,
   ApiConsumes,
+  ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiProduces,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import { ClerkAuthGuard } from '../common/guards/clerk-auth.guard';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { UsersService } from './users.service';
+import { GdprService } from './gdpr.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { CvAnalysisResponseDto } from './dto/cv-analysis-response.dto';
+import { AnonymizeAccountResponseDto } from './dto/data-export.dto';
 import { NotFoundException } from '@nestjs/common';
 
 // 10 MB cap — generous for a resume, tight enough to prevent abuse
@@ -74,7 +81,10 @@ const RESUME_UPLOAD_OPTIONS = {
 @UseGuards(ClerkAuthGuard)
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly gdpr: GdprService,
+  ) {}
 
   /**
    * POST /users/sync — Upsert the authenticated user during onboarding.
@@ -307,6 +317,63 @@ export class UsersController {
     @Body() dto: UpdateProfileDto,
   ): Promise<UserResponseDto> {
     return this.usersService.updateProfile(req.auth.sub, dto);
+  }
+
+  @Get('me/export')
+  // Assembles the user's entire data graph in one query — cap it so a
+  // scripted loop can't hammer the DB. A human exercising their GDPR right
+  // never needs more than a handful per minute.
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary: "Export ALL of the authenticated user's personal data (GDPR)",
+    description:
+      'Returns a downloadable JSON file containing every record the platform ' +
+      'stores about the caller — profile, education, experiences, projects, ' +
+      'CV analyses, interviews (with scorecards, evaluations, coding ' +
+      'submissions and hints) and sequential flows. Self-scoped to the Clerk ' +
+      'JWT subject; one user can never export another’s data.',
+  })
+  @ApiProduces('application/json')
+  @ApiOkResponse({
+    description: 'Downloadable JSON data export',
+  })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  async exportMyData(
+    @Req() req: AuthenticatedRequest,
+    @Res() res: Response,
+  ): Promise<void> {
+    const data = await this.gdpr.exportUserData(req.auth.sub);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="karworks-data-export.json"',
+    );
+    res.send(JSON.stringify(data, null, 2));
+  }
+
+  @Delete('me')
+  // Destructive + transactional. Tighten beyond the global 60/min so a
+  // runaway client can't spam the scrub transaction.
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Delete the authenticated user’s account (GDPR erasure)',
+    description:
+      'Soft-deletes the caller: every personal-data field across their graph ' +
+      '(profile, transcripts, CV text, code, narrative feedback) is scrubbed ' +
+      'in place inside a transaction and the account is stamped as ' +
+      'anonymized. Rows are retained — not hard-deleted — so aggregate ' +
+      'analytics and audit history survive. Idempotent. Self-scoped to the ' +
+      'Clerk JWT subject. Note: this does NOT delete the Clerk identity; the ' +
+      'client should sign the user out / delete the Clerk user separately.',
+  })
+  @ApiOkResponse({ type: AnonymizeAccountResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  deleteMyAccount(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<AnonymizeAccountResponseDto> {
+    return this.gdpr.anonymizeAccount(req.auth.sub);
   }
 
   @Get(':id')

@@ -7,6 +7,12 @@ import {
   fetchBenchmarks,
   fetchPortfolioPreview,
   fetchReplayInsights,
+  fetchProgress,
+  fetchSkillGaps,
+  fetchNotifications,
+  fetchUnreadNotificationCount,
+  markNotificationRead,
+  markAllNotificationsRead,
   createJob,
   createSequentialInterviewFromJob,
   syncAuthenticatedUser,
@@ -17,6 +23,15 @@ import {
   fetchRecruiterCandidateDetail,
   fetchEvaluationStatus,
   enqueueEvaluation,
+  fetchJobTemplates,
+  fetchJobTemplate,
+  createJobTemplate,
+  updateJobTemplate,
+  deleteJobTemplate,
+  fetchQuestionBank,
+  createQuestionBankItem,
+  updateQuestionBankItem,
+  deleteQuestionBankItem,
 } from '@/lib/api';
 import type { UserProfile, CvAnalysis, InterviewSession } from '@/lib/api';
 
@@ -307,6 +322,141 @@ describe('candidate insight fetchers', () => {
     mockFetch.mockResolvedValue({ ok: false, status: 500 });
 
     await expect(fetchBenchmarks('mock-token')).resolves.toBeNull();
+  });
+
+  it('fetches the candidate progress timeline', async () => {
+    const payload = {
+      timeline: [
+        {
+          interviewId: 'int_1',
+          date: '2026-05-01T00:00:00Z',
+          category: 'TECHNICAL',
+          difficulty: 'MID',
+          cvScore: 80,
+          interviewScore: 70,
+          overallScore: 74,
+          deliveryScore: 68,
+        },
+      ],
+      summary: {
+        totalEvaluated: 1,
+        averageOverall: 74,
+        bestOverall: 74,
+        latestOverall: 74,
+        firstOverall: 74,
+        trend: 0,
+        trendDirection: 'flat',
+      },
+      categories: [
+        { category: 'TECHNICAL', count: 1, averageOverall: 74 },
+      ],
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchProgress('mock-token')).resolves.toEqual(payload);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/candidate-insights/progress'),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer mock-token' },
+        cache: 'no-store',
+      }),
+    );
+  });
+
+  it('fetches the skill-gap tracker', async () => {
+    const payload = {
+      gaps: [],
+      strengths: [],
+      focusInterviewId: null,
+      summary: 'Complete an evaluated interview to start tracking skill gaps.',
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchSkillGaps('mock-token')).resolves.toEqual(payload);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/candidate-insights/skill-gaps'),
+      expect.any(Object),
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// notification center
+// ---------------------------------------------------------------------------
+
+describe('notification center helpers', () => {
+  it('lists notifications with the unreadOnly + limit query', async () => {
+    const payload = [
+      {
+        id: 'n_1',
+        type: 'EVALUATION_READY',
+        title: 'Your scorecard is ready',
+        body: 'Open it for full feedback.',
+        link: '/interview/int_1/results',
+        read: false,
+        createdAt: '2026-05-29T00:00:00Z',
+      },
+    ];
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      fetchNotifications('mock-token', { unreadOnly: true, limit: 10 }),
+    ).resolves.toEqual(payload);
+    const calledUrl: string = mockFetch.mock.calls[0][0] as string;
+    expect(calledUrl).toContain('/notifications?');
+    expect(calledUrl).toContain('unreadOnly=true');
+    expect(calledUrl).toContain('limit=10');
+  });
+
+  it('returns an empty array when the list request fails', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 500 });
+    await expect(fetchNotifications('mock-token')).resolves.toEqual([]);
+  });
+
+  it('reads the unread badge count', async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ unread: 4 }) });
+    await expect(fetchUnreadNotificationCount('mock-token')).resolves.toBe(4);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/notifications/unread-count'),
+      expect.any(Object),
+    );
+  });
+
+  it('returns 0 unread when the count request fails', async () => {
+    mockFetch.mockRejectedValue(new Error('offline'));
+    await expect(fetchUnreadNotificationCount('mock-token')).resolves.toBe(0);
+  });
+
+  it('marks a single notification read via PATCH', async () => {
+    const payload = {
+      id: 'n_1',
+      type: 'GENERIC',
+      title: 't',
+      body: 'b',
+      link: null,
+      read: true,
+      createdAt: '2026-05-29T00:00:00Z',
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(markNotificationRead('n_1', 'mock-token')).resolves.toEqual(
+      payload,
+    );
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain('/notifications/n_1/read');
+    expect(options).toMatchObject({ method: 'PATCH' });
+  });
+
+  it('marks all notifications read and returns the updated count', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ updated: 3 }),
+    });
+
+    await expect(markAllNotificationsRead('mock-token')).resolves.toBe(3);
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain('/notifications/read-all');
+    expect(options).toMatchObject({ method: 'POST' });
   });
 });
 
@@ -599,6 +749,182 @@ describe('detached evaluation helpers', () => {
 
     const [, options] = mockFetch.mock.calls[0];
     expect(JSON.parse(options.body)).toEqual({});
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Job templates
+// ---------------------------------------------------------------------------
+
+describe('job template helpers', () => {
+  it('lists org templates with the Clerk token', async () => {
+    const payload = [{ id: 'tpl_1', name: 'Senior Frontend (EU)' }];
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchJobTemplates('mock-token')).resolves.toEqual(payload);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/recruiter/job-templates'),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer mock-token' },
+        cache: 'no-store',
+      }),
+    );
+  });
+
+  it('returns [] when the template list request fails', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 500 });
+    await expect(fetchJobTemplates('mock-token')).resolves.toEqual([]);
+  });
+
+  it('fetches a single template, null on failure', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 404 });
+    await expect(fetchJobTemplate('tpl_1', 'mock-token')).resolves.toBeNull();
+  });
+
+  it('creates a template with the structured body', async () => {
+    const payload = { id: 'tpl_1', name: 'Senior Frontend (EU)' };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      createJobTemplate('mock-token', {
+        name: 'Senior Frontend (EU)',
+        stages: ['HR', 'TECHNICAL'],
+      }),
+    ).resolves.toEqual(payload);
+
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain('/recruiter/job-templates');
+    expect(options).toMatchObject({
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer mock-token',
+      },
+    });
+    expect(JSON.parse(options.body)).toMatchObject({
+      name: 'Senior Frontend (EU)',
+      stages: ['HR', 'TECHNICAL'],
+    });
+  });
+
+  it('throws when template creation fails', async () => {
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 400,
+      text: async () => 'bad request',
+    });
+    await expect(
+      createJobTemplate('mock-token', { name: 'x' }),
+    ).rejects.toThrow(/Could not create job template/);
+  });
+
+  it('PATCHes a template, sending null to clear a field', async () => {
+    const payload = { id: 'tpl_1', name: 'Renamed' };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await updateJobTemplate('mock-token', 'tpl_1', {
+      name: 'Renamed',
+      scorecardTemplate: null,
+    });
+
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain('/recruiter/job-templates/tpl_1');
+    expect(options).toMatchObject({ method: 'PATCH' });
+    expect(JSON.parse(options.body)).toEqual({
+      name: 'Renamed',
+      scorecardTemplate: null,
+    });
+  });
+
+  it('deletes a template, tolerating a 204', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 204 });
+    await expect(
+      deleteJobTemplate('mock-token', 'tpl_1'),
+    ).resolves.toBeUndefined();
+
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain('/recruiter/job-templates/tpl_1');
+    expect(options).toMatchObject({ method: 'DELETE' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Question bank
+// ---------------------------------------------------------------------------
+
+describe('question bank helpers', () => {
+  it('lists the bank with category + search query params', async () => {
+    const payload = [{ id: 'q_1', prompt: 'Design a rate limiter.' }];
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      fetchQuestionBank('mock-token', { category: 'TECHNICAL', search: 'rate' }),
+    ).resolves.toEqual(payload);
+
+    const [url] = mockFetch.mock.calls[0];
+    expect(url).toContain('/recruiter/question-bank?');
+    expect(url).toContain('category=TECHNICAL');
+    expect(url).toContain('search=rate');
+  });
+
+  it('omits the query string when no filters are passed', async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => [] });
+
+    await fetchQuestionBank('mock-token');
+
+    const [url] = mockFetch.mock.calls[0];
+    expect(url).toMatch(/\/recruiter\/question-bank$/);
+  });
+
+  it('returns [] when the bank request fails', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 500 });
+    await expect(fetchQuestionBank('mock-token')).resolves.toEqual([]);
+  });
+
+  it('creates a question with the structured body', async () => {
+    const payload = { id: 'q_1', prompt: 'Design a rate limiter.' };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      createQuestionBankItem('mock-token', {
+        prompt: 'Design a rate limiter.',
+        category: 'TECHNICAL',
+        tags: ['system-design'],
+      }),
+    ).resolves.toEqual(payload);
+
+    const [, options] = mockFetch.mock.calls[0];
+    expect(options).toMatchObject({ method: 'POST' });
+    expect(JSON.parse(options.body)).toMatchObject({
+      prompt: 'Design a rate limiter.',
+      category: 'TECHNICAL',
+      tags: ['system-design'],
+    });
+  });
+
+  it('PATCHes a question, sending null to clear notes', async () => {
+    const payload = { id: 'q_1', prompt: 'New prompt' };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await updateQuestionBankItem('mock-token', 'q_1', {
+      prompt: 'New prompt',
+      notes: null,
+    });
+
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain('/recruiter/question-bank/q_1');
+    expect(options).toMatchObject({ method: 'PATCH' });
+    expect(JSON.parse(options.body)).toEqual({
+      prompt: 'New prompt',
+      notes: null,
+    });
+  });
+
+  it('deletes a question, tolerating a 204', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 204 });
+    await expect(
+      deleteQuestionBankItem('mock-token', 'q_1'),
+    ).resolves.toBeUndefined();
   });
 });
 

@@ -7,6 +7,7 @@ import { mockDeep, mockReset } from 'jest-mock-extended';
 import { CompositeService } from './composite.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const mockGenerateContent = jest.fn();
 jest.mock('@google/generative-ai', () => {
@@ -102,6 +103,12 @@ const mockCodingSubmissionService = {
   getInterviewCodingScore: jest.fn().mockResolvedValue(null),
 };
 
+// Best-effort in-app fan-out; the service swallows errors so the mock just
+// resolves and tests assert the GLOBAL_REPORT_READY payload was dispatched.
+const mockNotificationsService = {
+  notify: jest.fn().mockResolvedValue(null),
+};
+
 describe('CompositeService', () => {
   let service: CompositeService;
   const ORIGINAL_ENV = process.env;
@@ -116,6 +123,10 @@ describe('CompositeService', () => {
         {
           provide: CodingSubmissionService,
           useValue: mockCodingSubmissionService,
+        },
+        {
+          provide: NotificationsService,
+          useValue: mockNotificationsService,
         },
       ],
     }).compile();
@@ -197,6 +208,14 @@ describe('CompositeService', () => {
       expect(mockPrismaService.globalReport.upsert).toHaveBeenCalledWith(
         expect.objectContaining({ where: { userId: MOCK_USER_ID } }),
       );
+      // The candidate is notified their refreshed career report is ready.
+      expect(mockNotificationsService.notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: MOCK_USER_ID,
+          type: 'GLOBAL_REPORT_READY',
+          link: '/reports/global',
+        }),
+      );
     });
 
     it('throws NotFoundException when user does not exist', async () => {
@@ -226,6 +245,10 @@ describe('CompositeService', () => {
           {
             provide: CodingSubmissionService,
             useValue: mockCodingSubmissionService,
+          },
+          {
+            provide: NotificationsService,
+            useValue: mockNotificationsService,
           },
         ],
       }).compile();

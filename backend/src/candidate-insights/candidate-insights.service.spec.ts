@@ -189,6 +189,124 @@ describe('CandidateInsightsService', () => {
       expect(result.deliveryNotes).toContain('Pacing was slightly fast.');
     });
   });
+
+  describe('getProgress', () => {
+    it('returns an empty payload before any evaluated interview', async () => {
+      prisma.interview.findMany.mockResolvedValue([]);
+
+      const result = await service.getProgress('user_1');
+
+      expect(result.timeline).toEqual([]);
+      expect(result.summary).toBeNull();
+      expect(result.categories).toEqual([]);
+    });
+
+    it('builds a timeline, summary trend, and per-category breakdown', async () => {
+      prisma.interview.findMany.mockResolvedValue([
+        interviewFixture({ overallScore: 60 }),
+        {
+          ...interviewFixture({ overallScore: 80 }),
+          id: 'int_2',
+          createdAt: new Date('2026-05-10T00:00:00.000Z'),
+        },
+      ]);
+
+      const result = await service.getProgress('user_1');
+
+      expect(result.timeline).toHaveLength(2);
+      expect(result.timeline[0].overallScore).toBe(60);
+      expect(result.timeline[1].overallScore).toBe(80);
+      expect(result.summary).toMatchObject({
+        totalEvaluated: 2,
+        firstOverall: 60,
+        latestOverall: 80,
+        bestOverall: 80,
+        averageOverall: 70,
+        trend: 20,
+        trendDirection: 'up',
+      });
+      expect(result.categories).toEqual([
+        {
+          category: InterviewCategory.TECHNICAL,
+          count: 2,
+          averageOverall: 70,
+        },
+      ]);
+    });
+  });
+
+  describe('getSkillGaps', () => {
+    it('returns the unlock message before any evaluated interview', async () => {
+      prisma.interview.findMany.mockResolvedValue([]);
+
+      const result = await service.getSkillGaps('user_1');
+
+      expect(result.gaps).toEqual([]);
+      expect(result.strengths).toEqual([]);
+      expect(result.focusInterviewId).toBeNull();
+      expect(result.summary).toContain('Complete an evaluated interview');
+    });
+
+    it('buckets axes into gaps and strengths, weakest first', async () => {
+      const evaluation = {
+        skillRatings: [
+          { skill: 'System design', score: 50, summary: 'Needs work.' },
+          { skill: 'Communication', score: 90, summary: 'Excellent.' },
+        ],
+      };
+      prisma.interview.findMany.mockResolvedValue([
+        {
+          id: 'int_1',
+          category: InterviewCategory.TECHNICAL,
+          createdAt: new Date('2026-05-01T00:00:00.000Z'),
+          evaluation,
+        },
+      ]);
+
+      const result = await service.getSkillGaps('user_1');
+
+      expect(result.gaps).toHaveLength(1);
+      expect(result.gaps[0]).toMatchObject({
+        skill: 'System design',
+        averageScore: 50,
+        priority: 'focus',
+      });
+      expect(result.strengths).toHaveLength(1);
+      expect(result.strengths[0]).toMatchObject({
+        skill: 'Communication',
+        priority: 'strong',
+      });
+      expect(result.focusInterviewId).toBe('int_1');
+      expect(result.summary).toContain('System design');
+    });
+
+    it('averages a repeated axis across sessions and tracks its trend', async () => {
+      const make = (id: string, score: number, date: string) => ({
+        id,
+        category: InterviewCategory.TECHNICAL,
+        createdAt: new Date(date),
+        evaluation: {
+          skillRatings: [{ skill: 'System design', score, summary: 's' }],
+        },
+      });
+      prisma.interview.findMany.mockResolvedValue([
+        make('int_1', 40, '2026-05-01T00:00:00.000Z'),
+        make('int_2', 60, '2026-05-10T00:00:00.000Z'),
+      ]);
+
+      const result = await service.getSkillGaps('user_1');
+
+      expect(result.gaps[0]).toMatchObject({
+        skill: 'System design',
+        averageScore: 50,
+        latestScore: 60,
+        sessionCount: 2,
+        trend: 20,
+      });
+      // focusInterviewId is the most recent evaluated interview.
+      expect(result.focusInterviewId).toBe('int_2');
+    });
+  });
 });
 
 function interviewFixture(

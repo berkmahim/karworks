@@ -6,6 +6,7 @@ import { PlanGeneratorService } from './plan-generator.service';
 import { EvaluationQueueService } from './evaluation-queue.service';
 import { ElevenlabsModule } from '../elevenlabs/elevenlabs.module';
 import { CodingInterviewModule } from '../coding-interview/coding-interview.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 /**
  * InterviewsModule bundles the REST controller and service for interview
@@ -18,7 +19,7 @@ import { CodingInterviewModule } from '../coding-interview/coding-interview.modu
  * auto-assign path.
  */
 @Module({
-  imports: [ElevenlabsModule, CodingInterviewModule],
+  imports: [ElevenlabsModule, CodingInterviewModule, NotificationsModule],
   controllers: [InterviewsController, PublicInterviewsController],
   providers: [InterviewsService, PlanGeneratorService, EvaluationQueueService],
   exports: [InterviewsService],

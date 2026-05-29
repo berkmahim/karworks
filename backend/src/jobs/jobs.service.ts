@@ -28,6 +28,7 @@ import {
   RecruiterCandidateRowDto,
   RecruiterCandidateStageDto,
 } from './dto/recruiter-candidate-response.dto';
+import { BulkUpdateCandidateStatusResponseDto } from './dto/update-candidate-review.dto';
 import {
   RecruiterRadarCandidateDto,
   RecruiterRadarResponseDto,
@@ -380,6 +381,58 @@ export class JobsService {
       metadata: { pipelineStatus },
     });
     return this.getCandidateDetail(clerkOrgId, sequentialInterviewId);
+  }
+
+  /**
+   * Move many candidate pipelines to one stage in a single transaction — the
+   * kanban's bulk action. Every id is validated to belong to the active org in
+   * one query first, so a single cross-tenant id 404s the whole request rather
+   * than partially applying. Returns the applied count, not the rows, so the
+   * client can re-fetch the board.
+   */
+  async bulkUpdateCandidateStatus(
+    clerkOrgId: string,
+    actorUserId: string,
+    sequentialInterviewIds: string[],
+    pipelineStatus: CandidatePipelineStatus,
+  ): Promise<BulkUpdateCandidateStatusResponseDto> {
+    const uniqueIds = [...new Set(sequentialInterviewIds)];
+
+    const owned = await this.prisma.sequentialInterview.findMany({
+      where: { id: { in: uniqueIds }, clerkOrgId },
+      select: { id: true },
+    });
+    if (owned.length !== uniqueIds.length) {
+      throw new NotFoundException('One or more candidate pipelines not found');
+    }
+
+    await retryOnUniqueConflict(() =>
+      this.prisma.$transaction(
+        uniqueIds.map((sequentialInterviewId) =>
+          this.prisma.recruiterCandidateReview.upsert({
+            where: { sequentialInterviewId },
+            create: {
+              sequentialInterviewId,
+              clerkOrgId,
+              updatedByUserId: actorUserId,
+              pipelineStatus,
+            },
+            update: { pipelineStatus, updatedByUserId: actorUserId },
+          }),
+        ),
+      ),
+    );
+
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId,
+      action: 'candidate.status.bulk-update',
+      targetType: 'SequentialInterview',
+      targetId: uniqueIds.join(','),
+      metadata: { pipelineStatus, count: uniqueIds.length },
+    });
+
+    return { updated: uniqueIds.length, pipelineStatus };
   }
 
   async updateCandidateNote(
@@ -1466,6 +1519,9 @@ export class JobsService {
       status: row.status,
       externalTenantId: row.externalTenantId,
       lastSyncAt: row.lastSyncAt,
+      // Expose only whether credentials exist — never the ciphertext.
+      hasCredentials: Boolean(row.encryptedCredentials),
+      lastError: row.lastError,
       createdByUserId: row.createdByUserId,
       updatedByUserId: row.updatedByUserId,
       createdAt: row.createdAt,

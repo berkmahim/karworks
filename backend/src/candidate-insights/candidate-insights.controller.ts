@@ -21,6 +21,8 @@ import { LearningPlanResponseDto } from './dto/learning-plan-response.dto';
 import { BenchmarkResponseDto } from './dto/benchmark-response.dto';
 import { PortfolioResponseDto } from './dto/portfolio-response.dto';
 import { ReplayInsightsResponseDto } from './dto/replay-insights-response.dto';
+import { ProgressResponseDto } from './dto/progress-response.dto';
+import { SkillGapResponseDto } from './dto/skill-gap-response.dto';
 
 @ApiTags('candidate-insights')
 @ApiBearerAuth('clerk-jwt')
@@ -65,6 +67,36 @@ export class CandidateInsightsController {
     @Param('id', new ParseUUIDPipe()) interviewId: string,
   ): Promise<LearningPlanResponseDto> {
     return this.insights.getLearningPlan(req.auth.sub, interviewId);
+  }
+
+  @Get('progress')
+  @ApiOperation({
+    summary: 'Candidate progress timeline + roll-up summary',
+    description:
+      'Returns a chronological score timeline, a first/latest/best/average ' +
+      'summary with trend, and a per-category breakdown across every ' +
+      'evaluated interview. Powers the candidate growth dashboard.',
+  })
+  @ApiResponse({ status: 200, type: ProgressResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  getProgress(@Req() req: AuthenticatedRequest): Promise<ProgressResponseDto> {
+    return this.insights.getProgress(req.auth.sub);
+  }
+
+  @Get('skill-gaps')
+  @ApiOperation({
+    summary: 'Skill-gap tracker across all evaluated interviews',
+    description:
+      'Aggregates per-axis skill ratings across sessions, buckets each into ' +
+      'focus/developing/strong, and surfaces the weakest first with a ' +
+      'learning-plan deep link (focusInterviewId).',
+  })
+  @ApiResponse({ status: 200, type: SkillGapResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  getSkillGaps(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<SkillGapResponseDto> {
+    return this.insights.getSkillGaps(req.auth.sub);
   }
 
   @Get('benchmarks')

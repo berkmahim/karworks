@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import { CodingProblemSelectorService } from '../coding-interview/coding-problem-selector.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   Discipline,
   EvaluationStatus,
@@ -191,6 +192,12 @@ const mockEvaluationQueueService = {
   enqueue: jest.fn(),
 };
 
+// In-app notification fan-out. notify is best-effort (the service swallows
+// errors), so the mock resolves to null and tests assert it was called.
+const mockNotificationsService = {
+  notify: jest.fn().mockResolvedValue(null),
+};
+
 // ---------------------------------------------------------------------------
 // Test suite
 // ---------------------------------------------------------------------------
@@ -222,6 +229,10 @@ describe('InterviewsService', () => {
         {
           provide: EvaluationQueueService,
           useValue: mockEvaluationQueueService,
+        },
+        {
+          provide: NotificationsService,
+          useValue: mockNotificationsService,
         },
       ],
     }).compile();
@@ -741,6 +752,40 @@ describe('InterviewsService', () => {
           evaluationStatus: EvaluationStatus.COMPLETED,
         }),
       ).toBeDefined();
+      // Self-practice run (jobId null) → the candidate gets an in-app
+      // notification deep-linking to their scorecard.
+      expect(mockNotificationsService.notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: MOCK_CANDIDATE_ID,
+          type: 'EVALUATION_READY',
+          link: `/interview/${MOCK_INTERVIEW_ID}/results`,
+        }),
+      );
+    });
+
+    it('skips the candidate notification for recruiter-flow runs (jobId set)', async () => {
+      mockPrismaService.interview.findUnique.mockResolvedValue({
+        ...makeMockInterview({
+          conversationId: MOCK_CONVERSATION_ID,
+          jobId: MOCK_JOB_ID,
+        }),
+        evaluation: null,
+      });
+      mockElevenlabsService.waitForFinalTranscript.mockResolvedValue(
+        sampleConversation,
+      );
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUserWithProfile);
+      mockGeminiReturns(SAMPLE_EVALUATOR_JSON);
+      mockPrismaService.interviewEvaluation.create.mockResolvedValue(
+        makeMockEvaluation(),
+      );
+      mockPrismaService.interview.update.mockResolvedValue(
+        makeMockInterview({ jobId: MOCK_JOB_ID }),
+      );
+
+      await service.processEvaluation(MOCK_INTERVIEW_ID);
+
+      expect(mockNotificationsService.notify).not.toHaveBeenCalled();
     });
 
     it('is idempotent — marks COMPLETED without hitting Gemini when an evaluation exists', async () => {
