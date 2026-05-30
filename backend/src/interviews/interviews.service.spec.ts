@@ -9,6 +9,7 @@ import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import { CodingProblemSelectorService } from '../coding-interview/coding-problem-selector.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { VisualSignalsService } from './visual-signals.service';
 import {
   Discipline,
   EvaluationStatus,
@@ -198,6 +199,10 @@ const mockNotificationsService = {
   notify: jest.fn().mockResolvedValue(null),
 };
 
+const mockVisualSignalsService = {
+  summarize: jest.fn().mockResolvedValue(null),
+};
+
 // ---------------------------------------------------------------------------
 // Test suite
 // ---------------------------------------------------------------------------
@@ -234,12 +239,17 @@ describe('InterviewsService', () => {
           provide: NotificationsService,
           useValue: mockNotificationsService,
         },
+        {
+          provide: VisualSignalsService,
+          useValue: mockVisualSignalsService,
+        },
       ],
     }).compile();
 
     service = module.get<InterviewsService>(InterviewsService);
     jest.clearAllMocks();
     mockReset(mockPrismaService);
+    mockVisualSignalsService.summarize.mockResolvedValue(null);
   });
 
   afterEach(() => {

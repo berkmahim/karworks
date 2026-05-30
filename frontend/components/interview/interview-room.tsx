@@ -6,11 +6,12 @@ import { useAuth } from "@clerk/nextjs";
 import { useConversation } from "@elevenlabs/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Mic, MicOff, PhoneOff, Loader2 } from "lucide-react";
+import { Mic, MicOff, PhoneOff, Loader2, Camera } from "lucide-react";
 import { InterviewerAvatar, PERSONAS } from "./avatar";
 import type { AvatarMode } from "./avatar";
 import { amplitudeFromChunk } from "./avatar/audio-amplitude";
-import type { InterviewCategory } from "@/lib/api";
+import type { InterviewCategory, VisualSignalPhase } from "@/lib/api";
+import { useVisualAffectCapture } from "./use-visual-affect-capture";
 
 // Substrings (lowercase) that flag an agent message as its closing line.
 // When any of these matches, we start a short grace timer and force-end
@@ -99,6 +100,7 @@ export function InterviewRoom({
   const [startError, setStartError] = useState<string | null>(null);
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [evaluateError, setEvaluateError] = useState<string | null>(null);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
 
   // 15-second pre-session countdown (null = not active)
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -149,6 +151,7 @@ export function InterviewRoom({
   // audio-chunk path entirely off React's render path. The avatar's
   // CSS reads the variable to scale the mouth in real time.
   const avatarRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const amplitudeRef = useRef(0);
   const onAudioRef = useRef<(base64: string) => void>(() => {});
 
@@ -293,6 +296,41 @@ export function InterviewRoom({
 
   // true while the user's mic is the active turn
   const isUserTurn = isConnected && mode === "listening";
+  const visualPhase: VisualSignalPhase = isSpeaking
+    ? "AI_SPEAKING"
+    : isUserTurn
+      ? "CANDIDATE_ANSWERING"
+      : isConnected
+        ? "IDLE"
+        : "UNKNOWN";
+  const {
+    flush: flushVisualSignals,
+    modelLabel: visualModelLabel,
+    sampleCount: visualSampleCount,
+  } = useVisualAffectCapture({
+    interviewId,
+    videoRef,
+    active: isConnected && !!cameraStream,
+    phase: visualPhase,
+    getToken,
+  });
+
+  const stopCamera = useCallback(() => {
+    setCameraStream((stream) => {
+      stream?.getTracks().forEach((track) => track.stop());
+      return null;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.srcObject = cameraStream;
+    }
+  }, [cameraStream]);
+
+  useEffect(() => {
+    return () => stopCamera();
+  }, [stopCamera]);
 
   // ── Countdown effect ──────────────────────────────────────────────────────
 
@@ -309,15 +347,19 @@ export function InterviewRoom({
         // to contextualise the interview with the candidate's profile.
         conversation.startSession({
           signedUrl: url,
-          ...(dynamicVariables && Object.keys(dynamicVariables).length > 0 && { dynamicVariables }),
+          ...(dynamicVariables &&
+            Object.keys(dynamicVariables).length > 0 && { dynamicVariables }),
         });
       }
       return;
     }
 
-    const id = setTimeout(() => setCountdown((c) => (c !== null ? c - 1 : null)), 1000);
+    const id = setTimeout(
+      () => setCountdown((c) => (c !== null ? c - 1 : null)),
+      1000,
+    );
     return () => clearTimeout(id);
-  }, [countdown, conversation]);
+  }, [countdown, conversation, dynamicVariables]);
 
   // ── Session start ─────────────────────────────────────────────────────────
 
@@ -326,17 +368,17 @@ export function InterviewRoom({
     setStartError(null);
 
     try {
-      // Probe microphone permission BEFORE doing anything else. The SDK
+      // Probe microphone + camera permission BEFORE doing anything else. The SDK
       // happily connects WebRTC even when the user denies mic access —
       // the agent then starts speaking into a one-way pipe (burning
-      // tokens, can't be heard back). Asking up front means a denied
-      // permission cancels the flow before any session exists.
+      // tokens, can't be heard back). We also keep a video track open
+      // for the visual-delivery analyzer; no raw frames are uploaded.
       if (
         typeof navigator === "undefined" ||
         !navigator.mediaDevices?.getUserMedia
       ) {
         throw new Error(
-          "This browser does not expose microphone access. Use a recent Chromium-based browser, Firefox, or Safari.",
+          "This browser does not expose camera and microphone access. Use a recent Chromium-based browser, Firefox, or Safari.",
         );
       }
       let probe: MediaStream;
@@ -347,16 +389,22 @@ export function InterviewRoom({
             noiseSuppression: true,
             autoGainControl: true,
           },
+          video: {
+            facingMode: "user",
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+          },
         });
       } catch {
         throw new Error(
-          "Microphone access is required for the live interview. Allow microphone access in your browser, then click Start Interview again.",
+          "Camera and microphone access are required for the live interview. Allow both permissions in your browser, then click Start Interview again.",
         );
       }
-      // Release the probe tracks — the SDK reacquires them when it
-      // calls startSession(). Browsers cache the permission decision,
-      // so the user is not re-prompted.
-      probe.getTracks().forEach((t) => t.stop());
+      // Release only the mic probe track — the ElevenLabs SDK reacquires
+      // audio when it calls startSession(). Keep the video track for the
+      // on-device visual analyzer and preview.
+      probe.getAudioTracks().forEach((t) => t.stop());
+      setCameraStream(new MediaStream(probe.getVideoTracks()));
 
       const token = await getToken();
       if (!token) throw new Error("Not authenticated — please sign in again.");
@@ -385,9 +433,10 @@ export function InterviewRoom({
       setCountdown(15);
     } catch (err) {
       setStartError(err instanceof Error ? err.message : "Failed to start session");
+      stopCamera();
       setIsStarting(false);
     }
-  }, [getToken, dynamicVariables]);
+  }, [getToken, stopCamera]);
 
   // ── Session end ───────────────────────────────────────────────────────────
 
@@ -414,6 +463,8 @@ export function InterviewRoom({
       try {
         const token = await getToken();
         if (!token) throw new Error("Not authenticated — please sign in again.");
+        await flushVisualSignals();
+        stopCamera();
 
         const backendUrl =
           process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
@@ -445,7 +496,7 @@ export function InterviewRoom({
         setIsEvaluating(false);
       }
     },
-    [getToken, interviewId, router],
+    [flushVisualSignals, getToken, interviewId, router, stopCamera],
   );
 
   // Re-bind the auto-end handler whenever runEvaluation's identity changes so
@@ -462,6 +513,7 @@ export function InterviewRoom({
     if (countdown !== null) {
       pendingSignedUrlRef.current = null;
       setCountdown(null);
+      stopCamera();
       return;
     }
 
@@ -474,7 +526,7 @@ export function InterviewRoom({
       // best-effort — if SDK teardown errors, still try to evaluate
       runEvaluation(conversationIdRef.current);
     }
-  }, [conversation, countdown, runEvaluation]);
+  }, [conversation, countdown, runEvaluation, stopCamera]);
 
   // ── Derived UI labels ─────────────────────────────────────────────────────
 
@@ -543,6 +595,35 @@ export function InterviewRoom({
           <p className="mt-2 break-all px-4 text-xs font-mono text-zinc-600">
             Session: {interviewId}
           </p>
+        </div>
+
+        <div className="w-full overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/80">
+          <div className="relative aspect-video bg-zinc-950">
+            {cameraStream ? (
+              <video
+                ref={videoRef}
+                autoPlay
+                muted
+                playsInline
+                className="h-full w-full object-cover"
+                aria-label="Candidate camera preview"
+              />
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center gap-2 text-zinc-500">
+                <Camera className="h-7 w-7" />
+                <span className="text-xs">Camera starts with the interview</span>
+              </div>
+            )}
+            {cameraStream && (
+              <div className="absolute bottom-2 left-2 rounded-full border border-emerald-500/30 bg-emerald-950/70 px-2 py-1 text-[11px] font-medium text-emerald-300">
+                Visual analysis active
+              </div>
+            )}
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t border-zinc-800 px-3 py-2 text-[11px] text-zinc-500">
+            <span>{visualModelLabel}</span>
+            <span>{visualSampleCount} signal windows</span>
+          </div>
         </div>
       </div>
 
@@ -669,7 +750,8 @@ export function InterviewRoom({
 
           {!isSessionActive && !isStarting && !isCountingDown && (
             <p className="text-xs text-zinc-600 text-center">
-              Microphone access will be requested when you start.
+              Camera and microphone access will be requested when you start.
+              We store derived delivery signals only, never raw video.
             </p>
           )}
           {isCountingDown && (

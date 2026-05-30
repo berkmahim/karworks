@@ -4,6 +4,7 @@ import { PublicInterviewsController } from './public-interviews.controller';
 import { InterviewsService } from './interviews.service';
 import { PlanGeneratorService } from './plan-generator.service';
 import { EvaluationQueueService } from './evaluation-queue.service';
+import { VisualSignalsService } from './visual-signals.service';
 import { ElevenlabsModule } from '../elevenlabs/elevenlabs.module';
 import { CodingInterviewModule } from '../coding-interview/coding-interview.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -21,7 +22,12 @@ import { NotificationsModule } from '../notifications/notifications.module';
 @Module({
   imports: [ElevenlabsModule, CodingInterviewModule, NotificationsModule],
   controllers: [InterviewsController, PublicInterviewsController],
-  providers: [InterviewsService, PlanGeneratorService, EvaluationQueueService],
+  providers: [
+    InterviewsService,
+    PlanGeneratorService,
+    EvaluationQueueService,
+    VisualSignalsService,
+  ],
   exports: [InterviewsService],
 })
 export class InterviewsModule {}

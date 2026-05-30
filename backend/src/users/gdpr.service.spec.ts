@@ -116,6 +116,9 @@ describe('GdprService', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 5 }),
       },
       codingHint: { updateMany: jest.fn().mockResolvedValue({ count: 3 }) },
+      interviewVisualSignal: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 9 }),
+      },
     });
 
     it('scrubs PII in a transaction, stamps anonymizedAt and audits', async () => {
@@ -138,7 +141,22 @@ describe('GdprService', () => {
         cvAnalyses: 4,
         globalReport: 1,
         interviews: 2,
+        visualSignals: 9,
       });
+
+      // Camera-derived affect telemetry is hard-deleted for the owner.
+      expect(tx.interviewVisualSignal.deleteMany).toHaveBeenCalledWith({
+        where: { interviewId: { in: ['i1', 'i2'] } },
+      });
+      // The evaluation's visual summary fields are scrubbed too.
+      expect(tx.interviewEvaluation.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            visualAnalysis: Prisma.JsonNull,
+            visualConfidenceScore: null,
+          }),
+        }),
+      );
 
       // Email is tombstoned and PII fields nulled on the User row.
       expect(tx.user.update).toHaveBeenCalledWith(
@@ -200,8 +218,10 @@ describe('GdprService', () => {
       const out = await service.anonymizeAccount('user_self');
 
       expect(out.scrubbed.interviews).toBe(0);
+      expect(out.scrubbed.visualSignals).toBe(0);
       expect(tx.interview.updateMany).not.toHaveBeenCalled();
       expect(tx.codingSubmission.updateMany).not.toHaveBeenCalled();
+      expect(tx.interviewVisualSignal.deleteMany).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundException when the user is missing', async () => {

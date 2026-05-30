@@ -36,6 +36,11 @@ import { CreatePracticeRetryDto } from './dto/practice-retry.dto';
 import { GeneratePlanRequestDto } from './dto/generate-plan-request.dto';
 import { GeneratedInterviewPlanDto } from './dto/interview-response.dto';
 import { ReplayResponseDto } from './dto/replay-response.dto';
+import {
+  SubmitVisualSignalsDto,
+  VisualSignalsAcceptedDto,
+} from './dto/visual-signal.dto';
+import { VisualSignalsService } from './visual-signals.service';
 import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import type { Response } from 'express';
 import { Res, StreamableFile } from '@nestjs/common';
@@ -54,6 +59,7 @@ export class InterviewsController {
   constructor(
     private readonly interviewsService: InterviewsService,
     private readonly elevenlabs: ElevenlabsService,
+    private readonly visualSignals: VisualSignalsService,
   ) {}
 
   @Post()
@@ -279,6 +285,32 @@ export class InterviewsController {
       req.auth.sub,
       dto.question,
     );
+  }
+
+  @Post(':id/visual-signals')
+  @HttpCode(202)
+  @ApiOperation({
+    summary: 'Store compact camera-based visual affect signals',
+    description:
+      'Accepts time-windowed browser-side visual analysis for the caller-owned ' +
+      'interview. The payload contains only derived scores such as attention, ' +
+      'confidence and nervousness — never raw video, images or biometric templates. ' +
+      'The final evaluator uses these signals as supporting evidence alongside the transcript.',
+  })
+  @ApiParam({ name: 'id', description: 'Interview UUID' })
+  @ApiResponse({ status: 202, type: VisualSignalsAcceptedDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({
+    status: 403,
+    description: 'Interview does not belong to the caller',
+  })
+  @ApiResponse({ status: 404, description: 'Interview not found' })
+  submitVisualSignals(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: SubmitVisualSignalsDto,
+  ): Promise<VisualSignalsAcceptedDto> {
+    return this.visualSignals.record(id, req.auth.sub, dto);
   }
 
   // Enqueue is cheap + idempotent, but cap it so a client can't spam the

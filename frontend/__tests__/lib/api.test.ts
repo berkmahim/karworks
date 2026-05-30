@@ -20,6 +20,7 @@ import {
   createCandidateJobPost,
   renameCandidateJobPost,
   startCandidateJobPostInterview,
+  submitVisualSignals,
   syncAuthenticatedUser,
   fetchJobs,
   fetchPublicJob,
@@ -894,6 +895,53 @@ describe("candidate job-post helpers", () => {
     await expect(
       startCandidateJobPostInterview("mock-token", "post_1"),
     ).rejects.toThrow(/Could not start job-post interview/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Interview visual signals
+// ---------------------------------------------------------------------------
+
+describe("interview visual signal helpers", () => {
+  it("submits compact visual signal windows", async () => {
+    const payload = { accepted: 1 };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      submitVisualSignals("mock-token", "int_1", [
+        {
+          phase: "CANDIDATE_ANSWERING",
+          startedAtMs: 1000,
+          endedAtMs: 5000,
+          source: "browser-face-detector-v1",
+          facePresentRatio: 1,
+          attentionScore: 80,
+          confidenceScore: 70,
+          nervousnessScore: 25,
+          uncertaintyScore: 30,
+          lightingQuality: 85,
+          motionScore: 18,
+        },
+      ]),
+    ).resolves.toEqual(payload);
+
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain("/interviews/int_1/visual-signals");
+    expect(options).toMatchObject({
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer mock-token",
+      },
+    });
+    expect(JSON.parse(options.body)).toEqual({
+      windows: [
+        expect.objectContaining({
+          phase: "CANDIDATE_ANSWERING",
+          confidenceScore: 70,
+        }),
+      ],
+    });
   });
 });
 

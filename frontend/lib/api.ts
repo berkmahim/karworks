@@ -221,6 +221,57 @@ export interface SkillRating {
   summary: string;
 }
 
+export type VisualSignalPhase =
+  | "AI_SPEAKING"
+  | "CANDIDATE_ANSWERING"
+  | "IDLE"
+  | "UNKNOWN";
+
+export interface VisualSignalAggregate {
+  confidenceScore: number;
+  nervousnessScore: number;
+  uncertaintyScore: number;
+  attentionScore: number;
+  facePresentRatio: number;
+  lightingQuality: number;
+  motionScore: number;
+}
+
+export interface VisualSignalWindowSummary {
+  startedAtMs: number;
+  endedAtMs: number;
+  phase: VisualSignalPhase;
+  confidenceScore: number;
+  nervousnessScore: number;
+  uncertaintyScore: number;
+}
+
+export interface VisualAnalysis {
+  sampleCount: number;
+  coverageMs: number;
+  source: string;
+  overall: VisualSignalAggregate;
+  candidateAnswering: VisualSignalAggregate | null;
+  aiSpeaking: VisualSignalAggregate | null;
+  highNervousnessWindows: VisualSignalWindowSummary[];
+  lowConfidenceWindows: VisualSignalWindowSummary[];
+  notes: string[];
+}
+
+export interface VisualSignalWindow {
+  phase: VisualSignalPhase;
+  startedAtMs: number;
+  endedAtMs: number;
+  source: string;
+  facePresentRatio: number;
+  attentionScore: number;
+  confidenceScore: number;
+  nervousnessScore: number;
+  uncertaintyScore: number;
+  lightingQuality: number;
+  motionScore: number;
+}
+
 export interface InterviewEvaluation {
   id: string;
   interviewId: string;
@@ -248,6 +299,8 @@ export interface InterviewEvaluation {
    * legacy rows.
    */
   deliveryMetrics: DeliveryMetrics | null;
+  visualConfidenceScore: number | null;
+  visualAnalysis: VisualAnalysis | null;
   /**
    * Per-skill radar ratings — one per fixed competency for the
    * interview's category. `null` on legacy evaluations; the results
@@ -265,6 +318,29 @@ export interface DeliveryMetrics {
   wordCount: number;
   candidateSpeakingSecs: number;
   notes: string[];
+}
+
+export async function submitVisualSignals(
+  token: string,
+  interviewId: string,
+  windows: VisualSignalWindow[],
+): Promise<{ accepted: number }> {
+  const res = await fetch(
+    `${BACKEND_URL}/interviews/${interviewId}/visual-signals`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ windows }),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not submit visual signals (${res.status}): ${body}`);
+  }
+  return (await res.json()) as { accepted: number };
 }
 
 /**

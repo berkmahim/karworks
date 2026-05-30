@@ -105,6 +105,13 @@ enum InterviewScheduleStatus {
   COMPLETED
 }
 
+enum VisualSignalPhase {
+  AI_SPEAKING
+  CANDIDATE_ANSWERING
+  IDLE
+  UNKNOWN
+}
+
 /// Top-level interview kind. Drives step 0 of the picker and decides which
 /// downstream taxonomy (if any) applies:
 ///   - TECHNICAL    → discipline + specialization are required, runs the full
@@ -264,6 +271,8 @@ model User {
   /// In-app notifications addressed to this candidate (scorecard ready,
   /// career report ready, skill milestones, …). See the Notification model.
   notifications        Notification[]
+  /// Derived, no-video camera observations collected during voice interviews.
+  visualSignals        InterviewVisualSignal[]
 
   /// Candidate-saved external job postings used for JD-specific practice.
   customJobPosts       CandidateJobPost[]
@@ -643,9 +652,37 @@ model Interview {
   /// Hints the candidate requested across all coding stages of this
   /// interview. See `CodingHint` model.
   codingHints       CodingHint[]
+  visualSignals     InterviewVisualSignal[]
 
   /// Recruiter leaderboard: filter a tenant's interviews by posting.
   @@index([clerkOrgId, jobId])
+}
+
+/// Browser-side camera affect telemetry for one compact time window. No raw
+/// image, video, or biometric template is stored — only derived, probabilistic
+/// observations used as supporting evidence in the final evaluation.
+model InterviewVisualSignal {
+  id               String            @id @default(uuid())
+  interviewId      String
+  candidateId      String
+  phase            VisualSignalPhase
+  startedAtMs      Int
+  endedAtMs        Int
+  source           String
+  facePresentRatio Float
+  attentionScore   Int
+  confidenceScore  Int
+  nervousnessScore Int
+  uncertaintyScore Int
+  lightingQuality  Int
+  motionScore      Int
+  createdAt        DateTime          @default(now())
+
+  interview        Interview         @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  candidate        User              @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([interviewId, startedAtMs])
+  @@index([candidateId, createdAt])
 }
 
 /// Deep Evaluation Scorecard — the signature artefact of the platform.
@@ -692,6 +729,13 @@ model InterviewEvaluation {
   /// candidateSpeakingSecs, notes: string[] }` — raw delivery metrics so
   /// the UI can render the breakdown without re-deriving.
   deliveryMetrics   Json?
+
+  /// Browser-camera affect summary. Probabilistic and used only as supporting
+  /// evidence, never as an automated hiring/diagnostic decision. Null when the
+  /// candidate declined camera capture or the browser could not collect enough
+  /// signal.
+  visualConfidenceScore Int?
+  visualAnalysis        Json?
 
   /// Per-skill radar ratings. Array of `{ skill, score (0-100), summary }`
   /// objects — one per fixed competency for the interview's category

@@ -61,6 +61,7 @@ export class GdprService {
             evaluation: true,
             codingSubmissions: { orderBy: { createdAt: 'asc' } },
             codingHints: { orderBy: { createdAt: 'asc' } },
+            visualSignals: { orderBy: { startedAtMs: 'asc' } },
           },
         },
       },
@@ -209,6 +210,7 @@ export class GdprService {
       });
 
       // ── Interview-scoped PII (transcripts, code, feedback) ────────────
+      let visualSignals = 0;
       if (interviewIds.length > 0) {
         await tx.interview.updateMany({
           where: { id: { in: interviewIds } },
@@ -228,6 +230,9 @@ export class GdprService {
             cvDiscrepancies: [],
             hiddenStrengths: [],
             questionFeedback: Prisma.JsonNull,
+            // Camera-derived affect summary is personal behavioural data.
+            visualAnalysis: Prisma.JsonNull,
+            visualConfidenceScore: null,
           },
         });
         // feedbackJson is a required Json column → scrub to empty object.
@@ -247,6 +252,13 @@ export class GdprService {
           where: { interviewId: { in: interviewIds } },
           data: { codeSnapshot: null },
         });
+        // Raw per-window camera affect telemetry carries no aggregate value
+        // once the owner is anonymized — hard-delete it rather than retain
+        // behavioural data linked to the user.
+        const deletedSignals = await tx.interviewVisualSignal.deleteMany({
+          where: { interviewId: { in: interviewIds } },
+        });
+        visualSignals = deletedSignals.count;
       }
 
       return {
@@ -256,6 +268,7 @@ export class GdprService {
         cvAnalyses: cvAnalyses.count,
         globalReport: globalReport.count,
         interviews: interviewIds.length,
+        visualSignals,
       };
     });
 

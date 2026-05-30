@@ -16,6 +16,7 @@ import {
   ChevronDown,
   FileText,
   Gauge,
+  Camera,
   Lightbulb,
   Loader2,
   MessageSquare,
@@ -42,6 +43,7 @@ import {
   type InterviewSession,
   type LearningPlanResponse,
   type QuestionFeedback,
+  type VisualAnalysis,
 } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -362,6 +364,13 @@ export default function InterviewResultsPage() {
         {/* Delivery breakdown — shown only when we have metrics */}
         {evaluation.deliveryMetrics && (
           <DeliveryBreakdown metrics={evaluation.deliveryMetrics} />
+        )}
+
+        {evaluation.visualAnalysis && (
+          <VisualDeliveryBreakdown
+            analysis={evaluation.visualAnalysis}
+            confidence={evaluation.visualConfidenceScore}
+          />
         )}
 
         {/* ── Pros / Cons row ── */}
@@ -1013,6 +1022,68 @@ function DeliveryBreakdown({ metrics }: { metrics: DeliveryMetrics }) {
         {metrics.notes.length > 0 && (
           <ul className="flex flex-col gap-1.5">
             {metrics.notes.map((note, i) => (
+              <li
+                key={i}
+                className="flex items-start gap-2 text-sm text-foreground/90"
+              >
+                <Gauge className="w-3.5 h-3.5 mt-0.5 text-primary flex-shrink-0" />
+                <span>{note}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function VisualDeliveryBreakdown({
+  analysis,
+  confidence,
+}: {
+  analysis: VisualAnalysis;
+  confidence: number | null;
+}) {
+  const candidate = analysis.candidateAnswering ?? analysis.overall;
+  return (
+    <Card>
+      <CardContent className="p-5 flex flex-col gap-4">
+        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <Camera className="w-4 h-4 text-primary" />
+          Visual delivery
+          <span className="text-xs font-normal text-muted-foreground">
+            · camera-derived, no video stored
+          </span>
+          <InfoHint content="This is probabilistic delivery telemetry from your camera. It is used only as supporting evidence with the transcript, not as a psychological diagnosis." />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <DeliveryStat
+            label="Visual confidence"
+            value={`${confidence ?? candidate.confidenceScore}/100`}
+            hint="Answer windows"
+            highlight
+          />
+          <DeliveryStat
+            label="Nervousness"
+            value={`${candidate.nervousnessScore}/100`}
+            hint="Higher = more visible tension"
+          />
+          <DeliveryStat
+            label="Uncertainty"
+            value={`${candidate.uncertaintyScore}/100`}
+            hint="During answers"
+          />
+          <DeliveryStat
+            label="Camera coverage"
+            value={`${Math.round(analysis.overall.facePresentRatio * 100)}%`}
+            hint={`${Math.round(analysis.coverageMs / 1000)}s analysed`}
+          />
+        </div>
+
+        {analysis.notes.length > 0 && (
+          <ul className="flex flex-col gap-1.5">
+            {analysis.notes.map((note, i) => (
               <li
                 key={i}
                 className="flex items-start gap-2 text-sm text-foreground/90"

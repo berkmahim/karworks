@@ -44,6 +44,78 @@ export class DeliveryMetricsDto {
   notes: string[];
 }
 
+export class VisualSignalAggregateDto {
+  @ApiProperty({ example: 72 })
+  confidenceScore: number;
+
+  @ApiProperty({ example: 38 })
+  nervousnessScore: number;
+
+  @ApiProperty({ example: 31 })
+  uncertaintyScore: number;
+
+  @ApiProperty({ example: 81 })
+  attentionScore: number;
+
+  @ApiProperty({ example: 0.94 })
+  facePresentRatio: number;
+
+  @ApiProperty({ example: 76 })
+  lightingQuality: number;
+
+  @ApiProperty({ example: 22 })
+  motionScore: number;
+}
+
+export class VisualSignalWindowSummaryDto {
+  @ApiProperty({ example: 42000 })
+  startedAtMs: number;
+
+  @ApiProperty({ example: 48000 })
+  endedAtMs: number;
+
+  @ApiProperty({ example: 'CANDIDATE_ANSWERING' })
+  phase: string;
+
+  @ApiProperty({ example: 44 })
+  confidenceScore: number;
+
+  @ApiProperty({ example: 74 })
+  nervousnessScore: number;
+
+  @ApiProperty({ example: 69 })
+  uncertaintyScore: number;
+}
+
+export class VisualAnalysisDto {
+  @ApiProperty({ example: 64 })
+  sampleCount: number;
+
+  @ApiProperty({ example: 180000 })
+  coverageMs: number;
+
+  @ApiProperty({ example: 'browser-face-detector-v1' })
+  source: string;
+
+  @ApiProperty({ type: VisualSignalAggregateDto })
+  overall: VisualSignalAggregateDto;
+
+  @ApiProperty({ type: VisualSignalAggregateDto, nullable: true })
+  candidateAnswering: VisualSignalAggregateDto | null;
+
+  @ApiProperty({ type: VisualSignalAggregateDto, nullable: true })
+  aiSpeaking: VisualSignalAggregateDto | null;
+
+  @ApiProperty({ type: [VisualSignalWindowSummaryDto] })
+  highNervousnessWindows: VisualSignalWindowSummaryDto[];
+
+  @ApiProperty({ type: [VisualSignalWindowSummaryDto] })
+  lowConfidenceWindows: VisualSignalWindowSummaryDto[];
+
+  @ApiProperty({ type: [String] })
+  notes: string[];
+}
+
 /**
  * One per-question coaching entry produced by the evaluator. Same shape as
  * the `QuestionFeedback` interface in `interviews.service.ts`; redeclared
@@ -204,6 +276,22 @@ export class EvaluationResponseDto {
       'speaking time, and human-readable notes. Null on legacy rows.',
   })
   deliveryMetrics: DeliveryMetricsDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    description:
+      '0-100 visual confidence score from camera-derived affect telemetry. Null when unavailable.',
+    example: 72,
+  })
+  visualConfidenceScore: number | null;
+
+  @ApiProperty({
+    type: VisualAnalysisDto,
+    nullable: true,
+    description:
+      'Camera-derived visual affect summary used as supporting evidence in the evaluator. No raw video is stored.',
+  })
+  visualAnalysis: VisualAnalysisDto | null;
 
   @ApiProperty({
     type: [SkillRatingDto],

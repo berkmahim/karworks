@@ -50,6 +50,10 @@ import { EvaluationStatusDto } from './dto/evaluation-status.dto';
 import { EvaluationQueueService } from './evaluation-queue.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
+  VisualSignalsService,
+  type VisualSignalSummary,
+} from './visual-signals.service';
+import {
   fenceUntrusted,
   UNTRUSTED_INPUT_DIRECTIVE,
 } from '../common/llm/untrusted-input';
@@ -359,6 +363,7 @@ export class InterviewsService implements OnModuleInit {
     private readonly codingSubmissions: CodingSubmissionService,
     private readonly evaluationQueue: EvaluationQueueService,
     private readonly notifications: NotificationsService,
+    private readonly visualSignals: VisualSignalsService,
   ) {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
     if (!apiKey) {
@@ -1300,12 +1305,14 @@ export class InterviewsService implements OnModuleInit {
       );
     }
 
+    const visualAnalysis = await this.visualSignals.summarize(interview.id);
     const result = await this.runEvaluator(candidate, conversation, {
       category: interview.category,
       discipline: interview.discipline,
       specialization: interview.specialization,
       difficulty: interview.difficulty,
       targetJobDescription: interview.targetJobDescription ?? null,
+      visualAnalysis,
     });
 
     const deliveryMetrics = computeDeliveryMetrics(conversation.transcript);
@@ -1326,6 +1333,13 @@ export class InterviewsService implements OnModuleInit {
           result.questionFeedback as unknown as Prisma.InputJsonValue,
         deliveryScore: deliveryMetrics.score,
         deliveryMetrics: deliveryMetrics as unknown as Prisma.InputJsonValue,
+        visualConfidenceScore:
+          visualAnalysis?.candidateAnswering?.confidenceScore ??
+          visualAnalysis?.overall.confidenceScore ??
+          null,
+        visualAnalysis: visualAnalysis
+          ? (visualAnalysis as unknown as Prisma.InputJsonValue)
+          : undefined,
       },
     });
 
@@ -1485,6 +1499,7 @@ export class InterviewsService implements OnModuleInit {
       specialization: Interview['specialization'];
       difficulty: Interview['difficulty'];
       targetJobDescription: string | null;
+      visualAnalysis: VisualSignalSummary | null;
     },
   ): Promise<EvaluatorResult> {
     if (!this.evaluatorModel) {
@@ -1495,10 +1510,13 @@ export class InterviewsService implements OnModuleInit {
 
     const transcriptText = (conversation.transcript ?? [])
       .filter((m) => m.message && m.message.trim().length > 0)
-      .map(
-        (m) =>
-          `${m.role === 'agent' ? 'INTERVIEWER' : 'CANDIDATE'}: ${m.message}`,
-      )
+      .map((m) => {
+        const timestamp =
+          typeof m.time_in_call_secs === 'number'
+            ? `[${Math.round(m.time_in_call_secs)}s] `
+            : '';
+        return `${timestamp}${m.role === 'agent' ? 'INTERVIEWER' : 'CANDIDATE'}: ${m.message}`;
+      })
       .join('\n');
 
     const profileSummary = JSON.stringify(
@@ -1552,6 +1570,14 @@ export class InterviewsService implements OnModuleInit {
         )}\nWhen scoring:\n  - Skills the JD requires + candidate demonstrated → weighted heavily into interviewScore + overallScore.\n  - Skills the JD requires + candidate did NOT demonstrate → flag as the most important weakness in cons / detailedFeedback.\n  - Skills on the CV but NOT in the JD → relevant for cvScore only, do not over-weight in interviewScore.`
       : '';
 
+    const visualFraming = sessionContext.visualAnalysis
+      ? `\nVISUAL DELIVERY SIGNALS (camera-derived, no raw video stored):\n${fenceUntrusted(
+          'VISUAL SIGNAL SUMMARY',
+          JSON.stringify(sessionContext.visualAnalysis, null, 2),
+          5000,
+        )}\nUse these visual signals only as supporting evidence. They are probabilistic observations, not psychological diagnosis, and must never be treated as an automated hiring decision. When a candidate-answering window shows high nervousness or low confidence near an interviewer question timestamp, mention it only if the transcript or delivery also supports uncertainty, such as hesitation, weak structure, evasive phrasing, or correction loops. Do not infer protected traits, health status, or emotion beyond interview-delivery language such as "you appeared uncertain", "you looked composed", or "visual delivery was hard to assess because camera coverage was low".`
+      : '\nNo usable camera-derived visual delivery signals were available. Do not speculate about facial expression, confidence, nervousness, gaze, or emotion.';
+
     // Category-specific scoring lens. The default scoring guidance below
     // is written in technical-interview terms ("technical depth"); for a
     // behavioural or system-design interview that axis is wrong, so we
@@ -1596,7 +1622,7 @@ ${skillRubric.map((r) => `  - ${r.skill}: ${r.description}`).join('\n')}`;
     const prompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.
 
 ${UNTRUSTED_INPUT_DIRECTIVE}
-${sessionFraming}${jdFraming}${categoryScoringLens}
+${sessionFraming}${jdFraming}${visualFraming}${categoryScoringLens}
 Your job is to synthesize ${sessionContext.targetJobDescription ? 'four' : 'three'} independent signals into a single scorecard:
   1. The candidate's declared PROFILE (self-reported: target role, tech stack, experience)
   2. The candidate's parsed CV TEXT (what they put on paper)
@@ -1756,6 +1782,9 @@ ${fenceUntrusted(
     dto.deliveryScore = evalRow.deliveryScore ?? null;
     dto.deliveryMetrics = (evalRow.deliveryMetrics ??
       null) as DeliveryMetrics | null;
+    dto.visualConfidenceScore = evalRow.visualConfidenceScore ?? null;
+    dto.visualAnalysis = (evalRow.visualAnalysis ??
+      null) as VisualSignalSummary | null;
     // Per-skill radar ratings — null on legacy rows; the frontend hides
     // the radar chart when this is null or empty.
     dto.skillRatings = (evalRow.skillRatings ?? null) as SkillRating[] | null;
