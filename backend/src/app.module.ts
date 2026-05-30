@@ -22,6 +22,7 @@ import { OrgModule } from './org/org.module';
 import { RetentionModule } from './retention/retention.module';
 import { AtsModule } from './ats/ats.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { CandidateJobPostsModule } from './candidate-job-posts/candidate-job-posts.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     RetentionModule,
     AtsModule,
     NotificationsModule,
+    CandidateJobPostsModule,
   ],
   controllers: [AppController],
   providers: [

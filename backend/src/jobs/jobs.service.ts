@@ -61,6 +61,7 @@ import {
   isJobExpired,
   isJobOpen,
 } from './job-expiration';
+import { EmailTemplatesService } from './email-templates.service';
 
 const INTERVIEW_WITH_EVALUATION_INCLUDE = {
   evaluation: true,
@@ -113,6 +114,7 @@ export class JobsService {
     private readonly audit: AuditService,
     private readonly email: EmailService,
     private readonly orgMembers: OrgMembersService,
+    private readonly emailTemplates: EmailTemplatesService,
   ) {}
 
   async create(
@@ -339,6 +341,7 @@ export class JobsService {
       sequentialInterviewId: flow.id,
       candidateId: flow.candidateId,
       candidateLabel: this.candidateLabel(flow),
+      candidateEmail: flow.candidate.email,
       targetRole: flow.candidate.targetRole,
       jobId: flow.jobId,
       jobTitle: flow.job?.title ?? null,
@@ -770,20 +773,37 @@ export class JobsService {
     const job = await this.getOwnedOrThrow(dto.jobId, clerkOrgId);
     const appUrl = process.env.FRONTEND_URL ?? process.env.APP_URL ?? '';
     const link = `${appUrl.replace(/\/$/, '')}/interview/sequential/setup?jobId=${job.id}`;
-    const subject = dto.subject?.trim() || `Interview invitation: ${job.title}`;
-    const intro =
-      dto.message?.trim() ||
-      `You have been invited to complete the Karworks interview for ${job.title}.`;
+    const explicitSubject = dto.subject?.trim();
+    const explicitMessage = dto.message?.trim();
+    const defaultTemplate = await this.emailTemplates.getDefaultForType(
+      clerkOrgId,
+      RecruiterCommunicationType.INVITE,
+    );
+    const fallbackSubject = `Interview invitation: ${job.title}`;
+    const fallbackIntro = `You have been invited to complete the Karworks interview for ${job.title}.`;
 
     const rows: RecruiterCommunicationResponseDto[] = [];
     for (const candidate of dto.candidates) {
+      const rendered = defaultTemplate
+        ? this.emailTemplates.render(defaultTemplate, {
+            jobTitle: job.title,
+            candidateEmail: candidate.email,
+            link,
+          })
+        : null;
+      const subject = explicitSubject || rendered?.subject || fallbackSubject;
+      const body = explicitMessage
+        ? [explicitMessage, '', `Start here: ${link}`].join('\n')
+        : rendered?.body ||
+          [fallbackIntro, '', `Start here: ${link}`].join('\n');
+
       rows.push(
         await this.sendCandidateCommunication(clerkOrgId, actorUserId, {
           jobId: job.id,
           candidateEmail: candidate.email,
           type: RecruiterCommunicationType.INVITE,
           subject,
-          body: [intro, '', `Start here: ${link}`].join('\n'),
+          body,
         }),
       );
     }
@@ -1107,6 +1127,7 @@ export class JobsService {
         sequentialInterviewId: flow.id,
         candidateId: flow.candidateId,
         candidateLabel: this.candidateLabel(flow),
+        candidateEmail: flow.candidate.email,
         targetRole: flow.candidate.targetRole,
         jobId: flow.jobId,
         jobTitle: flow.job?.title ?? null,

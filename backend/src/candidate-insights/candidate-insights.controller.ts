@@ -93,9 +93,7 @@ export class CandidateInsightsController {
   })
   @ApiResponse({ status: 200, type: SkillGapResponseDto })
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
-  getSkillGaps(
-    @Req() req: AuthenticatedRequest,
-  ): Promise<SkillGapResponseDto> {
+  getSkillGaps(@Req() req: AuthenticatedRequest): Promise<SkillGapResponseDto> {
     return this.insights.getSkillGaps(req.auth.sub);
   }
 

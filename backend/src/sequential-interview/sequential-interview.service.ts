@@ -74,6 +74,7 @@ interface FlowConfig {
   specialization: Specialization | null;
   jobId: string | null;
   clerkOrgId: string | null;
+  customJobPostId?: string | null;
 }
 
 /**
@@ -133,6 +134,7 @@ export class SequentialInterviewService {
       specialization: dto.specialization ?? null,
       jobId: null,
       clerkOrgId: null,
+      customJobPostId: null,
     });
   }
 
@@ -178,6 +180,32 @@ export class SequentialInterviewService {
       specialization: job.specialization ?? null,
       jobId: job.id,
       clerkOrgId: job.clerkOrgId,
+      customJobPostId: null,
+    });
+  }
+
+  /**
+   * Candidate-owned external job-post entry point. The caller has already
+   * resolved and authorized the saved post; this method creates a normal
+   * sequential practice flow while retaining the customJobPostId for history.
+   */
+  async createFromCustomJobPost(
+    candidateId: string,
+    customJobPostId: string,
+    dto: CreateSequentialInterviewDto,
+  ): Promise<SequentialInterviewResponseDto> {
+    return this.createFlow({
+      candidateId,
+      stages: orderStages(ALL_STAGES),
+      difficulty: dto.difficulty,
+      targetJobDescription: dto.targetJobDescription?.trim() || null,
+      languageOverride: dto.languageOverride?.trim() || null,
+      codingLanguage: dto.codingLanguage ?? null,
+      discipline: dto.discipline ?? null,
+      specialization: dto.specialization ?? null,
+      jobId: null,
+      clerkOrgId: null,
+      customJobPostId,
     });
   }
 
@@ -201,6 +229,7 @@ export class SequentialInterviewService {
       specialization,
       jobId,
       clerkOrgId,
+      customJobPostId,
     } = config;
 
     const result = await this.prisma.$transaction(async (tx) => {
@@ -244,6 +273,7 @@ export class SequentialInterviewService {
           codingLanguage,
           jobId,
           clerkOrgId,
+          customJobPostId: customJobPostId ?? null,
         },
       });
 

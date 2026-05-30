@@ -9,6 +9,8 @@ import { RecruiterSettingsController } from './recruiter-settings.controller';
 import { RecruiterIntegrationsController } from './recruiter-integrations.controller';
 import { JobTemplatesController } from './job-templates.controller';
 import { QuestionBankController } from './question-bank.controller';
+import { EmailTemplatesController } from './email-templates.controller';
+import { InterviewScheduleController } from './interview-schedule.controller';
 import { CodingInterviewModule } from '../coding-interview/coding-interview.module';
 import { AuditModule } from '../audit/audit.module';
 import { EmailModule } from '../email/email.module';
@@ -16,6 +18,8 @@ import { OrgModule } from '../org/org.module';
 import { PdfService } from './pdf.service';
 import { JobTemplatesService } from './job-templates.service';
 import { QuestionBankService } from './question-bank.service';
+import { EmailTemplatesService } from './email-templates.service';
+import { InterviewScheduleService } from './interview-schedule.service';
 
 /**
  * Recruiter job-posting module. Exposes the tenant-scoped management API
@@ -35,12 +39,16 @@ import { QuestionBankService } from './question-bank.service';
     RecruiterIntegrationsController,
     JobTemplatesController,
     QuestionBankController,
+    EmailTemplatesController,
+    InterviewScheduleController,
   ],
   providers: [
     JobsService,
     PdfService,
     JobTemplatesService,
     QuestionBankService,
+    EmailTemplatesService,
+    InterviewScheduleService,
   ],
   exports: [JobsService],
 })

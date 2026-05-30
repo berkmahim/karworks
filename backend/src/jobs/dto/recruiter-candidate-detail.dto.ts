@@ -58,6 +58,9 @@ export class RecruiterCandidateDetailDto {
   @ApiProperty()
   candidateLabel: string;
 
+  @ApiProperty()
+  candidateEmail: string;
+
   @ApiPropertyOptional({ nullable: true })
   targetRole: string | null;
 

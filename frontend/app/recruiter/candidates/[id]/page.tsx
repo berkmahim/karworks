@@ -5,12 +5,14 @@ import { ArrowLeft, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { CandidateReviewControls } from "@/components/recruiter/candidate-review-controls";
 import { CandidateCollaborationPanel } from "@/components/recruiter/candidate-collaboration-panel";
+import { CandidateSchedulePanel } from "@/components/recruiter/candidate-schedule-panel";
 import { OrgRequired } from "@/components/recruiter/org-required";
 import { PrintScorecardButton } from "@/components/recruiter/print-scorecard-button";
 import { SyncToAtsButton } from "@/components/recruiter/sync-to-ats-button";
 import {
   fetchAtsIntegrations,
   fetchCandidateCollaboration,
+  fetchInterviewSchedules,
   fetchRecruiterCandidateDetail,
   INTERVIEW_CATEGORY_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
@@ -35,13 +37,14 @@ export default async function RecruiterCandidateDetailPage({
   }
 
   const token = await getToken();
-  const [detail, collaboration, integrations] = token
+  const [detail, collaboration, integrations, schedules] = token
     ? await Promise.all([
         fetchRecruiterCandidateDetail(token, id),
         fetchCandidateCollaboration(token, id),
         fetchAtsIntegrations(token),
+        fetchInterviewSchedules(token, { sequentialInterviewId: id }),
       ])
-    : [null, [], []];
+    : [null, [], [], []];
   if (!detail) {
     notFound();
   }
@@ -94,7 +97,9 @@ export default async function RecruiterCandidateDetailPage({
                 {detail.overallScore !== null ? " / 100" : ""}
               </span>
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">{detail.status}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {detail.status}
+            </p>
           </div>
         </div>
       </section>
@@ -103,6 +108,13 @@ export default async function RecruiterCandidateDetailPage({
         sequentialInterviewId={detail.sequentialInterviewId}
         initialStatus={detail.pipelineStatus}
         initialNote={detail.note}
+      />
+
+      <CandidateSchedulePanel
+        sequentialInterviewId={detail.sequentialInterviewId}
+        jobId={detail.jobId}
+        candidateEmail={detail.candidateEmail}
+        initialSchedules={schedules}
       />
 
       <CandidateCollaborationPanel
@@ -118,7 +130,10 @@ export default async function RecruiterCandidateDetailPage({
       ) : (
         <div className="flex flex-col gap-5">
           {detail.stages.map((stage) => (
-            <StageCard key={stage.interviewId ?? stage.category} stage={stage} />
+            <StageCard
+              key={stage.interviewId ?? stage.category}
+              stage={stage}
+            />
           ))}
         </div>
       )}
@@ -158,7 +173,9 @@ function StageCard({ stage }: { stage: RecruiterStageScorecard }) {
                 <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted/50">
                   <div
                     className="h-full rounded-full bg-emerald-400/70"
-                    style={{ width: `${Math.max(0, Math.min(100, axis.score))}%` }}
+                    style={{
+                      width: `${Math.max(0, Math.min(100, axis.score))}%`,
+                    }}
                   />
                 </div>
                 <span className="w-8 shrink-0 text-right text-xs tabular-nums text-foreground">

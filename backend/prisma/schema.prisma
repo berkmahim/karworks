@@ -98,6 +98,13 @@ enum IntegrationStatus {
   ERROR
 }
 
+enum InterviewScheduleStatus {
+  SCHEDULED
+  RESCHEDULED
+  CANCELLED
+  COMPLETED
+}
+
 /// Top-level interview kind. Drives step 0 of the picker and decides which
 /// downstream taxonomy (if any) applies:
 ///   - TECHNICAL    → discipline + specialization are required, runs the full
@@ -257,6 +264,9 @@ model User {
   /// In-app notifications addressed to this candidate (scorecard ready,
   /// career report ready, skill milestones, …). See the Notification model.
   notifications        Notification[]
+
+  /// Candidate-saved external job postings used for JD-specific practice.
+  customJobPosts       CandidateJobPost[]
 }
 
 /// A single education entry on the candidate's profile.
@@ -353,6 +363,7 @@ model JobPosting {
   sequentialInterviews SequentialInterview[]
   generatedCodingProblems CodingProblem[]
   recruiterCommunications RecruiterCommunication[]
+  schedules            InterviewSchedule[]
 
   /// Hot path: list a company's postings, newest-active first.
   @@index([clerkOrgId, status])
@@ -457,6 +468,24 @@ model QuestionBankItem {
 
   /// Hot path: list/filter a company's bank by stage.
   @@index([clerkOrgId, category])
+}
+
+/// Reusable candidate-email template, keyed by communication purpose. Org-scoped.
+/// At most one row per (clerkOrgId, type) may have isDefault = true — the service
+/// enforces this. body/subject support {{token}} substitution at send time.
+model EmailTemplate {
+  id              String                     @id @default(uuid())
+  clerkOrgId      String
+  createdByUserId String
+  type            RecruiterCommunicationType
+  name            String
+  subject         String
+  body            String                     @db.Text
+  isDefault       Boolean                    @default(false)
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+
+  @@index([clerkOrgId, type])
 }
 
 model AtsIntegration {
@@ -967,6 +996,9 @@ model SequentialInterview {
   /// `clerkOrgId` is the tenant key for recruiter-side isolation.
   jobId                String?
   clerkOrgId           String?
+  /// Candidate-owned external job-post context. Null for generic practice and
+  /// recruiter magic-link flows.
+  customJobPostId      String?
 
   /// Shared context that propagates to all three stages at creation time.
   /// Storing on the parent gives us a single source of truth for "what
@@ -987,12 +1019,77 @@ model SequentialInterview {
 
   candidate            User                      @relation(fields: [candidateId], references: [id])
   job                  JobPosting?               @relation(fields: [jobId], references: [id])
+  customJobPost        CandidateJobPost?         @relation(fields: [customJobPostId], references: [id], onDelete: SetNull)
   recruiterReview      RecruiterCandidateReview?
   recruiterCommunications RecruiterCommunication[]
   collaborationItems   RecruiterCandidateCollaborationItem[]
+  schedules            InterviewSchedule[]
 
   @@index([candidateId, status])
   /// Recruiter leaderboard: list a posting's candidate flows within a tenant.
+  @@index([clerkOrgId, jobId])
+  @@index([customJobPostId])
+}
+
+/// Candidate-owned external job posting pasted from LinkedIn, Indeed, a
+/// company careers page, or any other source. The parsed fields are used to
+/// generate a JD-specific interview plan and prep roadmap.
+model CandidateJobPost {
+  id                    String              @id @default(uuid())
+  candidateId           String
+  name                  String
+  sourceText            String              @db.Text
+  jobTitle              String?
+  companyName           String?
+  seniority             InterviewDifficulty
+  requiredSkills        String[]
+  niceToHaveSkills      String[]
+  responsibilities      String[]
+  technologies          String[]
+  languageRequirements  String[]
+  softSkills            String[]
+  matchScore            Int
+  skillGaps             String[]
+  preparationRoadmap    String[]
+  lastSequentialInterviewId String?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  candidate             User                @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  sequentialInterviews  SequentialInterview[]
+
+  @@index([candidateId, updatedAt])
+}
+
+/// Recruiter-authored appointment for a candidate interview. Scheduling is
+/// intentionally org-scoped and candidate-email based for v1: the candidate may
+/// not have created the account yet when the invite is sent, but the appointment
+/// still belongs to the recruiter org and can optionally point at a
+/// SequentialInterview flow once one exists.
+model InterviewSchedule {
+  id                    String                  @id @default(uuid())
+  clerkOrgId            String
+  sequentialInterviewId String?
+  jobId                 String?
+  candidateEmail        String
+  scheduledStart        DateTime
+  scheduledEnd          DateTime
+  durationMinutes       Int
+  timezone              String
+  status                InterviewScheduleStatus @default(SCHEDULED)
+  sequence              Int                     @default(0)
+  location              String?
+  meetingUrl            String?
+  createdByUserId       String
+  updatedByUserId       String?
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+
+  sequentialInterview   SequentialInterview?    @relation(fields: [sequentialInterviewId], references: [id], onDelete: Cascade)
+  job                   JobPosting?             @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([clerkOrgId, scheduledStart])
+  @@index([clerkOrgId, sequentialInterviewId])
   @@index([clerkOrgId, jobId])
 }
 

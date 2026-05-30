@@ -3,16 +3,22 @@
 import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import {
+  createEmailTemplate,
   createJobTemplate,
   createQuestionBankItem,
+  deleteEmailTemplate,
   deleteJobTemplate,
   deleteQuestionBankItem,
+  updateEmailTemplate,
   updateJobTemplate,
   updateQuestionBankItem,
+  type CreateEmailTemplateInput,
   type CreateJobTemplateInput,
   type CreateQuestionBankItemInput,
+  type EmailTemplate,
   type JobTemplate,
   type QuestionBankItem,
+  type UpdateEmailTemplateInput,
   type UpdateJobTemplateInput,
   type UpdateQuestionBankItemInput,
 } from "@/lib/api";
@@ -59,6 +65,33 @@ export async function updateJobTemplateAction(
 export async function deleteJobTemplateAction(id: string): Promise<void> {
   const token = await requireToken();
   await deleteJobTemplate(token, id);
+  revalidatePath(TEMPLATES_PATH);
+}
+
+// ── Email templates ─────────────────────────────────────────────────────────
+
+export async function createEmailTemplateAction(
+  input: CreateEmailTemplateInput,
+): Promise<EmailTemplate> {
+  const token = await requireToken();
+  const template = await createEmailTemplate(token, input);
+  revalidatePath(TEMPLATES_PATH);
+  return template;
+}
+
+export async function updateEmailTemplateAction(
+  id: string,
+  input: UpdateEmailTemplateInput,
+): Promise<EmailTemplate> {
+  const token = await requireToken();
+  const template = await updateEmailTemplate(token, id, input);
+  revalidatePath(TEMPLATES_PATH);
+  return template;
+}
+
+export async function deleteEmailTemplateAction(id: string): Promise<void> {
+  const token = await requireToken();
+  await deleteEmailTemplate(token, id);
   revalidatePath(TEMPLATES_PATH);
 }
 

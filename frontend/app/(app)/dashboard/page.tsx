@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   Clock3,
   Gauge,
+  BriefcaseBusiness,
 } from "lucide-react";
 import { StartInterviewButton } from "@/components/dashboard/start-interview-button";
 import { ProfileBanner } from "@/components/dashboard/profile-banner";
@@ -202,6 +203,13 @@ export default async function CandidateDashboardPage() {
             text="Primary work starts here."
           />
           <StartInterviewButton />
+          <ActionTile
+            href="/job-post-interview-builder"
+            icon={<BriefcaseBusiness className="h-5 w-5" />}
+            title="Job Post Interview Builder"
+            text="Paste any external posting and run a job-specific interview."
+            accent="primary"
+          />
           <DailyChallengeCard />
           <ActionTile
             href="/interview/sequential/new"

@@ -276,10 +276,13 @@ export async function fetchEvaluation(
   token: string,
 ): Promise<InterviewEvaluation | null> {
   try {
-    const res = await fetch(`${BACKEND_URL}/interviews/${interviewId}/evaluation`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
+    const res = await fetch(
+      `${BACKEND_URL}/interviews/${interviewId}/evaluation`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
     if (!res.ok) return null;
     return (await res.json()) as InterviewEvaluation;
   } catch {
@@ -706,9 +709,7 @@ export async function markNotificationRead(
   }
 }
 
-export async function markAllNotificationsRead(
-  token: string,
-): Promise<number> {
+export async function markAllNotificationsRead(token: string): Promise<number> {
   try {
     const res = await fetch(`${BACKEND_URL}/notifications/read-all`, {
       method: "POST",
@@ -837,9 +838,8 @@ export const INTERVIEW_CATEGORY_LABELS: Record<InterviewCategory, string> = {
  * (enum value + plan-generator framing) but has no dedicated setup
  * screen yet; TECHNICAL, LIVE_CODING and HR are fully wired.
  */
-export const COMING_SOON_CATEGORIES: ReadonlySet<InterviewCategory> = new Set<
-  InterviewCategory
->(["SYSTEM_DESIGN"]);
+export const COMING_SOON_CATEGORIES: ReadonlySet<InterviewCategory> =
+  new Set<InterviewCategory>(["SYSTEM_DESIGN"]);
 
 /**
  * Single source of truth for the user-facing labels of every discipline.
@@ -965,10 +965,13 @@ export const INTERVIEW_DIFFICULTY_LABELS: Record<InterviewDifficulty, string> =
 export const INTERVIEW_DIFFICULTY_BLURBS: Record<InterviewDifficulty, string> =
   {
     INTERN: "Final-year student or first internship — fundamentals only.",
-    JUNIOR: "0-2 years of professional experience — definitions and basic tradeoffs.",
+    JUNIOR:
+      "0-2 years of professional experience — definitions and basic tradeoffs.",
     MID: "2-5 years — production experience, real tradeoffs, debugging stories.",
-    SENIOR: "5+ years — system design, edge cases, mentoring, code review judgement.",
-    STAFF: "Cross-team scope — architecture, organisational influence, deep specialisation.",
+    SENIOR:
+      "5+ years — system design, edge cases, mentoring, code review judgement.",
+    STAFF:
+      "Cross-team scope — architecture, organisational influence, deep specialisation.",
   };
 
 export interface InterviewListItem {
@@ -1183,13 +1186,10 @@ export async function fetchReplay(
   token: string,
 ): Promise<ReplayResponse | null> {
   try {
-    const res = await fetch(
-      `${BACKEND_URL}/interviews/${interviewId}/replay`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-      },
-    );
+    const res = await fetch(`${BACKEND_URL}/interviews/${interviewId}/replay`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
     if (res.status === 404) return null;
     if (!res.ok) return null;
     return (await res.json()) as ReplayResponse;
@@ -1926,7 +1926,7 @@ export interface CvAnalysis {
    * or Gemini errored. The resume-analysis page banners a `'mock'` analysis
    * so the candidate knows to re-run it later.
    */
-  source: 'gemini' | 'mock';
+  source: "gemini" | "mock";
 
   createdAt: string;
 }
@@ -1958,9 +1958,7 @@ export async function fetchCvAnalysis(
  * first. Returns an empty array when nothing has been produced yet. Powers
  * the `/resume-analysis` history list page.
  */
-export async function fetchCvAnalyses(
-  token: string,
-): Promise<CvAnalysis[]> {
+export async function fetchCvAnalyses(token: string): Promise<CvAnalysis[]> {
   try {
     const res = await fetch(`${BACKEND_URL}/users/me/cv-analyses`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -1996,16 +1994,16 @@ export async function fetchCvAnalysisById(
 }
 
 /** Re-runs the analysis pipeline against the stored CV text. */
-export async function regenerateCvAnalysis(
-  token: string,
-): Promise<CvAnalysis> {
+export async function regenerateCvAnalysis(token: string): Promise<CvAnalysis> {
   const res = await fetch(`${BACKEND_URL}/users/me/cv-analysis/regenerate`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) {
     const body = await res.text();
-    throw new Error(`Could not regenerate CV analysis (${res.status}): ${body}`);
+    throw new Error(
+      `Could not regenerate CV analysis (${res.status}): ${body}`,
+    );
   }
   return (await res.json()) as CvAnalysis;
 }
@@ -2098,13 +2096,13 @@ export function buildDynamicVariables(
         subareas: session.generatedPlan.subareas,
         maxFollowupsPerSubarea: session.generatedPlan.maxFollowupsPerSubarea,
       }
-    : jdFallbackPlan ??
+    : (jdFallbackPlan ??
       getInterviewPlan(
         category,
         session?.discipline,
         session?.specialization,
         session?.difficulty,
-      );
+      ));
   const interviewPlan = formatPlanForPrompt(plan);
 
   // Per-interview overrides win over profile values, which win over the
@@ -2119,49 +2117,44 @@ export function buildDynamicVariables(
   // policy must always agree (a Turkish session paired with the English
   // policy would defeat the whole point).
   const resolvedLanguage =
-    session?.languageOverride ||
-    profile.interviewLanguage ||
-    "English";
+    session?.languageOverride || profile.interviewLanguage || "English";
 
   return {
     candidate_target_role:
-      session?.targetRoleOverride ||
-      profile.targetRole ||
-      "Software Developer",
+      session?.targetRoleOverride || profile.targetRole || "Software Developer",
     candidate_seniority:
-      session?.seniorityOverride ||
-      profile.experienceLevel ||
-      "Mid",
+      session?.seniorityOverride || profile.experienceLevel || "Mid",
     candidate_tech_stack:
       (overrideTechStack ?? profile.techStack ?? []).join(", ") ||
       "Not specified",
-    interview_type:           profile.interviewType   ?? "Technical",
-    interview_language:       resolvedLanguage,
+    interview_type: profile.interviewType ?? "Technical",
+    interview_language: resolvedLanguage,
     // Per-language terminology policy. For Turkish sessions, this carries
     // calibrated examples that prevent the model from translating
     // "dependency injection" → "bağımlılık enjeksiyonu" and similar
     // unnatural literals. Non-Turkish non-English languages get a generic
     // version of the same principle. English is a no-op block.
     language_terminology_policy: terminologyPolicyFor(resolvedLanguage),
-    interview_topic:          topicLabel,
+    interview_topic: topicLabel,
     // Per-category persona + questioning style (see `interviewPersona`).
     // Reference as {{interview_persona}} in the agent's system prompt.
-    interview_persona:        interviewPersona,
-    interview_difficulty:     difficultyLabel,
-    candidate_experience_summary: profile.experiences
-      .slice(0, 3)
-      .map((e) => `${e.role} at ${e.company}${e.endDate ? "" : " (current)"}`)
-      .join("; ") || "No experience listed",
-    candidate_education:      profile.education[0]?.school ?? "Not specified",
+    interview_persona: interviewPersona,
+    interview_difficulty: difficultyLabel,
+    candidate_experience_summary:
+      profile.experiences
+        .slice(0, 3)
+        .map((e) => `${e.role} at ${e.company}${e.endDate ? "" : " (current)"}`)
+        .join("; ") || "No experience listed",
+    candidate_education: profile.education[0]?.school ?? "Not specified",
     candidate_projects_count: profile.projects.length,
-    candidate_cv_analysis:    cvSummary,
+    candidate_cv_analysis: cvSummary,
 
     // ── Interview plan (drives pacing + topic coverage) ─────────────────────
     // The agent's system prompt MUST reference these. See
     // frontend/lib/interview-plan.ts for the full design.
-    interview_plan:                 interviewPlan,
-    interview_subareas_count:       plan.subareas.length,
-    max_followups_per_subarea:      plan.maxFollowupsPerSubarea,
+    interview_plan: interviewPlan,
+    interview_subareas_count: plan.subareas.length,
+    max_followups_per_subarea: plan.maxFollowupsPerSubarea,
     // Live reliability policy. The provider still owns low-level VAD, but
     // these variables give the agent an explicit contract for pauses,
     // incomplete answers, ASR uncertainty, and structured topic flow.
@@ -2203,13 +2196,10 @@ export function buildDynamicVariables(
       0,
       1500,
     ),
-    has_job_description: Boolean(
-      session?.targetJobDescription?.trim(),
-    ),
-    jd_alignment_rule:
-      session?.targetJobDescription?.trim()
-        ? "This session has a job description. Treat the JD as the primary source for what to test. The interview_plan is already JD-aware; ask questions from that plan and explicitly ground the first question in the JD. Do not switch to unrelated generic topics unless the JD is exhausted."
-        : "No job description was provided. Use the candidate profile, CV analysis, and selected interview topic as the source for what to test.",
+    has_job_description: Boolean(session?.targetJobDescription?.trim()),
+    jd_alignment_rule: session?.targetJobDescription?.trim()
+      ? "This session has a job description. Treat the JD as the primary source for what to test. The interview_plan is already JD-aware; ask questions from that plan and explicitly ground the first question in the JD. Do not switch to unrelated generic topics unless the JD is exhausted."
+      : "No job description was provided. Use the candidate profile, CV analysis, and selected interview topic as the source for what to test.",
 
     // ── Practice-question retry mode ───────────────────────────────────────
     //
@@ -2329,7 +2319,9 @@ export async function createSequentialInterview(
   });
   if (!res.ok) {
     const body = await res.text();
-    throw new Error(`Could not start sequential interview (${res.status}): ${body}`);
+    throw new Error(
+      `Could not start sequential interview (${res.status}): ${body}`,
+    );
   }
   return (await res.json()) as SequentialInterviewSession;
 }
@@ -2354,9 +2346,134 @@ export async function createSequentialInterviewFromJob(
   });
   if (!res.ok) {
     const body = await res.text();
-    throw new Error(`Could not start interview for this job (${res.status}): ${body}`);
+    throw new Error(
+      `Could not start interview for this job (${res.status}): ${body}`,
+    );
   }
   return (await res.json()) as SequentialInterviewSession;
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Candidate — Job Post Interview Builder
+// ───────────────────────────────────────────────────────────────────────────
+
+export interface CandidateJobPost {
+  id: string;
+  candidateId: string;
+  name: string;
+  sourceText: string;
+  jobTitle: string | null;
+  companyName: string | null;
+  seniority: InterviewDifficulty;
+  requiredSkills: string[];
+  niceToHaveSkills: string[];
+  responsibilities: string[];
+  technologies: string[];
+  languageRequirements: string[];
+  softSkills: string[];
+  matchScore: number;
+  skillGaps: string[];
+  preparationRoadmap: string[];
+  lastSequentialInterviewId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCandidateJobPostInput {
+  sourceText: string;
+  name?: string;
+}
+
+export interface StartCandidateJobPostInterviewResponse {
+  jobPost: CandidateJobPost;
+  interview: SequentialInterviewSession;
+}
+
+export async function fetchCandidateJobPosts(
+  token: string,
+): Promise<CandidateJobPost[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/candidate/job-posts`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as CandidateJobPost[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchCandidateJobPost(
+  token: string,
+  id: string,
+): Promise<CandidateJobPost | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/candidate/job-posts/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as CandidateJobPost;
+  } catch {
+    return null;
+  }
+}
+
+export async function createCandidateJobPost(
+  token: string,
+  input: CreateCandidateJobPostInput,
+): Promise<CandidateJobPost> {
+  const res = await fetch(`${BACKEND_URL}/candidate/job-posts`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not analyze job post (${res.status}): ${body}`);
+  }
+  return (await res.json()) as CandidateJobPost;
+}
+
+export async function renameCandidateJobPost(
+  token: string,
+  id: string,
+  name: string,
+): Promise<CandidateJobPost> {
+  const res = await fetch(`${BACKEND_URL}/candidate/job-posts/${id}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not rename job post (${res.status}): ${body}`);
+  }
+  return (await res.json()) as CandidateJobPost;
+}
+
+export async function startCandidateJobPostInterview(
+  token: string,
+  id: string,
+): Promise<StartCandidateJobPostInterviewResponse> {
+  const res = await fetch(`${BACKEND_URL}/candidate/job-posts/${id}/start`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not start job-post interview (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as StartCandidateJobPostInterviewResponse;
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -2427,6 +2544,7 @@ export interface RecruiterCandidateRow {
   sequentialInterviewId: string;
   candidateId: string;
   candidateLabel: string;
+  candidateEmail: string;
   targetRole: string | null;
   jobId: string | null;
   jobTitle: string | null;
@@ -2521,6 +2639,11 @@ export type TranscriptVisibility = "ADMINS_ONLY" | "RECRUITERS" | "HIRING_TEAM";
 export type CandidateCollaborationType = "COMMENT" | "TASK";
 export type AtsProvider = "GREENHOUSE" | "LEVER" | "ASHBY" | "WORKABLE";
 export type IntegrationStatus = "DISCONNECTED" | "CONNECTED" | "ERROR";
+export type InterviewScheduleStatus =
+  | "SCHEDULED"
+  | "RESCHEDULED"
+  | "CANCELLED"
+  | "COMPLETED";
 
 export interface RecruiterOrgSettings {
   clerkOrgId: string;
@@ -2557,6 +2680,26 @@ export interface CandidateCollaborationItem {
   assignedToUserId: string | null;
   resolved: boolean;
   createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InterviewSchedule {
+  id: string;
+  clerkOrgId: string;
+  sequentialInterviewId: string | null;
+  jobId: string | null;
+  candidateEmail: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+  durationMinutes: number;
+  timezone: string;
+  status: InterviewScheduleStatus;
+  sequence: number;
+  location: string | null;
+  meetingUrl: string | null;
+  createdByUserId: string;
+  updatedByUserId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -2730,9 +2873,7 @@ export async function fetchRecruiterAnalytics(
   jobId?: string,
 ): Promise<RecruiterAnalyticsSummary | null> {
   try {
-    const query = jobId
-      ? `?jobId=${encodeURIComponent(jobId)}`
-      : "";
+    const query = jobId ? `?jobId=${encodeURIComponent(jobId)}` : "";
     const res = await fetch(
       `${BACKEND_URL}/recruiter/analytics/summary${query}`,
       {
@@ -2762,6 +2903,7 @@ export interface RecruiterCandidateDetail {
   sequentialInterviewId: string;
   candidateId: string;
   candidateLabel: string;
+  candidateEmail: string;
   targetRole: string | null;
   jobId: string | null;
   jobTitle: string | null;
@@ -2828,7 +2970,11 @@ export async function downloadRecruiterCandidatePdf(
 
 export async function downloadRecruiterCandidatesPdf(
   token: string,
-  input: { jobId?: string; status?: CandidatePipelineStatus; filename?: string },
+  input: {
+    jobId?: string;
+    status?: CandidatePipelineStatus;
+    filename?: string;
+  },
 ): Promise<void> {
   const params = new URLSearchParams();
   if (input.jobId) params.set("jobId", input.jobId);
@@ -2840,7 +2986,10 @@ export async function downloadRecruiterCandidatesPdf(
       headers: { Authorization: `Bearer ${token}` },
     },
   );
-  await downloadBlob(res, input.filename ?? "karworks-candidate-scorecards.pdf");
+  await downloadBlob(
+    res,
+    input.filename ?? "karworks-candidate-scorecards.pdf",
+  );
 }
 
 export async function updateRecruiterCandidateStatus(
@@ -2950,14 +3099,17 @@ export async function bulkInviteCandidates(
     message?: string;
   },
 ): Promise<RecruiterCommunication[]> {
-  const res = await fetch(`${BACKEND_URL}/recruiter/communications/bulk-invite`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/communications/bulk-invite`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
     },
-    body: JSON.stringify(input),
-  });
+  );
   if (!res.ok) {
     throw new Error(`Could not invite candidates (${res.status})`);
   }
@@ -3000,6 +3152,104 @@ export async function fetchCandidateCollaboration(
   } catch {
     return [];
   }
+}
+
+export async function fetchInterviewSchedules(
+  token: string,
+  query: {
+    jobId?: string;
+    sequentialInterviewId?: string;
+    candidateEmail?: string;
+    status?: InterviewScheduleStatus;
+  } = {},
+): Promise<InterviewSchedule[]> {
+  try {
+    const params = new URLSearchParams();
+    if (query.jobId) params.set("jobId", query.jobId);
+    if (query.sequentialInterviewId)
+      params.set("sequentialInterviewId", query.sequentialInterviewId);
+    if (query.candidateEmail)
+      params.set("candidateEmail", query.candidateEmail);
+    if (query.status) params.set("status", query.status);
+    const qs = params.toString();
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/schedules${qs ? `?${qs}` : ""}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as InterviewSchedule[];
+  } catch {
+    return [];
+  }
+}
+
+export async function createInterviewSchedule(
+  token: string,
+  input: {
+    sequentialInterviewId?: string;
+    jobId?: string;
+    candidateEmail: string;
+    scheduledStart: string;
+    durationMinutes: number;
+    timezone: string;
+    location?: string;
+    meetingUrl?: string;
+  },
+): Promise<InterviewSchedule> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/schedules`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`Could not schedule interview (${res.status})`);
+  }
+  return (await res.json()) as InterviewSchedule;
+}
+
+export async function rescheduleInterviewSchedule(
+  token: string,
+  id: string,
+  input: {
+    scheduledStart: string;
+    durationMinutes?: number;
+    timezone?: string;
+    location?: string;
+    meetingUrl?: string;
+  },
+): Promise<InterviewSchedule> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/schedules/${id}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`Could not reschedule interview (${res.status})`);
+  }
+  return (await res.json()) as InterviewSchedule;
+}
+
+export async function cancelInterviewSchedule(
+  token: string,
+  id: string,
+): Promise<InterviewSchedule> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/schedules/${id}/cancel`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Could not cancel interview (${res.status})`);
+  }
+  return (await res.json()) as InterviewSchedule;
 }
 
 export async function createCandidateCollaborationItem(
@@ -3116,15 +3366,18 @@ export async function storeAtsCredentials(
   provider: AtsProvider,
   credentials: string,
 ): Promise<AtsIntegration> {
-  const res = await fetch(`${BACKEND_URL}/recruiter/ats/${provider}/credentials`, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/ats/${provider}/credentials`,
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      cache: "no-store",
+      body: JSON.stringify({ credentials }),
     },
-    cache: "no-store",
-    body: JSON.stringify({ credentials }),
-  });
+  );
   if (!res.ok) {
     throw new Error(`Could not store ATS credentials (${res.status})`);
   }
@@ -3478,6 +3731,133 @@ export async function deleteJobTemplate(
   if (!res.ok && res.status !== 204) {
     const body = await res.text();
     throw new Error(`Could not delete job template (${res.status}): ${body}`);
+  }
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// RECRUITER — EMAIL TEMPLATES
+// ───────────────────────────────────────────────────────────────────────────
+
+/**
+ * A reusable plain-text candidate email template owned by the organization.
+ * `subject` and `body` support documented tokens such as `{{jobTitle}}`,
+ * `{{candidateEmail}}`, and `{{link}}`.
+ */
+export interface EmailTemplate {
+  id: string;
+  clerkOrgId: string;
+  type: RecruiterCommunicationType;
+  name: string;
+  subject: string;
+  body: string;
+  isDefault: boolean;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateEmailTemplateInput {
+  type: RecruiterCommunicationType;
+  name: string;
+  subject: string;
+  body: string;
+  isDefault?: boolean;
+}
+
+/** Partial update. The template communication type is immutable after create. */
+export type UpdateEmailTemplateInput = {
+  name?: string;
+  subject?: string;
+  body?: string;
+  isDefault?: boolean;
+};
+
+/** List the org's email templates. Returns [] when unauthenticated/unavailable. */
+export async function fetchEmailTemplates(
+  token: string,
+): Promise<EmailTemplate[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/recruiter/email-templates`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as EmailTemplate[];
+  } catch {
+    return [];
+  }
+}
+
+/** Fetch a single email template owned by the caller's org. Null on failure. */
+export async function fetchEmailTemplate(
+  id: string,
+  token: string,
+): Promise<EmailTemplate | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/recruiter/email-templates/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as EmailTemplate;
+  } catch {
+    return null;
+  }
+}
+
+/** Create a reusable candidate-email template in the active organization. */
+export async function createEmailTemplate(
+  token: string,
+  input: CreateEmailTemplateInput,
+): Promise<EmailTemplate> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/email-templates`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not create email template (${res.status}): ${body}`);
+  }
+  return (await res.json()) as EmailTemplate;
+}
+
+/** Update an email template. `type` is immutable and cannot be patched. */
+export async function updateEmailTemplate(
+  token: string,
+  id: string,
+  input: UpdateEmailTemplateInput,
+): Promise<EmailTemplate> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/email-templates/${id}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update email template (${res.status}): ${body}`);
+  }
+  return (await res.json()) as EmailTemplate;
+}
+
+/** Delete an email template owned by the caller's org. */
+export async function deleteEmailTemplate(
+  token: string,
+  id: string,
+): Promise<void> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/email-templates/${id}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok && res.status !== 204) {
+    const body = await res.text();
+    throw new Error(`Could not delete email template (${res.status}): ${body}`);
   }
 }
 

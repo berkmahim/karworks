@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   FileText,
   Loader2,
+  Mail,
   MessageSquareText,
   Pencil,
   Plus,
@@ -37,10 +38,13 @@ import {
 } from "@/components/ui/data-display";
 import { cn } from "@/lib/utils";
 import {
+  createEmailTemplateAction,
   createJobTemplateAction,
   createQuestionBankItemAction,
+  deleteEmailTemplateAction,
   deleteJobTemplateAction,
   deleteQuestionBankItemAction,
+  updateEmailTemplateAction,
   updateJobTemplateAction,
   updateQuestionBankItemAction,
 } from "@/app/actions/templates";
@@ -53,11 +57,13 @@ import {
   SPECIALIZATION_LABELS,
   type CodingLanguage,
   type Discipline,
+  type EmailTemplate,
   type InterviewCategory,
   type InterviewDifficulty,
   type JobStage,
   type JobTemplate,
   type QuestionBankItem,
+  type RecruiterCommunicationType,
   type Specialization,
 } from "@/lib/api";
 
@@ -93,8 +99,27 @@ const QUESTION_CATEGORIES: InterviewCategory[] = [
   "LIVE_CODING",
   "SYSTEM_DESIGN",
 ];
+const EMAIL_TEMPLATE_TYPES: RecruiterCommunicationType[] = [
+  "INVITE",
+  "REMINDER",
+  "ADVANCE",
+  "REJECT",
+  "CUSTOM",
+];
+const EMAIL_TEMPLATE_TYPE_LABELS: Record<RecruiterCommunicationType, string> = {
+  INVITE: "Invite",
+  REMINDER: "Reminder",
+  ADVANCE: "Advance",
+  REJECT: "Reject",
+  CUSTOM: "Custom",
+};
+const EMAIL_TEMPLATE_TOKENS = [
+  "{{jobTitle}}",
+  "{{candidateEmail}}",
+  "{{link}}",
+];
 
-type Tab = "templates" | "questions";
+type Tab = "templates" | "questions" | "emails";
 
 /**
  * Recruiter management surface for reusable job-posting blueprints and the
@@ -105,9 +130,11 @@ type Tab = "templates" | "questions";
 export function TemplatesManager({
   templates,
   questions,
+  emailTemplates,
 }: {
   templates: JobTemplate[];
   questions: QuestionBankItem[];
+  emailTemplates: EmailTemplate[];
 }) {
   const [tab, setTab] = useState<Tab>("templates");
 
@@ -128,12 +155,21 @@ export function TemplatesManager({
           label="Question bank"
           count={questions.length}
         />
+        <TabButton
+          active={tab === "emails"}
+          onClick={() => setTab("emails")}
+          icon={<Mail className="h-4 w-4" />}
+          label="Email templates"
+          count={emailTemplates.length}
+        />
       </div>
 
       {tab === "templates" ? (
         <JobTemplatesPanel templates={templates} />
-      ) : (
+      ) : tab === "questions" ? (
         <QuestionBankPanel questions={questions} />
+      ) : (
+        <EmailTemplatesPanel templates={emailTemplates} />
       )}
     </div>
   );
@@ -247,9 +283,7 @@ function JobTemplatesPanel({ templates }: { templates: JobTemplate[] }) {
         </ul>
       )}
 
-      {creating && (
-        <JobTemplateDialog onClose={() => setCreating(false)} />
-      )}
+      {creating && <JobTemplateDialog onClose={() => setCreating(false)} />}
       {editing && (
         <JobTemplateDialog
           template={editing}
@@ -485,9 +519,7 @@ function JobTemplateDialog({
                       key={spec}
                       active={specialization === spec}
                       onClick={() =>
-                        setSpecialization((prev) =>
-                          prev === spec ? "" : spec,
-                        )
+                        setSpecialization((prev) => (prev === spec ? "" : spec))
                       }
                     >
                       {SPECIALIZATION_LABELS[spec]}
@@ -515,6 +547,294 @@ function JobTemplateDialog({
               {isEdit ? "Save changes" : "Create template"}
             </Button>
           </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Email templates ─────────────────────────────────────────────────────────
+
+function EmailTemplatesPanel({ templates }: { templates: EmailTemplate[] }) {
+  const [editing, setEditing] = useState<EmailTemplate | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  return (
+    <DataPanel>
+      <DataPanelHeader className="flex flex-row items-center justify-between gap-3">
+        <DataPanelTitle
+          eyebrow="Reusable"
+          title="Email templates"
+          description="Plain-text candidate emails with token substitution and org defaults."
+        />
+        <Button className="gap-2" onClick={() => setCreating(true)}>
+          <Plus className="h-4 w-4" />
+          New email
+        </Button>
+      </DataPanelHeader>
+
+      <div className="border-t border-border px-6 py-4">
+        <p className="text-sm leading-6 text-muted-foreground">
+          Available tokens:{" "}
+          {EMAIL_TEMPLATE_TOKENS.map((token) => (
+            <code
+              key={token}
+              className="mx-1 rounded-md border border-border bg-muted px-1.5 py-0.5 text-xs text-foreground"
+            >
+              {token}
+            </code>
+          ))}
+        </p>
+      </div>
+
+      {templates.length === 0 ? (
+        <EmptyState
+          icon={<Mail className="h-5 w-5" />}
+          title="No email templates yet"
+          description="Create an invite, reminder, or status-update template so candidate communication stays consistent."
+        />
+      ) : (
+        <ul className="divide-y divide-border border-t border-border">
+          {templates.map((template) => (
+            <li
+              key={template.id}
+              className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-start sm:justify-between"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-medium text-foreground">{template.name}</p>
+                  <Badge variant="secondary">
+                    {EMAIL_TEMPLATE_TYPE_LABELS[template.type]}
+                  </Badge>
+                  {template.isDefault && (
+                    <Badge variant="outline">Default</Badge>
+                  )}
+                </div>
+                <p className="mt-1 truncate text-sm text-foreground/80">
+                  {template.subject}
+                </p>
+                <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">
+                  {template.body}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  aria-label={`Edit ${template.name}`}
+                  onClick={() => setEditing(template)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <DeleteButton
+                  label={`Delete ${template.name}`}
+                  onConfirm={() => deleteEmailTemplateAction(template.id)}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {creating && <EmailTemplateDialog onClose={() => setCreating(false)} />}
+      {editing && (
+        <EmailTemplateDialog
+          template={editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </DataPanel>
+  );
+}
+
+function EmailTemplateDialog({
+  template,
+  onClose,
+}: {
+  template?: EmailTemplate;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const isEdit = template !== undefined;
+  const [type, setType] = useState<RecruiterCommunicationType>(
+    template?.type ?? "INVITE",
+  );
+  const [name, setName] = useState(template?.name ?? "");
+  const [subject, setSubject] = useState(template?.subject ?? "");
+  const [body, setBody] = useState(template?.body ?? "");
+  const [isDefault, setIsDefault] = useState(template?.isDefault ?? false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const canSubmit =
+    name.trim().length >= 2 &&
+    subject.trim().length >= 2 &&
+    body.trim().length >= 1 &&
+    !submitting;
+
+  const preview = useMemo(
+    () =>
+      body
+        .replaceAll("{{jobTitle}}", "Frontend Engineer")
+        .replaceAll("{{candidateEmail}}", "candidate@example.com")
+        .replaceAll("{{link}}", "https://karworks.ai/interview"),
+    [body],
+  );
+
+  const handleSubmit = async () => {
+    if (!canSubmit) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      if (template) {
+        await updateEmailTemplateAction(template.id, {
+          name: name.trim(),
+          subject: subject.trim(),
+          body: body.trim(),
+          isDefault,
+        });
+      } else {
+        await createEmailTemplateAction({
+          type,
+          name: name.trim(),
+          subject: subject.trim(),
+          body: body.trim(),
+          isDefault,
+        });
+      }
+      router.refresh();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>
+            {isEdit ? "Edit email template" : "New email template"}
+          </DialogTitle>
+          <DialogDescription>
+            Plain-text candidate copy. Unknown tokens render as empty text when
+            sent.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-5 lg:grid-cols-[1fr_0.85fr]">
+          <div className="flex flex-col gap-4">
+            <Field label="Purpose" htmlFor="email-type">
+              <Select
+                value={type}
+                onValueChange={(v) => setType(v as RecruiterCommunicationType)}
+                disabled={isEdit}
+              >
+                <SelectTrigger id="email-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {EMAIL_TEMPLATE_TYPES.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {EMAIL_TEMPLATE_TYPE_LABELS[option]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field label="Template name" htmlFor="email-name">
+              <Input
+                id="email-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Default invite"
+                maxLength={120}
+              />
+            </Field>
+
+            <Field label="Subject" htmlFor="email-subject">
+              <Input
+                id="email-subject"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                placeholder="Interview invitation: {{jobTitle}}"
+                maxLength={200}
+              />
+            </Field>
+
+            <Field label="Body" htmlFor="email-body">
+              <Textarea
+                id="email-body"
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                rows={8}
+                maxLength={8000}
+                placeholder="Hi {{candidateEmail}},&#10;&#10;Please complete the interview for {{jobTitle}}: {{link}}"
+              />
+            </Field>
+
+            <label className="flex items-start gap-3 rounded-lg border border-border bg-card px-3 py-3 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={isDefault}
+                onChange={(e) => setIsDefault(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-border"
+              />
+              <span>
+                <span className="block font-medium">
+                  Make this the default for{" "}
+                  {EMAIL_TEMPLATE_TYPE_LABELS[type].toLowerCase()} emails
+                </span>
+                <span className="mt-1 block text-muted-foreground">
+                  Only one default template can exist for each purpose.
+                </span>
+              </span>
+            </label>
+
+            {error && (
+              <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={onClose} disabled={submitting}>
+                Cancel
+              </Button>
+              <Button
+                className="gap-2"
+                onClick={handleSubmit}
+                disabled={!canSubmit}
+              >
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                {isEdit ? "Save changes" : "Create email"}
+              </Button>
+            </div>
+          </div>
+
+          <aside className="rounded-xl border border-border bg-muted/30 p-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              Preview
+            </p>
+            <p className="mt-3 text-sm font-medium text-foreground">
+              {subject
+                .replaceAll("{{jobTitle}}", "Frontend Engineer")
+                .replaceAll("{{candidateEmail}}", "candidate@example.com")
+                .replaceAll("{{link}}", "https://karworks.ai/interview") ||
+                "Subject preview"}
+            </p>
+            <div className="mt-4 whitespace-pre-wrap rounded-lg border border-border bg-background p-3 text-sm leading-6 text-muted-foreground">
+              {preview || "Body preview"}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-1.5">
+              {EMAIL_TEMPLATE_TOKENS.map((token) => (
+                <Badge key={token} variant="outline">
+                  {token}
+                </Badge>
+              ))}
+            </div>
+          </aside>
         </div>
       </DialogContent>
     </Dialog>
@@ -720,9 +1040,7 @@ function QuestionDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>
-            {isEdit ? "Edit question" : "New question"}
-          </DialogTitle>
+          <DialogTitle>{isEdit ? "Edit question" : "New question"}</DialogTitle>
           <DialogDescription>
             Reusable interview prompt. Notes stay internal — never shown to
             candidates.

@@ -1,10 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
 import nodemailer from 'nodemailer';
 
+export interface EmailAttachmentInput {
+  filename: string;
+  content: string;
+  contentType: string;
+}
+
 export interface SendEmailInput {
   to: string;
   subject: string;
   text: string;
+  attachments?: EmailAttachmentInput[];
 }
 
 @Injectable()
@@ -57,6 +64,9 @@ export class EmailService {
           to: input.to,
           subject: input.subject,
           text: input.text,
+          ...(input.attachments?.length
+            ? { attachments: input.attachments }
+            : {}),
         }),
       });
     } catch (error) {
@@ -88,6 +98,15 @@ export class EmailService {
         to: input.to,
         subject: input.subject,
         text: input.text,
+        ...(input.attachments?.length
+          ? {
+              attachments: input.attachments.map((attachment) => ({
+                filename: attachment.filename,
+                content: attachment.content,
+                contentType: attachment.contentType,
+              })),
+            }
+          : {}),
       });
       this.logger.log(`SMTP email sent to ${input.to}: ${input.subject}`);
     } catch (error) {

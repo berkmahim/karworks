@@ -1,7 +1,11 @@
 import { auth } from "@clerk/nextjs/server";
 import { OrgRequired } from "@/components/recruiter/org-required";
 import { TemplatesManager } from "@/components/recruiter/templates-manager";
-import { fetchJobTemplates, fetchQuestionBank } from "@/lib/api";
+import {
+  fetchEmailTemplates,
+  fetchJobTemplates,
+  fetchQuestionBank,
+} from "@/lib/api";
 
 /**
  * `/recruiter/templates` — manage reusable job-posting blueprints and the
@@ -16,9 +20,13 @@ export default async function RecruiterTemplatesPage() {
     return <OrgRequired />;
   }
   const token = await getToken();
-  const [templates, questions] = token
-    ? await Promise.all([fetchJobTemplates(token), fetchQuestionBank(token)])
-    : [[], []];
+  const [templates, questions, emailTemplates] = token
+    ? await Promise.all([
+        fetchJobTemplates(token),
+        fetchQuestionBank(token),
+        fetchEmailTemplates(token),
+      ])
+    : [[], [], []];
 
   return (
     <div className="flex flex-col gap-8">
@@ -31,12 +39,17 @@ export default async function RecruiterTemplatesPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
           Save reusable posting blueprints and a library of interview prompts so
-          your team never authors a pipeline from scratch. Templates pre-fill the
-          create-job form; the question bank gives interviewers a starting point.
+          your team never authors a pipeline from scratch. Templates pre-fill
+          the create-job form; the question bank gives interviewers a starting
+          point.
         </p>
       </section>
 
-      <TemplatesManager templates={templates} questions={questions} />
+      <TemplatesManager
+        templates={templates}
+        questions={questions}
+        emailTemplates={emailTemplates}
+      />
     </div>
   );
 }

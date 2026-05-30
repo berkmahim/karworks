@@ -4,6 +4,7 @@ import {
   CandidatePipelineStatus,
   CandidateCollaborationType,
   AtsProvider,
+  EmailTemplate,
   IntegrationStatus,
   InterviewCategory,
   InterviewDifficulty,
@@ -22,6 +23,7 @@ import { ProblemGenerationQueueService } from '../coding-interview/problem-gener
 import { AuditService } from '../audit/audit.service';
 import { EmailService } from '../email/email.service';
 import { OrgMembersService } from '../org/org-members.service';
+import { EmailTemplatesService } from './email-templates.service';
 
 const ORG_A = 'org_aaa';
 const ORG_B = 'org_bbb';
@@ -35,6 +37,7 @@ const problemQueue = mock<ProblemGenerationQueueService>();
 const audit = mock<AuditService>();
 const email = mock<EmailService>();
 const orgMembers = mock<OrgMembersService>();
+const emailTemplates = mock<EmailTemplatesService>();
 
 function makeJob(overrides: Partial<JobPosting> = {}): JobPosting {
   return {
@@ -58,6 +61,24 @@ function makeJob(overrides: Partial<JobPosting> = {}): JobPosting {
   };
 }
 
+function makeEmailTemplate(
+  overrides: Partial<EmailTemplate> = {},
+): EmailTemplate {
+  return {
+    id: 'email_template_1',
+    clerkOrgId: ORG_A,
+    createdByUserId: RECRUITER,
+    type: RecruiterCommunicationType.INVITE,
+    name: 'Default invite',
+    subject: 'Custom invite for {{jobTitle}}',
+    body: 'Hi {{candidateEmail}}, complete {{jobTitle}} here: {{link}}',
+    isDefault: true,
+    createdAt: new Date('2026-05-26T00:00:00Z'),
+    updatedAt: new Date('2026-05-26T00:00:00Z'),
+    ...overrides,
+  };
+}
+
 describe('JobsService', () => {
   let service: JobsService;
 
@@ -71,6 +92,7 @@ describe('JobsService', () => {
         { provide: AuditService, useValue: audit },
         { provide: EmailService, useValue: email },
         { provide: OrgMembersService, useValue: orgMembers },
+        { provide: EmailTemplatesService, useValue: emailTemplates },
       ],
     }).compile();
     service = module.get(JobsService);
@@ -79,6 +101,17 @@ describe('JobsService', () => {
     audit.record.mockResolvedValue(undefined);
     email.send.mockResolvedValue(undefined);
     orgMembers.countForOrg.mockResolvedValue(3);
+    emailTemplates.getDefaultForType.mockResolvedValue(null);
+    emailTemplates.render.mockImplementation((template, vars) => ({
+      subject: template.subject.replace(
+        /\{\{(\w+)\}\}/g,
+        (_match, key: string) => vars[key] ?? '',
+      ),
+      body: template.body.replace(
+        /\{\{(\w+)\}\}/g,
+        (_match, key: string) => vars[key] ?? '',
+      ),
+    }));
   });
 
   afterEach(() => {
@@ -88,6 +121,7 @@ describe('JobsService', () => {
     mockReset(audit);
     mockReset(email);
     mockReset(orgMembers);
+    mockReset(emailTemplates);
   });
 
   describe('create', () => {
@@ -555,6 +589,84 @@ describe('JobsService', () => {
       expect(
         prisma.recruiterCommunication.create.mock.calls[0][0].data.body,
       ).toContain('/interview/sequential/setup?jobId=job_1');
+    });
+
+    it('uses the default invite template when no explicit copy is supplied', async () => {
+      prisma.jobPosting.findUnique.mockResolvedValue(makeJob());
+      emailTemplates.getDefaultForType.mockResolvedValue(makeEmailTemplate());
+      prisma.recruiterCommunication.create.mockResolvedValue({
+        id: 'comm_1',
+        clerkOrgId: ORG_A,
+        jobId: 'job_1',
+        sequentialInterviewId: null,
+        candidateEmail: 'a@example.com',
+        type: RecruiterCommunicationType.INVITE,
+        subject: 'Custom invite for Senior Frontend Engineer',
+        body: 'Hi a@example.com, complete Senior Frontend Engineer here: https://app.test/interview/sequential/setup?jobId=job_1',
+        sentByUserId: RECRUITER,
+        sentAt: new Date('2026-05-26T00:00:00Z'),
+      });
+      const originalFrontendUrl = process.env.FRONTEND_URL;
+      process.env.FRONTEND_URL = 'https://app.test';
+
+      await service.bulkInviteCandidates(ORG_A, RECRUITER, {
+        jobId: 'job_1',
+        candidates: [{ email: 'a@example.com' }],
+      });
+
+      expect(emailTemplates.getDefaultForType).toHaveBeenCalledWith(
+        ORG_A,
+        RecruiterCommunicationType.INVITE,
+      );
+      expect(emailTemplates.render).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'email_template_1' }),
+        {
+          jobTitle: 'Senior Frontend Engineer',
+          candidateEmail: 'a@example.com',
+          link: 'https://app.test/interview/sequential/setup?jobId=job_1',
+        },
+      );
+      expect(prisma.recruiterCommunication.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          subject: 'Custom invite for Senior Frontend Engineer',
+          body: 'Hi a@example.com, complete Senior Frontend Engineer here: https://app.test/interview/sequential/setup?jobId=job_1',
+        }),
+      });
+      process.env.FRONTEND_URL = originalFrontendUrl;
+    });
+
+    it('keeps explicit subject and message ahead of the default template', async () => {
+      prisma.jobPosting.findUnique.mockResolvedValue(makeJob());
+      emailTemplates.getDefaultForType.mockResolvedValue(makeEmailTemplate());
+      prisma.recruiterCommunication.create.mockResolvedValue({
+        id: 'comm_1',
+        clerkOrgId: ORG_A,
+        jobId: 'job_1',
+        sequentialInterviewId: null,
+        candidateEmail: 'a@example.com',
+        type: RecruiterCommunicationType.INVITE,
+        subject: 'Manual subject',
+        body: 'Manual message\n\nStart here: /interview/sequential/setup?jobId=job_1',
+        sentByUserId: RECRUITER,
+        sentAt: new Date('2026-05-26T00:00:00Z'),
+      });
+
+      await service.bulkInviteCandidates(ORG_A, RECRUITER, {
+        jobId: 'job_1',
+        candidates: [{ email: 'a@example.com' }],
+        subject: ' Manual subject ',
+        message: ' Manual message ',
+      });
+
+      expect(prisma.recruiterCommunication.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          subject: 'Manual subject',
+          body: expect.stringContaining('Manual message'),
+        }),
+      });
+      expect(
+        prisma.recruiterCommunication.create.mock.calls[0][0].data.body,
+      ).not.toContain('Hi a@example.com');
     });
   });
 

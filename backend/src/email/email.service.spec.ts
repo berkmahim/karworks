@@ -71,6 +71,37 @@ describe('EmailService', () => {
     );
   });
 
+  it('passes calendar attachments through Resend', async () => {
+    process.env.RESEND_API_KEY = 'resend_test_key';
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue(new Response('{}', { status: 200 }));
+
+    await service.send({
+      to: 'candidate@example.com',
+      subject: 'Interview scheduled',
+      text: 'Calendar invite attached.',
+      attachments: [
+        {
+          filename: 'interview.ics',
+          content: 'BEGIN:VCALENDAR',
+          contentType: 'text/calendar; charset=utf-8; method=REQUEST',
+        },
+      ],
+    });
+
+    const body = JSON.parse(
+      jest.mocked(global.fetch).mock.calls[0][1]?.body as string,
+    ) as { attachments: Array<{ filename: string; contentType: string }> };
+    expect(body.attachments).toEqual([
+      {
+        filename: 'interview.ics',
+        content: 'BEGIN:VCALENDAR',
+        contentType: 'text/calendar; charset=utf-8; method=REQUEST',
+      },
+    ]);
+  });
+
   it('does not throw when Resend rejects a request', async () => {
     process.env.RESEND_API_KEY = 'resend_test_key';
     global.fetch = jest
@@ -110,5 +141,39 @@ describe('EmailService', () => {
       subject: 'Results ready',
       text: 'Your results are ready.',
     });
+  });
+
+  it('passes calendar attachments through SMTP', async () => {
+    delete process.env.RESEND_API_KEY;
+    process.env.SMTP_URL = 'smtp://localhost:1025';
+    const sendMail = jest.fn().mockResolvedValue({});
+    jest.mocked(nodemailer.createTransport).mockReturnValue({
+      sendMail,
+    } as never);
+
+    await service.send({
+      to: 'candidate@example.com',
+      subject: 'Interview scheduled',
+      text: 'Calendar invite attached.',
+      attachments: [
+        {
+          filename: 'interview.ics',
+          content: 'BEGIN:VCALENDAR',
+          contentType: 'text/calendar; charset=utf-8; method=REQUEST',
+        },
+      ],
+    });
+
+    expect(sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attachments: [
+          {
+            filename: 'interview.ics',
+            content: 'BEGIN:VCALENDAR',
+            contentType: 'text/calendar; charset=utf-8; method=REQUEST',
+          },
+        ],
+      }),
+    );
   });
 });

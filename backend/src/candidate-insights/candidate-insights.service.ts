@@ -40,10 +40,7 @@ import {
   ProgressResponseDto,
   ProgressSummaryDto,
 } from './dto/progress-response.dto';
-import {
-  SkillGapDto,
-  SkillGapResponseDto,
-} from './dto/skill-gap-response.dto';
+import { SkillGapDto, SkillGapResponseDto } from './dto/skill-gap-response.dto';
 
 const PROFILE_INCLUDE = {
   projects: true,
