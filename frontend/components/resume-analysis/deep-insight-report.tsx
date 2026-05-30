@@ -25,6 +25,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import type {
   CvAnalysis,
   CvLinkedInOptimization,
@@ -294,9 +295,10 @@ function AtsCard({
   return (
     <Card className="bg-card border-border">
       <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-medium text-foreground flex items-center gap-2">
+        <CardTitle className="text-sm font-medium text-foreground flex items-center gap-1.5">
           <Gauge className="h-4 w-4 text-primary" />
           ATS Pass Probability
+          <InfoHint content="An ATS (Applicant Tracking System) is the software most companies use to auto-screen CVs before a human sees them. This estimates how likely your CV is to clear that filter for your target role, and flags the keywords it expects to find." />
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">

@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { CandidateRadarComparison } from "@/components/recruiter/candidate-radar-comparison";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   fetchRecruiterRadarComparison,
   INTERVIEW_CATEGORY_LABELS,
@@ -158,10 +159,25 @@ export function TalentComparison({
                 <TableHead className="w-10" />
                 <TableHead>Candidate</TableHead>
                 <TableHead>Job</TableHead>
-                <TableHead>Stages</TableHead>
+                <TableHead>
+                  <span className="inline-flex items-center gap-1">
+                    Stages
+                    <InfoHint content="The interview stages this candidate has in their pipeline, each with its score once evaluated." />
+                  </span>
+                </TableHead>
                 <TableHead>Level</TableHead>
-                <TableHead>Pipeline</TableHead>
-                <TableHead>Overall</TableHead>
+                <TableHead>
+                  <span className="inline-flex items-center gap-1">
+                    Pipeline
+                    <InfoHint content="The candidate's current hiring stage. Change it inline to move them through your funnel." />
+                  </span>
+                </TableHead>
+                <TableHead>
+                  <span className="inline-flex items-center gap-1">
+                    Overall
+                    <InfoHint content="The candidate's combined score (0–100) across all evaluated stages. Shows “Pending” until at least one stage is scored." />
+                  </span>
+                </TableHead>
                 <TableHead>Started</TableHead>
               </TableRow>
             </TableHeader>

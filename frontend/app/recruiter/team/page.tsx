@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { OrganizationProfile, useAuth } from "@clerk/nextjs";
 import { AlertTriangle, Users } from "lucide-react";
+import { InfoHint } from "@/components/ui/info-hint";
 import { fetchRecruiterOrgSettings, type RecruiterOrgSettings } from "@/lib/api";
 
 export default function RecruiterTeamPage() {
@@ -48,8 +49,9 @@ export default function RecruiterTeamPage() {
               <Users className="h-4 w-4" />
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+              <p className="flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                 Seat usage
+                <InfoHint content="The number of active members in this organization versus your configured seat limit. Counts are synced from Clerk membership webhooks. This is a soft limit — invites are never blocked." />
               </p>
               <p className="mt-1 text-2xl font-semibold text-foreground">
                 {used}

@@ -21,6 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { useLanguage } from "@/components/providers/language-provider";
 import { DataPrivacyCard } from "@/components/account/data-privacy-card";
 import { LOCALE_LABELS, SUPPORTED_LOCALES, type Locale } from "@/lib/i18n";
@@ -151,7 +152,10 @@ export default function SettingsPage() {
                 <Languages className="h-4 w-4" />
               </div>
               <div>
-                <CardTitle>{t("settings.language.title")}</CardTitle>
+                <CardTitle className="flex items-center gap-1">
+                  {t("settings.language.title")}
+                  <InfoHint content={t("settings.language.hint")} />
+                </CardTitle>
                 <CardDescription>{t("settings.language.description")}</CardDescription>
               </div>
             </div>
@@ -260,7 +264,10 @@ export default function SettingsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>{t("settings.interview.title")}</CardTitle>
+            <CardTitle className="flex items-center gap-1">
+              {t("settings.interview.title")}
+              <InfoHint content={t("settings.interview.hint")} />
+            </CardTitle>
             <CardDescription>{t("settings.interview.description")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">

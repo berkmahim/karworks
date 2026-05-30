@@ -14,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   INTERVIEW_CATEGORY_LABELS,
   type RecruiterAnalyticsSummary,
@@ -60,6 +61,7 @@ function FunnelAndStagePanels({
           <CardTitle className="flex items-center gap-2 text-sm">
             <Activity className="h-4 w-4 text-primary" />
             Funnel Health
+            <InfoHint content="Top-line health of this pipeline: how many candidates finish, how many have completed versus started, and how many job postings have expired." />
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3">
@@ -85,8 +87,9 @@ function FunnelAndStagePanels({
         </CardContent>
         <CardContent className="grid gap-5 border-t border-border pt-5 md:grid-cols-2">
           <div className="space-y-3">
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+            <p className="flex items-center gap-1 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
               Pipeline
+              <InfoHint content="How many candidates currently sit in each pipeline stage (New, Shortlisted, Advanced, Rejected, Hired)." />
             </p>
             <div className="space-y-2">
               {(analytics?.pipeline ?? []).map((item) => (
@@ -105,8 +108,9 @@ function FunnelAndStagePanels({
             </div>
           </div>
           <div className="space-y-3">
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+            <p className="flex items-center gap-1 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
               Score Distribution
+              <InfoHint content="How candidates' overall scores spread across score bands — the bar length shows how many candidates fall in each range." />
             </p>
             <div className="space-y-3">
               {(analytics?.scoreBuckets ?? []).map((bucket) => (
@@ -137,7 +141,10 @@ function FunnelAndStagePanels({
 
       <Card className="border-border bg-card">
         <CardHeader>
-          <CardTitle className="text-sm">Stage Completion</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-sm">
+            Stage Completion
+            <InfoHint content="For each interview stage, how many candidates have finished it versus reached it, plus the average score for that stage." />
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {(analytics?.stages ?? []).map((stage) => {
@@ -213,6 +220,7 @@ function WeeklyActivityChart({ data }: { data: RecruiterAnalyticsWeekly[] }) {
           <span className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-primary" />
             Activity — last 12 weeks
+            <InfoHint content="Weekly trend over the last 12 weeks: bars show interviews started versus completed, and the line tracks the average score each week." />
           </span>
           <span className="text-xs font-normal text-muted-foreground">
             {totals.started} started · {totals.completed} completed

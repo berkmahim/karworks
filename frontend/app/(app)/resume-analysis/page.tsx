@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { CvUploadCard } from "@/components/resume-analysis/cv-upload-card";
 import { fetchCvAnalyses, type CvAnalysis } from "@/lib/api";
 
@@ -85,8 +86,9 @@ function Header({ onUploaded }: { onUploaded: () => void | Promise<void> }) {
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-primary">
           <Sparkles className="h-3.5 w-3.5" /> Deep CV Insight
         </div>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
+        <h1 className="flex items-center gap-1.5 text-3xl font-bold tracking-tight text-foreground">
           Your CV Analyses
+          <InfoHint content="A history of every CV you've analysed, newest first. The number on each row is its overall market-fit score out of 100; the colour and label (Strong fit, Competitive, Needs work, Weak fit) summarise it at a glance. Click a row for the full report." />
         </h1>
         <p className="text-sm text-muted-foreground max-w-2xl">
           Every CV you upload is scored, dissected and archived. Click any row

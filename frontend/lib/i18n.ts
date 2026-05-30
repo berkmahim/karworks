@@ -54,6 +54,8 @@ export const dictionaries = {
     "settings.language.current": "Current language",
     "settings.language.englishInterface": "English interface",
     "settings.language.turkishInterface": "Turkish interface",
+    "settings.language.hint":
+      "Controls the language of the app's buttons, menus, and labels only. It does not change the language your AI interviewer speaks — set that under Interview Preferences below.",
     "settings.appearance.title": "Appearance",
     "settings.appearance.description":
       "Match the interface to your environment or lock it to a preferred theme.",
@@ -73,6 +75,8 @@ export const dictionaries = {
     "settings.interview.defaultLanguage": "Default interview language",
     "settings.interview.defaultLanguageHelp":
       "Keeps new interview setup screens aligned with your preferred spoken language.",
+    "settings.interview.hint":
+      "Sets the language your AI interviewer actually speaks during voice interviews. This is separate from the app's interface language above.",
     "settings.account.title": "Account Shortcuts",
     "settings.account.description":
       "Jump to the places users most often need after changing preferences.",
@@ -136,6 +140,14 @@ export const dictionaries = {
     "growth.trend.up": "Improving",
     "growth.trend.down": "Declining",
     "growth.trend.flat": "Steady",
+    "growth.summary.hint":
+      "A high-level snapshot of your progress: how many interviews you've completed, your average and best overall scores, and where your latest result is trending.",
+    "growth.skills.hint":
+      "Skills the AI has been tracking across your interviews. Focus areas are where you score lowest and should practice; strengths are where you consistently do well.",
+    "growth.categories.hint":
+      "Your average score broken down by interview type (e.g. Technical, HR, Coding), so you can see which formats you're strongest in.",
+    "growth.timeline.hint":
+      "Every evaluated session over time, newest first, with its CV, interview, delivery, and overall scores. Click a row to open the full scorecard.",
   },
   tr: {
     "common.appName": "karworks",
@@ -180,6 +192,8 @@ export const dictionaries = {
     "settings.language.current": "Mevcut dil",
     "settings.language.englishInterface": "İngilizce arayüz",
     "settings.language.turkishInterface": "Türkçe arayüz",
+    "settings.language.hint":
+      "Yalnızca uygulamanın düğme, menü ve etiketlerinin dilini değiştirir. Yapay zekâ mülakatçınızın konuştuğu dili değiştirmez — onu aşağıdaki Mülakat Tercihleri'nden ayarlayın.",
     "settings.appearance.title": "Görünüm",
     "settings.appearance.description":
       "Arayüzü ortamınıza uyarlayın veya tercih ettiğiniz temaya sabitleyin.",
@@ -199,6 +213,8 @@ export const dictionaries = {
     "settings.interview.defaultLanguage": "Varsayılan mülakat dili",
     "settings.interview.defaultLanguageHelp":
       "Yeni mülakat kurulum ekranlarının tercih ettiğiniz konuşma diliyle uyumlu kalmasını sağlar.",
+    "settings.interview.hint":
+      "Sesli mülakatlar sırasında yapay zekâ mülakatçınızın gerçekten konuştuğu dili belirler. Bu, yukarıdaki arayüz dilinden ayrıdır.",
     "settings.account.title": "Hesap Kısayolları",
     "settings.account.description":
       "Tercihleri değiştirdikten sonra kullanıcıların en çok ihtiyaç duyduğu alanlara geçin.",
@@ -262,6 +278,14 @@ export const dictionaries = {
     "growth.trend.up": "Yükseliyor",
     "growth.trend.down": "Düşüyor",
     "growth.trend.flat": "Sabit",
+    "growth.summary.hint":
+      "İlerlemenizin üst düzey bir özeti: kaç mülakat tamamladığınız, ortalama ve en yüksek genel puanlarınız ve en son sonucunuzun hangi yönde gittiği.",
+    "growth.skills.hint":
+      "Yapay zekânın mülakatlarınız boyunca takip ettiği beceriler. Odak alanları en düşük puan aldığınız ve çalışmanız gereken yerlerdir; güçlü yönler ise sürekli iyi performans gösterdiğiniz alanlardır.",
+    "growth.categories.hint":
+      "Mülakat türüne göre (ör. Teknik, İK, Kodlama) ayrılmış ortalama puanınız; böylece hangi formatlarda en güçlü olduğunuzu görebilirsiniz.",
+    "growth.timeline.hint":
+      "Zaman içindeki her değerlendirilen oturum, en yeniden en eskiye, CV, mülakat, sunum ve genel puanlarıyla birlikte. Tam skor kartını açmak için bir satıra tıklayın.",
   },
 } as const;
 

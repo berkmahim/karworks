@@ -7,6 +7,7 @@ import { useAuth } from "@clerk/nextjs";
 import { ExternalLink, GripVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   Select,
   SelectContent,
@@ -164,7 +165,10 @@ export function PipelineKanban({ candidates, jobs }: Props) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full space-y-2 sm:max-w-xs">
-          <Label htmlFor="kanban-job">Job posting</Label>
+          <Label htmlFor="kanban-job" className="flex items-center gap-1">
+            Job posting
+            <InfoHint content="Filter the board to candidates from one posting, or show everyone across all jobs." />
+          </Label>
           <Select value={jobId} onValueChange={setJobId}>
             <SelectTrigger id="kanban-job">
               <SelectValue placeholder="All jobs" />

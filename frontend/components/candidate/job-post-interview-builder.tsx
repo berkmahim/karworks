@@ -18,6 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -169,7 +170,10 @@ export function JobPostInterviewBuilder({
           <CardContent>
             <form className="grid gap-4" onSubmit={handleAnalyze}>
               <div className="grid gap-2">
-                <Label htmlFor="custom-job-name">Saved name</Label>
+                <Label htmlFor="custom-job-name" className="flex items-center gap-1">
+                  Saved name
+                  <InfoHint content="An optional label so you can find this analysis later. If you leave it blank, we'll generate one from the job title." />
+                </Label>
                 <Input
                   id="custom-job-name"
                   value={name}
@@ -179,7 +183,10 @@ export function JobPostInterviewBuilder({
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="custom-job-text">Full job description</Label>
+                <Label htmlFor="custom-job-text" className="flex items-center gap-1">
+                  Full job description
+                  <InfoHint content="Paste the entire posting — responsibilities, requirements, and tech stack. The more complete it is, the more accurate the extracted skills, fit score, and interview questions." />
+                </Label>
                 <Textarea
                   id="custom-job-text"
                   value={sourceText}
@@ -211,8 +218,9 @@ export function JobPostInterviewBuilder({
 
         <div className="grid gap-4">
           <div>
-            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            <h2 className="flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               Saved job-post interviews
+              <InfoHint content="Every posting you've analyzed is saved here with its fit score. Click one to review the breakdown and start (or restart) a tailored interview." />
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
               Select a saved post to review extracted requirements, prep gaps,
@@ -289,8 +297,9 @@ export function JobPostInterviewBuilder({
               <div className="rounded-xl border border-border bg-muted/30 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                    <p className="flex items-center gap-1 text-xs uppercase tracking-[0.18em] text-muted-foreground">
                       Match score
+                      <InfoHint content="How well your saved profile (tech stack and target role) lines up with this posting's requirements, from 0–100%. Higher means fewer skill gaps to close." />
                     </p>
                     <p className="mt-1 text-3xl font-semibold text-foreground">
                       {selected.matchScore}%
@@ -328,13 +337,26 @@ export function JobPostInterviewBuilder({
           </Card>
 
           <div className="grid gap-4">
-            <AnalysisBlock title="Required skills" items={selected.requiredSkills} />
+            <AnalysisBlock
+              title="Required skills"
+              items={selected.requiredSkills}
+              hint="Skills the posting lists as must-haves. These carry the most weight in your match score."
+            />
             <AnalysisBlock
               title="Nice-to-have skills"
               items={selected.niceToHaveSkills}
+              hint="Bonus skills the posting mentions as preferred but not required."
             />
-            <AnalysisBlock title="Technologies/tools" items={selected.technologies} />
-            <AnalysisBlock title="Soft-skill expectations" items={selected.softSkills} />
+            <AnalysisBlock
+              title="Technologies/tools"
+              items={selected.technologies}
+              hint="Specific languages, frameworks, and tools detected in the posting."
+            />
+            <AnalysisBlock
+              title="Soft-skill expectations"
+              items={selected.softSkills}
+              hint="Non-technical qualities the posting emphasizes, such as communication, ownership, or leadership."
+            />
             <RoadmapBlock items={selected.preparationRoadmap} />
             <GapBlock items={selected.skillGaps} />
           </div>
@@ -423,10 +445,21 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function AnalysisBlock({ title, items }: { title: string; items: string[] }) {
+function AnalysisBlock({
+  title,
+  items,
+  hint,
+}: {
+  title: string;
+  items: string[];
+  hint?: ReactNode;
+}) {
   return (
     <div className="rounded-xl border border-border bg-card/70 p-4">
-      <h3 className="text-sm font-medium text-foreground">{title}</h3>
+      <h3 className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+        {title}
+        {hint ? <InfoHint content={hint} label={`About ${title}`} /> : null}
+      </h3>
       <div className="mt-3 flex flex-wrap gap-2">
         {items.length > 0 ? (
           items.map((item) => (
@@ -445,7 +478,10 @@ function AnalysisBlock({ title, items }: { title: string; items: string[] }) {
 function RoadmapBlock({ items }: { items: string[] }) {
   return (
     <div className="rounded-xl border border-border bg-card/70 p-4">
-      <h3 className="text-sm font-medium text-foreground">Preparation roadmap</h3>
+      <h3 className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+        Preparation roadmap
+        <InfoHint content="A suggested, ordered study plan to close the gap between your profile and this role before you interview." />
+      </h3>
       <ol className="mt-3 grid gap-2">
         {items.map((item, index) => (
           <li key={item} className="grid grid-cols-[auto_1fr] gap-3 text-sm">
@@ -463,7 +499,10 @@ function RoadmapBlock({ items }: { items: string[] }) {
 function GapBlock({ items }: { items: string[] }) {
   return (
     <div className="rounded-xl border border-border bg-card/70 p-4">
-      <h3 className="text-sm font-medium text-foreground">Skill gap analysis</h3>
+      <h3 className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+        Skill gap analysis
+        <InfoHint content="Required skills from the posting that aren't yet in your saved profile tech stack — the areas worth focusing your prep on." />
+      </h3>
       <div className="mt-3 grid gap-2">
         {items.length > 0 ? (
           items.map((item) => (

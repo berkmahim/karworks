@@ -9,6 +9,7 @@ import {
   DataPanelTitle,
   ScoreToken,
 } from "@/components/ui/data-display";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   Table,
   TableBody,
@@ -86,12 +87,18 @@ export function InterviewHistoryTable({
           eyebrow="History"
           title="Interview scorecards"
           description="Every session, status, and score in one consistent table pattern."
+          hint="A complete log of your interview sessions, newest first. Evaluated rows open a full scorecard; unfinished rows let you resume or delete them."
         />
         <div className="grid grid-cols-2 gap-2">
-          <DataMetric label="Rows" value={interviews.length} />
+          <DataMetric
+            label="Rows"
+            value={interviews.length}
+            hint="Total number of interview sessions in your history, including unfinished ones."
+          />
           <DataMetric
             label="Average"
             value={averageOverall ?? "—"}
+            hint="The mean overall score across your evaluated interviews."
             tone={
               averageOverall == null
                 ? "default"
@@ -110,12 +117,42 @@ export function InterviewHistoryTable({
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead>Date</TableHead>
-            <TableHead>Topic</TableHead>
-            <TableHead>Level</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">CV</TableHead>
-            <TableHead className="text-right">Interview</TableHead>
-            <TableHead className="text-right">Overall</TableHead>
+            <TableHead>
+              <span className="inline-flex items-center gap-1">
+                Topic
+                <InfoHint content="The role focus of the session — its specialization, discipline, or interview category." />
+              </span>
+            </TableHead>
+            <TableHead>
+              <span className="inline-flex items-center gap-1">
+                Level
+                <InfoHint content="The difficulty the interview was run at, e.g. Junior, Mid, Senior, or Staff." />
+              </span>
+            </TableHead>
+            <TableHead>
+              <span className="inline-flex items-center gap-1">
+                Status
+                <InfoHint content="Evaluated = scored and ready to review. In progress = not yet finished. Other states mean evaluation failed or is pending." />
+              </span>
+            </TableHead>
+            <TableHead className="text-right">
+              <span className="inline-flex items-center justify-end gap-1">
+                CV
+                <InfoHint content="Score (0–100) from analyzing your uploaded CV against the target role, if a CV was provided." side="left" />
+              </span>
+            </TableHead>
+            <TableHead className="text-right">
+              <span className="inline-flex items-center justify-end gap-1">
+                Interview
+                <InfoHint content="Score (0–100) for your performance during the interview conversation itself." side="left" />
+              </span>
+            </TableHead>
+            <TableHead className="text-right">
+              <span className="inline-flex items-center justify-end gap-1">
+                Overall
+                <InfoHint content="The combined final score (0–100) that blends your CV and interview performance." side="left" />
+              </span>
+            </TableHead>
             <TableHead className="w-12 text-right">Open</TableHead>
           </TableRow>
         </TableHeader>

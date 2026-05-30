@@ -9,6 +9,7 @@ import {
   Users,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { CopyLinkButton } from "@/components/recruiter/copy-link-button";
 import { BulkInvitePanel } from "@/components/recruiter/bulk-invite-panel";
 import { ExportCandidatesPdfButton } from "@/components/recruiter/export-candidates-pdf-button";
@@ -122,16 +123,19 @@ export default async function RecruiterJobDetailPage({
           label="Candidates"
           value={String(candidates.length)}
           icon={<Users className="h-4 w-4" />}
+          hint="Everyone who has started an interview for this specific posting."
         />
         <SummaryCard
           label="Completed"
           value={String(completedCount)}
           icon={<ClipboardCheck className="h-4 w-4" />}
+          hint="Candidates who have finished every interview stage for this posting."
         />
         <SummaryCard
           label="Average score"
           value={averageScore !== null ? `${averageScore}` : "-"}
           icon={<Star className="h-4 w-4" />}
+          hint="Mean overall score (0–100) across candidates who have been evaluated for this posting."
         />
         <SummaryCard
           label="Created"
@@ -140,6 +144,7 @@ export default async function RecruiterJobDetailPage({
             day: "numeric",
           })}
           icon={<CalendarClock className="h-4 w-4" />}
+          hint="The date this posting was created."
         />
       </section>
 
@@ -177,17 +182,20 @@ function SummaryCard({
   label,
   value,
   icon,
+  hint,
 }: {
   label: string;
   value: string;
   icon: React.ReactNode;
+  hint?: React.ReactNode;
 }) {
   return (
     <Card className="border-border bg-card">
       <CardContent className="flex items-center justify-between p-5">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <p className="flex items-center gap-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
             {label}
+            {hint ? <InfoHint content={hint} label={`About ${label}`} /> : null}
           </p>
           <p className="mt-1 text-2xl font-semibold text-foreground">{value}</p>
         </div>

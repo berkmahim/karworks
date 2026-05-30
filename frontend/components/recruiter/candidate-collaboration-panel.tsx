@@ -6,6 +6,7 @@ import { CheckCircle2, Loader2, MessageSquarePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   createCandidateCollaborationItem,
   updateCandidateCollaborationItem,
@@ -34,6 +35,7 @@ export function CandidateCollaborationPanel({
         <CardTitle className="flex items-center gap-2 text-sm">
           <MessageSquarePlus className="h-4 w-4 text-primary" />
           Team collaboration
+          <InfoHint content="Internal comments and follow-up tasks shared with your hiring team for this candidate. A Comment records context; a Task is an actionable item you can mark resolved. Never visible to the candidate." />
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">

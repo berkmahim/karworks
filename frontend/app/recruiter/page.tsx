@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getDisplayName } from "@/lib/user";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Briefcase, PlusCircle, Star, Users } from "lucide-react";
 import { TalentComparison } from "@/components/recruiter/talent-comparison";
 import { OrgRequired } from "@/components/recruiter/org-required";
@@ -81,16 +82,19 @@ export default async function RecruiterDashboardPage() {
           icon={<Briefcase className="h-4 w-4 text-muted-foreground" />}
           label="Active Job Postings"
           value={String(activeJobs)}
+          hint="Postings that are currently open and accepting candidates. Closed and draft postings are not counted here."
         />
         <StatCard
           icon={<Users className="h-4 w-4 text-muted-foreground" />}
           label="Candidates in Pool"
           value={String(totalCandidates)}
+          hint="Total number of candidates who have started an interview for any posting in this organization."
         />
         <StatCard
           icon={<Star className="h-4 w-4 text-muted-foreground" />}
           label="Avg. Candidate Score"
           value={averageScore !== null ? String(averageScore) : "—"}
+          hint="The mean overall interview score (0–100) across all evaluated candidates. Shows “—” until at least one interview is scored."
         />
       </section>
 
@@ -117,16 +121,19 @@ function StatCard({
   icon,
   label,
   value,
+  hint,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
+  hint?: React.ReactNode;
 }) {
   return (
     <Card className="bg-card border-border">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-xs font-medium text-muted-foreground">
+        <CardTitle className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
           {label}
+          {hint ? <InfoHint content={hint} label={`About ${label}`} /> : null}
         </CardTitle>
         {icon}
       </CardHeader>

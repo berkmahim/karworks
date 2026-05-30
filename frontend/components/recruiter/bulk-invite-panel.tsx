@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { InfoHint } from "@/components/ui/info-hint";
 
 export function BulkInvitePanel({
   jobId,
@@ -37,11 +38,15 @@ export function BulkInvitePanel({
         <CardTitle className="flex items-center gap-2 text-sm">
           <MailPlus className="h-4 w-4 text-primary" />
           Bulk invite candidates
+          <InfoHint content="Email a personal interview link for this posting to many candidates at once. Each recipient gets their own private link tied to this job." />
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="grid gap-2">
-          <Label htmlFor="invite-emails">Candidate emails</Label>
+          <Label htmlFor="invite-emails" className="flex items-center gap-1">
+            Candidate emails
+            <InfoHint content="One or more email addresses separated by commas, semicolons, or new lines. Each becomes a separate invitation." />
+          </Label>
           <Textarea
             id="invite-emails"
             rows={4}

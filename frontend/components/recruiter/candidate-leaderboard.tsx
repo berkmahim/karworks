@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -128,7 +129,10 @@ export function CandidateLeaderboard({ candidates, jobs }: Props) {
     <div className="flex flex-col gap-6">
       <div className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-2">
-          <Label htmlFor="lb-job">Job posting</Label>
+          <Label htmlFor="lb-job" className="flex items-center gap-1">
+            Job posting
+            <InfoHint content="Limit the table to candidates who applied to a specific posting. “All jobs” shows every candidate in the organization." />
+          </Label>
           <Select value={jobId} onValueChange={setJobId}>
             <SelectTrigger id="lb-job">
               <SelectValue placeholder="All jobs" />
@@ -145,7 +149,10 @@ export function CandidateLeaderboard({ candidates, jobs }: Props) {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="lb-pipeline">Pipeline status</Label>
+          <Label htmlFor="lb-pipeline" className="flex items-center gap-1">
+            Pipeline status
+            <InfoHint content="Where the candidate sits in your hiring funnel: New, Shortlisted, Advanced, Hired, or Rejected. You set this on each candidate's card." />
+          </Label>
           <Select
             value={pipeline}
             onValueChange={(v) =>
@@ -166,7 +173,10 @@ export function CandidateLeaderboard({ candidates, jobs }: Props) {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="lb-min-score">Minimum score</Label>
+          <Label htmlFor="lb-min-score" className="flex items-center gap-1">
+            Minimum score
+            <InfoHint content="Only show candidates whose overall interview score (0–100) is at or above this number. Leave empty to include everyone." />
+          </Label>
           <Input
             id="lb-min-score"
             type="number"
@@ -179,7 +189,10 @@ export function CandidateLeaderboard({ candidates, jobs }: Props) {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="lb-search">Search</Label>
+          <Label htmlFor="lb-search" className="flex items-center gap-1">
+            Search
+            <InfoHint content="Free-text filter that matches against the candidate name, their target role, and the job title." />
+          </Label>
           <Input
             id="lb-search"
             placeholder="candidate, role, or job"
@@ -218,18 +231,21 @@ export function CandidateLeaderboard({ candidates, jobs }: Props) {
                     onSort={() => onSort("candidate")}
                     active={sortKey === "candidate"}
                     dir={sortDir}
+                    hint="The applicant's name (or anonymized label) and their target role. Click to sort alphabetically."
                   />
                   <Th
                     label="Job"
                     onSort={() => onSort("job")}
                     active={sortKey === "job"}
                     dir={sortDir}
+                    hint="The posting this candidate applied to. Self-serve practice interviews show “—”."
                   />
                   <Th
                     label="Pipeline"
                     onSort={() => onSort("pipeline")}
                     active={sortKey === "pipeline"}
                     dir={sortDir}
+                    hint="The candidate's current hiring stage (New, Shortlisted, Advanced, Hired, Rejected)."
                   />
                   <Th
                     label="Score"
@@ -237,24 +253,28 @@ export function CandidateLeaderboard({ candidates, jobs }: Props) {
                     active={sortKey === "score"}
                     dir={sortDir}
                     align="right"
+                    hint="Overall AI-evaluated interview score from 0–100, averaged across all completed stages. “—” means not yet evaluated."
                   />
                   <Th
                     label="Status"
                     onSort={() => onSort("status")}
                     active={sortKey === "status"}
                     dir={sortDir}
+                    hint="The interview's progress: in progress, completed, or awaiting evaluation."
                   />
                   <Th
                     label="Started"
                     onSort={() => onSort("startedAt")}
                     active={sortKey === "startedAt"}
                     dir={sortDir}
+                    hint="When the candidate began the interview."
                   />
                   <Th
                     label="Completed"
                     onSort={() => onSort("completedAt")}
                     active={sortKey === "completedAt"}
                     dir={sortDir}
+                    hint="When the candidate finished all stages. “—” means the interview is still in progress."
                   />
                   <th className="px-4 py-3 text-right" />
                 </tr>
@@ -331,26 +351,33 @@ function Th({
   active,
   dir,
   align = "left",
+  hint,
 }: {
   label: string;
   onSort: () => void;
   active: boolean;
   dir: SortDir;
   align?: "left" | "right";
+  hint?: string;
 }) {
   const Icon = !active ? ArrowUpDown : dir === "asc" ? ArrowUp : ArrowDown;
   return (
     <th
       className={`px-4 py-3 ${align === "right" ? "text-right" : "text-left"}`}
     >
-      <button
-        type="button"
-        onClick={onSort}
-        className="inline-flex items-center gap-1 text-xs uppercase tracking-wider hover:text-foreground"
+      <span
+        className={`inline-flex items-center gap-1 ${align === "right" ? "justify-end" : ""}`}
       >
-        {label}
-        <Icon className="h-3 w-3" />
-      </button>
+        <button
+          type="button"
+          onClick={onSort}
+          className="inline-flex items-center gap-1 text-xs uppercase tracking-wider hover:text-foreground"
+        >
+          {label}
+          <Icon className="h-3 w-3" />
+        </button>
+        {hint ? <InfoHint content={hint} /> : null}
+      </span>
     </th>
   );
 }

@@ -15,6 +15,7 @@ import {
   DataPanelHeader,
   DataPanelTitle,
 } from "@/components/ui/data-display";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   Table,
   TableBody,
@@ -75,11 +76,13 @@ export default async function RecruiterJobsPage() {
           label="Total postings"
           value={String(jobs.length)}
           icon={<BriefcaseBusiness className="h-4 w-4" />}
+          hint="Every job posting created in this organization, including drafts, active, and closed roles."
         />
         <SummaryCard
           label="Active links"
           value={String(activeCount)}
           icon={<ArrowRight className="h-4 w-4" />}
+          hint="Postings that are currently open and accepting candidates through their shareable interview link."
         />
         <SummaryCard
           label="Newest posting"
@@ -92,6 +95,7 @@ export default async function RecruiterJobsPage() {
               : "—"
           }
           icon={<CalendarClock className="h-4 w-4" />}
+          hint="The date your most recently created posting was added."
         />
       </section>
 
@@ -101,6 +105,7 @@ export default async function RecruiterJobsPage() {
             eyebrow="Postings"
             title="Configured interview links"
             description="Each row owns a candidate-facing pipeline link."
+            hint="This table lists every posting in your organization. Each row is a role with its own candidate-facing interview link — share it, and every applicant who starts from it is automatically tagged to this posting."
           />
         </DataPanelHeader>
 
@@ -130,11 +135,36 @@ export default async function RecruiterJobsPage() {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>Role</TableHead>
-                <TableHead>Seniority</TableHead>
-                <TableHead>Stages</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Expires</TableHead>
-                <TableHead className="text-right">Link</TableHead>
+                <TableHead>
+                  <span className="inline-flex items-center gap-1">
+                    Seniority
+                    <InfoHint content="The experience level this role targets (e.g. Junior, Mid, Senior). It sets the difficulty of the AI interview questions." />
+                  </span>
+                </TableHead>
+                <TableHead>
+                  <span className="inline-flex items-center gap-1">
+                    Stages
+                    <InfoHint content="The ordered interview steps a candidate goes through for this posting — for example screening, technical, and coding rounds." />
+                  </span>
+                </TableHead>
+                <TableHead>
+                  <span className="inline-flex items-center gap-1">
+                    Status
+                    <InfoHint content="Active = link accepts candidates. Draft = not yet live. Closed = no longer accepting. Expired = past its expiry date." />
+                  </span>
+                </TableHead>
+                <TableHead>
+                  <span className="inline-flex items-center gap-1">
+                    Expires
+                    <InfoHint content="When the candidate link stops accepting new applicants. “Never” means the link stays open until you close the posting." />
+                  </span>
+                </TableHead>
+                <TableHead className="text-right">
+                  <span className="inline-flex items-center gap-1">
+                    Link
+                    <InfoHint content="Copy the shareable interview link for this posting and send it to candidates." side="left" />
+                  </span>
+                </TableHead>
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
@@ -154,17 +184,20 @@ function SummaryCard({
   label,
   value,
   icon,
+  hint,
 }: {
   label: string;
   value: string;
   icon: ReactNode;
+  hint?: ReactNode;
 }) {
   return (
     <Card className="border-border bg-card">
       <CardContent className="flex items-center justify-between p-5">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <p className="flex items-center gap-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
             {label}
+            {hint ? <InfoHint content={hint} label={`About ${label}`} /> : null}
           </p>
           <p className="mt-1 text-2xl font-semibold text-foreground">{value}</p>
         </div>

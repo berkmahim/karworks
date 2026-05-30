@@ -222,6 +222,7 @@ function JobTemplatesPanel({ templates }: { templates: JobTemplate[] }) {
           eyebrow="Reusable"
           title="Job templates"
           description="Blueprints recruiters merge into the create-job form."
+          hint="Saved presets for new postings — seniority, interview stages, language, and rubric. Pick one when creating a job to pre-fill the form instead of starting blank."
         />
         <Button className="gap-2" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" />
@@ -566,6 +567,7 @@ function EmailTemplatesPanel({ templates }: { templates: EmailTemplate[] }) {
           eyebrow="Reusable"
           title="Email templates"
           description="Plain-text candidate emails with token substitution and org defaults."
+          hint="Saved candidate emails (invite, reminder, advance, reject). Tokens like {{jobTitle}} are filled in automatically when sent. Mark one per purpose as the default."
         />
         <Button className="gap-2" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" />
@@ -867,6 +869,7 @@ function QuestionBankPanel({ questions }: { questions: QuestionBankItem[] }) {
           eyebrow="Reusable"
           title="Question bank"
           description="A library of prompts interviewers can pull into stages."
+          hint="A reusable library of interview prompts, tagged by stage and seniority. Interviewers pull from it so they never start a stage from a blank page. Reviewer notes stay internal."
         />
         <Button className="gap-2" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" />

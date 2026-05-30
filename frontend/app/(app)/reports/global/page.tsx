@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   fetchGlobalReport,
   fetchSkillRadarHistory,
@@ -172,9 +173,22 @@ export default function GlobalReportPage() {
 
       {/* Score summary */}
       <div className="grid grid-cols-3 gap-4">
-        <ScorePill label="CV Score" value={report.averageCvScore} />
-        <ScorePill label="Interview Score" value={report.averageInterviewScore} />
-        <ScorePill label="Overall" value={report.averageOverallScore} highlight />
+        <ScorePill
+          label="CV Score"
+          value={report.averageCvScore}
+          hint="Your average CV analysis score (0–100) across all evaluated interviews."
+        />
+        <ScorePill
+          label="Interview Score"
+          value={report.averageInterviewScore}
+          hint="Your average live-interview performance score (0–100) across all evaluated sessions."
+        />
+        <ScorePill
+          label="Overall"
+          value={report.averageOverallScore}
+          highlight
+          hint="Your average combined score (0–100) blending CV and interview performance across all sessions."
+        />
       </div>
 
       {/* Executive summary */}
@@ -196,6 +210,7 @@ export default function GlobalReportPage() {
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-medium text-foreground flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-primary" /> Skill Verification Matrix
+            <InfoHint content="Compares the skill level you claimed (CV/profile) against what your interviews actually demonstrated, then flags each as verified, partial, exceeding, or unverified." />
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -204,9 +219,24 @@ export default function GlobalReportPage() {
               <thead>
                 <tr className="border-b border-border bg-muted/30">
                   <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Skill</th>
-                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Claimed</th>
-                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Verified</th>
-                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">Status</th>
+                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">
+                    <span className="inline-flex items-center gap-1">
+                      Claimed
+                      <InfoHint content="The proficiency level you stated for this skill in your CV or profile." />
+                    </span>
+                  </th>
+                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">
+                    <span className="inline-flex items-center gap-1">
+                      Verified
+                      <InfoHint content="The proficiency level your interviews actually demonstrated for this skill." />
+                    </span>
+                  </th>
+                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">
+                    <span className="inline-flex items-center gap-1">
+                      Status
+                      <InfoHint content="Verified = claim matched. Exceeds = you outperformed your claim. Partial = some evidence. Not Verified = no supporting evidence yet." />
+                    </span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -366,10 +396,12 @@ function ScorePill({
   label,
   value,
   highlight = false,
+  hint,
 }: {
   label: string;
   value: number;
   highlight?: boolean;
+  hint?: React.ReactNode;
 }) {
   const color =
     value >= 80 ? "text-emerald-500 dark:text-emerald-600 dark:text-emerald-400"
@@ -381,7 +413,10 @@ function ScorePill({
     <Card className={highlight ? "bg-gradient-to-br from-primary/5 to-card border-primary/20" : "bg-card border-border"}>
       <CardContent className="pt-5 flex flex-col items-center gap-1">
         <span className={`text-3xl font-bold tabular-nums ${color}`}>{value}</span>
-        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</span>
+        <span className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground">
+          {label}
+          {hint ? <InfoHint content={hint} label={`About ${label}`} /> : null}
+        </span>
       </CardContent>
     </Card>
   );

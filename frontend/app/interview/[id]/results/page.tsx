@@ -45,6 +45,7 @@ import {
 } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { TopNav } from "@/components/layout/top-nav";
 import { LinkedInShareButton } from "@/components/interview/linkedin-share-button";
 import { SkillRadarChart } from "@/components/charts/skill-radar-chart";
@@ -371,6 +372,7 @@ export default function InterviewResultsPage() {
             tone="emerald"
             items={evaluation.pros}
             emptyLabel="No standout strengths identified."
+            hint="What you did well in this interview, distilled by the AI from your answers and how you delivered them."
           />
           <ListCard
             title="Areas to Improve"
@@ -378,6 +380,7 @@ export default function InterviewResultsPage() {
             tone="amber"
             items={evaluation.cons}
             emptyLabel="No major weaknesses flagged."
+            hint="The biggest gaps the AI noticed in your answers — prioritise these when you practise next."
           />
         </div>
 
@@ -389,6 +392,7 @@ export default function InterviewResultsPage() {
             tone="red"
             items={evaluation.cvDiscrepancies}
             emptyLabel="No discrepancies detected — your CV matched your performance."
+            hint="Claims on your CV that your live answers didn't fully back up. Real interviewers probe exactly these — close them before your next round."
           />
           <ListCard
             title="Hidden Strengths"
@@ -396,6 +400,7 @@ export default function InterviewResultsPage() {
             tone="violet"
             items={evaluation.hiddenStrengths}
             emptyLabel="No bonus signals found beyond the CV."
+            hint="Skills you demonstrated in the conversation that aren't on your CV. Consider adding them to strengthen it."
           />
         </div>
 
@@ -412,9 +417,10 @@ export default function InterviewResultsPage() {
         {/* ── Detailed feedback ── */}
         <Card className="bg-card border-border">
           <CardContent className="pt-6 flex flex-col gap-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <div className="flex items-center gap-1.5 text-sm font-medium text-foreground">
               <FileText className="w-4 h-4 text-primary" />
               Detailed feedback
+              <InfoHint content="The AI's full written assessment of your interview — a narrative summary that ties together the scores, strengths, and gaps above." />
             </div>
             <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
               {evaluation.detailedFeedback}
@@ -571,12 +577,14 @@ function ListCard({
   tone,
   items,
   emptyLabel,
+  hint,
 }: {
   title: string;
   icon: React.ReactNode;
   tone: Tone;
   items: string[];
   emptyLabel: string;
+  hint?: React.ReactNode;
 }) {
   const toneBorder: Record<Tone, string> = {
     emerald: "border-emerald-500/20",
@@ -594,9 +602,10 @@ function ListCard({
   return (
     <Card className={`bg-card ${toneBorder[tone]}`}>
       <CardContent className="pt-6 flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <div className="flex items-center gap-1.5 text-sm font-medium text-foreground">
           {icon}
           {title}
+          {hint ? <InfoHint content={hint} /> : null}
         </div>
         {items.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">{emptyLabel}</p>

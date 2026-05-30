@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { InfoHint } from "@/components/ui/info-hint";
 import { cn } from "@/lib/utils";
 import {
   fetchCodingResults,
@@ -240,8 +241,9 @@ export default function CodingResultsPage() {
 
         {/* ── Per-test breakdown ───────────────────────────────────────── */}
         <Card className="p-5 border-border bg-card">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">
             Test cases
+            <InfoHint content="Each automated check your code ran against. Visible tests were shown in the editor while you worked; Hidden tests were withheld to catch edge cases and prevent hard-coding. Failed tests show the expected vs. actual output so you can see what went wrong." />
           </h2>
           <ul className="divide-y divide-border">
             {results.perTestResults.map((t) => (

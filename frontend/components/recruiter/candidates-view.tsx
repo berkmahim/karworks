@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Columns3, LayoutList } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { CandidateLeaderboard } from "./candidate-leaderboard";
 import { PipelineKanban } from "./pipeline-kanban";
 import type { JobPosting, RecruiterCandidateRow } from "@/lib/api";
@@ -25,10 +26,11 @@ export function CandidatesView({
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex items-center gap-2 self-start">
       <div
         role="tablist"
         aria-label="Candidate view"
-        className="flex items-center gap-1 self-start rounded-lg border border-border bg-card p-1"
+        className="flex items-center gap-1 rounded-lg border border-border bg-card p-1"
       >
         <Button
           role="tab"
@@ -52,6 +54,8 @@ export function CandidatesView({
           <LayoutList className="h-4 w-4" />
           Leaderboard
         </Button>
+      </div>
+        <InfoHint content="Board is a drag-and-drop kanban for moving candidates between hiring stages. Leaderboard is a sortable, filterable table for ranking candidates by score. Both use the same data." />
       </div>
 
       {view === "board" ? (

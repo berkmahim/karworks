@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getDisplayName, getUserRole } from "@/lib/user";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   Mic,
   TrendingUp,
@@ -168,6 +169,7 @@ export default async function CandidateDashboardPage() {
           label="Completed"
           value={String(completedCount)}
           sub={completedCount > 0 ? `${interviews.length} total sessions` : "Start your first"}
+          hint="How many of your interviews have been fully evaluated and given a score."
         />
         <KpiCard
           icon={<BarChart3 className="h-4 w-4" />}
@@ -175,6 +177,7 @@ export default async function CandidateDashboardPage() {
           label="Average Score"
           value={averageScore != null ? String(averageScore) : "—"}
           sub={averageScore != null ? "out of 100" : "No evaluations yet"}
+          hint="The average of your scored interviews, out of 100. A quick read on your overall interview performance."
         />
         <KpiCard
           icon={<Zap className="h-4 w-4" />}
@@ -186,6 +189,7 @@ export default async function CandidateDashboardPage() {
               ? `Percentile in ${benchmark.cohortSize} peer sessions`
               : "Complete an interview to compare"
           }
+          hint="Where you rank against other candidates. A 90% benchmark means you scored higher than 90% of your peer cohort."
         />
         <KpiCard
           icon={<FileText className="h-4 w-4" />}
@@ -193,6 +197,7 @@ export default async function CandidateDashboardPage() {
           label="CV Strength"
           value={cvStrength != null ? String(cvStrength) : hasResume ? "Pending" : "—"}
           sub={cvStrength != null ? "out of 100" : hasResume ? "Generate report to see" : "Upload CV first"}
+          hint="An AI rating of your uploaded CV out of 100, based on clarity, relevance, and impact. Upload a CV and generate a report to populate it."
         />
       </section>
 
@@ -411,18 +416,21 @@ function KpiCard({
   label,
   value,
   sub,
+  hint,
 }: {
   icon: ReactNode;
   iconBg: string;
   label: string;
   value: string;
   sub: string;
+  hint?: ReactNode;
 }) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-xs font-medium text-muted-foreground">
+        <CardTitle className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
           {label}
+          {hint ? <InfoHint content={hint} label={`About ${label}`} /> : null}
         </CardTitle>
         <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${iconBg}`}>
           {icon}

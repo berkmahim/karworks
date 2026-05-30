@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   cancelInterviewSchedule,
   createInterviewSchedule,
@@ -133,6 +134,7 @@ export function CandidateSchedulePanel({
         <CardTitle className="flex items-center gap-2 text-sm">
           <CalendarClock className="h-4 w-4 text-primary" />
           Interview schedule
+          <InfoHint content="Book or reschedule a live interview slot for this candidate. Saving emails them a calendar invite with the time, duration, and meeting link." />
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   Select,
   SelectContent,
@@ -555,7 +556,10 @@ export function ProfileSetupForm() {
 
           {/* Target Role + Experience */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FieldGroup label="Target Role">
+            <FieldGroup
+              label="Target Role"
+              hint="The job you're preparing for. The AI tailors its questions and difficulty to this role and compares your interview answers against what's expected of it."
+            >
               <Input
                 placeholder="e.g. Senior .NET Developer"
                 value={targetRole}
@@ -564,7 +568,10 @@ export function ProfileSetupForm() {
               />
             </FieldGroup>
 
-            <FieldGroup label="Seniority Level">
+            <FieldGroup
+              label="Seniority Level"
+              hint="Your experience tier. Higher levels make the interviewer probe deeper and expect more autonomy and system-level thinking in your answers."
+            >
               <Select value={experienceLevel} onValueChange={setExperienceLevel}>
                 <SelectTrigger className={selectTriggerCls}>
                   <SelectValue placeholder="Select level…" />
@@ -579,7 +586,10 @@ export function ProfileSetupForm() {
           </div>
 
           {/* Tech Stack */}
-          <FieldGroup label="Tech Stack">
+          <FieldGroup
+            label="Tech Stack"
+            hint="Languages, frameworks, and tools you work with. The AI draws on these to ask technically relevant questions and to verify claimed skills during the interview."
+          >
             <div
               className="min-h-[44px] flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 cursor-text focus-within:ring-2 focus-within:ring-primary/50 focus-within:border-primary/50 transition-colors"
               onClick={() => tagInputRef.current?.focus()}
@@ -615,7 +625,10 @@ export function ProfileSetupForm() {
 
           {/* Interview Preferences */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FieldGroup label="Interview Type">
+            <FieldGroup
+              label="Interview Type"
+              hint="The default focus for practice sessions: Technical (coding/concepts), Behavioral (past experience, soft skills), System Design (architecture), or Mixed (a blend)."
+            >
               <Select value={interviewType} onValueChange={setInterviewType}>
                 <SelectTrigger className={selectTriggerCls}>
                   <SelectValue />
@@ -628,7 +641,10 @@ export function ProfileSetupForm() {
               </Select>
             </FieldGroup>
 
-            <FieldGroup label="Preferred Language">
+            <FieldGroup
+              label="Preferred Language"
+              hint="The language your AI interviewer speaks during voice interviews. This is the spoken interview language and is separate from the app's interface language in Settings."
+            >
               <Select value={interviewLanguage} onValueChange={setInterviewLanguage}>
                 <SelectTrigger className={selectTriggerCls}>
                   <SelectValue />
@@ -1074,14 +1090,19 @@ function SectionHeading({
 
 function FieldGroup({
   label,
+  hint,
   children,
 }: {
   label: React.ReactNode;
+  hint?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Label className="text-foreground text-sm">{label}</Label>
+      <Label className="flex items-center gap-1 text-foreground text-sm">
+        {label}
+        {hint ? <InfoHint content={hint} /> : null}
+      </Label>
       {children}
     </div>
   );

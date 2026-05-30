@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { ArrowLeft, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { CandidateReviewControls } from "@/components/recruiter/candidate-review-controls";
 import { CandidateCollaborationPanel } from "@/components/recruiter/candidate-collaboration-panel";
 import { CandidateSchedulePanel } from "@/components/recruiter/candidate-schedule-panel";
@@ -88,8 +89,9 @@ export default async function RecruiterCandidateDetailPage({
             providers={connectedAtsProviders}
           />
           <div className="text-left sm:text-right">
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">
+            <p className="flex items-center gap-1 text-xs uppercase tracking-wider text-muted-foreground sm:justify-end">
               Overall
+              <InfoHint content="The candidate's combined interview score out of 100, averaged across all completed stages. Shows “—” until at least one stage is evaluated." />
             </p>
             <p className="text-3xl font-bold tabular-nums text-foreground">
               {detail.overallScore !== null ? `${detail.overallScore}` : "—"}
@@ -147,8 +149,9 @@ function StageCard({ stage }: { stage: RecruiterStageScorecard }) {
       <CardContent className="flex flex-col gap-5 p-6">
         <div className="flex items-center justify-between border-b border-border pb-4">
           <div>
-            <h2 className="text-lg font-semibold text-foreground">
+            <h2 className="flex items-center gap-1.5 text-lg font-semibold text-foreground">
               {INTERVIEW_CATEGORY_LABELS[stage.category]}
+              <InfoHint content="One stage of the interview (for example screening, technical, or coding). The number on the right is the AI's 0–100 score for this stage alone." />
             </h2>
             <p className="text-xs text-muted-foreground">{stage.status}</p>
           </div>
@@ -165,6 +168,10 @@ function StageCard({ stage }: { stage: RecruiterStageScorecard }) {
         {/* Skill axes */}
         {stage.skillRatings.length > 0 && (
           <div className="grid gap-2.5">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Skill breakdown
+              <InfoHint content="Per-skill ratings (0–100) the AI assigned within this stage, such as problem solving or communication. The bar length reflects the score." />
+            </h3>
             {stage.skillRatings.map((axis) => (
               <div key={axis.skill} className="flex items-center gap-3">
                 <span className="w-40 shrink-0 truncate text-xs text-muted-foreground">

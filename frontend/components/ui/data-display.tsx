@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { InfoHint } from "@/components/ui/info-hint";
 
 function DataPanel({
   className,
@@ -41,10 +42,13 @@ function DataPanelTitle({
   eyebrow,
   title,
   description,
+  hint,
 }: {
   eyebrow?: string;
   title: string;
   description?: string;
+  /** Optional helper text shown via an "i" icon next to the title. */
+  hint?: React.ReactNode;
 }) {
   return (
     <div>
@@ -53,8 +57,9 @@ function DataPanelTitle({
           {eyebrow}
         </p>
       ) : null}
-      <h3 className="mt-1 text-base font-semibold tracking-tight text-foreground">
+      <h3 className="mt-1 flex items-center gap-1.5 text-base font-semibold tracking-tight text-foreground">
         {title}
+        {hint ? <InfoHint content={hint} label={`About ${title}`} /> : null}
       </h3>
       {description ? (
         <p className="mt-1 text-sm leading-5 text-muted-foreground">
@@ -81,10 +86,13 @@ function DataMetric({
   label,
   value,
   tone = "default",
+  hint,
 }: {
   label: string;
   value: React.ReactNode;
   tone?: "default" | "primary" | "success" | "warning" | "danger";
+  /** Optional helper text shown via an "i" icon next to the metric label. */
+  hint?: React.ReactNode;
 }) {
   const toneClass = {
     default: "text-foreground",
@@ -96,8 +104,9 @@ function DataMetric({
 
   return (
     <div className="rounded-xl border border-border bg-muted/35 px-3 py-2 text-right">
-      <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+      <p className="flex items-center justify-end gap-1 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
         {label}
+        {hint ? <InfoHint content={hint} label={`About ${label}`} /> : null}
       </p>
       <p className={cn("mt-1 text-lg font-semibold tabular-nums", toneClass)}>
         {value}

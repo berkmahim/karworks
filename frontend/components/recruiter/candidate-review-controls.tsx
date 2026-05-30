@@ -9,6 +9,7 @@ import {
 } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { InfoHint } from "@/components/ui/info-hint";
 
 const STATUSES: CandidatePipelineStatus[] = [
   "NEW",
@@ -68,8 +69,9 @@ export function CandidateReviewControls({
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Pipeline status
+            <InfoHint content="Where this candidate sits in your hiring funnel. Changing it moves them on the pipeline board and is shared with the hiring team." />
           </p>
           <select
             value={status}
@@ -88,8 +90,9 @@ export function CandidateReviewControls({
         </div>
       </div>
       <div className="mt-4">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Recruiter note
+          <InfoHint content="A private note visible only to your hiring team — never shown to the candidate. Use it to record context for the decision." />
         </p>
         <Textarea
           value={note}

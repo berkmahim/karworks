@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { StartJobPipelineButton } from "@/components/interview/start-job-pipeline-button";
 import {
   fetchPublicJob,
@@ -78,8 +79,9 @@ export default async function SequentialJobSetupPage({
 
             <div className="grid gap-6 p-6 sm:p-8">
               <section>
-                <h2 className="text-sm font-semibold text-foreground">
+                <h2 className="flex items-center gap-1 text-sm font-semibold text-foreground">
                   Role context
+                  <InfoHint content="The recruiter's description of the role you're interviewing for. The AI uses this to keep its questions relevant to the position." />
                 </h2>
                 <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted-foreground">
                   {job.description}
@@ -87,8 +89,9 @@ export default async function SequentialJobSetupPage({
               </section>
 
               <section>
-                <h2 className="text-sm font-semibold text-foreground">
+                <h2 className="flex items-center gap-1 text-sm font-semibold text-foreground">
                   Interview stages
+                  <InfoHint content="The sequence of interviews you'll complete for this job, in order. Each numbered stage is a separate session — you progress through them one at a time." />
                 </h2>
                 <div className="mt-3 grid gap-2 sm:grid-cols-3">
                   {job.stages.map((stage, index) => (

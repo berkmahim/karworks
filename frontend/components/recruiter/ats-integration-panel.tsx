@@ -13,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InfoHint } from "@/components/ui/info-hint";
 
 const PROVIDERS: AtsProvider[] = ["GREENHOUSE", "LEVER", "ASHBY", "WORKABLE"];
 
@@ -121,8 +122,11 @@ function ProviderRow({
   return (
     <div className="rounded-xl border border-border bg-background/40 p-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-foreground">
+        <p className="flex items-center gap-1 text-sm font-semibold text-foreground">
           {PROVIDER_LABELS[provider]}
+          <InfoHint
+            content={`Store an encrypted ${PROVIDER_LABELS[provider]} API key so you can push candidates to it. The key is write-only — it's never shown again after saving. Connected = test passed, Error = last test failed, Disconnected = no key yet.`}
+          />
         </p>
         <Badge variant={STATUS_VARIANT[status]}>{status}</Badge>
       </div>

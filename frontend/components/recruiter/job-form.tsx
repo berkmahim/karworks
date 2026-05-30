@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   Select,
   SelectContent,
@@ -348,7 +349,10 @@ export function JobForm({
 
       {/* Spoken language */}
       <div className="flex flex-col gap-2">
-        <Label htmlFor="language">Spoken language (voice stages)</Label>
+        <Label htmlFor="language" className="flex items-center gap-1">
+          Spoken language (voice stages)
+          <InfoHint content="The language the AI interviewer speaks during voice stages (HR and Technical). Coding stages are unaffected." />
+        </Label>
         <Select value={language} onValueChange={setLanguage}>
           <SelectTrigger id="language" className="w-full max-w-xs">
             <SelectValue placeholder="Choose language" />
@@ -482,7 +486,10 @@ export function JobForm({
       {/* Enterprise scorecard */}
       <div className="flex flex-col gap-4 rounded-xl border border-border bg-card/70 p-5">
         <div className="flex flex-col gap-1">
-          <Label>Scorecard template</Label>
+          <Label className="flex items-center gap-1">
+            Scorecard template
+            <InfoHint content="The rubric the AI grades this role against. Each criterion has a weight (share of the final score) and an optional knockout flag. Weights should add up to 100." />
+          </Label>
           <p className="text-xs text-muted-foreground">
             Standardize how hiring teams review this role. Weights should add
             up to 100.
@@ -499,7 +506,10 @@ export function JobForm({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="pass-threshold">Pass score</Label>
+            <Label htmlFor="pass-threshold" className="flex items-center gap-1">
+              Pass score
+              <InfoHint content="The minimum overall score (0–100) a candidate needs for this role to count as a pass." />
+            </Label>
             <Input
               id="pass-threshold"
               type="number"
@@ -510,7 +520,10 @@ export function JobForm({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="criterion-threshold">Signal floor</Label>
+            <Label htmlFor="criterion-threshold" className="flex items-center gap-1">
+              Signal floor
+              <InfoHint content="The minimum score any single criterion must reach. A candidate scoring below this on even one criterion is flagged, even if their overall score passes." />
+            </Label>
             <Input
               id="criterion-threshold"
               type="number"

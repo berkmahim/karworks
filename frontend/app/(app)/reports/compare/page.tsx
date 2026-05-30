@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   Select,
   SelectContent,
@@ -211,8 +212,9 @@ export default function CompareSequentialsPage() {
       {/* Picker — two dropdowns */}
       <Card className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5 block">
+          <label className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
             Pipeline A
+            <InfoHint content="The first interview pipeline to compare — shown on the left. Typically your earlier or baseline attempt." />
           </label>
           <Select value={a} onValueChange={setA} disabled={listLoading}>
             <SelectTrigger>
@@ -232,8 +234,9 @@ export default function CompareSequentialsPage() {
           </Select>
         </div>
         <div>
-          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5 block">
+          <label className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
             Pipeline B
+            <InfoHint content="The second interview pipeline to compare — shown on the right. The delta in the middle is B minus A, so positive means you improved." />
           </label>
           <Select value={b} onValueChange={setB} disabled={listLoading}>
             <SelectTrigger>

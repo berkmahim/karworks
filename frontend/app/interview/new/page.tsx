@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   Select,
   SelectContent,
@@ -772,8 +773,9 @@ function TechnicalSetupScreen({
         {/* 1 — Seniority */}
         <section className="mb-10">
           <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-lg font-medium text-foreground">
+            <h2 className="flex items-center gap-1 text-lg font-medium text-foreground">
               1. Seniority
+              <InfoHint content="The experience level you want to be interviewed at. It calibrates how deep and demanding the AI's questions are — pick the bar you're actually targeting, not necessarily your current title." />
             </h2>
             {difficulty && (
               <span className="text-xs text-muted-foreground">
@@ -790,8 +792,9 @@ function TechnicalSetupScreen({
 
         {/* 2 — Session length */}
         <section className="mb-10">
-          <h2 className="mb-4 text-lg font-medium text-foreground">
+          <h2 className="mb-4 flex items-center gap-1 text-lg font-medium text-foreground">
             2. Session length
+            <InfoHint content="How long the interview runs. Shorter sessions cover fewer topics at a faster pace; longer ones go deeper with follow-ups. The AI plans question count to fit the time you pick." />
           </h2>
           <div className="flex flex-wrap gap-2">
             {([15, 30, 45] as const).map((mins) => (
@@ -1349,8 +1352,9 @@ function HrSetupScreen({
 
         {/* 2 — Session length */}
         <section className="mb-10">
-          <h2 className="mb-4 text-lg font-medium text-foreground">
+          <h2 className="mb-4 flex items-center gap-1 text-lg font-medium text-foreground">
             2. Session length
+            <InfoHint content="How long the interview runs. Shorter sessions cover fewer themes at a faster pace; longer ones go deeper with follow-ups. The AI plans how many stories to dig into based on the time you pick." />
           </h2>
           <div className="flex flex-wrap gap-2">
             {([15, 30, 45] as const).map((mins) => (

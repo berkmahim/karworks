@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { useLanguage } from "@/components/providers/language-provider";
 import {
   fetchProgress,
@@ -124,7 +125,10 @@ export default function GrowthPage() {
       {/* Summary */}
       <Card>
         <CardHeader>
-          <CardTitle>{t("growth.summary.title")}</CardTitle>
+          <CardTitle className="flex items-center gap-1">
+            {t("growth.summary.title")}
+            <InfoHint content={t("growth.summary.hint")} />
+          </CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <SummaryStat
@@ -159,7 +163,10 @@ export default function GrowthPage() {
         {/* Skill-gap tracker */}
         <Card>
           <CardHeader>
-            <CardTitle>{t("growth.skills.title")}</CardTitle>
+            <CardTitle className="flex items-center gap-1">
+              {t("growth.skills.title")}
+              <InfoHint content={t("growth.skills.hint")} />
+            </CardTitle>
             {skills?.summary && (
               <CardDescription>{skills.summary}</CardDescription>
             )}
@@ -209,7 +216,10 @@ export default function GrowthPage() {
         {/* Per-category breakdown */}
         <Card>
           <CardHeader>
-            <CardTitle>{t("growth.categories.title")}</CardTitle>
+            <CardTitle className="flex items-center gap-1">
+              {t("growth.categories.title")}
+              <InfoHint content={t("growth.categories.hint")} />
+            </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             {categories.map((c) => (
@@ -233,7 +243,10 @@ export default function GrowthPage() {
       {/* Score timeline */}
       <Card>
         <CardHeader>
-          <CardTitle>{t("growth.timeline.title")}</CardTitle>
+          <CardTitle className="flex items-center gap-1">
+            {t("growth.timeline.title")}
+            <InfoHint content={t("growth.timeline.hint")} />
+          </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
           {recent.map((point) => (

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { Download, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -172,7 +173,10 @@ export function AuditLogView({ initialPage }: { initialPage: AuditLogPage }) {
         className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3"
       >
         <div className="space-y-2">
-          <Label htmlFor="audit-action">Action</Label>
+          <Label htmlFor="audit-action" className="flex items-center gap-1">
+            Action
+            <InfoHint content="Filter to a single type of event, such as a job being created or a candidate's status changing." />
+          </Label>
           <Select
             value={form.action}
             onValueChange={(value) => setForm((f) => ({ ...f, action: value }))}
@@ -191,7 +195,10 @@ export function AuditLogView({ initialPage }: { initialPage: AuditLogPage }) {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="audit-target-type">Target type</Label>
+          <Label htmlFor="audit-target-type" className="flex items-center gap-1">
+            Target type
+            <InfoHint content="The kind of object an event acted on — for example a job posting, an interview, or org settings." />
+          </Label>
           <Select
             value={form.targetType}
             onValueChange={(value) =>
@@ -212,7 +219,10 @@ export function AuditLogView({ initialPage }: { initialPage: AuditLogPage }) {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="audit-actor">Actor (Clerk user id)</Label>
+          <Label htmlFor="audit-actor" className="flex items-center gap-1">
+            Actor (Clerk user id)
+            <InfoHint content="Show only events performed by one team member. Paste their Clerk user id (starts with “user_”). Scheduled jobs appear as “system”." />
+          </Label>
           <Input
             id="audit-actor"
             placeholder="user_..."
@@ -338,10 +348,30 @@ export function AuditLogView({ initialPage }: { initialPage: AuditLogPage }) {
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
-                <th className="px-4 py-3 text-left">Time</th>
-                <th className="px-4 py-3 text-left">Action</th>
-                <th className="px-4 py-3 text-left">Target</th>
-                <th className="px-4 py-3 text-left">Actor</th>
+                <th className="px-4 py-3 text-left">
+                  <span className="inline-flex items-center gap-1">
+                    Time
+                    <InfoHint content="When the event happened, shown in your local timezone." />
+                  </span>
+                </th>
+                <th className="px-4 py-3 text-left">
+                  <span className="inline-flex items-center gap-1">
+                    Action
+                    <InfoHint content="What happened. The small grey text below is the raw event key used by the API." />
+                  </span>
+                </th>
+                <th className="px-4 py-3 text-left">
+                  <span className="inline-flex items-center gap-1">
+                    Target
+                    <InfoHint content="The object the action affected — its type and unique id." />
+                  </span>
+                </th>
+                <th className="px-4 py-3 text-left">
+                  <span className="inline-flex items-center gap-1">
+                    Actor
+                    <InfoHint content="Who performed the action. Shows their email when available; “system (scheduled)” marks automated background jobs." />
+                  </span>
+                </th>
               </tr>
             </thead>
             <tbody>

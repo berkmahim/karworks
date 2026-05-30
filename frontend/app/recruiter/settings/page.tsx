@@ -5,6 +5,7 @@ import { OrgRequired } from "@/components/recruiter/org-required";
 import { AtsIntegrationPanel } from "@/components/recruiter/ats-integration-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { fetchAtsIntegrations, fetchRecruiterOrgSettings } from "@/lib/api";
 
 export default async function RecruiterSettingsPage() {
@@ -39,6 +40,7 @@ export default async function RecruiterSettingsPage() {
           <CardTitle className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-primary" />
             Governance policy
+            <InfoHint content="Organization-wide defaults that control how interview evidence is retained, who can see transcripts, and whether exports and scorecards are enforced. Org-admins can change these." />
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
@@ -47,18 +49,22 @@ export default async function RecruiterSettingsPage() {
             value={
               settings ? `${settings.retentionDays} days` : "Default: 365 days"
             }
+            hint="How long interview recordings, transcripts, and evidence are kept before automatic deletion."
           />
           <PolicyItem
             label="Transcript visibility"
             value={settings?.transcriptVisibility ?? "RECRUITERS"}
+            hint="Who in your organization can read full interview transcripts — for example all recruiters, or admins only."
           />
           <PolicyItem
             label="CSV export"
             value={settings?.exportEnabled === false ? "Disabled" : "Enabled"}
+            hint="When enabled, recruiters can download candidate and analytics data as CSV files. Disable to keep data inside the platform."
           />
           <PolicyItem
             label="Scorecard required"
             value={settings?.requireScorecard ? "Required" : "Optional"}
+            hint="When required, reviewers must complete a structured scorecard before advancing or rejecting a candidate."
           />
           <PolicyItem
             label="Seat limit"
@@ -67,6 +73,7 @@ export default async function RecruiterSettingsPage() {
                 ? `${settings.seatsUsed} of ${settings.seatLimit ?? "unlimited"}`
                 : "Unlimited"
             }
+            hint="Seats used versus your plan's allowance. This is a soft limit — you'll be warned, but invites are not blocked."
           />
         </CardContent>
       </Card>
@@ -102,11 +109,20 @@ export default async function RecruiterSettingsPage() {
   );
 }
 
-function PolicyItem({ label, value }: { label: string; value: string }) {
+function PolicyItem({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: React.ReactNode;
+}) {
   return (
     <div className="rounded-lg border border-border bg-background/40 p-4">
-      <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+      <p className="flex items-center gap-1 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
         {label}
+        {hint ? <InfoHint content={hint} label={`About ${label}`} /> : null}
       </p>
       <p className="mt-2 text-lg font-semibold text-foreground">{value}</p>
     </div>
