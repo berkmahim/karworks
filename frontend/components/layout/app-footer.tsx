@@ -11,8 +11,19 @@ const footerLinks = [
   { labelKey: "breadcrumb.careerAnalysis", href: "/reports/global" },
 ] as const;
 
-export function AppFooter() {
+const recruiterFooterLinks = [
+  { labelKey: "nav.jobs", href: "/recruiter/jobs" },
+  { labelKey: "nav.candidates", href: "/recruiter/candidates" },
+  { labelKey: "nav.settings", href: "/recruiter/settings" },
+] as const;
+
+export function AppFooter({
+  variant = "candidate",
+}: {
+  variant?: "candidate" | "recruiter";
+}) {
   const { t } = useLanguage();
+  const links = variant === "recruiter" ? recruiterFooterLinks : footerLinks;
 
   return (
     <footer className="mt-10 border-t border-border pt-6">
@@ -33,7 +44,7 @@ export function AppFooter() {
 
         <div className="flex flex-col gap-3 sm:items-end">
           <nav className="flex flex-wrap gap-3 text-xs font-medium text-muted-foreground">
-            {footerLinks.map((link: { labelKey: MessageKey; href: string }) => (
+            {links.map((link: { labelKey: MessageKey; href: string }) => (
               <Link
                 key={link.href}
                 href={link.href}

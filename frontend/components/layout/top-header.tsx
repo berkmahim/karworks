@@ -2,7 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, Zap } from "lucide-react";
+import { OrganizationSwitcher } from "@clerk/nextjs";
+import { Building2, ChevronRight, Zap } from "lucide-react";
 import { useLanguage } from "@/components/providers/language-provider";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import type { MessageKey } from "@/lib/i18n";
@@ -17,6 +18,13 @@ const BREADCRUMB_MAP: Record<string, MessageKey> = {
   "/growth": "nav.growth",
   "/billing": "nav.billing",
   "/settings": "nav.settings",
+  "/recruiter": "nav.recruiterPanel",
+  "/recruiter/jobs": "nav.jobs",
+  "/recruiter/candidates": "nav.candidates",
+  "/recruiter/templates": "nav.templates",
+  "/recruiter/team": "nav.team",
+  "/recruiter/audit": "nav.audit",
+  "/recruiter/settings": "nav.settings",
 };
 
 function buildBreadcrumbs(
@@ -37,13 +45,23 @@ function buildBreadcrumbs(
   }
 
   if (crumbs.length === 0) {
-    crumbs.push({ label: t("nav.dashboard"), href: "/dashboard" });
+    crumbs.push(
+      pathname.startsWith("/recruiter")
+        ? { label: t("nav.recruiterPanel"), href: "/recruiter" }
+        : { label: t("nav.dashboard"), href: "/dashboard" },
+    );
   }
 
   return crumbs;
 }
 
-export function TopHeader({ credits = 5 }: { credits?: number }) {
+export function TopHeader({
+  credits = 5,
+  variant = "candidate",
+}: {
+  credits?: number;
+  variant?: "candidate" | "recruiter";
+}) {
   const pathname = usePathname();
   const { t } = useLanguage();
   const crumbs = buildBreadcrumbs(pathname, t);
@@ -71,13 +89,37 @@ export function TopHeader({ credits = 5 }: { credits?: number }) {
 
       {/* Right cluster: notifications + credits */}
       <div className="flex items-center gap-3">
-        <NotificationBell />
-        <div className="flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-200 shadow-[0_0_18px_-8px] shadow-emerald-300">
-          <Zap className="h-3.5 w-3.5" />
-          <span>
-            {credits} {t("header.credits")}
-          </span>
-        </div>
+        {variant === "recruiter" ? (
+          <>
+            <div className="hidden items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-primary sm:flex">
+              <Building2 className="h-3.5 w-3.5" />
+              <span>{t("nav.team")}</span>
+            </div>
+            <OrganizationSwitcher
+              hidePersonal
+              afterCreateOrganizationUrl="/recruiter"
+              afterSelectOrganizationUrl="/recruiter"
+              appearance={{
+                elements: {
+                  rootBox: "flex items-center",
+                  organizationSwitcherTrigger:
+                    "rounded-lg border border-border bg-muted/60 px-2.5 py-1.5 text-foreground hover:bg-muted",
+                  organizationPreviewMainIdentifier: "text-foreground",
+                },
+              }}
+            />
+          </>
+        ) : (
+          <>
+            <NotificationBell />
+            <div className="flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 shadow-[0_0_18px_-8px] shadow-emerald-300 dark:text-emerald-200">
+              <Zap className="h-3.5 w-3.5" />
+              <span>
+                {credits} {t("header.credits")}
+              </span>
+            </div>
+          </>
+        )}
       </div>
     </header>
   );

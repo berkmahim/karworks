@@ -6,7 +6,15 @@ import { AppFooter } from "@/components/layout/app-footer";
 import { TopHeader } from "@/components/layout/top-header";
 import { SidebarProvider, useSidebar } from "@/components/layout/sidebar-context";
 
-function ShellInner({ children }: { children: ReactNode }) {
+type AppShellVariant = "candidate" | "recruiter";
+
+function ShellInner({
+  children,
+  variant,
+}: {
+  children: ReactNode;
+  variant: AppShellVariant;
+}) {
   const { collapsed } = useSidebar();
 
   return (
@@ -16,16 +24,16 @@ function ShellInner({ children }: { children: ReactNode }) {
         <div className="absolute bottom-10 right-10 h-80 w-80 rounded-full bg-blue-500/8 blur-3xl dark:bg-blue-500/10" />
         <div className="absolute inset-0 kw-grid-bg opacity-55 dark:opacity-80" />
       </div>
-      <AppSidebar />
+      <AppSidebar variant={variant} />
       <div
         className="relative z-10 flex flex-1 flex-col transition-[padding] duration-200"
         style={{ paddingLeft: collapsed ? 68 : 240 }}
       >
-        <TopHeader />
+        <TopHeader variant={variant} />
         <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8">
           <div className="mx-auto flex w-full max-w-[1480px] flex-col gap-6">
             {children}
-            <AppFooter />
+            <AppFooter variant={variant} />
           </div>
         </main>
       </div>
@@ -33,10 +41,16 @@ function ShellInner({ children }: { children: ReactNode }) {
   );
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  variant = "candidate",
+}: {
+  children: ReactNode;
+  variant?: AppShellVariant;
+}) {
   return (
     <SidebarProvider>
-      <ShellInner>{children}</ShellInner>
+      <ShellInner variant={variant}>{children}</ShellInner>
     </SidebarProvider>
   );
 }

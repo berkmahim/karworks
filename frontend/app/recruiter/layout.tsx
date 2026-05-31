@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@clerk/nextjs/server";
 import { getUserRole } from "@/lib/user";
-import { AppFooter } from "@/components/layout/app-footer";
-import { TopNav } from "@/components/layout/top-nav";
+import { AppShell } from "@/components/layout/app-shell";
 
 /**
  * RecruiterLayout — wraps all company/recruiter-facing pages.
@@ -23,13 +22,5 @@ export default async function RecruiterLayout({
     redirect("/dashboard");
   }
 
-  return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <TopNav />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
-        {children}
-        <AppFooter />
-      </main>
-    </div>
-  );
+  return <AppShell variant="recruiter">{children}</AppShell>;
 }

@@ -15,12 +15,19 @@ import {
   Settings,
   UserCog,
   TrendingUp,
+  BriefcaseBusiness,
+  UsersRound,
+  LibraryBig,
+  Building2,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { useSidebar } from "@/components/layout/sidebar-context";
 import { useLanguage } from "@/components/providers/language-provider";
 import type { MessageKey } from "@/lib/i18n";
+
+type AppSidebarVariant = "candidate" | "recruiter";
 
 interface NavItem {
   labelKey: MessageKey;
@@ -86,10 +93,61 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-export function AppSidebar() {
+const RECRUITER_NAV_ITEMS: NavItem[] = [
+  {
+    labelKey: "nav.recruiterPanel",
+    href: "/recruiter",
+    icon: <LayoutDashboard className="h-[18px] w-[18px]" />,
+    matchPrefix: "/recruiter",
+  },
+  {
+    labelKey: "nav.jobs",
+    href: "/recruiter/jobs",
+    icon: <BriefcaseBusiness className="h-[18px] w-[18px]" />,
+    matchPrefix: "/recruiter/jobs",
+  },
+  {
+    labelKey: "nav.candidates",
+    href: "/recruiter/candidates",
+    icon: <UsersRound className="h-[18px] w-[18px]" />,
+    matchPrefix: "/recruiter/candidates",
+  },
+  {
+    labelKey: "nav.templates",
+    href: "/recruiter/templates",
+    icon: <LibraryBig className="h-[18px] w-[18px]" />,
+    matchPrefix: "/recruiter/templates",
+  },
+  {
+    labelKey: "nav.team",
+    href: "/recruiter/team",
+    icon: <Building2 className="h-[18px] w-[18px]" />,
+    matchPrefix: "/recruiter/team",
+  },
+  {
+    labelKey: "nav.audit",
+    href: "/recruiter/audit",
+    icon: <ShieldCheck className="h-[18px] w-[18px]" />,
+    matchPrefix: "/recruiter/audit",
+  },
+  {
+    labelKey: "nav.settings",
+    href: "/recruiter/settings",
+    icon: <Settings className="h-[18px] w-[18px]" />,
+    matchPrefix: "/recruiter/settings",
+  },
+];
+
+export function AppSidebar({
+  variant = "candidate",
+}: {
+  variant?: AppSidebarVariant;
+}) {
   const pathname = usePathname();
   const { collapsed, toggle } = useSidebar();
   const { t } = useLanguage();
+  const navItems = variant === "recruiter" ? RECRUITER_NAV_ITEMS : NAV_ITEMS;
+  const homeHref = variant === "recruiter" ? "/recruiter" : "/dashboard";
 
   return (
     <aside
@@ -99,7 +157,7 @@ export function AppSidebar() {
     >
       {/* Logo */}
       <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4">
-        <Link href="/dashboard" className="flex items-center gap-2.5">
+        <Link href={homeHref} className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar-accent text-primary shadow-[0_0_24px_-12px] shadow-primary">
             <BrainCircuit className="h-[18px] w-[18px]" />
           </div>
@@ -114,8 +172,11 @@ export function AppSidebar() {
       {/* Nav links */}
       <nav className="flex-1 overflow-y-auto px-3 py-4">
         <ul className="flex flex-col gap-1">
-          {NAV_ITEMS.map((item) => {
-            const active = pathname.startsWith(item.matchPrefix);
+          {navItems.map((item) => {
+            const active =
+              item.href === homeHref
+                ? pathname === item.href
+                : pathname.startsWith(item.matchPrefix);
             const label = t(item.labelKey);
             return (
               <li key={item.href}>
