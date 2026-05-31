@@ -24,6 +24,10 @@ import { buildCSharpHarness } from './harnesses/csharp.harness';
 import { buildCppHarness } from './harnesses/cpp.harness';
 import { computeCodingScore } from './coding-score';
 import {
+  computeIntegritySignals,
+  type CodingIntegritySignals,
+} from './integrity-score';
+import {
   CodingCodeReviewService,
   type CodingCodeReview,
 } from './code-review.service';
@@ -276,6 +280,7 @@ export class CodingSubmissionService {
     totalMemoryKb: number | null;
     perTestResults: PerTestResult[];
     codeReview: CodingCodeReview | null;
+    integrity: CodingIntegritySignals;
     createdAt: Date;
   } | null> {
     const interview = await this.prisma.interview.findUnique({
@@ -314,6 +319,10 @@ export class CodingSubmissionService {
       perTestResults: submission.perTestResults as unknown as PerTestResult[],
       codeReview:
         (submission.codeReview as unknown as CodingCodeReview) ?? null,
+      integrity: computeIntegritySignals(
+        this.jsonArray(submission.behaviorEvents),
+        { finalCodeLength: submission.code.length },
+      ),
       createdAt: submission.createdAt,
     };
   }
@@ -463,7 +472,36 @@ export class CodingSubmissionService {
     return result;
   }
 
+  async getInterviewIntegritySignals(
+    interviewId: string,
+  ): Promise<CodingIntegritySignals | null> {
+    const submissions = await this.prisma.codingSubmission.findMany({
+      where: { interviewId, isFinal: true },
+      select: {
+        code: true,
+        behaviorEvents: true,
+      },
+    });
+    if (submissions.length === 0) return null;
+
+    return computeIntegritySignals(
+      submissions.flatMap((submission) =>
+        this.jsonArray(submission.behaviorEvents),
+      ),
+      {
+        finalCodeLength: submissions.reduce(
+          (sum, submission) => sum + submission.code.length,
+          0,
+        ),
+      },
+    );
+  }
+
   // ── Helpers ──────────────────────────────────────────────────────────
+
+  private jsonArray(value: Prisma.JsonValue): unknown[] {
+    return Array.isArray(value) ? value : [];
+  }
 
   /**
    * Validate language input + narrow the type. Accepts case-insensitive

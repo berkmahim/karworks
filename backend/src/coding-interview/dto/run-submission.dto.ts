@@ -13,11 +13,12 @@ import {
 import { SUPPORTED_LANGUAGES } from '../executor.types';
 
 /**
- * One behavioural event captured by the editor. Two kinds for v1:
+ * One behavioural event captured by the editor. Three kinds for v1:
  *   - `paste` — the candidate pasted into the editor. `chars` records
  *     how many characters landed.
  *   - `blur`  — the editor lost focus. `durationMs` records how long
  *     focus was elsewhere before returning.
+ *   - `tabswitch` — the document was hidden while the coding room was open.
  *
  * No strict class-validator decorators on the fields here — the
  * payload is persisted as `Json?` in Postgres and consumed by the
@@ -29,8 +30,8 @@ import { SUPPORTED_LANGUAGES } from '../executor.types';
  * forward reference inside that class resolves at compile time.
  */
 export class BehaviorEventDto {
-  @ApiPropertyOptional({ enum: ['paste', 'blur'] })
-  type?: 'paste' | 'blur';
+  @ApiPropertyOptional({ enum: ['paste', 'blur', 'tabswitch'] })
+  type?: 'paste' | 'blur' | 'tabswitch';
 
   @ApiPropertyOptional({
     description: 'Unix milliseconds when the event happened (Date.now()).',
@@ -106,7 +107,7 @@ export class RunSubmissionDto {
   @ApiPropertyOptional({
     description:
       'Optional behavioural signal collected by the editor: paste + ' +
-      'window-blur events during the session. Persisted as-is on the ' +
+      'window-blur + tab-switch events during the session. Persisted as-is on the ' +
       'CodingSubmission row for later surfacing on the recruiter ' +
       "dashboard. NOT used by automated cheat detection in v1 — it's " +
       'just observability. Frontend may omit entirely. Capped at ' +

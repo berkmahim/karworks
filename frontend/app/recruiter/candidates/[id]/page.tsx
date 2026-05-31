@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
-import { ArrowLeft, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowLeft, ShieldAlert, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { InfoHint } from "@/components/ui/info-hint";
 import { CandidateReviewControls } from "@/components/recruiter/candidate-review-controls";
 import { CandidateCollaborationPanel } from "@/components/recruiter/candidate-collaboration-panel";
 import { CandidateSchedulePanel } from "@/components/recruiter/candidate-schedule-panel";
+import { CopilotSummaryCard } from "@/components/recruiter/copilot-summary-card";
 import { OrgRequired } from "@/components/recruiter/org-required";
 import { PrintScorecardButton } from "@/components/recruiter/print-scorecard-button";
 import { SyncToAtsButton } from "@/components/recruiter/sync-to-ats-button";
@@ -14,6 +15,7 @@ import {
   fetchAtsIntegrations,
   fetchCandidateCollaboration,
   fetchInterviewSchedules,
+  fetchRecruiterCandidateCopilot,
   fetchRecruiterCandidateDetail,
   INTERVIEW_CATEGORY_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
@@ -38,14 +40,15 @@ export default async function RecruiterCandidateDetailPage({
   }
 
   const token = await getToken();
-  const [detail, collaboration, integrations, schedules] = token
+  const [detail, collaboration, integrations, schedules, copilotSummary] = token
     ? await Promise.all([
         fetchRecruiterCandidateDetail(token, id),
         fetchCandidateCollaboration(token, id),
         fetchAtsIntegrations(token),
         fetchInterviewSchedules(token, { sequentialInterviewId: id }),
+        fetchRecruiterCandidateCopilot(token, id),
       ])
-    : [null, [], [], []];
+    : [null, [], [], [], null];
   if (!detail) {
     notFound();
   }
@@ -110,6 +113,11 @@ export default async function RecruiterCandidateDetailPage({
         sequentialInterviewId={detail.sequentialInterviewId}
         initialStatus={detail.pipelineStatus}
         initialNote={detail.note}
+      />
+
+      <CopilotSummaryCard
+        sequentialInterviewId={detail.sequentialInterviewId}
+        initialSummary={copilotSummary}
       />
 
       <CandidateSchedulePanel
@@ -193,6 +201,53 @@ function StageCard({ stage }: { stage: RecruiterStageScorecard }) {
           </div>
         )}
 
+        {stage.integrity && (
+          <div className="rounded-xl border border-border bg-muted/20 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <ShieldAlert className="h-3.5 w-3.5 text-primary" />
+                  Integrity
+                  <InfoHint content="Paste, tab-switch, and focus-loss counts from the coding room. This is a review signal, not an automatic cheating verdict." />
+                </h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {stage.integrity.flags.join(" ")}
+                </p>
+              </div>
+              <span
+                className={[
+                  "rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider",
+                  stage.integrity.riskLevel === "high"
+                    ? "border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                    : stage.integrity.riskLevel === "medium"
+                      ? "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+                ].join(" ")}
+              >
+                {stage.integrity.riskLevel} risk
+              </span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+              <IntegrityMetric
+                label="Pastes"
+                value={String(stage.integrity.pasteCount)}
+              />
+              <IntegrityMetric
+                label="Pasted chars"
+                value={String(stage.integrity.pastedChars)}
+              />
+              <IntegrityMetric
+                label="Focus away"
+                value={`${Math.round(stage.integrity.blurMs / 1000)}s`}
+              />
+              <IntegrityMetric
+                label="Tab switches"
+                value={String(stage.integrity.tabSwitches)}
+              />
+            </div>
+          </div>
+        )}
+
         {/* Strengths + weaknesses */}
         {(stage.pros.length > 0 || stage.cons.length > 0) && (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -240,5 +295,16 @@ function StageCard({ stage }: { stage: RecruiterStageScorecard }) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function IntegrityMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-card/70 px-3 py-2">
+      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+        {label}
+      </p>
+      <p className="mt-1 font-semibold tabular-nums text-foreground">{value}</p>
+    </div>
   );
 }

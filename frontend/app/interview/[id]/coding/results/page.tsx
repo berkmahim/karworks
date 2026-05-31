@@ -15,6 +15,7 @@ import {
   Loader2,
   Sparkles,
   XCircle,
+  ShieldAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -25,6 +26,7 @@ import {
   fetchCodingResults,
   generateCodingReview,
   type CodingCodeReview,
+  type CodingIntegritySignals,
   type CodingResultsResponse,
 } from "@/lib/api";
 import { SkillRadarChart } from "@/components/charts/skill-radar-chart";
@@ -239,6 +241,8 @@ export default function CodingResultsPage() {
           accentColor="#38bdf8"
         />
 
+        <IntegritySummary integrity={results.integrity} audience="candidate" />
+
         {/* ── Per-test breakdown ───────────────────────────────────────── */}
         <Card className="p-5 border-border bg-card">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-3">
@@ -368,6 +372,85 @@ export default function CodingResultsPage() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+
+function IntegritySummary({
+  integrity,
+  audience,
+}: {
+  integrity: CodingIntegritySignals;
+  audience: "candidate" | "recruiter";
+}) {
+  const tone = {
+    low: "border-emerald-500/25 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300",
+    medium:
+      "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300",
+    high: "border-rose-500/35 bg-rose-500/5 text-rose-700 dark:text-rose-300",
+  }[integrity.riskLevel];
+
+  return (
+    <Card className="border-border bg-card p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            <ShieldAlert className="h-4 w-4 text-primary" />
+            Coding integrity
+            <InfoHint content="Paste, tab-switch, and focus-loss counts are used as review signals only. They are not automatic cheating decisions." />
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {audience === "candidate"
+              ? "This is shown for transparency and context on your coding session."
+              : "Review signal only; use it alongside the submitted code and scorecard."}
+          </p>
+        </div>
+        <span
+          className={cn(
+            "rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-wider",
+            tone,
+          )}
+        >
+          {integrity.riskLevel} risk
+        </span>
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <IntegrityStat label="Pastes" value={String(integrity.pasteCount)} />
+        <IntegrityStat
+          label="Pasted chars"
+          value={String(integrity.pastedChars)}
+        />
+        <IntegrityStat
+          label="Focus away"
+          value={`${Math.round(integrity.blurMs / 1000)}s`}
+        />
+        <IntegrityStat
+          label="Tab switches"
+          value={String(integrity.tabSwitches)}
+        />
+      </div>
+
+      <ul className="mt-4 flex flex-col gap-1.5">
+        {integrity.flags.map((flag) => (
+          <li key={flag} className="text-sm text-muted-foreground">
+            {flag}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function IntegrityStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
+      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+        {label}
+      </p>
+      <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+        {value}
+      </p>
+    </div>
+  );
+}
 
 /**
  * The AI code-review block. Three states:

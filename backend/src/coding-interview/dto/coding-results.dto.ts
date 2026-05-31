@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PerTestResultDto } from './run-result.dto';
+import { CodingIntegritySignalsDto } from './integrity-signals.dto';
 
 /**
  * One radar-axis rating for a coding submission. Declared before
@@ -137,6 +138,13 @@ export class CodingResultsDto {
     description: 'Hints the candidate consumed for this problem.',
   })
   hints: HintHistoryItemDto[];
+
+  @ApiProperty({
+    type: CodingIntegritySignalsDto,
+    description:
+      'Candidate-visible integrity summary derived from paste, focus-loss, and tab-switch telemetry.',
+  })
+  integrity: CodingIntegritySignalsDto;
 
   @ApiProperty()
   createdAt: Date;

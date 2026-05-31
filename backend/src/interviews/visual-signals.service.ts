@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InterviewVisualSignal, VisualSignalPhase } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { isVisualAffectEnabled } from '../common/config/feature-flags';
 import { SubmitVisualSignalsDto } from './dto/visual-signal.dto';
 
 export interface VisualSignalSummary {
@@ -55,6 +56,10 @@ export class VisualSignalsService {
     candidateId: string,
     dto: SubmitVisualSignalsDto,
   ): Promise<{ accepted: number }> {
+    if (!isVisualAffectEnabled()) {
+      return { accepted: 0 };
+    }
+
     const interview = await this.prisma.interview.findUnique({
       where: { id: interviewId },
       select: { id: true, candidateId: true },

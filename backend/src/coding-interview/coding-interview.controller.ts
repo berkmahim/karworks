@@ -201,6 +201,7 @@ export class CodingInterviewController {
         content: h.content,
         createdAt: h.createdAt,
       })),
+      integrity: submission.integrity,
       createdAt: submission.createdAt,
     };
   }

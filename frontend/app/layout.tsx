@@ -4,6 +4,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { cookies } from "next/headers";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { LanguageProvider } from "@/components/providers/language-provider";
+import { RealtimeProvider } from "@/components/providers/realtime-provider";
 import { getFallbackLocale, LOCALE_COOKIE_NAME } from "@/lib/i18n";
 import "./globals.css";
 
@@ -44,7 +45,9 @@ export default async function RootLayout({
           suppressHydrationWarning
         >
           <LanguageProvider initialLocale={initialLocale}>
-            <ThemeProvider>{children}</ThemeProvider>
+            <ThemeProvider>
+              <RealtimeProvider>{children}</RealtimeProvider>
+            </ThemeProvider>
           </LanguageProvider>
         </body>
       </html>

@@ -33,6 +33,8 @@ function makeSchedule(
     sequence: 0,
     location: 'Google Meet',
     meetingUrl: 'https://meet.google.com/abc-defg-hij',
+    calendarProvider: null,
+    calendarEventId: null,
     createdByUserId: USER_ID,
     updatedByUserId: null,
     createdAt: new Date('2026-05-30T00:00:00.000Z'),

@@ -11,6 +11,7 @@ import { InterviewerAvatar, PERSONAS } from "./avatar";
 import type { AvatarMode } from "./avatar";
 import { amplitudeFromChunk } from "./avatar/audio-amplitude";
 import type { InterviewCategory, VisualSignalPhase } from "@/lib/api";
+import { isVisualAffectEnabled } from "@/lib/feature-flags";
 import { useVisualAffectCapture } from "./use-visual-affect-capture";
 
 // Substrings (lowercase) that flag an agent message as its closing line.
@@ -50,6 +51,7 @@ const CLOSING_GRACE_MS = 15_000;
 const INACTIVITY_TIMEOUT_MS = 90_000;
 /** Hard session ceiling. Catches stuck sessions that never reach a closing line. */
 const SESSION_HARD_LIMIT_MS = 90 * 60 * 1000;
+const VISUAL_AFFECT_ENABLED = isVisualAffectEnabled();
 
 interface InterviewRoomProps {
   interviewId: string;
@@ -310,7 +312,8 @@ export function InterviewRoom({
   } = useVisualAffectCapture({
     interviewId,
     videoRef,
-    active: isConnected && !!cameraStream,
+    enabled: VISUAL_AFFECT_ENABLED,
+    active: VISUAL_AFFECT_ENABLED && isConnected && !!cameraStream,
     phase: visualPhase,
     getToken,
   });
@@ -368,17 +371,19 @@ export function InterviewRoom({
     setStartError(null);
 
     try {
-      // Probe microphone + camera permission BEFORE doing anything else. The SDK
+      // Probe device permission BEFORE doing anything else. The SDK
       // happily connects WebRTC even when the user denies mic access —
       // the agent then starts speaking into a one-way pipe (burning
-      // tokens, can't be heard back). We also keep a video track open
-      // for the visual-delivery analyzer; no raw frames are uploaded.
+      // tokens, can't be heard back). Camera is requested only when the
+      // visual-affect feature flag is explicitly enabled.
       if (
         typeof navigator === "undefined" ||
         !navigator.mediaDevices?.getUserMedia
       ) {
         throw new Error(
-          "This browser does not expose camera and microphone access. Use a recent Chromium-based browser, Firefox, or Safari.",
+          VISUAL_AFFECT_ENABLED
+            ? "This browser does not expose camera and microphone access. Use a recent Chromium-based browser, Firefox, or Safari."
+            : "This browser does not expose microphone access. Use a recent Chromium-based browser, Firefox, or Safari.",
         );
       }
       let probe: MediaStream;
@@ -389,22 +394,32 @@ export function InterviewRoom({
             noiseSuppression: true,
             autoGainControl: true,
           },
-          video: {
-            facingMode: "user",
-            width: { ideal: 640 },
-            height: { ideal: 480 },
-          },
+          ...(VISUAL_AFFECT_ENABLED
+            ? {
+                video: {
+                  facingMode: "user",
+                  width: { ideal: 640 },
+                  height: { ideal: 480 },
+                },
+              }
+            : {}),
         });
       } catch {
         throw new Error(
-          "Camera and microphone access are required for the live interview. Allow both permissions in your browser, then click Start Interview again.",
+          VISUAL_AFFECT_ENABLED
+            ? "Camera and microphone access are required for the live interview. Allow both permissions in your browser, then click Start Interview again."
+            : "Microphone access is required for the live interview. Allow microphone access in your browser, then click Start Interview again.",
         );
       }
-      // Release only the mic probe track — the ElevenLabs SDK reacquires
-      // audio when it calls startSession(). Keep the video track for the
-      // on-device visual analyzer and preview.
+      // Release the mic probe track — the ElevenLabs SDK reacquires audio when
+      // it calls startSession(). When visual affect is enabled, keep the video
+      // track for the on-device analyzer and preview.
       probe.getAudioTracks().forEach((t) => t.stop());
-      setCameraStream(new MediaStream(probe.getVideoTracks()));
+      if (VISUAL_AFFECT_ENABLED) {
+        setCameraStream(new MediaStream(probe.getVideoTracks()));
+      } else {
+        probe.getVideoTracks().forEach((t) => t.stop());
+      }
 
       const token = await getToken();
       if (!token) throw new Error("Not authenticated — please sign in again.");
@@ -463,7 +478,9 @@ export function InterviewRoom({
       try {
         const token = await getToken();
         if (!token) throw new Error("Not authenticated — please sign in again.");
-        await flushVisualSignals();
+        if (VISUAL_AFFECT_ENABLED) {
+          await flushVisualSignals();
+        }
         stopCamera();
 
         const backendUrl =
@@ -597,34 +614,38 @@ export function InterviewRoom({
           </p>
         </div>
 
-        <div className="w-full overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/80">
-          <div className="relative aspect-video bg-zinc-950">
-            {cameraStream ? (
-              <video
-                ref={videoRef}
-                autoPlay
-                muted
-                playsInline
-                className="h-full w-full object-cover"
-                aria-label="Candidate camera preview"
-              />
-            ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-2 text-zinc-500">
-                <Camera className="h-7 w-7" />
-                <span className="text-xs">Camera starts with the interview</span>
-              </div>
-            )}
-            {cameraStream && (
-              <div className="absolute bottom-2 left-2 rounded-full border border-emerald-500/30 bg-emerald-950/70 px-2 py-1 text-[11px] font-medium text-emerald-300">
-                Visual analysis active
-              </div>
-            )}
+        {VISUAL_AFFECT_ENABLED && (
+          <div className="w-full overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/80">
+            <div className="relative aspect-video bg-zinc-950">
+              {cameraStream ? (
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  muted
+                  playsInline
+                  className="h-full w-full object-cover"
+                  aria-label="Candidate camera preview"
+                />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-2 text-zinc-500">
+                  <Camera className="h-7 w-7" />
+                  <span className="text-xs">
+                    Camera starts with the interview
+                  </span>
+                </div>
+              )}
+              {cameraStream && (
+                <div className="absolute bottom-2 left-2 rounded-full border border-emerald-500/30 bg-emerald-950/70 px-2 py-1 text-[11px] font-medium text-emerald-300">
+                  Visual analysis active
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t border-zinc-800 px-3 py-2 text-[11px] text-zinc-500">
+              <span>{visualModelLabel}</span>
+              <span>{visualSampleCount} signal windows</span>
+            </div>
           </div>
-          <div className="flex items-center justify-between gap-3 border-t border-zinc-800 px-3 py-2 text-[11px] text-zinc-500">
-            <span>{visualModelLabel}</span>
-            <span>{visualSampleCount} signal windows</span>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* ── Controls card ── */}
@@ -750,8 +771,9 @@ export function InterviewRoom({
 
           {!isSessionActive && !isStarting && !isCountingDown && (
             <p className="text-xs text-zinc-600 text-center">
-              Camera and microphone access will be requested when you start.
-              We store derived delivery signals only, never raw video.
+              {VISUAL_AFFECT_ENABLED
+                ? "Camera and microphone access will be requested when you start. We store derived delivery signals only, never raw video."
+                : "Microphone access will be requested when you start."}
             </p>
           )}
           {isCountingDown && (

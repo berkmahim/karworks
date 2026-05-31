@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { InterviewScheduleStatus } from '@prisma/client';
+import { CalendarProvider, InterviewScheduleStatus } from '@prisma/client';
 import {
   IsDateString,
   IsEmail,
@@ -175,6 +175,12 @@ export class InterviewScheduleResponseDto {
 
   @ApiPropertyOptional({ nullable: true })
   meetingUrl: string | null;
+
+  @ApiPropertyOptional({ enum: CalendarProvider, nullable: true })
+  calendarProvider: CalendarProvider | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  calendarEventId: string | null;
 
   @ApiProperty()
   createdByUserId: string;

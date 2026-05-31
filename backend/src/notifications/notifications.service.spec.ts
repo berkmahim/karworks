@@ -1,8 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
-import { mockDeep, mockReset } from 'jest-mock-extended';
+import { mock, mockDeep, mockReset } from 'jest-mock-extended';
 import { Notification, NotificationType } from '@prisma/client';
 import { NotificationsService } from './notifications.service';
+import { NotificationsGateway } from './notifications.gateway';
 import { PrismaService } from '../prisma/prisma.service';
 
 const MOCK_USER_ID = 'user_abc123';
@@ -28,18 +29,22 @@ function makeMockNotification(
 describe('NotificationsService', () => {
   let service: NotificationsService;
   const mockPrismaService = mockDeep<PrismaService>();
+  const mockGateway = mock<NotificationsGateway>();
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NotificationsService,
         { provide: PrismaService, useValue: mockPrismaService },
+        { provide: NotificationsGateway, useValue: mockGateway },
       ],
     }).compile();
 
     service = module.get<NotificationsService>(NotificationsService);
     jest.clearAllMocks();
     mockReset(mockPrismaService);
+    mockReset(mockGateway);
+    mockPrismaService.notification.count.mockResolvedValue(1);
   });
 
   // ── notify (best-effort fan-out) ──────────────────────────────────────────
@@ -67,6 +72,11 @@ describe('NotificationsService', () => {
           link: '/interview/abc/results',
         },
       });
+      expect(mockGateway.emitNotification).toHaveBeenCalledWith(
+        MOCK_USER_ID,
+        expect.objectContaining({ id: MOCK_NOTIFICATION_ID }),
+        { unread: 1 },
+      );
     });
 
     it('defaults a missing link to null', async () => {

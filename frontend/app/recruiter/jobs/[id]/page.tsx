@@ -13,6 +13,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { CopyLinkButton } from "@/components/recruiter/copy-link-button";
 import { BulkInvitePanel } from "@/components/recruiter/bulk-invite-panel";
 import { ExportCandidatesPdfButton } from "@/components/recruiter/export-candidates-pdf-button";
+import { JobShortlistCard } from "@/components/recruiter/job-shortlist-card";
 import { OrgRequired } from "@/components/recruiter/org-required";
 import { TalentComparison } from "@/components/recruiter/talent-comparison";
 import { RecruiterAnalyticsPanel } from "@/components/recruiter/recruiter-analytics-panel";
@@ -165,6 +166,8 @@ export default async function RecruiterJobDetailPage({
       </section>
 
       <BulkInvitePanel jobId={job.id} jobTitle={job.title} />
+
+      <JobShortlistCard jobId={job.id} />
 
       <TalentComparison
         candidates={candidates}

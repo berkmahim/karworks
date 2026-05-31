@@ -1,6 +1,12 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { Notification, NotificationType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsGateway } from './notifications.gateway';
 import { NotificationResponseDto } from './dto/notification-response.dto';
 import {
   MarkAllReadResponseDto,
@@ -30,7 +36,10 @@ const MAX_LIMIT = 100;
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly realtime?: NotificationsGateway,
+  ) {}
 
   /**
    * Best-effort create. Notification delivery is a side effect of other
@@ -41,7 +50,7 @@ export class NotificationsService {
    */
   async notify(input: CreateNotificationInput): Promise<Notification | null> {
     try {
-      return await this.prisma.notification.create({
+      const row = await this.prisma.notification.create({
         data: {
           userId: input.userId,
           type: input.type,
@@ -50,6 +59,9 @@ export class NotificationsService {
           link: input.link ?? null,
         },
       });
+      const unread = await this.unreadCount(input.userId);
+      this.realtime?.emitNotification(input.userId, this.toDto(row), unread);
+      return row;
     } catch (error) {
       this.logger.warn(
         `Failed to create ${input.type} notification for user ` +
@@ -59,6 +71,19 @@ export class NotificationsService {
       );
       return null;
     }
+  }
+
+  /**
+   * Push a live interview/evaluation status change to the owner's realtime
+   * room. Best-effort and side-effect only: when no socket gateway is wired
+   * (tests, single-node without sockets) this is a no-op and callers keep
+   * relying on the REST status poll. Never throws.
+   */
+  emitInterviewStatus(
+    userId: string,
+    payload: { interviewId: string; status: string; evaluationStatus?: string },
+  ): void {
+    this.realtime?.emitInterviewStatus(userId, payload);
   }
 
   /** List the caller's notifications, newest first. */

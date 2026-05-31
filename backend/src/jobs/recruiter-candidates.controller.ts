@@ -25,6 +25,7 @@ import { RecruiterGuard } from '../common/guards/recruiter.guard';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { JobsService } from './jobs.service';
 import { PdfService } from './pdf.service';
+import { RecruiterCopilotService } from './recruiter-copilot.service';
 import { RecruiterCandidatesQueryDto } from './dto/recruiter-candidates-query.dto';
 import { RecruiterCandidateRowDto } from './dto/recruiter-candidate-response.dto';
 import { RecruiterCandidateDetailDto } from './dto/recruiter-candidate-detail.dto';
@@ -43,6 +44,10 @@ import {
   CreateCandidateCollaborationItemDto,
   UpdateCandidateCollaborationItemDto,
 } from './dto/candidate-collaboration.dto';
+import {
+  RecruiterCandidateCopilotResponseDto,
+  RecruiterCopilotCandidateQueryDto,
+} from './dto/recruiter-copilot.dto';
 
 /**
  * Recruiter candidate read models. These are derived from tagged
@@ -56,6 +61,7 @@ export class RecruiterCandidatesController {
   constructor(
     private readonly jobs: JobsService,
     private readonly pdf: PdfService,
+    private readonly copilot: RecruiterCopilotService,
   ) {}
 
   @Get()
@@ -240,6 +246,28 @@ export class RecruiterCandidatesController {
       itemId,
       req.auth.sub,
       dto,
+    );
+  }
+
+  @Get(':id/copilot')
+  @ApiOperation({
+    summary: 'Generate or read a recruiter copilot summary for one candidate',
+    description:
+      'Advisory decision-support only. The summary is cached on the candidate flow and can be regenerated on demand.',
+  })
+  @ApiParam({ name: 'id', description: 'SequentialInterview UUID' })
+  @ApiResponse({ status: 200, type: RecruiterCandidateCopilotResponseDto })
+  @ApiResponse({ status: 404, description: 'Not found in this organization' })
+  copilotSummary(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: RecruiterCopilotCandidateQueryDto,
+  ): Promise<RecruiterCandidateCopilotResponseDto> {
+    return this.copilot.summarizeCandidate(
+      req.auth.orgId!,
+      req.auth.sub,
+      id,
+      query.regenerate ?? false,
     );
   }
 

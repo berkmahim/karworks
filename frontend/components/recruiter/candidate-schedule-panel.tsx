@@ -11,6 +11,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import {
   cancelInterviewSchedule,
   createInterviewSchedule,
+  fetchCalendarFreeBusy,
   rescheduleInterviewSchedule,
   type InterviewSchedule,
 } from "@/lib/api";
@@ -64,6 +65,8 @@ export function CandidateSchedulePanel({
   );
   const [location, setLocation] = useState(activeSchedule?.location ?? "");
   const [busy, setBusy] = useState<"save" | "cancel" | null>(null);
+  const [checkingAvailability, setCheckingAvailability] = useState(false);
+  const [availability, setAvailability] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const canSubmit =
@@ -103,6 +106,36 @@ export function CandidateSchedulePanel({
       setError(err instanceof Error ? err.message : "Could not save schedule");
     } finally {
       setBusy(null);
+    }
+  };
+
+  const handleCheckAvailability = async () => {
+    setCheckingAvailability(true);
+    setAvailability(null);
+    setError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("Not authenticated");
+      const from = localInputToIso(start);
+      const to = new Date(
+        new Date(from).getTime() + Number(duration) * 60_000,
+      ).toISOString();
+      const result = await fetchCalendarFreeBusy(token, { from, to });
+      if (!result) {
+        setAvailability("No connected calendar found for free/busy checks.");
+      } else if (result.busy.length > 0) {
+        setAvailability(
+          `${result.provider} shows ${result.busy.length} busy slot(s) overlapping this window.`,
+        );
+      } else {
+        setAvailability(`${result.provider} shows this window as available.`);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not check availability",
+      );
+    } finally {
+      setCheckingAvailability(false);
     }
   };
 
@@ -216,9 +249,22 @@ export function CandidateSchedulePanel({
           ) : (
             <p className="text-xs text-muted-foreground">
               Saving sends an updated calendar invite to {candidateEmail}.
+              {availability ? ` ${availability}` : ""}
             </p>
           )}
           <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              onClick={handleCheckAvailability}
+              disabled={checkingAvailability || !canSubmit}
+            >
+              {checkingAvailability && (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              )}
+              Check availability
+            </Button>
             {activeSchedule && activeSchedule.status !== "CANCELLED" && (
               <Button
                 type="button"

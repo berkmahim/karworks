@@ -5,6 +5,7 @@ import { ValidationPipe, Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { RedisIoAdapter } from './common/realtime/redis-io.adapter';
 import {
   findProductionEnvProblems,
   resolveCorsOrigin,
@@ -26,6 +27,10 @@ async function bootstrap() {
   // parsed one — the Clerk webhook needs the exact signed bytes to
   // verify its signature (see ClerkWebhookController).
   const app = await NestFactory.create(AppModule, { rawBody: true });
+  const realtimeAdapter = await RedisIoAdapter.create(app);
+  if (realtimeAdapter) {
+    app.useWebSocketAdapter(realtimeAdapter);
+  }
 
   // Security headers (HSTS, X-Content-Type-Options, frameguard, etc.).
   // CSP is disabled deliberately: this is a JSON API consumed cross-origin by

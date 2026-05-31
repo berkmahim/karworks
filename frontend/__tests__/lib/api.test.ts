@@ -27,6 +27,8 @@ import {
   fetchRecruiterCandidates,
   fetchRecruiterRadarComparison,
   fetchRecruiterCandidateDetail,
+  fetchRecruiterCandidateCopilot,
+  fetchRecruiterJobShortlist,
   fetchInterviewSchedules,
   createInterviewSchedule,
   rescheduleInterviewSchedule,
@@ -44,6 +46,10 @@ import {
   updateEmailTemplate,
   deleteEmailTemplate,
   fetchQuestionBank,
+  fetchCalendarConnections,
+  fetchCalendarConnectUrl,
+  disconnectCalendarProvider,
+  fetchCalendarFreeBusy,
   createQuestionBankItem,
   updateQuestionBankItem,
   deleteQuestionBankItem,
@@ -722,6 +728,139 @@ describe("recruiter job helpers", () => {
         cache: "no-store",
       }),
     );
+  });
+
+  it("fetches a recruiter copilot candidate summary", async () => {
+    const payload = {
+      sequentialInterviewId: "seq_1",
+      summary: "Strong candidate evidence.",
+      strengths: ["Clear reasoning"],
+      risks: ["Needs deeper scaling detail"],
+      recommendation: "Shortlist for review.",
+      fallback: false,
+      generatedAt: "2026-05-31T08:00:00Z",
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      fetchRecruiterCandidateCopilot("mock-token", "seq_1", true),
+    ).resolves.toEqual(payload);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "/recruiter/candidates/seq_1/copilot?regenerate=true",
+      ),
+      expect.objectContaining({
+        headers: { Authorization: "Bearer mock-token" },
+        cache: "no-store",
+      }),
+    );
+  });
+
+  it("fetches a recruiter copilot job shortlist", async () => {
+    const payload = {
+      jobId: "job_1",
+      generatedAt: "2026-05-31T08:00:00Z",
+      note: "Top candidates for review.",
+      fallback: false,
+      ranked: [
+        {
+          rank: 1,
+          sequentialInterviewId: "seq_1",
+          candidateLabel: "candidate",
+          overallScore: 91,
+          rationale: "Strong complete signal.",
+        },
+      ],
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      fetchRecruiterJobShortlist("mock-token", "job_1", 8),
+    ).resolves.toEqual(payload);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining("/jobs/job_1/shortlist?limit=8"),
+      expect.objectContaining({
+        headers: { Authorization: "Bearer mock-token" },
+        cache: "no-store",
+      }),
+    );
+  });
+
+  it("lists recruiter calendar connections", async () => {
+    const payload = [
+      {
+        provider: "GOOGLE",
+        connected: true,
+        email: "recruiter@example.com",
+        calendarId: "primary",
+        updatedAt: "2026-05-31T08:00:00Z",
+      },
+    ];
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchCalendarConnections("mock-token")).resolves.toEqual(
+      payload,
+    );
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining("/recruiter/calendar/connections"),
+      expect.objectContaining({
+        headers: { Authorization: "Bearer mock-token" },
+        cache: "no-store",
+      }),
+    );
+  });
+
+  it("creates a recruiter calendar OAuth URL", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ url: "https://oauth.test/consent" }),
+    });
+
+    await expect(
+      fetchCalendarConnectUrl("mock-token", "GOOGLE"),
+    ).resolves.toBe("https://oauth.test/consent");
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining("/recruiter/calendar/connect/GOOGLE"),
+      expect.objectContaining({
+        headers: { Authorization: "Bearer mock-token" },
+        cache: "no-store",
+      }),
+    );
+  });
+
+  it("disconnects a recruiter calendar provider", async () => {
+    mockFetch.mockResolvedValue({ ok: true });
+
+    await expect(
+      disconnectCalendarProvider("mock-token", "MICROSOFT"),
+    ).resolves.toBeUndefined();
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining("/recruiter/calendar/MICROSOFT"),
+      expect.objectContaining({
+        method: "DELETE",
+        headers: { Authorization: "Bearer mock-token" },
+        cache: "no-store",
+      }),
+    );
+  });
+
+  it("reads recruiter calendar free/busy slots", async () => {
+    const payload = {
+      provider: "GOOGLE",
+      busy: [{ start: "2026-06-01T10:00:00Z", end: "2026-06-01T11:00:00Z" }],
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      fetchCalendarFreeBusy("mock-token", {
+        provider: "GOOGLE",
+        from: "2026-06-01T00:00:00.000Z",
+        to: "2026-06-02T00:00:00.000Z",
+      }),
+    ).resolves.toEqual(payload);
+    const [url] = mockFetch.mock.calls[0];
+    expect(url).toContain("/recruiter/calendar/free-busy?");
+    expect(url).toContain("provider=GOOGLE");
   });
 
   it("lists recruiter schedules with query params", async () => {

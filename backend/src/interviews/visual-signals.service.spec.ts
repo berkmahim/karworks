@@ -11,8 +11,10 @@ const CANDIDATE_ID = 'user_candidate';
 describe('VisualSignalsService', () => {
   let service: VisualSignalsService;
   const prisma = mockDeep<PrismaService>();
+  const originalVisualAffectFlag = process.env.VISUAL_AFFECT_ENABLED;
 
   beforeEach(async () => {
+    process.env.VISUAL_AFFECT_ENABLED = 'true';
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         VisualSignalsService,
@@ -25,6 +27,22 @@ describe('VisualSignalsService', () => {
 
   afterEach(() => {
     mockReset(prisma);
+    if (originalVisualAffectFlag === undefined) {
+      delete process.env.VISUAL_AFFECT_ENABLED;
+    } else {
+      process.env.VISUAL_AFFECT_ENABLED = originalVisualAffectFlag;
+    }
+  });
+
+  it('no-ops when visual affect is disabled', async () => {
+    process.env.VISUAL_AFFECT_ENABLED = 'false';
+
+    await expect(
+      service.record(INTERVIEW_ID, CANDIDATE_ID, { windows: [] }),
+    ).resolves.toEqual({ accepted: 0 });
+
+    expect(prisma.interview.findUnique).not.toHaveBeenCalled();
+    expect(prisma.interviewVisualSignal.createMany).not.toHaveBeenCalled();
   });
 
   it('stores owned compact visual-signal windows', async () => {

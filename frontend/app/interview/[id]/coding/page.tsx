@@ -330,6 +330,8 @@ export default function CodingInterviewPage() {
   //     length.
   //   - `blur`/`focus` on the window. We record start-of-blur and
   //     compute durationMs on the matching focus.
+  //   - `visibilitychange` on the document. Captures tab switches that
+  //     some browsers don't report as a normal blur/focus pair.
   //
   // No PII captured — chars is a COUNT, not the pasted content. The
   // recruiter dashboard sees "242 chars pasted at T+8s" not the code
@@ -373,14 +375,24 @@ export default function CodingInterviewPage() {
         language,
       });
     };
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "hidden") return;
+      behaviorEvents.current.push({
+        type: "tabswitch",
+        at: Date.now(),
+        language,
+      });
+    };
 
     window.addEventListener("paste", onPaste);
     window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.removeEventListener("paste", onPaste);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [problem, language]);
 

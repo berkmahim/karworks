@@ -1410,7 +1410,7 @@ export async function fetchCodingProblem(
  * for future recruiter-dashboard work.
  */
 export interface CodingBehaviorEvent {
-  type: "paste" | "blur";
+  type: "paste" | "blur" | "tabswitch";
   /** Unix milliseconds. */
   at: number;
   /** For paste events: how many characters landed in the editor. */
@@ -1419,6 +1419,18 @@ export interface CodingBehaviorEvent {
   durationMs?: number;
   /** Editor language active at the time of the event. */
   language?: string;
+}
+
+export interface CodingIntegritySignals {
+  riskLevel: "low" | "medium" | "high";
+  flags: string[];
+  pasteCount: number;
+  pastedChars: number;
+  largestPasteChars: number;
+  pastedRatio: number;
+  blurCount: number;
+  blurMs: number;
+  tabSwitches: number;
 }
 
 /**
@@ -1517,6 +1529,7 @@ export interface CodingResultsResponse {
   perTestResults: PerTestResult[];
   codeReview: CodingCodeReview | null;
   hints: CodingHint[];
+  integrity: CodingIntegritySignals;
   createdAt: string;
 }
 
@@ -2714,6 +2727,7 @@ export type RecruiterCommunicationType =
 export type TranscriptVisibility = "ADMINS_ONLY" | "RECRUITERS" | "HIRING_TEAM";
 export type CandidateCollaborationType = "COMMENT" | "TASK";
 export type AtsProvider = "GREENHOUSE" | "LEVER" | "ASHBY" | "WORKABLE";
+export type CalendarProvider = "GOOGLE" | "MICROSOFT";
 export type IntegrationStatus = "DISCONNECTED" | "CONNECTED" | "ERROR";
 export type InterviewScheduleStatus =
   | "SCHEDULED"
@@ -2774,6 +2788,8 @@ export interface InterviewSchedule {
   sequence: number;
   location: string | null;
   meetingUrl: string | null;
+  calendarProvider: CalendarProvider | null;
+  calendarEventId: string | null;
   createdByUserId: string;
   updatedByUserId: string | null;
   createdAt: string;
@@ -2806,6 +2822,24 @@ export interface AtsSyncResult {
   ok: boolean;
   externalId: string | null;
   message: string;
+}
+
+export interface CalendarConnection {
+  provider: CalendarProvider;
+  connected: boolean;
+  email: string | null;
+  calendarId: string | null;
+  updatedAt: string | null;
+}
+
+export interface CalendarBusySlot {
+  start: string;
+  end: string;
+}
+
+export interface CalendarFreeBusy {
+  provider: CalendarProvider;
+  busy: CalendarBusySlot[];
 }
 
 export interface CreateJobInput {
@@ -2973,6 +3007,7 @@ export interface RecruiterStageScorecard {
   cons: string[];
   detailedFeedback: string | null;
   skillRatings: { skill: string; score: number }[];
+  integrity: CodingIntegritySignals | null;
 }
 
 export interface RecruiterCandidateDetail {
@@ -2993,6 +3028,32 @@ export interface RecruiterCandidateDetail {
   stages: RecruiterStageScorecard[];
 }
 
+export interface RecruiterCandidateCopilotSummary {
+  sequentialInterviewId: string;
+  summary: string;
+  strengths: string[];
+  risks: string[];
+  recommendation: string;
+  fallback: boolean;
+  generatedAt: string;
+}
+
+export interface RecruiterShortlistCandidate {
+  rank: number;
+  sequentialInterviewId: string;
+  candidateLabel: string;
+  overallScore: number | null;
+  rationale: string;
+}
+
+export interface RecruiterJobShortlist {
+  jobId: string;
+  generatedAt: string;
+  note: string;
+  fallback: boolean;
+  ranked: RecruiterShortlistCandidate[];
+}
+
 /**
  * Drill into one candidate pipeline (per-stage scorecards). Org-scoped on the
  * backend; null on any failure (404 cross-tenant / missing, or transport).
@@ -3011,6 +3072,48 @@ export async function fetchRecruiterCandidateDetail(
     );
     if (!res.ok) return null;
     return (await res.json()) as RecruiterCandidateDetail;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchRecruiterCandidateCopilot(
+  token: string,
+  sequentialInterviewId: string,
+  regenerate = false,
+): Promise<RecruiterCandidateCopilotSummary | null> {
+  try {
+    const params = regenerate ? "?regenerate=true" : "";
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/candidates/${sequentialInterviewId}/copilot${params}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as RecruiterCandidateCopilotSummary;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchRecruiterJobShortlist(
+  token: string,
+  jobId: string,
+  limit = 10,
+): Promise<RecruiterJobShortlist | null> {
+  try {
+    const params = new URLSearchParams({ limit: String(limit) });
+    const res = await fetch(
+      `${BACKEND_URL}/jobs/${jobId}/shortlist?${params.toString()}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as RecruiterJobShortlist;
   } catch {
     return null;
   }
@@ -3495,6 +3598,74 @@ export async function syncCandidateToAts(
     throw new Error(`Could not sync candidate to ATS (${res.status})`);
   }
   return (await res.json()) as AtsSyncResult;
+}
+
+export async function fetchCalendarConnections(
+  token: string,
+): Promise<CalendarConnection[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/recruiter/calendar/connections`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as CalendarConnection[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchCalendarConnectUrl(
+  token: string,
+  provider: CalendarProvider,
+): Promise<string> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/calendar/connect/${provider}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`Could not create calendar connection URL (${res.status})`);
+  }
+  const body = (await res.json()) as { url: string };
+  return body.url;
+}
+
+export async function disconnectCalendarProvider(
+  token: string,
+  provider: CalendarProvider,
+): Promise<void> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/calendar/${provider}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`Could not disconnect calendar (${res.status})`);
+  }
+}
+
+export async function fetchCalendarFreeBusy(
+  token: string,
+  input: { provider?: CalendarProvider; from: string; to: string },
+): Promise<CalendarFreeBusy | null> {
+  try {
+    const params = new URLSearchParams({
+      from: input.from,
+      to: input.to,
+    });
+    if (input.provider) params.set("provider", input.provider);
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/calendar/free-busy?${params.toString()}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as CalendarFreeBusy;
+  } catch {
+    return null;
+  }
 }
 
 /** Compare 2-3 selected recruiter candidate flows on shared radar axes. */

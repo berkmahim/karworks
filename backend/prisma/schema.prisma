@@ -105,6 +105,11 @@ enum InterviewScheduleStatus {
   COMPLETED
 }
 
+enum CalendarProvider {
+  GOOGLE
+  MICROSOFT
+}
+
 enum VisualSignalPhase {
   AI_SPEAKING
   CANDIDATE_ANSWERING
@@ -1060,6 +1065,10 @@ model SequentialInterview {
 
   createdAt            DateTime                  @default(now())
   completedAt          DateTime?
+  /// Recruiter Copilot advisory candidate summary. Cached because it is slow,
+  /// AI-generated decision-support copy; recruiters can regenerate on demand.
+  copilotSummary        Json?
+  copilotSummaryAt      DateTime?
 
   candidate            User                      @relation(fields: [candidateId], references: [id])
   job                  JobPosting?               @relation(fields: [jobId], references: [id])
@@ -1124,6 +1133,8 @@ model InterviewSchedule {
   sequence              Int                     @default(0)
   location              String?
   meetingUrl            String?
+  calendarProvider      CalendarProvider?
+  calendarEventId       String?
   createdByUserId       String
   updatedByUserId       String?
   createdAt             DateTime                @default(now())
@@ -1135,6 +1146,21 @@ model InterviewSchedule {
   @@index([clerkOrgId, scheduledStart])
   @@index([clerkOrgId, sequentialInterviewId])
   @@index([clerkOrgId, jobId])
+}
+
+model CalendarConnection {
+  id              String           @id @default(uuid())
+  clerkOrgId      String
+  clerkUserId     String
+  provider        CalendarProvider
+  encryptedTokens String           @db.Text
+  calendarId      String?
+  email           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([clerkUserId, provider])
+  @@index([clerkOrgId, provider])
 }
 
 model RecruiterCandidateReview {

@@ -1234,6 +1234,11 @@ export class JobsService {
           skillRatings: isCoding
             ? await this.codingSkillRatings(interview.id)
             : this.skillRatings(evaluation?.skillRatings),
+          integrity: isCoding
+            ? await this.codingSubmissions.getInterviewIntegritySignals(
+                interview.id,
+              )
+            : null,
         };
       }),
     );

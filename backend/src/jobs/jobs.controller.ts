@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -23,9 +24,14 @@ import { RecruiterGuard } from '../common/guards/recruiter.guard';
 import { OrgAdminGuard } from '../common/guards/org-admin.guard';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { JobsService } from './jobs.service';
+import { RecruiterCopilotService } from './recruiter-copilot.service';
 import { CreateJobDto } from './dto/create-job.dto';
 import { UpdateJobDto } from './dto/update-job.dto';
 import { JobResponseDto } from './dto/job-response.dto';
+import {
+  RecruiterJobShortlistQueryDto,
+  RecruiterJobShortlistResponseDto,
+} from './dto/recruiter-copilot.dto';
 
 /**
  * Recruiter-only job posting management. Every route is gated by
@@ -37,7 +43,10 @@ import { JobResponseDto } from './dto/job-response.dto';
 @UseGuards(ClerkAuthGuard, RecruiterGuard)
 @Controller('jobs')
 export class JobsController {
-  constructor(private readonly jobs: JobsService) {}
+  constructor(
+    private readonly jobs: JobsService,
+    private readonly copilot: RecruiterCopilotService,
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Create a job posting in the active organization' })
@@ -57,6 +66,28 @@ export class JobsController {
   @ApiResponse({ status: 200, type: [JobResponseDto] })
   list(@Req() req: AuthenticatedRequest): Promise<JobResponseDto[]> {
     return this.jobs.findAllForOrg(req.auth.orgId!);
+  }
+
+  @Get(':id/shortlist')
+  @ApiOperation({
+    summary: 'Generate an advisory recruiter copilot shortlist for a job',
+    description:
+      'Ranks candidates for review using the org-scoped leaderboard. This is decision support only and never changes candidate status.',
+  })
+  @ApiParam({ name: 'id', description: 'JobPosting UUID' })
+  @ApiResponse({ status: 200, type: RecruiterJobShortlistResponseDto })
+  @ApiResponse({ status: 404, description: 'Not found in this organization' })
+  shortlist(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: RecruiterJobShortlistQueryDto,
+  ): Promise<RecruiterJobShortlistResponseDto> {
+    return this.copilot.shortlistForJob(
+      req.auth.orgId!,
+      req.auth.sub,
+      id,
+      query.limit ?? 10,
+    );
   }
 
   @Get(':id')

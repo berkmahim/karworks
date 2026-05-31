@@ -6,6 +6,7 @@ import {
   CandidatePipelineStatus,
   SequentialInterviewStatus,
 } from '@prisma/client';
+import { CodingIntegritySignalsDto } from '../../coding-interview/dto/integrity-signals.dto';
 
 /** One skill axis on a stage scorecard. */
 export class RecruiterStageSkillDto {
@@ -41,6 +42,14 @@ export class RecruiterStageScorecardDto {
 
   @ApiProperty({ type: [RecruiterStageSkillDto] })
   skillRatings: RecruiterStageSkillDto[];
+
+  @ApiPropertyOptional({
+    type: CodingIntegritySignalsDto,
+    nullable: true,
+    description:
+      'Live-coding integrity summary. Null for non-coding stages or when no final submission exists.',
+  })
+  integrity: CodingIntegritySignalsDto | null;
 }
 
 /**

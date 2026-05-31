@@ -101,6 +101,7 @@ describe('JobsService', () => {
     audit.record.mockResolvedValue(undefined);
     email.send.mockResolvedValue(undefined);
     orgMembers.countForOrg.mockResolvedValue(3);
+    coding.getInterviewIntegritySignals.mockResolvedValue(null);
     emailTemplates.getDefaultForType.mockResolvedValue(null);
     emailTemplates.render.mockImplementation((template, vars) => ({
       subject: template.subject.replace(
@@ -1069,6 +1070,62 @@ describe('JobsService', () => {
         score: 0,
         status: InterviewStatus.COMPLETED,
       });
+    });
+
+    it('includes coding integrity signals for live-coding stages only', async () => {
+      prisma.sequentialInterview.findUnique.mockResolvedValue(makeFlow());
+      prisma.interview.findMany.mockResolvedValue([
+        makeInterview({
+          id: 'int_tech',
+          sequentialInterviewId: 'seq_1',
+          category: InterviewCategory.TECHNICAL,
+          evaluation: { overallScore: 80, skillRatings: [] },
+        }),
+        makeInterview({
+          id: 'int_code',
+          sequentialInterviewId: 'seq_1',
+          category: InterviewCategory.LIVE_CODING,
+          status: InterviewStatus.COMPLETED,
+          sequentialStage: 'coding',
+        }),
+      ]);
+      coding.getInterviewCodingScores.mockResolvedValue(
+        new Map([['int_code', 70]]),
+      );
+      prisma.codingSubmission.findMany.mockResolvedValue([]);
+      coding.getInterviewIntegritySignals.mockResolvedValue({
+        riskLevel: 'medium',
+        flags: ['Large paste covered 50% of the final code.'],
+        pasteCount: 1,
+        pastedChars: 900,
+        largestPasteChars: 900,
+        pastedRatio: 0.5,
+        blurCount: 1,
+        blurMs: 15000,
+        tabSwitches: 2,
+      });
+
+      const result = await service.getCandidateDetail(ORG_A, 'seq_1');
+
+      expect(coding.getInterviewIntegritySignals).toHaveBeenCalledWith(
+        'int_code',
+      );
+      expect(result.stages).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            category: InterviewCategory.TECHNICAL,
+            integrity: null,
+          }),
+          expect.objectContaining({
+            category: InterviewCategory.LIVE_CODING,
+            integrity: expect.objectContaining({
+              riskLevel: 'medium',
+              pasteCount: 1,
+              tabSwitches: 2,
+            }),
+          }),
+        ]),
+      );
     });
 
     it('404s when the flow belongs to another org (no cross-tenant leak)', async () => {

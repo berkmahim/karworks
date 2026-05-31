@@ -3,22 +3,28 @@ import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { OrgRequired } from "@/components/recruiter/org-required";
 import { AtsIntegrationPanel } from "@/components/recruiter/ats-integration-panel";
+import { CalendarConnectionsPanel } from "@/components/recruiter/calendar-connections-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
-import { fetchAtsIntegrations, fetchRecruiterOrgSettings } from "@/lib/api";
+import {
+  fetchAtsIntegrations,
+  fetchCalendarConnections,
+  fetchRecruiterOrgSettings,
+} from "@/lib/api";
 
 export default async function RecruiterSettingsPage() {
   const { getToken, orgId } = await auth();
   if (!orgId) return <OrgRequired />;
 
   const token = await getToken();
-  const [settings, integrations] = token
+  const [settings, integrations, calendars] = token
     ? await Promise.all([
         fetchRecruiterOrgSettings(token),
         fetchAtsIntegrations(token),
+        fetchCalendarConnections(token),
       ])
-    : [null, []];
+    : [null, [], []];
 
   return (
     <div className="space-y-7">
@@ -89,6 +95,20 @@ export default async function RecruiterSettingsPage() {
         </CardHeader>
         <CardContent>
           <AtsIntegrationPanel initial={integrations} />
+        </CardContent>
+      </Card>
+
+      <Card className="border-border bg-card">
+        <CardHeader>
+          <CardTitle>Calendar connections</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Connect Google or Outlook so scheduled interviews are mirrored to
+            your calendar. Email ICS invites remain enabled even when calendar
+            sync is disconnected.
+          </p>
+        </CardHeader>
+        <CardContent>
+          <CalendarConnectionsPanel initial={calendars} />
         </CardContent>
       </Card>
 

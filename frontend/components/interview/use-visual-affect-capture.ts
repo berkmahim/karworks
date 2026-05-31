@@ -28,6 +28,7 @@ const FLUSH_COUNT = 8;
 interface UseVisualAffectCaptureInput {
   interviewId: string;
   videoRef: RefObject<HTMLVideoElement | null>;
+  enabled: boolean;
   active: boolean;
   phase: VisualSignalPhase;
   getToken: () => Promise<string | null>;
@@ -36,6 +37,7 @@ interface UseVisualAffectCaptureInput {
 export function useVisualAffectCapture({
   interviewId,
   videoRef,
+  enabled,
   active,
   phase,
   getToken,
@@ -57,6 +59,10 @@ export function useVisualAffectCapture({
   }, [active, phase]);
 
   useEffect(() => {
+    if (!enabled) {
+      setModelLabel("camera analysis disabled");
+      return;
+    }
     const Detector = (
       globalThis as typeof globalThis & {
         FaceDetector?: FaceDetectorConstructor;
@@ -68,9 +74,10 @@ export function useVisualAffectCapture({
     } else {
       setModelLabel("camera heuristic fallback");
     }
-  }, []);
+  }, [enabled]);
 
   const flush = useCallback(async () => {
+    if (!enabled) return;
     const pending = bufferRef.current.splice(0, bufferRef.current.length);
     if (pending.length === 0) return;
     try {
@@ -85,10 +92,10 @@ export function useVisualAffectCapture({
       // the interview flow or evaluation handoff.
       bufferRef.current = [...pending, ...bufferRef.current].slice(-40);
     }
-  }, [getToken, interviewId]);
+  }, [enabled, getToken, interviewId]);
 
   useEffect(() => {
-    if (!active) return;
+    if (!enabled || !active) return;
     if (sessionStartedAtRef.current === null) {
       sessionStartedAtRef.current = performance.now();
     }
@@ -154,7 +161,7 @@ export function useVisualAffectCapture({
         detectingRef.current = false;
       }
     }
-  }, [active, flush, videoRef]);
+  }, [active, enabled, flush, videoRef]);
 
   return { flush, modelLabel, sampleCount };
 }

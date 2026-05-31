@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
+import { useRealtimeSocket } from "@/components/providers/realtime-provider";
 import {
   RadialBar,
   RadialBarChart,
@@ -87,6 +88,12 @@ export default function InterviewResultsPage() {
     null,
   );
   const [retrying, setRetrying] = useState(false);
+  const realtime = useRealtimeSocket();
+  // Bumped by a realtime `interview:status` push to re-run the poll at once.
+  const [statusNudge, setStatusNudge] = useState(0);
+  // Once the evaluation has settled (rendered or failed) we stop reacting to
+  // late status pushes so we don't refetch a scorecard we already have.
+  const settledRef = useRef(false);
 
   /**
    * Poll the detached evaluation pipeline until it lands. Evaluation now runs
@@ -124,6 +131,7 @@ export default function InterviewResultsPage() {
               void fetchLearningPlan(interviewId, token).then((plan) => {
                 if (!shouldCancel()) setLearningPlan(plan);
               });
+              settledRef.current = true;
               setLoading(false);
               return;
             }
@@ -132,6 +140,7 @@ export default function InterviewResultsPage() {
               statusInfo.error ??
                 "The evaluation engine couldn't score this interview.",
             );
+            settledRef.current = true;
             setLoading(false);
             return;
           }
@@ -167,7 +176,24 @@ export default function InterviewResultsPage() {
     return () => {
       cancelled = true;
     };
-  }, [isLoaded, pollEvaluation]);
+  }, [isLoaded, pollEvaluation, statusNudge]);
+
+  // Live status push: when the backend reports this interview's evaluation
+  // settled, bump the poll so it re-runs immediately instead of waiting for
+  // its next 2s tick. The poll stays the source of truth + the fallback when
+  // no socket is connected.
+  useEffect(() => {
+    if (!realtime) return;
+    const onStatus = (payload: { interviewId: string }) => {
+      if (payload.interviewId === interviewId && !settledRef.current) {
+        setStatusNudge((n) => n + 1);
+      }
+    };
+    realtime.on("interview:status", onStatus);
+    return () => {
+      realtime.off("interview:status", onStatus);
+    };
+  }, [realtime, interviewId]);
 
   /**
    * Retry a FAILED evaluation: re-queue (the backend reuses the stored
@@ -183,6 +209,8 @@ export default function InterviewResultsPage() {
       setEvalStatus("QUEUED");
       setLoading(true);
       setRetrying(false);
+      // Re-arm the live-status listener for the re-queued run.
+      settledRef.current = false;
       void pollEvaluation(() => false);
     } catch (e) {
       setError(

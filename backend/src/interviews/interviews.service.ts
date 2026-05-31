@@ -57,6 +57,7 @@ import {
   fenceUntrusted,
   UNTRUSTED_INPUT_DIRECTIVE,
 } from '../common/llm/untrusted-input';
+import { isVisualAffectEnabled } from '../common/config/feature-flags';
 import { InterviewListItemDto } from './dto/interview-list-item.dto';
 import { PublicInterviewDto } from './dto/public-interview.dto';
 
@@ -1305,7 +1306,9 @@ export class InterviewsService implements OnModuleInit {
       );
     }
 
-    const visualAnalysis = await this.visualSignals.summarize(interview.id);
+    const visualAnalysis = isVisualAffectEnabled()
+      ? await this.visualSignals.summarize(interview.id)
+      : null;
     const result = await this.runEvaluator(candidate, conversation, {
       category: interview.category,
       discipline: interview.discipline,
@@ -1333,13 +1336,15 @@ export class InterviewsService implements OnModuleInit {
           result.questionFeedback as unknown as Prisma.InputJsonValue,
         deliveryScore: deliveryMetrics.score,
         deliveryMetrics: deliveryMetrics as unknown as Prisma.InputJsonValue,
-        visualConfidenceScore:
-          visualAnalysis?.candidateAnswering?.confidenceScore ??
-          visualAnalysis?.overall.confidenceScore ??
-          null,
-        visualAnalysis: visualAnalysis
-          ? (visualAnalysis as unknown as Prisma.InputJsonValue)
-          : undefined,
+        ...(visualAnalysis
+          ? {
+              visualConfidenceScore:
+                visualAnalysis.candidateAnswering?.confidenceScore ??
+                visualAnalysis.overall.confidenceScore,
+              visualAnalysis:
+                visualAnalysis as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
       },
     });
 
@@ -1351,6 +1356,15 @@ export class InterviewsService implements OnModuleInit {
         evaluationError: null,
         conversationId,
       },
+    });
+
+    // Live-push the terminal status so the candidate's "scoring…" page can
+    // advance instantly instead of waiting for its next REST poll. The poll
+    // stays as the fallback when no socket is connected.
+    this.notifications.emitInterviewStatus(interview.candidateId, {
+      interviewId: interview.id,
+      status: InterviewStatus.COMPLETED,
+      evaluationStatus: EvaluationStatus.COMPLETED,
     });
 
     // Self-practice scorecards are candidate-owned: notify them their results
@@ -1377,12 +1391,19 @@ export class InterviewsService implements OnModuleInit {
     interviewId: string,
     message: string,
   ): Promise<void> {
-    await this.prisma.interview.update({
+    const row = await this.prisma.interview.update({
       where: { id: interviewId },
       data: {
         evaluationStatus: EvaluationStatus.FAILED,
         evaluationError: message.slice(0, 500),
       },
+    });
+    // Push the failure so the candidate's "scoring…" page can surface the
+    // Retry affordance immediately rather than after its poll budget expires.
+    this.notifications.emitInterviewStatus(row.candidateId, {
+      interviewId,
+      status: row.status,
+      evaluationStatus: EvaluationStatus.FAILED,
     });
   }
 
@@ -1502,6 +1523,9 @@ export class InterviewsService implements OnModuleInit {
       visualAnalysis: VisualSignalSummary | null;
     },
   ): Promise<EvaluatorResult> {
+    if (process.env.EVAL_FAKE === '1') {
+      return this.fakeEvaluatorResult(sessionContext.category);
+    }
     if (!this.evaluatorModel) {
       throw new InternalServerErrorException(
         'GOOGLE_GEMINI_API_KEY is not configured',
@@ -1716,6 +1740,40 @@ ${fenceUntrusted(
         'Evaluation engine is busy right now. Please retry in a moment.',
       );
     }
+  }
+
+  private fakeEvaluatorResult(
+    category: Interview['category'],
+  ): EvaluatorResult {
+    const rubric = skillRubricFor(category);
+    return {
+      cvScore: 78,
+      interviewScore: 82,
+      overallScore: 80,
+      pros: ['Clear structure and practical examples.'],
+      cons: ['Could go deeper on tradeoffs under pressure.'],
+      cvDiscrepancies: [],
+      hiddenStrengths: ['Explains reasoning in a calm, step-by-step way.'],
+      detailedFeedback:
+        'Deterministic E2E evaluation fixture. The candidate gave a coherent answer with enough signal to render the scorecard.',
+      questionFeedback: [
+        {
+          question: 'Tell me about a technical decision you made.',
+          candidateAnswer:
+            'You explained the tradeoff and implementation path.',
+          feedback: 'Good structure; add measurable impact next time.',
+          suggestedAnswer:
+            'Frame the context, decision, alternatives, outcome, and metric.',
+          exampleToStandOut: 'Mention latency, reliability, or user impact.',
+          strength: 'adequate',
+        },
+      ],
+      skillRatings: rubric.slice(0, 6).map((item, index) => ({
+        skill: item.skill,
+        score: 76 + index,
+        summary: `Deterministic E2E fixture score for ${item.skill}.`,
+      })),
+    };
   }
 
   /** Maps a Prisma Interview model to the outbound InterviewResponseDto. */

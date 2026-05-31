@@ -4,6 +4,13 @@
 
 Visual affect analysis adds camera-based delivery feedback to live voice interviews. The goal is to surface interview-relevant signals such as whether the candidate appeared composed, uncertain, nervous, or visually hard to assess during specific answer windows.
 
+The feature is disabled by default. To re-enable it, both flags must be set:
+
+- backend: `VISUAL_AFFECT_ENABLED=true`
+- frontend: `NEXT_PUBLIC_VISUAL_AFFECT_ENABLED=true`
+
+Leave both flags off until the regulatory posture for affect/emotion inference in hiring contexts is approved.
+
 The system is deliberately privacy-conservative:
 
 - no raw video is uploaded,
@@ -14,7 +21,7 @@ The system is deliberately privacy-conservative:
 
 ## Capture Flow
 
-`InterviewRoom` now requests camera and microphone permission before starting an ElevenLabs session. The camera stream is shown to the candidate as a preview and sampled locally in the browser.
+When enabled, `InterviewRoom` requests camera and microphone permission before starting an ElevenLabs session. The camera stream is shown to the candidate as a preview and sampled locally in the browser. When disabled, the interview room requests microphone access only, does not mount the camera preview, does not submit visual signal windows, and the evaluator receives no visual-affect summary.
 
 `useVisualAffectCapture` samples the video element roughly once every 1.2 seconds. When the browser exposes the Shape Detection `FaceDetector`, the hook uses it for face-presence and rough framing. When it is unavailable, it falls back to lighting and motion heuristics. The client sends compact windows to:
 

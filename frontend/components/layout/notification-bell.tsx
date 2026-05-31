@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { Bell, CheckCheck } from "lucide-react";
 import { useLanguage } from "@/components/providers/language-provider";
+import { useRealtimeSocket } from "@/components/providers/realtime-provider";
 import {
   fetchNotifications,
   fetchUnreadNotificationCount,
@@ -13,7 +14,7 @@ import {
   type NotificationItem,
 } from "@/lib/api";
 
-const POLL_INTERVAL_MS = 60_000;
+const SAFETY_POLL_INTERVAL_MS = 300_000;
 
 /**
  * In-app notification center surfaced as a header bell. Polls the unread
@@ -22,6 +23,7 @@ const POLL_INTERVAL_MS = 60_000;
  */
 export function NotificationBell() {
   const { getToken } = useAuth();
+  const realtime = useRealtimeSocket();
   const { t } = useLanguage();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -36,12 +38,31 @@ export function NotificationBell() {
     setUnread(await fetchUnreadNotificationCount(token));
   }, [getToken]);
 
-  // Poll the unread badge on mount and on a fixed interval.
+  // Initial fetch + slow safety poll. Realtime events update the badge
+  // immediately, but this recovers from dropped sockets or locked-down proxies.
   useEffect(() => {
     void refreshCount();
-    const id = setInterval(() => void refreshCount(), POLL_INTERVAL_MS);
+    const id = setInterval(() => void refreshCount(), SAFETY_POLL_INTERVAL_MS);
     return () => clearInterval(id);
   }, [refreshCount]);
+
+  useEffect(() => {
+    if (!realtime) return;
+    const handleNew = (item: NotificationItem) => {
+      setItems((prev) => [item, ...prev.filter((n) => n.id !== item.id)]);
+      setUnread((count) => count + (item.read ? 0 : 1));
+    };
+    const handleUnread = (payload: { unread: number }) => {
+      setUnread(payload.unread);
+    };
+
+    realtime.on("notification:new", handleNew);
+    realtime.on("notification:unread", handleUnread);
+    return () => {
+      realtime.off("notification:new", handleNew);
+      realtime.off("notification:unread", handleUnread);
+    };
+  }, [realtime]);
 
   // Close the panel on an outside click or Escape.
   useEffect(() => {

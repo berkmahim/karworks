@@ -9,7 +9,10 @@ import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import { CodingProblemSelectorService } from '../coding-interview/coding-problem-selector.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { VisualSignalsService } from './visual-signals.service';
+import {
+  VisualSignalsService,
+  type VisualSignalSummary,
+} from './visual-signals.service';
 import {
   Discipline,
   EvaluationStatus,
@@ -197,10 +200,39 @@ const mockEvaluationQueueService = {
 // errors), so the mock resolves to null and tests assert it was called.
 const mockNotificationsService = {
   notify: jest.fn().mockResolvedValue(null),
+  emitInterviewStatus: jest.fn(),
 };
 
 const mockVisualSignalsService = {
   summarize: jest.fn().mockResolvedValue(null),
+};
+
+const SAMPLE_VISUAL_SUMMARY: VisualSignalSummary = {
+  sampleCount: 10,
+  coverageMs: 60_000,
+  source: 'browser-face-detector-v1',
+  overall: {
+    confidenceScore: 66,
+    nervousnessScore: 34,
+    uncertaintyScore: 38,
+    attentionScore: 78,
+    facePresentRatio: 0.92,
+    lightingQuality: 74,
+    motionScore: 22,
+  },
+  candidateAnswering: {
+    confidenceScore: 61,
+    nervousnessScore: 42,
+    uncertaintyScore: 45,
+    attentionScore: 73,
+    facePresentRatio: 0.9,
+    lightingQuality: 72,
+    motionScore: 28,
+  },
+  aiSpeaking: null,
+  highNervousnessWindows: [],
+  lowConfidenceWindows: [],
+  notes: ['Visual delivery signals were stable and usable.'],
 };
 
 // ---------------------------------------------------------------------------
@@ -770,6 +802,50 @@ describe('InterviewsService', () => {
           type: 'EVALUATION_READY',
           link: `/interview/${MOCK_INTERVIEW_ID}/results`,
         }),
+      );
+      // The candidate's "scoring…" page is also pushed the terminal status
+      // so it can advance without waiting for its next poll.
+      expect(mockNotificationsService.emitInterviewStatus).toHaveBeenCalledWith(
+        MOCK_CANDIDATE_ID,
+        expect.objectContaining({
+          interviewId: MOCK_INTERVIEW_ID,
+          evaluationStatus: EvaluationStatus.COMPLETED,
+        }),
+      );
+      expect(mockVisualSignalsService.summarize).not.toHaveBeenCalled();
+    });
+
+    it('includes visual affect summary only when the feature flag is enabled', async () => {
+      process.env.VISUAL_AFFECT_ENABLED = 'true';
+      mockPrismaService.interview.findUnique.mockResolvedValue({
+        ...makeMockInterview({ conversationId: MOCK_CONVERSATION_ID }),
+        evaluation: null,
+      });
+      mockElevenlabsService.waitForFinalTranscript.mockResolvedValue(
+        sampleConversation,
+      );
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUserWithProfile);
+      mockVisualSignalsService.summarize.mockResolvedValue(
+        SAMPLE_VISUAL_SUMMARY,
+      );
+      mockGeminiReturns(SAMPLE_EVALUATOR_JSON);
+      mockPrismaService.interviewEvaluation.create.mockResolvedValue(
+        makeMockEvaluation(),
+      );
+      mockPrismaService.interview.update.mockResolvedValue(makeMockInterview());
+
+      await service.processEvaluation(MOCK_INTERVIEW_ID);
+
+      expect(mockVisualSignalsService.summarize).toHaveBeenCalledWith(
+        MOCK_INTERVIEW_ID,
+      );
+      expect(mockPrismaService.interviewEvaluation.create).toHaveBeenCalledWith(
+        {
+          data: expect.objectContaining({
+            visualConfidenceScore: 61,
+            visualAnalysis: SAMPLE_VISUAL_SUMMARY,
+          }),
+        },
       );
     });
 

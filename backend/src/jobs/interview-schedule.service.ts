@@ -1,10 +1,16 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import {
   InterviewSchedule,
   InterviewScheduleStatus,
   Prisma,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { CalendarConnectionService } from '../calendar/calendar-connection.service';
 import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -34,6 +40,7 @@ export class InterviewScheduleService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly email: EmailService,
+    @Optional() private readonly calendars?: CalendarConnectionService,
   ) {}
 
   async create(
@@ -48,7 +55,7 @@ export class InterviewScheduleService {
     const scheduledStart = new Date(dto.scheduledStart);
     const durationMinutes = dto.durationMinutes;
     const scheduledEnd = this.addMinutes(scheduledStart, durationMinutes);
-    const row = await this.prisma.interviewSchedule.create({
+    let row = await this.prisma.interviewSchedule.create({
       data: {
         clerkOrgId,
         sequentialInterviewId: dto.sequentialInterviewId ?? null,
@@ -64,6 +71,7 @@ export class InterviewScheduleService {
       },
     });
 
+    row = await this.mirrorCalendar(row, actorUserId, 'scheduled');
     await this.sendCalendarEmail(row, 'scheduled');
     void this.audit.record({
       clerkOrgId,
@@ -129,11 +137,12 @@ export class InterviewScheduleService {
       sequence: { increment: 1 },
       updatedByUserId: actorUserId,
     };
-    const row = await this.prisma.interviewSchedule.update({
+    let row = await this.prisma.interviewSchedule.update({
       where: { id },
       data,
     });
 
+    row = await this.mirrorCalendar(row, actorUserId, 'rescheduled');
     await this.sendCalendarEmail(row, 'rescheduled');
     void this.audit.record({
       clerkOrgId,
@@ -161,6 +170,7 @@ export class InterviewScheduleService {
       },
     });
 
+    await this.mirrorCalendar(row, actorUserId, 'cancelled');
     await this.sendCalendarEmail(row, 'cancelled');
     void this.audit.record({
       clerkOrgId,
@@ -240,6 +250,56 @@ export class InterviewScheduleService {
     schedule: InterviewSchedule,
     event: 'scheduled' | 'rescheduled' | 'cancelled',
   ): Promise<void> {
+    const { subject, text, isCancel } = this.calendarCopy(schedule, event);
+    const ics = this.buildIcs({
+      schedule,
+      method: isCancel ? 'CANCEL' : 'REQUEST',
+      summary: 'Karworks interview',
+      description: text,
+    });
+    await this.email.send({
+      to: schedule.candidateEmail,
+      subject,
+      text,
+      attachments: [
+        {
+          filename: 'karworks-interview.ics',
+          content: ics,
+          contentType: `text/calendar; charset=utf-8; method=${isCancel ? 'CANCEL' : 'REQUEST'}`,
+        },
+      ],
+    });
+  }
+
+  private async mirrorCalendar(
+    schedule: InterviewSchedule,
+    actorUserId: string,
+    event: 'scheduled' | 'rescheduled' | 'cancelled',
+  ): Promise<InterviewSchedule> {
+    if (!this.calendars) return schedule;
+    const { text, isCancel } = this.calendarCopy(schedule, event);
+    const mirrored = await this.calendars.mirrorSchedule({
+      clerkOrgId: schedule.clerkOrgId,
+      actorUserId,
+      schedule,
+      action: isCancel ? 'delete' : 'upsert',
+      summary: 'Karworks interview',
+      description: text,
+    });
+    if (!mirrored || isCancel) return schedule;
+    return this.prisma.interviewSchedule.update({
+      where: { id: schedule.id },
+      data: {
+        calendarProvider: mirrored.provider,
+        calendarEventId: mirrored.eventId,
+      },
+    });
+  }
+
+  private calendarCopy(
+    schedule: InterviewSchedule,
+    event: 'scheduled' | 'rescheduled' | 'cancelled',
+  ): { subject: string; text: string; isCancel: boolean } {
     const isCancel = event === 'cancelled';
     const subject = isCancel
       ? 'Interview cancelled'
@@ -260,24 +320,7 @@ export class InterviewScheduleService {
     ]
       .filter((line): line is string => line !== null)
       .join('\n');
-    const ics = this.buildIcs({
-      schedule,
-      method: isCancel ? 'CANCEL' : 'REQUEST',
-      summary: 'Karworks interview',
-      description: text,
-    });
-    await this.email.send({
-      to: schedule.candidateEmail,
-      subject,
-      text,
-      attachments: [
-        {
-          filename: 'karworks-interview.ics',
-          content: ics,
-          contentType: `text/calendar; charset=utf-8; method=${isCancel ? 'CANCEL' : 'REQUEST'}`,
-        },
-      ],
-    });
+    return { subject, text, isCancel };
   }
 
   private addMinutes(date: Date, minutes: number): Date {
@@ -331,6 +374,8 @@ export class InterviewScheduleService {
       sequence: schedule.sequence,
       location: schedule.location,
       meetingUrl: schedule.meetingUrl,
+      calendarProvider: schedule.calendarProvider,
+      calendarEventId: schedule.calendarEventId,
       createdByUserId: schedule.createdByUserId,
       updatedByUserId: schedule.updatedByUserId,
       createdAt: schedule.createdAt,

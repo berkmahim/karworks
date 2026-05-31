@@ -15,11 +15,13 @@ import { CodingInterviewModule } from '../coding-interview/coding-interview.modu
 import { AuditModule } from '../audit/audit.module';
 import { EmailModule } from '../email/email.module';
 import { OrgModule } from '../org/org.module';
+import { CalendarModule } from '../calendar/calendar.module';
 import { PdfService } from './pdf.service';
 import { JobTemplatesService } from './job-templates.service';
 import { QuestionBankService } from './question-bank.service';
 import { EmailTemplatesService } from './email-templates.service';
 import { InterviewScheduleService } from './interview-schedule.service';
+import { RecruiterCopilotService } from './recruiter-copilot.service';
 
 /**
  * Recruiter job-posting module. Exposes the tenant-scoped management API
@@ -28,7 +30,13 @@ import { InterviewScheduleService } from './interview-schedule.service';
  * flow can resolve a posting's stage config when tagging a candidate run.
  */
 @Module({
-  imports: [CodingInterviewModule, AuditModule, EmailModule, OrgModule],
+  imports: [
+    CodingInterviewModule,
+    AuditModule,
+    EmailModule,
+    OrgModule,
+    CalendarModule,
+  ],
   controllers: [
     JobsController,
     PublicJobsController,
@@ -49,6 +57,7 @@ import { InterviewScheduleService } from './interview-schedule.service';
     QuestionBankService,
     EmailTemplatesService,
     InterviewScheduleService,
+    RecruiterCopilotService,
   ],
   exports: [JobsService],
 })
