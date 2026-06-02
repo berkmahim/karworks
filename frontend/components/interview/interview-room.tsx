@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
-import { useConversation } from "@elevenlabs/react";
+import { useInterviewConversation } from "./use-interview-conversation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Mic, MicOff, PhoneOff, Loader2, Camera } from "lucide-react";
@@ -181,7 +181,7 @@ export function InterviewRoom({
     }, INACTIVITY_TIMEOUT_MS);
   }, []);
 
-  const conversation = useConversation({
+  const conversation = useInterviewConversation({
     onConnect: ({ conversationId }: { conversationId: string }) => {
       conversationIdRef.current = conversationId;
       // Hard ceiling — fires even if the agent gets stuck or the user
@@ -749,6 +749,7 @@ export function InterviewRoom({
               </Button>
             ) : !isSessionActive ? (
               <Button
+                data-testid="start-interview"
                 className="min-h-11 flex-1 gap-2 bg-blue-600 text-white hover:bg-blue-700"
                 onClick={handleStart}
                 disabled={isStarting}
@@ -759,6 +760,7 @@ export function InterviewRoom({
               </Button>
             ) : (
               <Button
+                data-testid="end-interview"
                 variant="outline"
                 className="min-h-11 flex-1 gap-2 border-red-800 bg-red-950/40 text-red-300 hover:bg-red-950/60"
                 onClick={handleEnd}

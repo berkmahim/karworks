@@ -345,6 +345,34 @@ function skillRubricFor(
 }
 
 /**
+ * Deterministic transcript fixture for `EVAL_FAKE=1` (E2E only). Returns a
+ * stable two-turn conversation so the evaluation pipeline — delivery metrics,
+ * persistence, status transitions — runs end-to-end without calling the real
+ * ElevenLabs API. Paired with `fakeEvaluatorResult`. Never used when EVAL_FAKE
+ * is unset (production default).
+ */
+function fakeConversationSummary(conversationId: string): ConversationSummary {
+  return {
+    conversation_id: conversationId,
+    agent_id: 'e2e-fake-agent',
+    status: 'done',
+    transcript: [
+      {
+        role: 'agent',
+        message: 'Tell me about a technical decision you made recently.',
+        time_in_call_secs: 1,
+      },
+      {
+        role: 'user',
+        message:
+          'I chose a queue-backed worker to decouple evaluation from the request path, trading a little latency for reliability and horizontal scale.',
+        time_in_call_secs: 8,
+      },
+    ],
+  };
+}
+
+/**
  * InterviewsService handles all business logic for interview session lifecycle,
  * including the Deep Evaluation pipeline that fuses the candidate's CV, profile
  * and conversation transcript into a structured scorecard.
@@ -1293,8 +1321,13 @@ export class InterviewsService implements OnModuleInit {
     interview: Interview,
     conversationId: string,
   ): Promise<void> {
+    // EVAL_FAKE short-circuits the external ElevenLabs transcript fetch so the
+    // deterministic E2E path never depends on the real voice API. Gated by env
+    // (default off) and paired with `fakeEvaluatorResult`. Never enable in prod.
     const conversation =
-      await this.elevenlabs.waitForFinalTranscript(conversationId);
+      process.env.EVAL_FAKE === '1'
+        ? fakeConversationSummary(conversationId)
+        : await this.elevenlabs.waitForFinalTranscript(conversationId);
 
     const candidate = await this.prisma.user.findUnique({
       where: { id: interview.candidateId },

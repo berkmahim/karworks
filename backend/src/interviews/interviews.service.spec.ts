@@ -815,6 +815,37 @@ describe('InterviewsService', () => {
       expect(mockVisualSignalsService.summarize).not.toHaveBeenCalled();
     });
 
+    it('skips the ElevenLabs transcript fetch when EVAL_FAKE=1 (E2E hook)', async () => {
+      process.env.EVAL_FAKE = '1';
+      mockPrismaService.interview.findUnique.mockResolvedValue({
+        ...makeMockInterview({ conversationId: MOCK_CONVERSATION_ID }),
+        evaluation: null,
+      });
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUserWithProfile);
+      mockPrismaService.interviewEvaluation.create.mockResolvedValue(
+        makeMockEvaluation(),
+      );
+      mockPrismaService.interview.update.mockResolvedValue(makeMockInterview());
+
+      try {
+        await service.processEvaluation(MOCK_INTERVIEW_ID);
+
+        // The external voice API is never touched on the deterministic path.
+        expect(
+          mockElevenlabsService.waitForFinalTranscript,
+        ).not.toHaveBeenCalled();
+        // …yet a scorecard is still persisted + the interview marked COMPLETED.
+        expect(mockPrismaService.interviewEvaluation.create).toHaveBeenCalled();
+        expect(
+          interviewUpdateCallWith({
+            evaluationStatus: EvaluationStatus.COMPLETED,
+          }),
+        ).toBeDefined();
+      } finally {
+        delete process.env.EVAL_FAKE;
+      }
+    });
+
     it('includes visual affect summary only when the feature flag is enabled', async () => {
       process.env.VISUAL_AFFECT_ENABLED = 'true';
       mockPrismaService.interview.findUnique.mockResolvedValue({

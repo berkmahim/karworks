@@ -66,3 +66,71 @@ jobs:
         run: npm test -- --ci
       - name: Build
         run: npm run build
+
+  # Interview happy-path E2E: real backend + Postgres, mocked voice SDK +
+  # deterministic evaluator. Opt-in — set repo variable RUN_E2E=true and the
+  # E2E_CLERK_* / Clerk *test* secrets to enable. Skipped otherwise so default
+  # CI and forks without secrets stay green.
+  e2e:
+    name: E2E (interview happy path)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    if: ${{ vars.RUN_E2E == 'true' }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: karworks
+          POSTGRES_PASSWORD: karworks
+          POSTGRES_DB: karworks_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql://karworks:karworks@localhost:5432/karworks_e2e
+      EVAL_FAKE: "1"
+      NEXT_PUBLIC_E2E: "1"
+      NEXT_PUBLIC_BACKEND_URL: http://localhost:3000
+      FRONTEND_URL: http://localhost:3001
+      # EVAL_FAKE bypasses Gemini, so a placeholder key is enough to boot.
+      GOOGLE_GEMINI_API_KEY: e2e-fake
+      CLERK_WEBHOOK_SECRET: whsec_e2e_placeholder
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.E2E_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}
+      E2E_CLERK_USER_ID: ${{ secrets.E2E_CLERK_USER_ID }}
+      E2E_CLERK_USER_EMAIL: ${{ secrets.E2E_CLERK_USER_EMAIL }}
+      E2E_CLERK_USER_PASSWORD: ${{ secrets.E2E_CLERK_USER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Install backend deps
+        working-directory: backend
+        run: npm ci
+      - name: Migrate + seed test database
+        working-directory: backend
+        run: |
+          npx prisma migrate deploy
+          npx ts-node prisma/e2e-seed.ts
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci
+      - name: Install Playwright browser
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Run E2E
+        working-directory: frontend
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 7

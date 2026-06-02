@@ -1,47 +1,66 @@
-# E2E Testing Plan
+# E2E Testing — Interview Happy Path
 
-The intended E2E suite is a Playwright interview happy path that runs the real Next.js frontend, real NestJS backend, and a real Postgres database. The only mocked pieces are the browser voice SDK and the LLM evaluator, so the route, auth, database, and evaluation persistence paths stay realistic.
+A Playwright suite that runs the **real** Next.js frontend, **real** NestJS backend, and **real** Postgres. The only fakes are the browser voice SDK and the LLM evaluator, so routing, auth, the database, and evaluation persistence all run for real.
 
-## Current Status
+## What's mocked (and how)
 
-The backend deterministic hook is implemented:
+| Piece | Mechanism | Why |
+|---|---|---|
+| ElevenLabs voice SDK | `NEXT_PUBLIC_E2E=1` swaps `useInterviewConversation` → `useFakeConversation` (a deterministic connect → scripted transcript → disconnect stub). Production imports the real `@elevenlabs/react` hook untouched. | No real WebSocket/mic/voice in CI. |
+| LLM evaluator (Gemini) | `EVAL_FAKE=1` on the backend returns a fixed scorecard **and** skips the ElevenLabs transcript fetch (`fakeConversationSummary`). | Deterministic, no external API. |
+| Auth | `@clerk/testing` testing token + programmatic sign-in of a seeded Clerk **test** user. | Bypass bot protection; no UI password typing. |
 
-- Set `EVAL_FAKE=1` on the backend.
-- Evaluation returns a stable scorecard without calling Gemini.
-- This keeps local and CI E2E runs deterministic.
+Everything else — interview creation, the evaluation queue, status transitions, persistence, the results page — is the real code path.
 
-Playwright package installation was blocked in this environment by registry/network access, so the runnable Playwright config/spec was not added to avoid committing a package-lock mismatch. Install the missing dev dependencies first, then add the suite.
+## Files
+
+- `frontend/playwright.config.ts` — two `webServer`s (backend `start:dev` with `EVAL_FAKE=1`; frontend `dev` with `NEXT_PUBLIC_E2E=1`), `globalSetup`, `chromium` project, mic permission granted.
+- `frontend/e2e/global-setup.ts` — `clerkSetup()` (fetches the Clerk testing token).
+- `frontend/e2e/interview-happy-path.spec.ts` — the test (skips itself if the Clerk test-user env is absent).
+- `frontend/components/interview/use-fake-conversation.ts` / `use-interview-conversation.ts` — the voice-SDK seam.
+- `backend/prisma/e2e-seed.ts` — upserts the Clerk test user as a CANDIDATE with a basic profile.
+- Room controls carry stable `data-testid`s: `start-interview`, `end-interview`.
+
+## Required env (test instances only)
+
+| Var | Where | Notes |
+|---|---|---|
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | both | Clerk **test** instance keys. |
+| `E2E_CLERK_USER_ID`, `E2E_CLERK_USER_EMAIL`, `E2E_CLERK_USER_PASSWORD` | both | A seeded Clerk test user. ID feeds the DB seed; email/password drive sign-in. |
+| `DATABASE_URL` | backend | A **test** Postgres (never a real DB — the seed writes to it). |
+| `EVAL_FAKE=1`, `NEXT_PUBLIC_E2E=1` | set by the config/CI | Deterministic mode. |
+
+## Run locally
 
 ```bash
+# 1. Install the Playwright browser (deps are already in package.json)
 cd frontend
-npm install -D @playwright/test @clerk/testing
 npx playwright install --with-deps chromium
+
+# 2. Migrate + seed the TEST database
+cd ../backend
+DATABASE_URL=<test-db> E2E_CLERK_USER_ID=user_... E2E_CLERK_USER_EMAIL=... \
+  npx prisma migrate deploy && npx ts-node prisma/e2e-seed.ts
+
+# 3. Run (Playwright boots both servers via webServer)
+cd ../frontend
+npm run test:e2e          # or: npm run test:e2e:ui
 ```
 
-## Target Happy Path
+If a non-`EVAL_FAKE` backend is already running on port 3000, Playwright reuses it locally and the eval will hit real services — stop it first, or set `E2E_BACKEND_PORT`.
 
-1. Start Postgres and apply Prisma migrations.
-2. Start the Nest backend with:
-   - `EVAL_FAKE=1`
-   - test Clerk keys
-   - test database URL
-3. Start the Next frontend with:
-   - `NEXT_PUBLIC_BACKEND_URL=http://localhost:3000`
-   - test Clerk publishable key
-4. Sign in through Clerk test helpers.
-5. Create/start an interview.
-6. Stub only the ElevenLabs browser SDK so the room can connect, produce a small transcript, and end.
-7. End the interview.
-8. Assert the deterministic `/interview/:id/results` scorecard renders.
+## CI
 
-## Suggested Files After Dependencies Are Installed
+A gated `e2e` job in `.github/workflows/ci.yml`:
+- runs only when repo **variable** `RUN_E2E=true` (so default CI / forks without secrets stay green),
+- spins up a Postgres service container, migrates + seeds, installs the chromium browser, and runs `npm run test:e2e`,
+- reads Clerk test keys + the test-user creds from repo **secrets** (`E2E_CLERK_*`),
+- uploads the Playwright report on failure.
 
-- `frontend/playwright.config.ts`
-- `frontend/e2e/interview-happy-path.spec.ts`
-- GitHub Actions `e2e` job with a Postgres service container
+To enable: set the `RUN_E2E` variable and the `E2E_CLERK_PUBLISHABLE_KEY` / `E2E_CLERK_SECRET_KEY` / `E2E_CLERK_USER_ID` / `E2E_CLERK_USER_EMAIL` / `E2E_CLERK_USER_PASSWORD` secrets.
 
-## CI Notes
+## First-run note
 
-Use a separate E2E job instead of folding this into the existing frontend unit-test job. The E2E job should run after backend/frontend build jobs pass and should own its database lifecycle.
+A couple of setup-page selectors in the spec (the Technical category card, the generate/start labels) are marked `TODO(first-run)` — they may need light tuning the first time the suite runs against the live UI. The room controls use stable `data-testid`s and shouldn't need changes.
 
-The deterministic evaluator hook is intentionally gated by `EVAL_FAKE=1`; never enable it in production.
+The deterministic evaluator hook is gated by `EVAL_FAKE=1` and must **never** be enabled in production.
