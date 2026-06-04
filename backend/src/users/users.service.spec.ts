@@ -218,6 +218,59 @@ describe('UsersService', () => {
     });
   });
 
+  // ── onboarding ────────────────────────────────────────────────────────────
+
+  describe('onboarding', () => {
+    it('returns null timestamps when never seen', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({ onboarding: null });
+
+      await expect(service.getOnboarding('user_1')).resolves.toEqual({
+        completedAt: null,
+        dismissedAt: null,
+      });
+    });
+
+    it('normalizes a stored state into strict timestamps', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        onboarding: { completedAt: '2026-06-01T10:00:00.000Z', extra: 'x' },
+      });
+
+      await expect(service.getOnboarding('user_1')).resolves.toEqual({
+        completedAt: '2026-06-01T10:00:00.000Z',
+        dismissedAt: null,
+      });
+    });
+
+    it('stamps completedAt without clobbering an existing dismissedAt', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        onboarding: { dismissedAt: '2026-05-01T00:00:00.000Z' },
+      });
+      mockPrismaService.user.update.mockImplementation(
+        (args: { data: { onboarding: unknown } }) =>
+          Promise.resolve({ onboarding: args.data.onboarding }),
+      );
+
+      const result = await service.updateOnboarding('user_1', {
+        completed: true,
+      });
+
+      expect(result.dismissedAt).toBe('2026-05-01T00:00:00.000Z');
+      expect(typeof result.completedAt).toBe('string');
+      expect(result.completedAt).not.toBeNull();
+    });
+
+    it('throws NotFoundException when the user is missing', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue(null);
+
+      await expect(service.getOnboarding('ghost')).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(
+        service.updateOnboarding('ghost', { dismissed: true }),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
   // ── updateRole ──────────────────────────────────────────────────────────
 
   describe('updateRole', () => {

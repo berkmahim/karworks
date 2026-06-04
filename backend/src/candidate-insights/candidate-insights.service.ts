@@ -41,6 +41,11 @@ import {
   ProgressSummaryDto,
 } from './dto/progress-response.dto';
 import { SkillGapDto, SkillGapResponseDto } from './dto/skill-gap-response.dto';
+import {
+  LearningLoopDrillDto,
+  LearningLoopResponseDto,
+  RepeatInterviewRecommendationDto,
+} from './dto/learning-loop-response.dto';
 
 const PROFILE_INCLUDE = {
   projects: true,
@@ -569,6 +574,206 @@ export class CandidateInsightsService {
           : `${gaps.length} skill${gaps.length === 1 ? '' : 's'} need focus. Start with ${gaps[0].skill}.`;
 
     return { gaps, strengths, focusInterviewId, summary };
+  }
+
+  /**
+   * Single next-action plan for the candidate learning loop. This stitches the
+   * existing progress and skill-gap read models into drills, a one-week roadmap,
+   * and a recommended repeat interview so the UI can move candidates from
+   * "review report" to "practice the next loop" without another LLM call.
+   */
+  async getLearningLoop(userId: string): Promise<LearningLoopResponseDto> {
+    const [progress, skills] = await Promise.all([
+      this.getProgress(userId),
+      this.getSkillGaps(userId),
+    ]);
+
+    const latestPoint =
+      progress.timeline.length > 0
+        ? progress.timeline[progress.timeline.length - 1]
+        : null;
+
+    if (!progress.summary || !latestPoint) {
+      return {
+        summary:
+          'Complete one evaluated interview to unlock a personalized practice loop.',
+        readiness: 'start',
+        drills: this.starterDrills(),
+        weeklyRoadmap: [
+          'Complete one calibrated interview in your target role.',
+          'Upload or update your CV so the scorecard can compare claims against answers.',
+          'Review the scorecard and turn the lowest skill axis into a focused drill.',
+        ],
+        repeatInterview: {
+          category: InterviewCategory.TECHNICAL,
+          difficulty: InterviewDifficulty.MID,
+          target: 'Create the first baseline scorecard.',
+          reason:
+            'A baseline interview is required before Karworks can detect your trend and weakest skills.',
+          sourceInterviewId: null,
+        },
+      };
+    }
+
+    const focusItems =
+      skills.gaps.length > 0
+        ? skills.gaps.slice(0, 3)
+        : skills.strengths.slice(0, 2);
+    const drills =
+      focusItems.length > 0
+        ? focusItems.map((skill) =>
+            this.drillForSkill(skill, skills.focusInterviewId),
+          )
+        : this.starterDrills();
+    const primary = skills.gaps[0] ?? skills.strengths[0] ?? null;
+    const readiness = this.readinessBucket(
+      progress.summary.latestOverall,
+      skills.gaps.length,
+    );
+    const repeatInterview = this.repeatRecommendation(
+      latestPoint,
+      primary,
+      skills.focusInterviewId,
+    );
+
+    return {
+      summary: this.learningLoopSummary(progress.summary, skills.gaps.length),
+      readiness,
+      drills,
+      weeklyRoadmap: this.weeklyRoadmap(drills, repeatInterview),
+      repeatInterview,
+    };
+  }
+
+  private starterDrills(): LearningLoopDrillDto[] {
+    return [
+      {
+        skill: 'Role narrative',
+        category: InterviewCategory.HR,
+        priority: 'developing',
+        prompt:
+          'Prepare a concise 60-second introduction that links your background to the target role.',
+        exercise:
+          'Record it once, remove filler, then repeat with one concrete project result.',
+        estimatedMinutes: 15,
+        linkedInterviewId: null,
+      },
+      {
+        skill: 'Technical baseline',
+        category: InterviewCategory.TECHNICAL,
+        priority: 'developing',
+        prompt:
+          'Pick one core technology from your profile and explain a tradeoff you handled with it.',
+        exercise:
+          'Write three bullets: context, decision, measurable impact. Practice out loud.',
+        estimatedMinutes: 20,
+        linkedInterviewId: null,
+      },
+    ];
+  }
+
+  private drillForSkill(
+    skill: SkillGapDto,
+    linkedInterviewId: string | null,
+  ): LearningLoopDrillDto {
+    const isFocus = skill.priority === 'focus';
+    return {
+      skill: skill.skill,
+      category: skill.category,
+      priority: skill.priority,
+      prompt: isFocus
+        ? `Rebuild your weakest ${skill.skill} answer with a concrete example, tradeoff, and result.`
+        : `Turn ${skill.skill} from developing into reliable interview evidence.`,
+      exercise: isFocus
+        ? 'Write a 5-bullet answer, answer it aloud in 90 seconds, then add one edge-case follow-up.'
+        : 'Prepare two proof stories and one follow-up question you expect an interviewer to ask.',
+      estimatedMinutes: isFocus ? 30 : 20,
+      linkedInterviewId,
+    };
+  }
+
+  private readinessBucket(
+    latestOverall: number,
+    gapCount: number,
+  ): LearningLoopResponseDto['readiness'] {
+    if (latestOverall >= 82 && gapCount <= 1) return 'ready';
+    if (latestOverall >= 66) return 'improving';
+    return 'needs_focus';
+  }
+
+  private learningLoopSummary(
+    summary: ProgressSummaryDto,
+    gapCount: number,
+  ): string {
+    const direction =
+      summary.trendDirection === 'up'
+        ? `up ${summary.trend} points`
+        : summary.trendDirection === 'down'
+          ? `down ${Math.abs(summary.trend)} points`
+          : 'holding steady';
+    if (gapCount === 0) {
+      return `Your latest overall score is ${summary.latestOverall} and your trend is ${direction}. Keep reinforcing strengths with a calibrated retry.`;
+    }
+    return `Your latest overall score is ${summary.latestOverall}, trend is ${direction}, and ${gapCount} tracked skill${gapCount === 1 ? '' : 's'} need focused practice.`;
+  }
+
+  private repeatRecommendation(
+    latestPoint: ProgressPointDto,
+    primary: SkillGapDto | null,
+    focusInterviewId: string | null,
+  ): RepeatInterviewRecommendationDto {
+    const category = primary?.category ?? latestPoint.category;
+    const difficulty =
+      latestPoint.overallScore >= 86
+        ? this.raiseDifficulty(latestPoint.difficulty)
+        : (latestPoint.difficulty ?? InterviewDifficulty.MID);
+    return {
+      category,
+      difficulty,
+      target: primary
+        ? `Retest ${primary.skill} with stricter follow-ups.`
+        : 'Validate that your strongest answers stay consistent under pressure.',
+      reason: primary
+        ? `${primary.skill} is the clearest signal to improve before the next attempt.`
+        : 'No major gap is currently detected, so the next loop should verify consistency.',
+      sourceInterviewId: focusInterviewId ?? latestPoint.interviewId,
+    };
+  }
+
+  private raiseDifficulty(
+    current: InterviewDifficulty | null,
+  ): InterviewDifficulty {
+    switch (current) {
+      case InterviewDifficulty.INTERN:
+      case InterviewDifficulty.JUNIOR:
+        return InterviewDifficulty.MID;
+      case InterviewDifficulty.MID:
+        return InterviewDifficulty.SENIOR;
+      case InterviewDifficulty.SENIOR:
+      case InterviewDifficulty.STAFF:
+        return InterviewDifficulty.STAFF;
+      default:
+        return InterviewDifficulty.MID;
+    }
+  }
+
+  private weeklyRoadmap(
+    drills: LearningLoopDrillDto[],
+    repeat: RepeatInterviewRecommendationDto,
+  ): string[] {
+    const first = drills[0];
+    const second = drills[1];
+    return [
+      first
+        ? `Day 1: Complete the ${first.skill} drill and save the strongest 90-second answer.`
+        : 'Day 1: Review your latest scorecard and pick one answer to rewrite.',
+      second
+        ? `Day 2: Practice ${second.skill} with two proof stories and one follow-up.`
+        : 'Day 2: Prepare a second proof story for your target role.',
+      'Day 3: Update your CV/profile evidence for the claims that came up in the scorecard.',
+      'Day 4: Run a timed mock answer set: intro, technical depth, and one behavioural story.',
+      `Day 5: Repeat a ${repeat.category.toLowerCase().replace(/_/g, ' ')} interview at ${repeat.difficulty.toLowerCase()} level.`,
+    ];
   }
 
   private skillActionHint(

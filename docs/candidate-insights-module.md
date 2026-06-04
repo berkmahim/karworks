@@ -26,6 +26,8 @@ The module powers these feature tracks:
 - Skill-gap tracker: per-axis skill ratings aggregated across all sessions,
   bucketed into focus/developing/strong, weakest first, with a learning-plan
   deep link (`focusInterviewId`).
+- Next practice loop: combines progress trend and skill-gap data into
+  weak-skill drills, a one-week roadmap, and a recommended repeat interview.
 
 ## API Surface
 
@@ -41,6 +43,7 @@ subject as the candidate id.
 | `GET` | `/candidate-insights/interviews/:id/replay-insights` | Returns replay moments and practice prompts for one owned interview. |
 | `GET` | `/candidate-insights/progress` | Returns the score timeline, roll-up summary, and per-category breakdown. |
 | `GET` | `/candidate-insights/skill-gaps` | Returns weakest-first skill gaps, strengths, and a learning-plan deep link. |
+| `GET` | `/candidate-insights/learning-loop` | Returns weak-skill drills, weekly roadmap, and a retry recommendation. |
 
 ## Data Flow
 
@@ -82,6 +85,13 @@ axes weakest-first (capped at 8); `strengths` are strong axes (capped at 8).
 "build a learning plan" straight from a gap. Coding `skillRatings` (nested inside
 the code-review JSON) are deliberately excluded in v1 for simplicity.
 
+The learning loop reuses progress + skill gaps rather than introducing another
+storage model. With no evaluated interview it returns starter drills and a
+baseline technical-interview recommendation. Once scorecards exist, it converts
+the weakest tracked axes into practice drills, chooses the repeat category from
+the primary gap, raises difficulty after high-scoring sessions, and emits a
+five-step weekly roadmap.
+
 ## Design Constraints
 
 - No schema migration in v1. The module derives value from already persisted
@@ -106,6 +116,8 @@ the code-review JSON) are deliberately excluded in v1 for simplicity.
 - replay moment and prompt generation;
 - progress empty state, timeline ordering, summary trend, and category roll-up;
 - skill-gap empty state, focus/strength bucketing, and cross-session averaging.
+- learning-loop starter state, focused drill generation, retry recommendation,
+  and difficulty raising after high-scoring sessions.
 
 The frontend typed clients live in `frontend/lib/api.ts` and are covered in
 `frontend/__tests__/lib/api.test.ts`.
@@ -118,8 +130,10 @@ The frontend typed clients live in `frontend/lib/api.ts` and are covered in
   scorecard loads and displays the 7-day plan below question coaching.
 - `/interview/[id]/replay` reads replay intelligence alongside the transcript
   and evaluation, then shows the top review moment and next practice prompt.
-- `/growth` reads `/candidate-insights/progress` and `/candidate-insights/skill-gaps`
-  to render the candidate growth dashboard: progress summary, score timeline,
-  per-category breakdown, and the skill-gap tracker with a "build a learning
-  plan" deep link. An empty history shows a "start an interview" call to action.
-  The page is reachable from the candidate sidebar ("Growth", `TrendingUp` icon).
+- `/growth` reads `/candidate-insights/progress`,
+  `/candidate-insights/skill-gaps`, and `/candidate-insights/learning-loop` to
+  render the candidate growth dashboard: next practice loop, progress summary,
+  score timeline, per-category breakdown, and the skill-gap tracker with a
+  "build a learning plan" deep link. An empty history shows a "start an
+  interview" call to action. The page is reachable from the candidate sidebar
+  ("Growth", `TrendingUp` icon).

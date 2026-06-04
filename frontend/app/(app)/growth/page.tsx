@@ -5,7 +5,10 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import {
   ArrowRight,
+  CheckCircle2,
+  Clock3,
   Minus,
+  Repeat2,
   Sparkles,
   TrendingDown,
   TrendingUp,
@@ -24,6 +27,8 @@ import { useLanguage } from "@/components/providers/language-provider";
 import {
   fetchProgress,
   fetchSkillGaps,
+  fetchLearningLoop,
+  type LearningLoopResponse,
   type ProgressResponse,
   type SkillGap,
   type SkillGapResponse,
@@ -53,6 +58,7 @@ export default function GrowthPage() {
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState<ProgressResponse | null>(null);
   const [skills, setSkills] = useState<SkillGapResponse | null>(null);
+  const [loop, setLoop] = useState<LearningLoopResponse | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -62,13 +68,15 @@ export default function GrowthPage() {
         if (alive) setLoading(false);
         return;
       }
-      const [p, s] = await Promise.all([
+      const [p, s, l] = await Promise.all([
         fetchProgress(token),
         fetchSkillGaps(token),
+        fetchLearningLoop(token),
       ]);
       if (!alive) return;
       setProgress(p);
       setSkills(s);
+      setLoop(l);
       setLoading(false);
     })();
     return () => {
@@ -121,6 +129,8 @@ export default function GrowthPage() {
         </h1>
         <p className="text-sm text-muted-foreground">{t("growth.subtitle")}</p>
       </header>
+
+      {loop ? <LearningLoopCard loop={loop} /> : null}
 
       {/* Summary */}
       <Card>
@@ -287,6 +297,103 @@ export default function GrowthPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function LearningLoopCard({ loop }: { loop: LearningLoopResponse }) {
+  const { t } = useLanguage();
+  const firstDrills = loop.drills.slice(0, 3);
+  return (
+    <Card className="overflow-hidden border-primary/20 bg-primary/5">
+      <CardHeader>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Repeat2 className="h-4 w-4 text-primary" />
+              {t("growth.loop.title")}
+              <InfoHint content={t("growth.loop.hint")} />
+            </CardTitle>
+            <CardDescription className="mt-1 max-w-3xl">
+              {loop.summary}
+            </CardDescription>
+          </div>
+          <Badge variant="outline">{t(`growth.loop.${loop.readiness}`)}</Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
+        <section className="grid gap-3">
+          <h3 className="text-sm font-semibold text-foreground">
+            {t("growth.loop.drills")}
+          </h3>
+          {firstDrills.map((drill) => (
+            <div
+              key={`${drill.category}-${drill.skill}`}
+              className="rounded-xl border border-border bg-background/70 p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-medium text-foreground">{drill.skill}</p>
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <Clock3 className="h-3.5 w-3.5" />
+                  {drill.estimatedMinutes} min
+                </span>
+              </div>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {drill.prompt}
+              </p>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                {drill.exercise}
+              </p>
+            </div>
+          ))}
+        </section>
+
+        <section className="grid gap-3">
+          <h3 className="text-sm font-semibold text-foreground">
+            {t("growth.loop.repeat")}
+          </h3>
+          <div className="rounded-xl border border-border bg-background/70 p-4">
+            <p className="text-sm font-medium text-foreground">
+              {loop.repeatInterview.category} ·{" "}
+              {loop.repeatInterview.difficulty}
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {loop.repeatInterview.target}
+            </p>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              {loop.repeatInterview.reason}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button asChild size="sm">
+                <Link href="/start">
+                  {t("growth.loop.startRetry")}
+                  <ArrowRight className="ml-1.5 h-4 w-4" />
+                </Link>
+              </Button>
+              {loop.repeatInterview.sourceInterviewId ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link
+                    href={`/interview/${loop.repeatInterview.sourceInterviewId}/results`}
+                  >
+                    {t("growth.loop.reviewSource")}
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+          </div>
+          <ol className="grid gap-2">
+            {loop.weeklyRoadmap.slice(0, 5).map((item) => (
+              <li
+                key={item}
+                className="grid grid-cols-[auto_1fr] gap-2 text-xs text-muted-foreground"
+              >
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 text-primary" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </CardContent>
+    </Card>
   );
 }
 

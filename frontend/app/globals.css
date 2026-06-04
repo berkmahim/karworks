@@ -465,3 +465,47 @@ html[data-density="compact"] td {
     padding: 0 !important;
   }
 }
+
+/* ── Onboarding spotlight tour (driver.js) — themed to app tokens ────────── */
+.driver-popover.driverjs-theme {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 0.28);
+}
+.driver-popover.driverjs-theme .driver-popover-title {
+  color: var(--popover-foreground);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.driver-popover.driverjs-theme .driver-popover-description {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.driver-popover.driverjs-theme .driver-popover-progress-text {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.driver-popover.driverjs-theme .driver-popover-navigation-btns button {
+  background-color: var(--muted);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  text-shadow: none;
+  font-weight: 500;
+}
+.driver-popover.driverjs-theme
+  .driver-popover-navigation-btns
+  button.driver-popover-next-btn {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-color: transparent;
+}
+.driver-popover.driverjs-theme .driver-popover-close-btn {
+  color: var(--muted-foreground);
+}
+.driver-popover.driverjs-theme .driver-popover-arrow {
+  border-color: var(--popover);
+}

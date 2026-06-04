@@ -3,9 +3,10 @@
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { OrganizationSwitcher } from "@clerk/nextjs";
-import { Building2, ChevronRight, Zap } from "lucide-react";
+import { Building2, ChevronRight, Compass, Zap } from "lucide-react";
 import { useLanguage } from "@/components/providers/language-provider";
 import { NotificationBell } from "@/components/layout/notification-bell";
+import { useOnboardingTour } from "@/components/onboarding/onboarding-provider";
 import type { MessageKey } from "@/lib/i18n";
 
 const BREADCRUMB_MAP: Record<string, MessageKey> = {
@@ -64,6 +65,7 @@ export function TopHeader({
 }) {
   const pathname = usePathname();
   const { t } = useLanguage();
+  const { start: startTour } = useOnboardingTour();
   const crumbs = buildBreadcrumbs(pathname, t);
 
   return (
@@ -87,27 +89,38 @@ export function TopHeader({
         ))}
       </nav>
 
-      {/* Right cluster: notifications + credits */}
+      {/* Right cluster: tour launcher + notifications + credits */}
       <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={startTour}
+          aria-label={t("onboarding.launch")}
+          title={t("onboarding.launch")}
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background/60 text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <Compass className="h-[18px] w-[18px]" />
+        </button>
         {variant === "recruiter" ? (
           <>
             <div className="hidden items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-primary sm:flex">
               <Building2 className="h-3.5 w-3.5" />
               <span>{t("nav.team")}</span>
             </div>
-            <OrganizationSwitcher
-              hidePersonal
-              afterCreateOrganizationUrl="/recruiter"
-              afterSelectOrganizationUrl="/recruiter"
-              appearance={{
-                elements: {
-                  rootBox: "flex items-center",
-                  organizationSwitcherTrigger:
-                    "rounded-lg border border-border bg-muted/60 px-2.5 py-1.5 text-foreground hover:bg-muted",
-                  organizationPreviewMainIdentifier: "text-foreground",
-                },
-              }}
-            />
+            <div data-tour="org-switcher" className="flex items-center">
+              <OrganizationSwitcher
+                hidePersonal
+                afterCreateOrganizationUrl="/recruiter"
+                afterSelectOrganizationUrl="/recruiter"
+                appearance={{
+                  elements: {
+                    rootBox: "flex items-center",
+                    organizationSwitcherTrigger:
+                      "rounded-lg border border-border bg-muted/60 px-2.5 py-1.5 text-foreground hover:bg-muted",
+                    organizationPreviewMainIdentifier: "text-foreground",
+                  },
+                }}
+              />
+            </div>
           </>
         ) : (
           <>

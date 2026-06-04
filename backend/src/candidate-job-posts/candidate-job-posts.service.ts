@@ -336,11 +336,53 @@ export class CandidateJobPostsService {
       languageRequirements: row.languageRequirements,
       softSkills: row.softSkills,
       matchScore: row.matchScore,
+      fitSummary: this.fitSummary(row),
+      interviewFocusAreas: this.interviewFocusAreas(row),
       skillGaps: row.skillGaps,
       preparationRoadmap: row.preparationRoadmap,
       lastSequentialInterviewId: row.lastSequentialInterviewId,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
+  }
+
+  private fitSummary(row: CandidateJobPost): string {
+    const title = row.jobTitle ?? 'this role';
+    if (row.matchScore >= 80) {
+      return `Strong fit for ${title}: your saved profile already covers most required signals. Use the interview to prove depth, tradeoffs, and recent hands-on examples.`;
+    }
+    if (row.matchScore >= 60) {
+      const gap = row.skillGaps[0];
+      return gap
+        ? `Moderate fit for ${title}: the core profile is close, but ${gap} should be prepared before the interview.`
+        : `Moderate fit for ${title}: the role has enough overlap to practice, but add sharper proof stories for the most important responsibilities.`;
+    }
+    return `Stretch fit for ${title}: the posting mentions several requirements outside your saved profile. Treat this as a preparation sprint before relying on the final score.`;
+  }
+
+  private interviewFocusAreas(row: CandidateJobPost): string[] {
+    const gaps = row.skillGaps
+      .slice(0, 3)
+      .map((gap) => `Validate ramp-up plan for ${gap}`);
+    const responsibilities = row.responsibilities
+      .slice(0, 2)
+      .map((item) => `Probe evidence for: ${item}`);
+    const softSkills = row.softSkills
+      .slice(0, 2)
+      .map((skill) => `Assess ${skill} with a concrete past example`);
+    const techDepth = row.technologies
+      .slice(0, 2)
+      .map((tech) => `Check hands-on depth in ${tech}`);
+    const combined = [
+      ...gaps,
+      ...responsibilities,
+      ...softSkills,
+      ...techDepth,
+    ];
+    return combined.length > 0
+      ? combined.slice(0, 6)
+      : [
+          'Establish role baseline and ask follow-ups from the pasted job description',
+        ];
   }
 }

@@ -9,6 +9,7 @@ import {
   fetchReplayInsights,
   fetchProgress,
   fetchSkillGaps,
+  fetchLearningLoop,
   fetchNotifications,
   fetchUnreadNotificationCount,
   markNotificationRead,
@@ -21,6 +22,8 @@ import {
   renameCandidateJobPost,
   startCandidateJobPostInterview,
   submitVisualSignals,
+  fetchOnboarding,
+  updateOnboarding,
   syncAuthenticatedUser,
   fetchJobs,
   fetchPublicJob,
@@ -402,6 +405,42 @@ describe("candidate insight fetchers", () => {
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining("/candidate-insights/skill-gaps"),
       expect.any(Object),
+    );
+  });
+
+  it("fetches the next candidate learning loop", async () => {
+    const payload = {
+      summary: "Focus on system design next.",
+      readiness: "improving",
+      drills: [
+        {
+          skill: "System design",
+          category: "TECHNICAL",
+          priority: "focus",
+          prompt: "Rebuild the answer.",
+          exercise: "Practice aloud.",
+          estimatedMinutes: 30,
+          linkedInterviewId: "int_1",
+        },
+      ],
+      weeklyRoadmap: ["Day 1: Drill system design."],
+      repeatInterview: {
+        category: "TECHNICAL",
+        difficulty: "MID",
+        target: "Retest system design.",
+        reason: "It is the weakest tracked axis.",
+        sourceInterviewId: "int_1",
+      },
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchLearningLoop("mock-token")).resolves.toEqual(payload);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining("/candidate-insights/learning-loop"),
+      expect.objectContaining({
+        headers: { Authorization: "Bearer mock-token" },
+        cache: "no-store",
+      }),
     );
   });
 });
@@ -1081,6 +1120,52 @@ describe("interview visual signal helpers", () => {
         }),
       ],
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Onboarding tour state
+// ---------------------------------------------------------------------------
+
+describe("onboarding helpers", () => {
+  it("fetches onboarding state", async () => {
+    const payload = { completedAt: null, dismissedAt: null };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchOnboarding("tok")).resolves.toEqual(payload);
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain("/users/me/onboarding");
+    expect(options.headers).toMatchObject({ Authorization: "Bearer tok" });
+  });
+
+  it("falls back to 'never seen' when the request fails", async () => {
+    mockFetch.mockResolvedValue({ ok: false, text: async () => "boom" });
+
+    await expect(fetchOnboarding("tok")).resolves.toEqual({
+      completedAt: null,
+      dismissedAt: null,
+    });
+  });
+
+  it("PATCHes the completed flag", async () => {
+    const payload = { completedAt: "2026-06-01T10:00:00.000Z", dismissedAt: null };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(updateOnboarding("tok", { completed: true })).resolves.toEqual(
+      payload,
+    );
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain("/users/me/onboarding");
+    expect(options.method).toBe("PATCH");
+    expect(JSON.parse(options.body)).toEqual({ completed: true });
+  });
+
+  it("returns null on a failed update instead of throwing", async () => {
+    mockFetch.mockResolvedValue({ ok: false, text: async () => "nope" });
+
+    await expect(
+      updateOnboarding("tok", { dismissed: true }),
+    ).resolves.toBeNull();
   });
 });
 

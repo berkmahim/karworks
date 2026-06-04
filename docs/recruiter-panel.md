@@ -95,7 +95,10 @@ Recruiter routes are protected by `ClerkAuthGuard` and `RecruiterGuard`.
   toggle (`components/recruiter/candidates-view.tsx`) switches between a
   drag-and-drop **kanban board** (`pipeline-kanban.tsx`, default) and the
   sortable **leaderboard** table (`candidate-leaderboard.tsx`). Both consume the
-  same org-scoped read model so switching never re-fetches.
+  same org-scoped read model so switching never re-fetches. The page starts with
+  a workflow summary strip showing review-ready candidates, in-progress
+  pipelines, high-score candidates still marked `NEW`, and candidates with
+  enough score signal for comparison.
 - `/recruiter/candidates/[id]` is the candidate drill-down: leaderboard names
   link here to show per-stage scorecards (score, strengths, weaknesses,
   detailed feedback and skill axes), backed by

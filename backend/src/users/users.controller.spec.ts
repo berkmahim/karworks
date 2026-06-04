@@ -129,6 +129,33 @@ describe('UsersController (authorization)', () => {
     });
   });
 
+  describe('users/me/onboarding', () => {
+    it('reads the caller’s own onboarding state', async () => {
+      const state = { completedAt: null, dismissedAt: null };
+      service.getOnboarding.mockResolvedValue(state);
+
+      await expect(controller.getOnboarding(req('user_self'))).resolves.toBe(
+        state,
+      );
+      expect(service.getOnboarding).toHaveBeenCalledWith('user_self');
+    });
+
+    it('updates the caller’s own onboarding state (self-scoped to the JWT)', async () => {
+      const state = {
+        completedAt: '2026-06-01T10:00:00.000Z',
+        dismissedAt: null,
+      };
+      service.updateOnboarding.mockResolvedValue(state);
+
+      await expect(
+        controller.updateOnboarding(req('user_self'), { completed: true }),
+      ).resolves.toBe(state);
+      expect(service.updateOnboarding).toHaveBeenCalledWith('user_self', {
+        completed: true,
+      });
+    });
+  });
+
   describe('POST /users/sync', () => {
     it('rejects syncing a record for a different Clerk account', () => {
       expect(() =>

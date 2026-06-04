@@ -307,6 +307,90 @@ describe('CandidateInsightsService', () => {
       expect(result.focusInterviewId).toBe('int_2');
     });
   });
+
+  describe('getLearningLoop', () => {
+    it('returns starter drills before the first evaluated interview', async () => {
+      prisma.interview.findMany.mockResolvedValue([]);
+
+      const result = await service.getLearningLoop('user_1');
+
+      expect(result.readiness).toBe('start');
+      expect(result.drills[0]).toMatchObject({
+        skill: 'Role narrative',
+        linkedInterviewId: null,
+      });
+      expect(result.repeatInterview).toMatchObject({
+        category: InterviewCategory.TECHNICAL,
+        difficulty: InterviewDifficulty.MID,
+        sourceInterviewId: null,
+      });
+    });
+
+    it('combines progress and skill gaps into drills and a repeat recommendation', async () => {
+      prisma.interview.findMany.mockResolvedValue([
+        interviewFixture({ overallScore: 58 }),
+        {
+          ...interviewFixture({ overallScore: 72 }),
+          id: 'int_2',
+          createdAt: new Date('2026-05-10T00:00:00.000Z'),
+          difficulty: InterviewDifficulty.MID,
+          evaluation: {
+            ...interviewFixture({ overallScore: 72 }).evaluation,
+            skillRatings: [
+              {
+                skill: 'System design',
+                score: 52,
+                summary: 'Needs stronger trade-offs.',
+              },
+            ],
+          },
+        },
+      ]);
+
+      const result = await service.getLearningLoop('user_1');
+
+      expect(result.readiness).toBe('improving');
+      expect(result.summary).toContain('trend is up 14 points');
+      expect(result.drills[0]).toMatchObject({
+        skill: 'System design',
+        category: InterviewCategory.TECHNICAL,
+        priority: 'focus',
+        linkedInterviewId: 'int_2',
+      });
+      expect(result.repeatInterview).toMatchObject({
+        category: InterviewCategory.TECHNICAL,
+        difficulty: InterviewDifficulty.MID,
+        sourceInterviewId: 'int_2',
+      });
+      expect(result.weeklyRoadmap.at(-1)).toContain('technical interview');
+    });
+
+    it('raises the retry difficulty after a high-scoring session', async () => {
+      prisma.interview.findMany.mockResolvedValue([
+        {
+          ...interviewFixture({ overallScore: 88 }),
+          difficulty: InterviewDifficulty.MID,
+          evaluation: {
+            ...interviewFixture({ overallScore: 88 }).evaluation,
+            skillRatings: [
+              {
+                skill: 'Communication',
+                score: 88,
+                summary: 'Strong signal.',
+              },
+            ],
+          },
+        },
+      ]);
+
+      const result = await service.getLearningLoop('user_1');
+
+      expect(result.readiness).toBe('ready');
+      expect(result.repeatInterview.difficulty).toBe(
+        InterviewDifficulty.SENIOR,
+      );
+    });
+  });
 });
 
 function interviewFixture(

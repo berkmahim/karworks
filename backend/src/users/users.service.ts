@@ -16,6 +16,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { OnboardingStateDto, UpdateOnboardingDto } from './dto/onboarding.dto';
 import {
   CvAnalysisResponseDto,
   LinkedInOptimizationDto,
@@ -174,6 +175,66 @@ export class UsersService {
       this.logger.error(`Failed to find user ${id}`, error);
       throw error;
     }
+  }
+
+  /**
+   * Read the caller's first-run onboarding tour state. Null timestamps mean
+   * the tour has never been seen, so the frontend auto-runs it.
+   */
+  async getOnboarding(userId: string): Promise<OnboardingStateDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { onboarding: true },
+    });
+    if (!user) {
+      throw new NotFoundException(`User with id ${userId} not found`);
+    }
+    return this.normalizeOnboarding(user.onboarding);
+  }
+
+  /**
+   * Stamp the onboarding tour as completed and/or dismissed (now). Omitted
+   * flags leave their existing timestamp untouched.
+   */
+  async updateOnboarding(
+    userId: string,
+    dto: UpdateOnboardingDto,
+  ): Promise<OnboardingStateDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { onboarding: true },
+    });
+    if (!user) {
+      throw new NotFoundException(`User with id ${userId} not found`);
+    }
+    const current = this.normalizeOnboarding(user.onboarding);
+    const now = new Date().toISOString();
+    const next: OnboardingStateDto = {
+      completedAt: dto.completed ? now : current.completedAt,
+      dismissedAt: dto.dismissed ? now : current.dismissedAt,
+    };
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { onboarding: next as unknown as Prisma.InputJsonValue },
+      select: { onboarding: true },
+    });
+    return this.normalizeOnboarding(updated.onboarding);
+  }
+
+  /** Coerce the stored JSON (or null) into a strict OnboardingStateDto. */
+  private normalizeOnboarding(
+    value: Prisma.JsonValue | null,
+  ): OnboardingStateDto {
+    const record =
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : {};
+    return {
+      completedAt:
+        typeof record.completedAt === 'string' ? record.completedAt : null,
+      dismissedAt:
+        typeof record.dismissedAt === 'string' ? record.dismissedAt : null,
+    };
   }
 
   /**

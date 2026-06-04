@@ -253,6 +253,11 @@ model User {
   interviewLanguage String @default("English")
   interviewType     String @default("Technical") // "Technical" | "Behavioral" | "System Design"
 
+  /// First-run onboarding tour state. JSON `{ completedAt?, dismissedAt? }`
+  /// (ISO strings). Null/absent ⇒ never seen ⇒ the spotlight tour auto-runs.
+  /// Non-PII; rides along in the GDPR export, nothing to scrub on anonymize.
+  onboarding      Json?
+
   // Parsed CV text — extracted from an uploaded resume (PDF/Word) and fed
   // into the Deep Evaluation engine so the AI can cross-reference claims
   // on the CV with what the candidate actually demonstrates in-interview.

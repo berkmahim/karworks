@@ -140,6 +140,50 @@ export async function updateMyProfile(
 }
 
 // ---------------------------------------------------------------------------
+// Onboarding tour state (cross-device "seen/dismissed")
+// ---------------------------------------------------------------------------
+
+export interface OnboardingState {
+  completedAt: string | null;
+  dismissedAt: string | null;
+}
+
+/** Read the caller's onboarding state. Falls back to "never seen" on error. */
+export async function fetchOnboarding(token: string): Promise<OnboardingState> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/users/me/onboarding`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return { completedAt: null, dismissedAt: null };
+    return (await res.json()) as OnboardingState;
+  } catch {
+    return { completedAt: null, dismissedAt: null };
+  }
+}
+
+/** Stamp the tour as completed and/or dismissed. Best-effort (never throws). */
+export async function updateOnboarding(
+  token: string,
+  input: { completed?: boolean; dismissed?: boolean },
+): Promise<OnboardingState | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/users/me/onboarding`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as OnboardingState;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // GDPR self-service (Articles 15 / 17 / 20)
 // ---------------------------------------------------------------------------
 
@@ -671,6 +715,32 @@ export interface SkillGapResponse {
   summary: string;
 }
 
+export interface LearningLoopDrill {
+  skill: string;
+  category: InterviewCategory;
+  priority: "focus" | "developing" | "strong";
+  prompt: string;
+  exercise: string;
+  estimatedMinutes: number;
+  linkedInterviewId: string | null;
+}
+
+export interface RepeatInterviewRecommendation {
+  category: InterviewCategory;
+  difficulty: InterviewDifficulty;
+  target: string;
+  reason: string;
+  sourceInterviewId: string | null;
+}
+
+export interface LearningLoopResponse {
+  summary: string;
+  readiness: "start" | "needs_focus" | "improving" | "ready";
+  drills: LearningLoopDrill[];
+  weeklyRoadmap: string[];
+  repeatInterview: RepeatInterviewRecommendation;
+}
+
 export async function fetchProgress(
   token: string,
 ): Promise<ProgressResponse | null> {
@@ -696,6 +766,21 @@ export async function fetchSkillGaps(
     });
     if (!res.ok) return null;
     return (await res.json()) as SkillGapResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchLearningLoop(
+  token: string,
+): Promise<LearningLoopResponse | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/candidate-insights/learning-loop`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as LearningLoopResponse;
   } catch {
     return null;
   }
@@ -2461,6 +2546,8 @@ export interface CandidateJobPost {
   languageRequirements: string[];
   softSkills: string[];
   matchScore: number;
+  fitSummary: string;
+  interviewFocusAreas: string[];
   skillGaps: string[];
   preparationRoadmap: string[];
   lastSequentialInterviewId: string | null;

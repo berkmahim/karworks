@@ -23,6 +23,7 @@ import { PortfolioResponseDto } from './dto/portfolio-response.dto';
 import { ReplayInsightsResponseDto } from './dto/replay-insights-response.dto';
 import { ProgressResponseDto } from './dto/progress-response.dto';
 import { SkillGapResponseDto } from './dto/skill-gap-response.dto';
+import { LearningLoopResponseDto } from './dto/learning-loop-response.dto';
 
 @ApiTags('candidate-insights')
 @ApiBearerAuth('clerk-jwt')
@@ -95,6 +96,22 @@ export class CandidateInsightsController {
   @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
   getSkillGaps(@Req() req: AuthenticatedRequest): Promise<SkillGapResponseDto> {
     return this.insights.getSkillGaps(req.auth.sub);
+  }
+
+  @Get('learning-loop')
+  @ApiOperation({
+    summary: 'Build the candidate’s next practice loop',
+    description:
+      'Combines progress trend, skill gaps, weak-skill drills, and a repeat ' +
+      'interview recommendation into one action plan. Deterministic and based ' +
+      'only on already-persisted scorecard data.',
+  })
+  @ApiResponse({ status: 200, type: LearningLoopResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  getLearningLoop(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<LearningLoopResponseDto> {
+    return this.insights.getLearningLoop(req.auth.sub);
   }
 
   @Get('benchmarks')

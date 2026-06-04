@@ -19,6 +19,13 @@ The model is linked to `User` by `candidateId`. `SequentialInterview.customJobPo
 
 `CandidateJobPostsService` is a deterministic v1 analyzer. On create it trims the pasted posting, extracts structured signals from known skill and responsibility patterns, compares required skills against the candidate profile tech stack, and saves a preparation roadmap. The service intentionally does not call an LLM during save, which keeps the feature fast, predictable, and inexpensive.
 
+Responses include two computed, non-persisted fields:
+
+- `fitSummary` explains whether the posting is a strong, moderate, or stretch
+  fit and names the clearest preparation risk.
+- `interviewFocusAreas` lists what the tailored interview should emphasize,
+  assembled from skill gaps, responsibilities, soft skills, and technologies.
+
 When the candidate starts an interview from a saved job post, the service calls `SequentialInterviewService.createFromCustomJobPost`. That passes the pasted job description into the sequential interview's `targetJobDescription`, which already drives:
 
 - job-description-aware interview planning,
@@ -51,6 +58,7 @@ The dedicated candidate page is `/job-post-interview-builder`. It includes:
 - rename support,
 - extracted requirement and technology chips,
 - match score,
+- fit summary and interview focus areas,
 - skill gap analysis,
 - preparation roadmap, and
 - start/open latest interview actions.

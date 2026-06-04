@@ -40,6 +40,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UserResponseDto } from './dto/user-response.dto';
+import { OnboardingStateDto, UpdateOnboardingDto } from './dto/onboarding.dto';
 import { CvAnalysisResponseDto } from './dto/cv-analysis-response.dto';
 import { AnonymizeAccountResponseDto } from './dto/data-export.dto';
 import { NotFoundException } from '@nestjs/common';
@@ -374,6 +375,40 @@ export class UsersController {
     @Req() req: AuthenticatedRequest,
   ): Promise<AnonymizeAccountResponseDto> {
     return this.gdpr.anonymizeAccount(req.auth.sub);
+  }
+
+  @Get('me/onboarding')
+  @ApiOperation({
+    summary: "Read the caller's onboarding tour state",
+    description:
+      'Returns `{ completedAt, dismissedAt }` (ISO strings or null). Both null ' +
+      'means the first-run spotlight tour should auto-start. Self-scoped to ' +
+      'the Clerk JWT subject.',
+  })
+  @ApiResponse({ status: 200, type: OnboardingStateDto })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  getOnboarding(@Req() req: AuthenticatedRequest): Promise<OnboardingStateDto> {
+    return this.usersService.getOnboarding(req.auth.sub);
+  }
+
+  @Patch('me/onboarding')
+  @ApiOperation({
+    summary: "Update the caller's onboarding tour state",
+    description:
+      'Stamps `completedAt` (when `completed`) and/or `dismissedAt` (when ' +
+      '`dismissed`) to now. Self-scoped to the Clerk JWT subject — no `:id` in ' +
+      'the path, so there is no cross-account surface.',
+  })
+  @ApiResponse({ status: 200, type: OnboardingStateDto })
+  @ApiResponse({ status: 400, description: 'Validation error' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  updateOnboarding(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: UpdateOnboardingDto,
+  ): Promise<OnboardingStateDto> {
+    return this.usersService.updateOnboarding(req.auth.sub, dto);
   }
 
   @Get(':id')

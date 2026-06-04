@@ -141,6 +141,17 @@ export const dictionaries = {
     "growth.skills.priority.focus": "Focus",
     "growth.skills.priority.developing": "Developing",
     "growth.skills.priority.strong": "Strong",
+    "growth.loop.title": "Next practice loop",
+    "growth.loop.hint":
+      "A single action plan built from your score trend and weakest skill axes: what to drill, what to review, and which interview to repeat next.",
+    "growth.loop.drills": "Weak-skill drills",
+    "growth.loop.repeat": "Repeat interview plan",
+    "growth.loop.startRetry": "Start retry",
+    "growth.loop.reviewSource": "Review source scorecard",
+    "growth.loop.start": "Start baseline",
+    "growth.loop.needs_focus": "Needs focus",
+    "growth.loop.improving": "Improving",
+    "growth.loop.ready": "Ready to raise level",
     "growth.trend.up": "Improving",
     "growth.trend.down": "Declining",
     "growth.trend.flat": "Steady",
@@ -152,6 +163,48 @@ export const dictionaries = {
       "Your average score broken down by interview type (e.g. Technical, HR, Coding), so you can see which formats you're strongest in.",
     "growth.timeline.hint":
       "Every evaluated session over time, newest first, with its CV, interview, delivery, and overall scores. Click a row to open the full scorecard.",
+    "onboarding.launch": "Take a tour",
+    "onboarding.next": "Next",
+    "onboarding.back": "Back",
+    "onboarding.done": "Done",
+    "onboarding.skip": "Skip",
+    "onboarding.progress": "{{current}} of {{total}}",
+    "onboarding.candidate.welcome.title": "Welcome to karworks",
+    "onboarding.candidate.welcome.desc":
+      "A 30-second tour of your workspace — what you can do and where to find it. You can replay it anytime from the top bar.",
+    "onboarding.candidate.start.title": "Start an interview",
+    "onboarding.candidate.start.desc":
+      "Launch an AI voice interview tailored to your profile. This is where most sessions begin.",
+    "onboarding.candidate.growth.title": "Track your growth",
+    "onboarding.candidate.growth.desc":
+      "See your score trend, per-skill progress, and focus areas across every interview.",
+    "onboarding.candidate.cv.title": "Analyze your CV",
+    "onboarding.candidate.cv.desc":
+      "Upload your CV for a deep insight report — strengths, gaps, and a tailored interview strategy.",
+    "onboarding.candidate.history.title": "Review past interviews",
+    "onboarding.candidate.history.desc":
+      "Open any completed session to read its full scorecard and coaching feedback.",
+    "onboarding.candidate.settings.title": "Language & preferences",
+    "onboarding.candidate.settings.desc":
+      "Switch the interface language, theme, and your spoken interview language here.",
+    "onboarding.recruiter.welcome.title": "Welcome to karworks",
+    "onboarding.recruiter.welcome.desc":
+      "A quick tour of your hiring workspace — what you can do and where to find it. Replay it anytime from the top bar.",
+    "onboarding.recruiter.org.title": "Set up your organization",
+    "onboarding.recruiter.org.desc":
+      "Create or switch your company workspace here. Everything — jobs, candidates, team — lives inside it.",
+    "onboarding.recruiter.jobs.title": "Post a job",
+    "onboarding.recruiter.jobs.desc":
+      "Create a role and let the AI screen applicants against it automatically.",
+    "onboarding.recruiter.candidates.title": "Review candidates",
+    "onboarding.recruiter.candidates.desc":
+      "Compare ranked, evidence-backed scorecards and move people through your pipeline.",
+    "onboarding.recruiter.templates.title": "Reusable templates",
+    "onboarding.recruiter.templates.desc":
+      "Save job blueprints, question banks, and email templates to reuse across roles.",
+    "onboarding.recruiter.team.title": "Manage your team",
+    "onboarding.recruiter.team.desc":
+      "Invite colleagues and track seat usage for your organization.",
   },
   tr: {
     "common.appName": "karworks",
@@ -283,6 +336,17 @@ export const dictionaries = {
     "growth.skills.priority.focus": "Odak",
     "growth.skills.priority.developing": "Gelişiyor",
     "growth.skills.priority.strong": "Güçlü",
+    "growth.loop.title": "Sonraki pratik döngüsü",
+    "growth.loop.hint":
+      "Skor eğiliminiz ve en zayıf beceri eksenlerinizden oluşturulan tek aksiyon planı: neyi çalışacağınız, neyi gözden geçireceğiniz ve hangi mülakatı tekrar edeceğiniz.",
+    "growth.loop.drills": "Zayıf beceri egzersizleri",
+    "growth.loop.repeat": "Tekrar mülakat planı",
+    "growth.loop.startRetry": "Tekrarı başlat",
+    "growth.loop.reviewSource": "Kaynak skor kartını incele",
+    "growth.loop.start": "Başlangıç ölçümü",
+    "growth.loop.needs_focus": "Odak gerekiyor",
+    "growth.loop.improving": "Gelişiyor",
+    "growth.loop.ready": "Seviyeyi yükseltmeye hazır",
     "growth.trend.up": "Yükseliyor",
     "growth.trend.down": "Düşüyor",
     "growth.trend.flat": "Sabit",
@@ -294,6 +358,48 @@ export const dictionaries = {
       "Mülakat türüne göre (ör. Teknik, İK, Kodlama) ayrılmış ortalama puanınız; böylece hangi formatlarda en güçlü olduğunuzu görebilirsiniz.",
     "growth.timeline.hint":
       "Zaman içindeki her değerlendirilen oturum, en yeniden en eskiye, CV, mülakat, sunum ve genel puanlarıyla birlikte. Tam skor kartını açmak için bir satıra tıklayın.",
+    "onboarding.launch": "Tanıtım turu",
+    "onboarding.next": "İleri",
+    "onboarding.back": "Geri",
+    "onboarding.done": "Bitti",
+    "onboarding.skip": "Atla",
+    "onboarding.progress": "{{current}} / {{total}}",
+    "onboarding.candidate.welcome.title": "karworks'e hoş geldiniz",
+    "onboarding.candidate.welcome.desc":
+      "Çalışma alanınızın 30 saniyelik turu — neler yapabileceğiniz ve nerede bulacağınız. Üst çubuktan istediğiniz zaman tekrar oynatabilirsiniz.",
+    "onboarding.candidate.start.title": "Mülakata başlayın",
+    "onboarding.candidate.start.desc":
+      "Profilinize göre uyarlanmış bir yapay zekâ sesli mülakatı başlatın. Çoğu oturum buradan başlar.",
+    "onboarding.candidate.growth.title": "Gelişiminizi izleyin",
+    "onboarding.candidate.growth.desc":
+      "Tüm mülakatlarınız boyunca puan eğiliminizi, beceri bazında ilerlemenizi ve odak alanlarınızı görün.",
+    "onboarding.candidate.cv.title": "CV'nizi analiz edin",
+    "onboarding.candidate.cv.desc":
+      "Derinlemesine bir içgörü raporu için CV'nizi yükleyin — güçlü yönler, eksikler ve size özel bir mülakat stratejisi.",
+    "onboarding.candidate.history.title": "Geçmiş mülakatları inceleyin",
+    "onboarding.candidate.history.desc":
+      "Tam skor kartını ve koçluk geri bildirimini okumak için tamamlanmış herhangi bir oturumu açın.",
+    "onboarding.candidate.settings.title": "Dil ve tercihler",
+    "onboarding.candidate.settings.desc":
+      "Arayüz dilini, temayı ve konuştuğunuz mülakat dilini buradan değiştirin.",
+    "onboarding.recruiter.welcome.title": "karworks'e hoş geldiniz",
+    "onboarding.recruiter.welcome.desc":
+      "İşe alım çalışma alanınızın hızlı turu — neler yapabileceğiniz ve nerede bulacağınız. Üst çubuktan istediğiniz zaman tekrar oynatın.",
+    "onboarding.recruiter.org.title": "Organizasyonunuzu kurun",
+    "onboarding.recruiter.org.desc":
+      "Şirket çalışma alanınızı buradan oluşturun veya değiştirin. İlanlar, adaylar, ekip — her şey bunun içinde yer alır.",
+    "onboarding.recruiter.jobs.title": "İlan yayınlayın",
+    "onboarding.recruiter.jobs.desc":
+      "Bir pozisyon oluşturun ve yapay zekânın başvuranları otomatik olarak değerlendirmesini sağlayın.",
+    "onboarding.recruiter.candidates.title": "Adayları inceleyin",
+    "onboarding.recruiter.candidates.desc":
+      "Sıralanmış, kanıta dayalı skor kartlarını karşılaştırın ve adayları süreç boyunca ilerletin.",
+    "onboarding.recruiter.templates.title": "Yeniden kullanılabilir şablonlar",
+    "onboarding.recruiter.templates.desc":
+      "İlan taslaklarını, soru bankalarını ve e-posta şablonlarını pozisyonlar arasında yeniden kullanmak için kaydedin.",
+    "onboarding.recruiter.team.title": "Ekibinizi yönetin",
+    "onboarding.recruiter.team.desc":
+      "Meslektaşlarınızı davet edin ve organizasyonunuz için koltuk kullanımını takip edin.",
   },
 } as const;
 

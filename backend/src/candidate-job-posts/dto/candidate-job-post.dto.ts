@@ -75,6 +75,19 @@ export class CandidateJobPostResponseDto {
   @ApiProperty()
   matchScore: number;
 
+  @ApiProperty({
+    description:
+      'Short explanation of the match score and strongest/weakest fit signals.',
+  })
+  fitSummary: string;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'Topics the tailored interview should emphasize for this saved post.',
+  })
+  interviewFocusAreas: string[];
+
   @ApiProperty({ type: [String] })
   skillGaps: string[];
 

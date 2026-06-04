@@ -313,6 +313,9 @@ export function JobPostInterviewBuilder({
                     style={{ width: `${selected.matchScore}%` }}
                   />
                 </div>
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                  {selected.fitSummary}
+                </p>
               </div>
               <Button
                 size="lg"
@@ -351,6 +354,11 @@ export function JobPostInterviewBuilder({
               title="Technologies/tools"
               items={selected.technologies}
               hint="Specific languages, frameworks, and tools detected in the posting."
+            />
+            <AnalysisBlock
+              title="Interview focus areas"
+              items={selected.interviewFocusAreas}
+              hint="The areas the tailored interview should deliberately test, based on missing requirements, responsibilities, tools, and soft-skill signals."
             />
             <AnalysisBlock
               title="Soft-skill expectations"

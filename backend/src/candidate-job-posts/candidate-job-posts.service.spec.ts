@@ -79,6 +79,13 @@ describe('CandidateJobPostsService', () => {
     const result = await service.create(CANDIDATE_ID, { sourceText: SOURCE });
 
     expect(result.seniority).toBe(InterviewDifficulty.SENIOR);
+    expect(result.fitSummary).toContain('Moderate fit');
+    expect(result.interviewFocusAreas).toEqual(
+      expect.arrayContaining([
+        'Validate ramp-up plan for Next.js',
+        'Validate ramp-up plan for AWS',
+      ]),
+    );
     expect(prisma.candidateJobPost.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         candidateId: CANDIDATE_ID,
@@ -151,9 +158,32 @@ describe('CandidateJobPostsService', () => {
     prisma.candidateJobPost.findFirst.mockResolvedValue(makePost());
     const result = await service.findOne(POST_ID, CANDIDATE_ID);
     expect(result.id).toBe(POST_ID);
+    expect(result.interviewFocusAreas).toEqual(
+      expect.arrayContaining([
+        'Probe evidence for: Build React and TypeScript user interfaces.',
+        'Assess communication with a concrete past example',
+      ]),
+    );
     expect(prisma.candidateJobPost.findFirst).toHaveBeenCalledWith({
       where: { id: POST_ID, candidateId: CANDIDATE_ID },
     });
+  });
+
+  it('returns strong and stretch fit summaries from the computed response', async () => {
+    prisma.candidateJobPost.findFirst
+      .mockResolvedValueOnce(makePost({ matchScore: 90, skillGaps: [] }))
+      .mockResolvedValueOnce(makePost({ matchScore: 35 }));
+
+    await expect(service.findOne(POST_ID, CANDIDATE_ID)).resolves.toMatchObject(
+      {
+        fitSummary: expect.stringContaining('Strong fit'),
+      },
+    );
+    await expect(service.findOne(POST_ID, CANDIDATE_ID)).resolves.toMatchObject(
+      {
+        fitSummary: expect.stringContaining('Stretch fit'),
+      },
+    );
   });
 
   it('404s every owner-scoped read/write for a post owned by another candidate', async () => {

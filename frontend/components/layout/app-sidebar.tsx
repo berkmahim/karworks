@@ -34,6 +34,8 @@ interface NavItem {
   href: string;
   icon: React.ReactNode;
   matchPrefix: string;
+  /** Stable anchor for the onboarding spotlight tour, when this item is a step. */
+  tourId?: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -48,6 +50,7 @@ const NAV_ITEMS: NavItem[] = [
     href: "/start",
     icon: <Sparkles className="h-[18px] w-[18px]" />,
     matchPrefix: "/start",
+    tourId: "start-interview",
   },
   {
     labelKey: "nav.profile",
@@ -60,12 +63,14 @@ const NAV_ITEMS: NavItem[] = [
     href: "/resume-analysis",
     icon: <FileSearch className="h-[18px] w-[18px]" />,
     matchPrefix: "/resume-analysis",
+    tourId: "nav-cv",
   },
   {
     labelKey: "nav.interviewHistory",
     href: "/interviews",
     icon: <History className="h-[18px] w-[18px]" />,
     matchPrefix: "/interviews",
+    tourId: "nav-history",
   },
   {
     labelKey: "nav.careerCoach",
@@ -78,6 +83,7 @@ const NAV_ITEMS: NavItem[] = [
     href: "/growth",
     icon: <TrendingUp className="h-[18px] w-[18px]" />,
     matchPrefix: "/growth",
+    tourId: "nav-growth",
   },
   {
     labelKey: "nav.billing",
@@ -90,6 +96,7 @@ const NAV_ITEMS: NavItem[] = [
     href: "/settings",
     icon: <Settings className="h-[18px] w-[18px]" />,
     matchPrefix: "/settings",
+    tourId: "nav-settings",
   },
 ];
 
@@ -105,24 +112,28 @@ const RECRUITER_NAV_ITEMS: NavItem[] = [
     href: "/recruiter/jobs",
     icon: <BriefcaseBusiness className="h-[18px] w-[18px]" />,
     matchPrefix: "/recruiter/jobs",
+    tourId: "nav-jobs",
   },
   {
     labelKey: "nav.candidates",
     href: "/recruiter/candidates",
     icon: <UsersRound className="h-[18px] w-[18px]" />,
     matchPrefix: "/recruiter/candidates",
+    tourId: "nav-candidates",
   },
   {
     labelKey: "nav.templates",
     href: "/recruiter/templates",
     icon: <LibraryBig className="h-[18px] w-[18px]" />,
     matchPrefix: "/recruiter/templates",
+    tourId: "nav-templates",
   },
   {
     labelKey: "nav.team",
     href: "/recruiter/team",
     icon: <Building2 className="h-[18px] w-[18px]" />,
     matchPrefix: "/recruiter/team",
+    tourId: "nav-team",
   },
   {
     labelKey: "nav.audit",
@@ -182,6 +193,7 @@ export function AppSidebar({
               <li key={item.href}>
                 <Link
                   href={item.href}
+                  data-tour={item.tourId}
                   className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                     active
                       ? "border border-primary/25 bg-primary/10 text-primary"
