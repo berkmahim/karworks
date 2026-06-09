@@ -1,4 +1,4 @@
-# Platform Admin Foundation
+# Platform Admin Foundation And Core Management
 
 This foundation introduces a dedicated platform-operator surface at `/admin`.
 It is intentionally separate from candidate and recruiter roles: a platform
@@ -44,10 +44,42 @@ All routes require a Clerk bearer token and platform-admin access.
 | `POST` | `/admin/admins` | Grant persistent admin access | `SUPER_ADMIN` |
 | `PATCH` | `/admin/admins/:clerkUserId` | Update role/email | `SUPER_ADMIN` |
 | `DELETE` | `/admin/admins/:clerkUserId` | Remove database roster row | `SUPER_ADMIN` |
+| `GET` | `/admin/users` | Search users by email/id/role with credits and usage counts | Any admin |
+| `GET` | `/admin/users/:userId` | User support detail, profile signals, recent credit ledger | Any admin |
+| `PATCH` | `/admin/users/:userId/role` | Change product role (`CANDIDATE`/`RECRUITER`) | `SUPER_ADMIN` |
+| `POST` | `/admin/users/:userId/credits` | Positive or negative manual credit adjustment | `SUPER_ADMIN` |
+| `GET` | `/admin/orgs` | Organization membership/settings/job-count snapshot | Any admin |
+| `GET` | `/admin/orgs/:clerkOrgId` | Organization detail and member list | Any admin |
+| `GET` | `/admin/audit` | Platform-wide audit search without tenant scoping | Any admin |
+| `GET` | `/admin/settings` | Runtime platform settings | Any admin |
+| `PUT` | `/admin/settings/:key` | Update a runtime platform setting | `SUPER_ADMIN` |
 
 The existing `/admin/coupons` controller now uses the new guard. Listing coupons
 is available to any platform admin. Creating/deactivating coupons requires
 `SUPER_ADMIN`.
+
+## Core management services
+
+`AdminService` now owns the platform support read models as well as roster
+mutations. It deliberately builds admin-facing DTOs from existing product tables
+instead of exposing tenant services directly:
+
+- User list/detail combines `User`, credit account balance, recent credit
+  transactions, and interview/job counts.
+- Credit adjustment delegates to `CreditsService.grant()` or
+  `CreditsService.spend()` using `CreditTxnReason.ADMIN_ADJUSTMENT`, preserving
+  the append-only ledger and balance rules.
+- Organization list/detail is derived from `OrgMember`,
+  `RecruiterOrgSettings`, and `JobPosting` counts. It is a support snapshot,
+  not a replacement for Clerk's organization management.
+- Platform audit search uses the same `AuditLogRowDto` shape as recruiter audit
+  views, but intentionally does not filter by one org.
+
+`PlatformSettingsService` is the typed runtime-config layer over
+`PlatformSetting`. Product code reads typed methods such as
+`isVisualAffectEnabled()` while the admin Config page lists and updates the
+effective values. DB overrides win over env/default values; unknown keys are
+rejected at the controller boundary.
 
 ## Audit behavior
 
@@ -56,6 +88,8 @@ Roster mutations write audit events under the synthetic `platform` tenant:
 - `admin.roster.create`
 - `admin.roster.update`
 - `admin.roster.delete`
+- `admin.user.role.update`
+- `admin.credits.adjust`
 
 Coupon writes already audit under the same tenant through `CouponsService`.
 
@@ -69,6 +103,17 @@ The admin UI uses a dedicated `/admin` route group and shell:
 - `app/admin/page.tsx` shows overview metrics.
 - `app/admin/admins/page.tsx` shows the roster. `SUPPORT` can read; only
   `SUPER_ADMIN` can create/update/delete rows.
+- `app/admin/users/page.tsx` searches users by email/id/role, shows balances,
+  and links to user details.
+- `app/admin/users/[id]/page.tsx` shows profile context, usage counts, recent
+  credit transactions, and SUPER_ADMIN-only role/credit controls.
+- `app/admin/orgs/page.tsx` and `app/admin/orgs/[id]/page.tsx` expose
+  organization membership, seat limits, retention settings, and job counts.
+- `app/admin/audit/page.tsx` searches the platform audit feed.
+- `app/admin/config/page.tsx` toggles runtime settings such as visual affect
+  analysis.
+- `app/admin/coupons/page.tsx` gives platform operators a UI for listing,
+  creating, and deactivating coupons.
 
 `ADMIN_USER_IDS` users are not editable in the roster because they are not
 database rows. Use the roster for normal operator lifecycle management after
@@ -76,12 +121,12 @@ the first break-glass login.
 
 ## Follow-up phases
 
-This foundation intentionally stops before the full A-Z admin suite. The next
-admin phases can build on the same guard and shell:
+The foundation and core support suite still stop before the full A-Z admin
+console. The next admin phases can build on the same guard and shell:
 
-- User search/detail, role changes, GDPR actions, and read-only view-as.
-- Organization/member views and seat/governance controls.
-- Credit adjustments and full coupon management UI.
-- Platform-wide analytics and audit log.
-- Runtime config/content management backed by `PlatformSetting`.
-- Interview moderation and system-health/requeue tools.
+- GDPR/anonymization actions and read-only view-as.
+- Deeper organization governance, billing plan controls, and seat enforcement.
+- Moderation queues for flagged interviews and report disputes.
+- System-health, queue/retry, provider-status, and incident dashboards.
+- Content/catalog management for question banks, generated coding problems, and
+  homepage/configurable copy.

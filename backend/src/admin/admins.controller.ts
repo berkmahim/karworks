@@ -17,6 +17,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { PlatformAdminRole } from '@prisma/client';
 import { ClerkAuthGuard } from '../common/guards/clerk-auth.guard';
 import { PlatformAdminGuard } from '../common/guards/platform-admin.guard';
@@ -32,6 +33,7 @@ import {
 
 @ApiTags('platform-admin-roster')
 @ApiBearerAuth('clerk-jwt')
+@Throttle({ default: { limit: 30, ttl: 60_000 } })
 @UseGuards(ClerkAuthGuard, PlatformAdminGuard, AdminRolesGuard)
 @Controller('admin/admins')
 export class AdminsController {

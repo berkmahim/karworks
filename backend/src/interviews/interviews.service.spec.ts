@@ -10,6 +10,7 @@ import { CodingProblemSelectorService } from '../coding-interview/coding-problem
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreditsService } from '../credits/credits.service';
+import { PlatformSettingsService } from '../admin/platform-settings.service';
 import {
   VisualSignalsService,
   type VisualSignalSummary,
@@ -208,6 +209,10 @@ const mockVisualSignalsService = {
   summarize: jest.fn().mockResolvedValue(null),
 };
 
+const mockPlatformSettingsService = {
+  isVisualAffectEnabled: jest.fn().mockResolvedValue(false),
+};
+
 const mockCreditsService = {
   spend: jest.fn().mockResolvedValue(40),
   grant: jest.fn().mockResolvedValue(50),
@@ -288,6 +293,10 @@ describe('InterviewsService', () => {
           provide: CreditsService,
           useValue: mockCreditsService,
         },
+        {
+          provide: PlatformSettingsService,
+          useValue: mockPlatformSettingsService,
+        },
       ],
     }).compile();
 
@@ -295,6 +304,7 @@ describe('InterviewsService', () => {
     jest.clearAllMocks();
     mockReset(mockPrismaService);
     mockVisualSignalsService.summarize.mockResolvedValue(null);
+    mockPlatformSettingsService.isVisualAffectEnabled.mockResolvedValue(false);
     // Run interactive-transaction callbacks against the same prisma mock so
     // `tx.interview.create(...)` is the asserted mock; default the charge ok.
     (mockPrismaService.$transaction as unknown as jest.Mock).mockImplementation(
@@ -866,7 +876,7 @@ describe('InterviewsService', () => {
     });
 
     it('includes visual affect summary only when the feature flag is enabled', async () => {
-      process.env.VISUAL_AFFECT_ENABLED = 'true';
+      mockPlatformSettingsService.isVisualAffectEnabled.mockResolvedValue(true);
       mockPrismaService.interview.findUnique.mockResolvedValue({
         ...makeMockInterview({ conversationId: MOCK_CONVERSATION_ID }),
         evaluation: null,

@@ -4,9 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
 import {
+  Building2,
+  FileClock,
   Gauge,
+  Settings,
   ShieldAlert,
   ShieldCheck,
+  Ticket,
   UsersRound,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -18,6 +22,36 @@ const NAV_ITEMS = [
     href: "/admin",
     match: "/admin",
     icon: Gauge,
+  },
+  {
+    label: "Users",
+    href: "/admin/users",
+    match: "/admin/users",
+    icon: UsersRound,
+  },
+  {
+    label: "Organizations",
+    href: "/admin/orgs",
+    match: "/admin/orgs",
+    icon: Building2,
+  },
+  {
+    label: "Credits & coupons",
+    href: "/admin/coupons",
+    match: "/admin/coupons",
+    icon: Ticket,
+  },
+  {
+    label: "Audit log",
+    href: "/admin/audit",
+    match: "/admin/audit",
+    icon: FileClock,
+  },
+  {
+    label: "Config",
+    href: "/admin/config",
+    match: "/admin/config",
+    icon: Settings,
   },
   {
     label: "Admins",

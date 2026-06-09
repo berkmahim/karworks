@@ -151,7 +151,18 @@ export function AdminRoster({
               {sortedAdmins.map((admin) => (
                 <TableRow key={admin.clerkUserId}>
                   <TableCell className="font-mono text-xs">
-                    {admin.clerkUserId}
+                    <div className="flex items-center gap-2">
+                      <span>{admin.clerkUserId}</span>
+                      {admin.source === "env" ? (
+                        <Badge
+                          variant="secondary"
+                          className="text-[10px] uppercase"
+                          title="Break-glass admin from ADMIN_USER_IDS — managed via env, not editable here."
+                        >
+                          env
+                        </Badge>
+                      ) : null}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <form
@@ -164,7 +175,11 @@ export function AdminRoster({
                       <Input
                         name="email"
                         defaultValue={admin.email ?? ""}
-                        disabled={!canWrite || busyId === admin.clerkUserId}
+                        disabled={
+                          !canWrite ||
+                          busyId === admin.clerkUserId ||
+                          admin.source === "env"
+                        }
                         placeholder="operator@karworks.ai"
                         aria-label={`Email for ${admin.clerkUserId}`}
                         className="min-w-[220px]"
@@ -176,7 +191,11 @@ export function AdminRoster({
                       name="role"
                       form={`admin-${admin.clerkUserId}`}
                       defaultValue={admin.role}
-                      disabled={!canWrite || busyId === admin.clerkUserId}
+                      disabled={
+                          !canWrite ||
+                          busyId === admin.clerkUserId ||
+                          admin.source === "env"
+                        }
                       className="h-9 rounded-lg border border-input bg-background/70 px-2.5 text-sm text-foreground"
                       aria-label={`Role for ${admin.clerkUserId}`}
                     >
@@ -185,11 +204,13 @@ export function AdminRoster({
                     </select>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {new Date(admin.createdAt).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
+                    {admin.createdAt
+                      ? new Date(admin.createdAt).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        })
+                      : "—"}
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-2">
@@ -198,7 +219,11 @@ export function AdminRoster({
                         form={`admin-${admin.clerkUserId}`}
                         variant="outline"
                         size="sm"
-                        disabled={!canWrite || busyId === admin.clerkUserId}
+                        disabled={
+                          !canWrite ||
+                          busyId === admin.clerkUserId ||
+                          admin.source === "env"
+                        }
                       >
                         Save
                       </Button>
@@ -206,7 +231,11 @@ export function AdminRoster({
                         type="button"
                         variant="destructive"
                         size="icon-sm"
-                        disabled={!canWrite || busyId === admin.clerkUserId}
+                        disabled={
+                          !canWrite ||
+                          busyId === admin.clerkUserId ||
+                          admin.source === "env"
+                        }
                         aria-label={`Remove ${admin.clerkUserId}`}
                         onClick={() => void handleDelete(admin.clerkUserId)}
                       >

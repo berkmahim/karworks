@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InterviewVisualSignal, VisualSignalPhase } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { isVisualAffectEnabled } from '../common/config/feature-flags';
+import { PlatformSettingsService } from '../admin/platform-settings.service';
 import { SubmitVisualSignalsDto } from './dto/visual-signal.dto';
 
 export interface VisualSignalSummary {
@@ -44,7 +44,10 @@ interface VisualSignalWindowSummary {
 export class VisualSignalsService {
   private readonly logger = new Logger(VisualSignalsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly platformSettings: PlatformSettingsService,
+  ) {}
 
   /**
    * Persist compact browser-side visual affect windows for one interview.
@@ -56,7 +59,7 @@ export class VisualSignalsService {
     candidateId: string,
     dto: SubmitVisualSignalsDto,
   ): Promise<{ accepted: number }> {
-    if (!isVisualAffectEnabled()) {
+    if (!(await this.platformSettings.isVisualAffectEnabled())) {
       return { accepted: 0 };
     }
 

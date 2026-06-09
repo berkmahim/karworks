@@ -4439,13 +4439,14 @@ export interface AdminMe {
 }
 
 export interface PlatformAdminUser {
-  id: string;
+  id: string | null;
   clerkUserId: string;
+  source: "db" | "env";
   role: PlatformAdminRole;
   email: string | null;
   createdBy: string | null;
-  createdAt: string;
-  updatedAt: string;
+  createdAt: string | null;
+  updatedAt: string | null;
 }
 
 export interface AdminOverview {
@@ -4575,4 +4576,337 @@ export async function deletePlatformAdmin(
     const body = await res.text();
     throw new Error(`Could not delete platform admin (${res.status}): ${body}`);
   }
+}
+
+export interface AdminUserRow {
+  id: string;
+  email: string;
+  role: PlatformUserRole;
+  anonymizedAt: string | null;
+  creditBalance: number;
+  interviewCount: number;
+  jobPostingCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminCreditTransaction {
+  id: string;
+  amount: number;
+  reason: string;
+  balanceAfter: number;
+  referenceType: string | null;
+  referenceId: string | null;
+  createdAt: string;
+}
+
+export interface AdminUserDetail extends AdminUserRow {
+  targetRole: string | null;
+  techStack: string[];
+  experienceLevel: string | null;
+  githubUrl: string | null;
+  resumeUrl: string | null;
+  completedInterviewCount: number;
+  sequentialInterviewCount: number;
+  recentCreditTransactions: AdminCreditTransaction[];
+}
+
+export interface AdminUserListPage {
+  rows: AdminUserRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminUserListQuery {
+  search?: string;
+  role?: PlatformUserRole;
+  page?: number;
+  pageSize?: number;
+}
+
+const EMPTY_ADMIN_USERS: AdminUserListPage = {
+  rows: [],
+  total: 0,
+  page: 1,
+  pageSize: 25,
+};
+
+function buildAdminUserQuery(query: AdminUserListQuery): string {
+  const params = new URLSearchParams();
+  if (query.search) params.set("search", query.search);
+  if (query.role) params.set("role", query.role);
+  if (query.page) params.set("page", String(query.page));
+  if (query.pageSize) params.set("pageSize", String(query.pageSize));
+  return params.size > 0 ? `?${params.toString()}` : "";
+}
+
+export async function fetchAdminUsers(
+  token: string,
+  query: AdminUserListQuery = {},
+): Promise<AdminUserListPage> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/admin/users${buildAdminUserQuery(query)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return EMPTY_ADMIN_USERS;
+    return (await res.json()) as AdminUserListPage;
+  } catch {
+    return EMPTY_ADMIN_USERS;
+  }
+}
+
+export async function fetchAdminUser(
+  token: string,
+  userId: string,
+): Promise<AdminUserDetail | null> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/admin/users/${encodeURIComponent(userId)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as AdminUserDetail;
+  } catch {
+    return null;
+  }
+}
+
+export async function updateAdminUserRole(
+  token: string,
+  userId: string,
+  role: PlatformUserRole,
+): Promise<AdminUserDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/users/${encodeURIComponent(userId)}/role`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ role }),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update user role (${res.status}): ${body}`);
+  }
+  return (await res.json()) as AdminUserDetail;
+}
+
+export async function adjustAdminUserCredits(
+  token: string,
+  userId: string,
+  input: { amount: number; note?: string },
+): Promise<{ userId: string; balance: number }> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/users/${encodeURIComponent(userId)}/credits`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not adjust credits (${res.status}): ${body}`);
+  }
+  return (await res.json()) as { userId: string; balance: number };
+}
+
+export interface AdminOrgRow {
+  clerkOrgId: string;
+  memberCount: number;
+  orgAdminCount: number;
+  jobPostingCount: number;
+  seatLimit: number | null;
+  retentionDays: number | null;
+}
+
+export interface AdminOrgMember {
+  clerkUserId: string;
+  role: string;
+  email: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminOrgDetail extends AdminOrgRow {
+  members: AdminOrgMember[];
+}
+
+export async function fetchAdminOrgs(token: string): Promise<AdminOrgRow[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/admin/orgs`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as AdminOrgRow[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchAdminOrg(
+  token: string,
+  clerkOrgId: string,
+): Promise<AdminOrgDetail | null> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/admin/orgs/${encodeURIComponent(clerkOrgId)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as AdminOrgDetail;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchPlatformAudit(
+  token: string,
+  filters: AuditLogFilters = {},
+): Promise<AuditLogPage> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/admin/audit${buildAuditQuery(filters)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return EMPTY_AUDIT_PAGE;
+    return (await res.json()) as AuditLogPage;
+  } catch {
+    return EMPTY_AUDIT_PAGE;
+  }
+}
+
+export interface PlatformSettingView {
+  key: string;
+  type: "boolean";
+  label: string;
+  description: string;
+  value: boolean;
+  overridden: boolean;
+}
+
+export async function fetchPlatformSettings(
+  token: string,
+): Promise<PlatformSettingView[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/admin/settings`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as PlatformSettingView[];
+  } catch {
+    return [];
+  }
+}
+
+export async function updatePlatformSetting(
+  token: string,
+  key: string,
+  value: boolean,
+): Promise<PlatformSettingView> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/settings/${encodeURIComponent(key)}`,
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ value }),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update setting (${res.status}): ${body}`);
+  }
+  return (await res.json()) as PlatformSettingView;
+}
+
+export interface AdminCoupon {
+  id: string;
+  code: string;
+  credits: number;
+  maxRedemptions: number | null;
+  redemptionCount: number;
+  expiresAt: string | null;
+  active: boolean;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface CreateAdminCouponInput {
+  code?: string;
+  credits: number;
+  maxRedemptions?: number;
+  expiresAt?: string;
+  note?: string;
+}
+
+export async function fetchAdminCoupons(token: string): Promise<AdminCoupon[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/admin/coupons`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as AdminCoupon[];
+  } catch {
+    return [];
+  }
+}
+
+export async function createAdminCoupon(
+  token: string,
+  input: CreateAdminCouponInput,
+): Promise<AdminCoupon> {
+  const res = await fetch(`${BACKEND_URL}/admin/coupons`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not create coupon (${res.status}): ${body}`);
+  }
+  return (await res.json()) as AdminCoupon;
+}
+
+export async function deactivateAdminCoupon(
+  token: string,
+  id: string,
+): Promise<AdminCoupon> {
+  const res = await fetch(`${BACKEND_URL}/admin/coupons/${id}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not deactivate coupon (${res.status}): ${body}`);
+  }
+  return (await res.json()) as AdminCoupon;
 }

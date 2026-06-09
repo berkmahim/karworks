@@ -65,6 +65,18 @@ import {
   createPlatformAdmin,
   updatePlatformAdmin,
   deletePlatformAdmin,
+  fetchAdminUsers,
+  fetchAdminUser,
+  updateAdminUserRole,
+  adjustAdminUserCredits,
+  fetchAdminOrgs,
+  fetchAdminOrg,
+  fetchPlatformAudit,
+  fetchPlatformSettings,
+  updatePlatformSetting,
+  fetchAdminCoupons,
+  createAdminCoupon,
+  deactivateAdminCoupon,
 } from "@/lib/api";
 import type { UserProfile, CvAnalysis, InterviewSession } from "@/lib/api";
 
@@ -864,9 +876,9 @@ describe("recruiter job helpers", () => {
       json: async () => ({ url: "https://oauth.test/consent" }),
     });
 
-    await expect(
-      fetchCalendarConnectUrl("mock-token", "GOOGLE"),
-    ).resolves.toBe("https://oauth.test/consent");
+    await expect(fetchCalendarConnectUrl("mock-token", "GOOGLE")).resolves.toBe(
+      "https://oauth.test/consent",
+    );
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining("/recruiter/calendar/connect/GOOGLE"),
       expect.objectContaining({
@@ -991,7 +1003,9 @@ describe("candidate job-post helpers", () => {
     const payload = [{ id: "post_1", name: "Frontend at Acme" }];
     mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
 
-    await expect(fetchCandidateJobPosts("mock-token")).resolves.toEqual(payload);
+    await expect(fetchCandidateJobPosts("mock-token")).resolves.toEqual(
+      payload,
+    );
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining("/candidate/job-posts"),
       expect.objectContaining({
@@ -1138,7 +1152,10 @@ describe("interview visual signal helpers", () => {
 
 describe("credits + coupon helpers", () => {
   it("fetches the credit balance", async () => {
-    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ balance: 40 }) });
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ balance: 40 }),
+    });
     await expect(fetchCreditBalance("tok")).resolves.toBe(40);
     expect(mockFetch.mock.calls[0][0]).toContain("/credits/balance");
   });
@@ -1178,9 +1195,9 @@ describe("credits + coupon helpers", () => {
 
   it("detects insufficient-credits errors", () => {
     expect(isInsufficientCreditsError(new Error("Failed (402): x"))).toBe(true);
-    expect(
-      isInsufficientCreditsError(new Error("INSUFFICIENT_CREDITS")),
-    ).toBe(true);
+    expect(isInsufficientCreditsError(new Error("INSUFFICIENT_CREDITS"))).toBe(
+      true,
+    );
     expect(isInsufficientCreditsError(new Error("404"))).toBe(false);
   });
 });
@@ -1206,7 +1223,10 @@ describe("onboarding helpers", () => {
   });
 
   it("PATCHes the completed flag", async () => {
-    const payload = { completedAt: "2026-06-01T10:00:00.000Z", dismissedAt: null };
+    const payload = {
+      completedAt: "2026-06-01T10:00:00.000Z",
+      dismissedAt: null,
+    };
     mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
 
     await expect(updateOnboarding("tok", { completed: true })).resolves.toEqual(
@@ -1643,10 +1663,212 @@ describe("platform admin helpers", () => {
       deletePlatformAdmin("mock-token", "user/support"),
     ).resolves.toBeUndefined();
 
-    expect(mockFetch.mock.calls[0][0]).toContain("/admin/admins/user%2Fsupport");
+    expect(mockFetch.mock.calls[0][0]).toContain(
+      "/admin/admins/user%2Fsupport",
+    );
     expect(mockFetch.mock.calls[0][1]).toMatchObject({ method: "PATCH" });
-    expect(mockFetch.mock.calls[1][0]).toContain("/admin/admins/user%2Fsupport");
+    expect(mockFetch.mock.calls[1][0]).toContain(
+      "/admin/admins/user%2Fsupport",
+    );
     expect(mockFetch.mock.calls[1][1]).toMatchObject({ method: "DELETE" });
+  });
+
+  it("lists users with search, role, and pagination filters", async () => {
+    const payload = {
+      rows: [
+        {
+          id: "user_1",
+          email: "candidate@example.com",
+          role: "CANDIDATE",
+          creditBalance: 24,
+          interviewCount: 3,
+          jobPostingCount: 0,
+          anonymizedAt: null,
+          createdAt: "2026-06-01T00:00:00Z",
+          updatedAt: "2026-06-01T00:00:00Z",
+        },
+      ],
+      total: 1,
+      page: 2,
+      pageSize: 10,
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      fetchAdminUsers("mock-token", {
+        search: "candidate",
+        role: "CANDIDATE",
+        page: 2,
+        pageSize: 10,
+      }),
+    ).resolves.toEqual(payload);
+
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain("/admin/users?");
+    expect(url).toContain("search=candidate");
+    expect(url).toContain("role=CANDIDATE");
+    expect(url).toContain("page=2");
+    expect(options).toMatchObject({
+      headers: { Authorization: "Bearer mock-token" },
+      cache: "no-store",
+    });
+  });
+
+  it("returns an empty user page when the admin user list fails", async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 500 });
+
+    await expect(fetchAdminUsers("mock-token")).resolves.toEqual({
+      rows: [],
+      total: 0,
+      page: 1,
+      pageSize: 25,
+    });
+  });
+
+  it("fetches a single admin user by encoded id", async () => {
+    const payload = {
+      id: "user/1",
+      email: "candidate@example.com",
+      role: "CANDIDATE",
+    };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchAdminUser("mock-token", "user/1")).resolves.toEqual(
+      payload,
+    );
+    expect(mockFetch.mock.calls[0][0]).toContain("/admin/users/user%2F1");
+  });
+
+  it("updates product roles and adjusts credits from the admin panel", async () => {
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: "user_1", role: "RECRUITER" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ userId: "user_1", balance: 90 }),
+      });
+
+    await updateAdminUserRole("mock-token", "user_1", "RECRUITER");
+    await adjustAdminUserCredits("mock-token", "user_1", {
+      amount: 25,
+      note: "Manual compensation",
+    });
+
+    expect(mockFetch.mock.calls[0][0]).toContain("/admin/users/user_1/role");
+    expect(mockFetch.mock.calls[0][1]).toMatchObject({ method: "PATCH" });
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+      role: "RECRUITER",
+    });
+    expect(mockFetch.mock.calls[1][0]).toContain("/admin/users/user_1/credits");
+    expect(mockFetch.mock.calls[1][1]).toMatchObject({ method: "POST" });
+    expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({
+      amount: 25,
+      note: "Manual compensation",
+    });
+  });
+
+  it("lists and fetches platform organizations", async () => {
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => [{ clerkOrgId: "org_1", memberCount: 2 }],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ clerkOrgId: "org/1", members: [] }),
+      });
+
+    await expect(fetchAdminOrgs("mock-token")).resolves.toEqual([
+      { clerkOrgId: "org_1", memberCount: 2 },
+    ]);
+    await expect(fetchAdminOrg("mock-token", "org/1")).resolves.toEqual({
+      clerkOrgId: "org/1",
+      members: [],
+    });
+
+    expect(mockFetch.mock.calls[0][0]).toContain("/admin/orgs");
+    expect(mockFetch.mock.calls[1][0]).toContain("/admin/orgs/org%2F1");
+  });
+
+  it("fetches the platform-wide audit log with filters", async () => {
+    const payload = { rows: [], total: 0, page: 1, pageSize: 25 };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(
+      fetchPlatformAudit("mock-token", {
+        search: "credits",
+        targetType: "User",
+      }),
+    ).resolves.toEqual(payload);
+
+    const [url] = mockFetch.mock.calls[0];
+    expect(url).toContain("/admin/audit?");
+    expect(url).toContain("search=credits");
+    expect(url).toContain("targetType=User");
+  });
+
+  it("reads and updates platform settings", async () => {
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => [{ key: "visualAffectEnabled", value: false }],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ key: "visualAffectEnabled", value: true }),
+      });
+
+    await expect(fetchPlatformSettings("mock-token")).resolves.toEqual([
+      { key: "visualAffectEnabled", value: false },
+    ]);
+    await expect(
+      updatePlatformSetting("mock-token", "visualAffectEnabled", true),
+    ).resolves.toEqual({ key: "visualAffectEnabled", value: true });
+
+    expect(mockFetch.mock.calls[1][0]).toContain(
+      "/admin/settings/visualAffectEnabled",
+    );
+    expect(mockFetch.mock.calls[1][1]).toMatchObject({ method: "PUT" });
+    expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({
+      value: true,
+    });
+  });
+
+  it("manages admin coupons", async () => {
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => [{ id: "coupon_1", code: "BETA50" }],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: "coupon_2", code: "BETA100" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: "coupon_1", active: false }),
+      });
+
+    await expect(fetchAdminCoupons("mock-token")).resolves.toEqual([
+      { id: "coupon_1", code: "BETA50" },
+    ]);
+    await createAdminCoupon("mock-token", {
+      code: "BETA100",
+      credits: 100,
+      maxRedemptions: 10,
+    });
+    await deactivateAdminCoupon("mock-token", "coupon_1");
+
+    expect(mockFetch.mock.calls[0][0]).toContain("/admin/coupons");
+    expect(mockFetch.mock.calls[1][1]).toMatchObject({ method: "POST" });
+    expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toMatchObject({
+      code: "BETA100",
+      credits: 100,
+    });
+    expect(mockFetch.mock.calls[2][0]).toContain("/admin/coupons/coupon_1");
+    expect(mockFetch.mock.calls[2][1]).toMatchObject({ method: "DELETE" });
   });
 });
 

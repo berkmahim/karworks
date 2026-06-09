@@ -3,6 +3,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { VisualSignalPhase } from '@prisma/client';
 import { mockDeep, mockReset } from 'jest-mock-extended';
 import { PrismaService } from '../prisma/prisma.service';
+import { PlatformSettingsService } from '../admin/platform-settings.service';
 import { VisualSignalsService } from './visual-signals.service';
 
 const INTERVIEW_ID = '550e8400-e29b-41d4-a716-446655440000';
@@ -11,14 +12,15 @@ const CANDIDATE_ID = 'user_candidate';
 describe('VisualSignalsService', () => {
   let service: VisualSignalsService;
   const prisma = mockDeep<PrismaService>();
-  const originalVisualAffectFlag = process.env.VISUAL_AFFECT_ENABLED;
+  const settings = { isVisualAffectEnabled: jest.fn().mockResolvedValue(true) };
 
   beforeEach(async () => {
-    process.env.VISUAL_AFFECT_ENABLED = 'true';
+    settings.isVisualAffectEnabled.mockResolvedValue(true);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         VisualSignalsService,
         { provide: PrismaService, useValue: prisma },
+        { provide: PlatformSettingsService, useValue: settings },
       ],
     }).compile();
 
@@ -27,15 +29,10 @@ describe('VisualSignalsService', () => {
 
   afterEach(() => {
     mockReset(prisma);
-    if (originalVisualAffectFlag === undefined) {
-      delete process.env.VISUAL_AFFECT_ENABLED;
-    } else {
-      process.env.VISUAL_AFFECT_ENABLED = originalVisualAffectFlag;
-    }
   });
 
   it('no-ops when visual affect is disabled', async () => {
-    process.env.VISUAL_AFFECT_ENABLED = 'false';
+    settings.isVisualAffectEnabled.mockResolvedValue(false);
 
     await expect(
       service.record(INTERVIEW_ID, CANDIDATE_ID, { windows: [] }),

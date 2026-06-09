@@ -61,7 +61,7 @@ import {
   fenceUntrusted,
   UNTRUSTED_INPUT_DIRECTIVE,
 } from '../common/llm/untrusted-input';
-import { isVisualAffectEnabled } from '../common/config/feature-flags';
+import { PlatformSettingsService } from '../admin/platform-settings.service';
 import { InterviewListItemDto } from './dto/interview-list-item.dto';
 import { PublicInterviewDto } from './dto/public-interview.dto';
 
@@ -398,6 +398,7 @@ export class InterviewsService implements OnModuleInit {
     private readonly notifications: NotificationsService,
     private readonly visualSignals: VisualSignalsService,
     private readonly credits: CreditsService,
+    private readonly platformSettings: PlatformSettingsService,
   ) {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
     if (!apiKey) {
@@ -1369,7 +1370,7 @@ export class InterviewsService implements OnModuleInit {
       );
     }
 
-    const visualAnalysis = isVisualAffectEnabled()
+    const visualAnalysis = (await this.platformSettings.isVisualAffectEnabled())
       ? await this.visualSignals.summarize(interview.id)
       : null;
     const result = await this.runEvaluator(candidate, conversation, {

@@ -30,10 +30,15 @@ export class AdminAuthService {
     return { role: row.role, source: 'db' };
   }
 
-  private envAdminIds(): string[] {
+  /** The break-glass SUPER_ADMIN allow-list from `ADMIN_USER_IDS`. */
+  envAdminIds(): string[] {
     return (process.env.ADMIN_USER_IDS ?? '')
       .split(',')
       .map((id) => id.trim())
       .filter(Boolean);
+  }
+
+  isEnvAdmin(clerkUserId: string): boolean {
+    return this.envAdminIds().includes(clerkUserId);
   }
 }

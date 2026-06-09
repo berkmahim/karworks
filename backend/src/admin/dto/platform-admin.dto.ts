@@ -25,11 +25,23 @@ export class AdminMeResponseDto {
 }
 
 export class PlatformAdminResponseDto {
-  @ApiProperty({ example: '5f7f4d61-533f-42bc-9417-447981efc21b' })
-  id: string;
+  @ApiProperty({
+    example: '5f7f4d61-533f-42bc-9417-447981efc21b',
+    nullable: true,
+    description:
+      'Roster row id. Null for env-bootstrap (ADMIN_USER_IDS) admins.',
+  })
+  id: string | null;
 
   @ApiProperty({ example: 'user_2abc123' })
   clerkUserId: string;
+
+  @ApiProperty({
+    enum: ['db', 'env'],
+    description:
+      'db = managed in this roster; env = ADMIN_USER_IDS bootstrap (read-only here).',
+  })
+  source: 'db' | 'env';
 
   @ApiProperty({ enum: PlatformAdminRole })
   role: PlatformAdminRole;
@@ -40,11 +52,11 @@ export class PlatformAdminResponseDto {
   @ApiPropertyOptional({ example: 'user_super_admin', nullable: true })
   createdBy: string | null;
 
-  @ApiProperty()
-  createdAt: Date;
+  @ApiProperty({ nullable: true })
+  createdAt: Date | null;
 
-  @ApiProperty()
-  updatedAt: Date;
+  @ApiProperty({ nullable: true })
+  updatedAt: Date | null;
 }
 
 export class CreatePlatformAdminDto {
