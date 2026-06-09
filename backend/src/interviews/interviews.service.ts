@@ -8,6 +8,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import {
+  CreditTxnReason,
   Discipline,
   EvaluationStatus,
   Interview,
@@ -18,6 +19,9 @@ import {
   Prisma,
   Specialization,
 } from '@prisma/client';
+import { CreditsService } from '../credits/credits.service';
+import { CREDIT_COSTS } from '../credits/credit-costs';
+import { InsufficientCreditsException } from '../credits/insufficient-credits.exception';
 import {
   GoogleGenerativeAI,
   SchemaType,
@@ -393,6 +397,7 @@ export class InterviewsService implements OnModuleInit {
     private readonly evaluationQueue: EvaluationQueueService,
     private readonly notifications: NotificationsService,
     private readonly visualSignals: VisualSignalsService,
+    private readonly credits: CreditsService,
   ) {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
     if (!apiKey) {
@@ -465,24 +470,47 @@ export class InterviewsService implements OnModuleInit {
       // belt-and-braces).
       const isTechnical = dto.category === InterviewCategory.TECHNICAL;
 
-      const interview: Interview = await this.prisma.interview.create({
-        data: {
-          candidateId,
-          jobId: dto.jobId ?? null,
-          status: InterviewStatus.PENDING,
-          category: dto.category,
-          discipline: isTechnical ? (dto.discipline ?? null) : null,
-          specialization: isTechnical ? (dto.specialization ?? null) : null,
-          difficulty: dto.difficulty,
-          targetRoleOverride: dto.targetRoleOverride ?? null,
-          seniorityOverride: dto.seniorityOverride ?? null,
-          techStackOverride: dto.techStackOverride ?? [],
-          languageOverride: dto.languageOverride ?? null,
-          // Persist JD verbatim. Trim whitespace so an accidental "  " from
-          // the form doesn't trigger has_job_description=true on the agent.
-          targetJobDescription: dto.targetJobDescription?.trim() || null,
-        },
-      });
+      const data: Prisma.InterviewUncheckedCreateInput = {
+        candidateId,
+        jobId: dto.jobId ?? null,
+        status: InterviewStatus.PENDING,
+        category: dto.category,
+        discipline: isTechnical ? (dto.discipline ?? null) : null,
+        specialization: isTechnical ? (dto.specialization ?? null) : null,
+        difficulty: dto.difficulty,
+        targetRoleOverride: dto.targetRoleOverride ?? null,
+        seniorityOverride: dto.seniorityOverride ?? null,
+        techStackOverride: dto.techStackOverride ?? [],
+        languageOverride: dto.languageOverride ?? null,
+        // Persist JD verbatim. Trim whitespace so an accidental "  " from
+        // the form doesn't trigger has_job_description=true on the agent.
+        targetJobDescription: dto.targetJobDescription?.trim() || null,
+      };
+
+      // Every self-serve single interview (technical / HR / behavioural /
+      // live-coding) costs the same start fee — billed once here, never per
+      // code run. Recruiter magic-link flows (jobId set) screen the candidate,
+      // so they're never charged to take them.
+      const shouldCharge = !dto.jobId;
+
+      // When charging, create + spend commit atomically so insufficient credits
+      // (402) rolls the interview back.
+      const interview: Interview = shouldCharge
+        ? await this.prisma.$transaction(async (tx) => {
+            const created = await tx.interview.create({ data });
+            await this.credits.spend(
+              candidateId,
+              CREDIT_COSTS.INTERVIEW_START,
+              {
+                reason: CreditTxnReason.ACTION_SPEND,
+                referenceType: 'interview',
+                referenceId: created.id,
+              },
+              tx,
+            );
+            return created;
+          })
+        : await this.prisma.interview.create({ data });
 
       this.logger.log(
         `Interview created (id=${interview.id}, candidateId=${candidateId}, category=${interview.category}, discipline=${interview.discipline}, specialization=${interview.specialization}, difficulty=${interview.difficulty})`,
@@ -490,6 +518,8 @@ export class InterviewsService implements OnModuleInit {
 
       return this.toResponseDto(interview);
     } catch (error) {
+      // Out-of-credits is an expected client condition (402), not a fault.
+      if (error instanceof InsufficientCreditsException) throw error;
       this.logger.error(
         `Failed to create interview for candidate ${candidateId}`,
         error,

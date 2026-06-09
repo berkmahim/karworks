@@ -16,6 +16,7 @@ import { AuditModule } from '../audit/audit.module';
 import { EmailModule } from '../email/email.module';
 import { OrgModule } from '../org/org.module';
 import { CalendarModule } from '../calendar/calendar.module';
+import { CreditsModule } from '../credits/credits.module';
 import { PdfService } from './pdf.service';
 import { JobTemplatesService } from './job-templates.service';
 import { QuestionBankService } from './question-bank.service';
@@ -36,6 +37,7 @@ import { RecruiterCopilotService } from './recruiter-copilot.service';
     EmailModule,
     OrgModule,
     CalendarModule,
+    CreditsModule,
   ],
   controllers: [
     JobsController,

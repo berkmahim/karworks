@@ -8,6 +8,7 @@ import { VisualSignalsService } from './visual-signals.service';
 import { ElevenlabsModule } from '../elevenlabs/elevenlabs.module';
 import { CodingInterviewModule } from '../coding-interview/coding-interview.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { CreditsModule } from '../credits/credits.module';
 
 /**
  * InterviewsModule bundles the REST controller and service for interview
@@ -20,7 +21,12 @@ import { NotificationsModule } from '../notifications/notifications.module';
  * auto-assign path.
  */
 @Module({
-  imports: [ElevenlabsModule, CodingInterviewModule, NotificationsModule],
+  imports: [
+    ElevenlabsModule,
+    CodingInterviewModule,
+    NotificationsModule,
+    CreditsModule,
+  ],
   controllers: [InterviewsController, PublicInterviewsController],
   providers: [
     InterviewsService,

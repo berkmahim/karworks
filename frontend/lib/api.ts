@@ -184,6 +184,114 @@ export async function updateOnboarding(
 }
 
 // ---------------------------------------------------------------------------
+// Credits + coupons
+// ---------------------------------------------------------------------------
+
+export interface CreditTransaction {
+  id: string;
+  amount: number;
+  reason: string;
+  balanceAfter: number;
+  referenceType: string | null;
+  referenceId: string | null;
+  createdAt: string;
+}
+
+export interface CreditTransactionsPage {
+  items: CreditTransaction[];
+  nextCursor: string | null;
+}
+
+export type RedeemResult =
+  | { ok: true; creditsGranted: number; balance: number }
+  | { ok: false; status: number; message: string };
+
+/** Current credit balance. Returns 0 on error so the chip degrades gracefully. */
+export async function fetchCreditBalance(token: string): Promise<number> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/credits/balance`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return 0;
+    const body = (await res.json()) as { balance: number };
+    return body.balance;
+  } catch {
+    return 0;
+  }
+}
+
+export async function fetchCreditTransactions(
+  token: string,
+  options: { limit?: number; cursor?: string } = {},
+): Promise<CreditTransactionsPage> {
+  const params = new URLSearchParams();
+  if (options.limit) params.set("limit", String(options.limit));
+  if (options.cursor) params.set("cursor", options.cursor);
+  const qs = params.toString();
+  const res = await fetch(
+    `${BACKEND_URL}/credits/transactions${qs ? `?${qs}` : ""}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    },
+  );
+  if (!res.ok) return { items: [], nextCursor: null };
+  return (await res.json()) as CreditTransactionsPage;
+}
+
+/**
+ * Redeem a coupon. Returns a discriminated result so the UI can show the right
+ * message (invalid / already redeemed / rate-limited) without throwing.
+ */
+export async function redeemCoupon(
+  token: string,
+  code: string,
+): Promise<RedeemResult> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/coupons/redeem`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ code }),
+    });
+    if (res.ok) {
+      const body = (await res.json()) as {
+        creditsGranted: number;
+        balance: number;
+      };
+      return { ok: true, ...body };
+    }
+    let message = "Could not redeem this coupon.";
+    try {
+      const body = (await res.json()) as { message?: string };
+      if (body.message) message = body.message;
+    } catch {
+      /* non-JSON error body */
+    }
+    return { ok: false, status: res.status, message };
+  } catch {
+    return { ok: false, status: 0, message: "Network error — please retry." };
+  }
+}
+
+/**
+ * True when an API error (thrown Error with a `(402)` marker, or a fetch
+ * Response) represents an out-of-credits condition.
+ */
+export function isInsufficientCreditsError(error: unknown): boolean {
+  if (error instanceof Error) {
+    return (
+      error.message.includes("402") ||
+      error.message.includes("INSUFFICIENT_CREDITS")
+    );
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------------------
 // GDPR self-service (Articles 15 / 17 / 20)
 // ---------------------------------------------------------------------------
 
@@ -4315,5 +4423,156 @@ export async function deleteQuestionBankItem(
   if (!res.ok && res.status !== 204) {
     const body = await res.text();
     throw new Error(`Could not delete question (${res.status}): ${body}`);
+  }
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// PLATFORM ADMIN
+// ───────────────────────────────────────────────────────────────────────────
+
+export type PlatformAdminRole = "SUPER_ADMIN" | "SUPPORT";
+
+export interface AdminMe {
+  clerkUserId: string;
+  role: PlatformAdminRole;
+  source: "db" | "env";
+}
+
+export interface PlatformAdminUser {
+  id: string;
+  clerkUserId: string;
+  role: PlatformAdminRole;
+  email: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminOverview {
+  totalUsers: number;
+  candidateUsers: number;
+  recruiterUsers: number;
+  organizations: number;
+  jobPostings: number;
+  interviews: number;
+  completedInterviews: number;
+  flaggedInterviews: number;
+  activeCoupons: number;
+  platformAdmins: number;
+}
+
+export interface CreatePlatformAdminInput {
+  clerkUserId: string;
+  role: PlatformAdminRole;
+  email?: string;
+}
+
+export interface UpdatePlatformAdminInput {
+  role?: PlatformAdminRole;
+  email?: string | null;
+}
+
+/** Returns the current admin context. Null means the caller is not an admin. */
+export async function fetchAdminMe(token: string): Promise<AdminMe | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/admin/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as AdminMe;
+  } catch {
+    return null;
+  }
+}
+
+/** Platform-wide overview metrics for the admin dashboard. */
+export async function fetchAdminOverview(
+  token: string,
+): Promise<AdminOverview | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/admin/overview`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as AdminOverview;
+  } catch {
+    return null;
+  }
+}
+
+/** Lists database-backed platform admins. Env break-glass admins are not rows. */
+export async function fetchPlatformAdmins(
+  token: string,
+): Promise<PlatformAdminUser[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/admin/admins`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as PlatformAdminUser[];
+  } catch {
+    return [];
+  }
+}
+
+export async function createPlatformAdmin(
+  token: string,
+  input: CreatePlatformAdminInput,
+): Promise<PlatformAdminUser> {
+  const res = await fetch(`${BACKEND_URL}/admin/admins`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not create platform admin (${res.status}): ${body}`);
+  }
+  return (await res.json()) as PlatformAdminUser;
+}
+
+export async function updatePlatformAdmin(
+  token: string,
+  clerkUserId: string,
+  input: UpdatePlatformAdminInput,
+): Promise<PlatformAdminUser> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/admins/${encodeURIComponent(clerkUserId)}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update platform admin (${res.status}): ${body}`);
+  }
+  return (await res.json()) as PlatformAdminUser;
+}
+
+export async function deletePlatformAdmin(
+  token: string,
+  clerkUserId: string,
+): Promise<void> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/admins/${encodeURIComponent(clerkUserId)}`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  if (!res.ok && res.status !== 204) {
+    const body = await res.text();
+    throw new Error(`Could not delete platform admin (${res.status}): ${body}`);
   }
 }

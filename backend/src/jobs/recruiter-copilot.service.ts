@@ -5,7 +5,9 @@ import {
   type GenerativeModel,
   type Schema,
 } from '@google/generative-ai';
-import { Prisma } from '@prisma/client';
+import { CreditTxnReason, Prisma } from '@prisma/client';
+import { CreditsService } from '../credits/credits.service';
+import { CREDIT_COSTS } from '../credits/credit-costs';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import {
@@ -84,6 +86,7 @@ export class RecruiterCopilotService {
     private readonly prisma: PrismaService,
     private readonly jobs: JobsService,
     private readonly audit: AuditService,
+    private readonly credits: CreditsService,
   ) {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
     if (!apiKey) {
@@ -141,6 +144,14 @@ export class RecruiterCopilotService {
       }
     }
 
+    // Charge the recruiter's own balance only when we actually generate (cache
+    // hits above are free).
+    await this.credits.spend(actorUserId, CREDIT_COSTS.COPILOT, {
+      reason: CreditTxnReason.ACTION_SPEND,
+      referenceType: 'copilot-candidate',
+      referenceId: sequentialInterviewId,
+    });
+
     const detail = await this.jobs.getCandidateDetail(
       clerkOrgId,
       sequentialInterviewId,
@@ -178,6 +189,11 @@ export class RecruiterCopilotService {
     limit = 10,
   ): Promise<RecruiterJobShortlistResponseDto> {
     await this.jobs.findOneForOrg(jobId, clerkOrgId);
+    await this.credits.spend(actorUserId, CREDIT_COSTS.COPILOT, {
+      reason: CreditTxnReason.ACTION_SPEND,
+      referenceType: 'copilot-shortlist',
+      referenceId: jobId,
+    });
     const rows = await this.jobs.listRecruiterCandidates(clerkOrgId, jobId);
     const capped = rows.slice(0, 25);
     const generatedAt = new Date();

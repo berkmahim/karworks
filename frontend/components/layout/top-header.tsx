@@ -7,6 +7,7 @@ import { Building2, ChevronRight, Compass, Zap } from "lucide-react";
 import { useLanguage } from "@/components/providers/language-provider";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { useOnboardingTour } from "@/components/onboarding/onboarding-provider";
+import { useCredits } from "@/components/providers/credits-provider";
 import type { MessageKey } from "@/lib/i18n";
 
 const BREADCRUMB_MAP: Record<string, MessageKey> = {
@@ -57,15 +58,14 @@ function buildBreadcrumbs(
 }
 
 export function TopHeader({
-  credits = 5,
   variant = "candidate",
 }: {
-  credits?: number;
   variant?: "candidate" | "recruiter";
 }) {
   const pathname = usePathname();
   const { t } = useLanguage();
   const { start: startTour } = useOnboardingTour();
+  const { balance } = useCredits();
   const crumbs = buildBreadcrumbs(pathname, t);
 
   return (
@@ -100,6 +100,16 @@ export function TopHeader({
         >
           <Compass className="h-[18px] w-[18px]" />
         </button>
+        <Link
+          href={variant === "recruiter" ? "/recruiter/settings" : "/billing"}
+          title={t("header.credits")}
+          className="flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 shadow-[0_0_18px_-8px] shadow-emerald-300 transition-colors hover:bg-emerald-400/20 dark:text-emerald-200"
+        >
+          <Zap className="h-3.5 w-3.5" />
+          <span>
+            {balance ?? "—"} {t("header.credits")}
+          </span>
+        </Link>
         {variant === "recruiter" ? (
           <>
             <div className="hidden items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-primary sm:flex">
@@ -123,15 +133,7 @@ export function TopHeader({
             </div>
           </>
         ) : (
-          <>
-            <NotificationBell />
-            <div className="flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 shadow-[0_0_18px_-8px] shadow-emerald-300 dark:text-emerald-200">
-              <Zap className="h-3.5 w-3.5" />
-              <span>
-                {credits} {t("header.credits")}
-              </span>
-            </div>
-          </>
+          <NotificationBell />
         )}
       </div>
     </header>

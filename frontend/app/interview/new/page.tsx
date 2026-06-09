@@ -46,6 +46,7 @@ import {
   fetchUserProfile,
   fetchSuggestedDifficulty,
   generateInterviewPlan,
+  isInsufficientCreditsError,
   COMING_SOON_CATEGORIES,
   CODING_LANGUAGE_LABELS,
   DISCIPLINE_LABELS,
@@ -742,7 +743,13 @@ function TechnicalSetupScreen({
       });
       setSubmitting(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(
+        isInsufficientCreditsError(err)
+          ? "You're out of credits. Redeem a coupon on the Billing page to continue."
+          : err instanceof Error
+            ? err.message
+            : "Something went wrong",
+      );
       setSubmitting(false);
     }
   };
@@ -1105,7 +1112,13 @@ function LiveCodingSetupScreen({
         )}&lang=${codingLanguage}`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(
+        isInsufficientCreditsError(err)
+          ? "You're out of credits. Redeem a coupon on the Billing page to continue."
+          : err instanceof Error
+            ? err.message
+            : "Something went wrong",
+      );
       setSubmitting(false);
     }
   };
@@ -1298,7 +1311,13 @@ function HrSetupScreen({
       });
       setSubmitting(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(
+        isInsufficientCreditsError(err)
+          ? "You're out of credits. Redeem a coupon on the Billing page to continue."
+          : err instanceof Error
+            ? err.message
+            : "Something went wrong",
+      );
       setSubmitting(false);
     }
   };

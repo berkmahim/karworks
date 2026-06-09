@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  CreditTxnReason,
   Discipline,
   InterviewCategory,
   InterviewDifficulty,
@@ -15,6 +16,8 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
+import { CreditsService } from '../credits/credits.service';
+import { CREDIT_COSTS } from '../credits/credit-costs';
 import { EmailService } from '../email/email.service';
 import { isJobOpen } from '../jobs/job-expiration';
 import { CreateSequentialInterviewDto } from './dto/create-sequential-interview.dto';
@@ -75,6 +78,12 @@ interface FlowConfig {
   jobId: string | null;
   clerkOrgId: string | null;
   customJobPostId?: string | null;
+  /**
+   * Charge the candidate the sequential-start fee. True for self-serve
+   * practice; false for recruiter magic-link flows (the company is screening
+   * the candidate — they shouldn't pay to be interviewed).
+   */
+  chargeCredits?: boolean;
 }
 
 /**
@@ -110,6 +119,7 @@ export class SequentialInterviewService {
     private readonly prisma: PrismaService,
     private readonly codingSubmissions: CodingSubmissionService,
     private readonly email: EmailService,
+    private readonly credits: CreditsService,
   ) {}
 
   /**
@@ -135,6 +145,7 @@ export class SequentialInterviewService {
       jobId: null,
       clerkOrgId: null,
       customJobPostId: null,
+      chargeCredits: true,
     });
   }
 
@@ -206,6 +217,7 @@ export class SequentialInterviewService {
       jobId: null,
       clerkOrgId: null,
       customJobPostId,
+      chargeCredits: true,
     });
   }
 
@@ -282,6 +294,22 @@ export class SequentialInterviewService {
         where: { id: { in: createdIds } },
         data: { sequentialInterviewId: parent.id },
       });
+
+      // Charge the candidate for self-serve pipelines, atomically with the
+      // create — insufficient credits (402) rolls the whole flow back. Skipped
+      // for recruiter magic-link flows.
+      if (config.chargeCredits) {
+        await this.credits.spend(
+          candidateId,
+          CREDIT_COSTS.SEQUENTIAL_START,
+          {
+            reason: CreditTxnReason.ACTION_SPEND,
+            referenceType: 'sequential-interview',
+            referenceId: parent.id,
+          },
+          tx,
+        );
+      }
 
       return { parent, ids };
     });

@@ -9,6 +9,7 @@ import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import { CodingProblemSelectorService } from '../coding-interview/coding-problem-selector.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { CreditsService } from '../credits/credits.service';
 import {
   VisualSignalsService,
   type VisualSignalSummary,
@@ -207,6 +208,14 @@ const mockVisualSignalsService = {
   summarize: jest.fn().mockResolvedValue(null),
 };
 
+const mockCreditsService = {
+  spend: jest.fn().mockResolvedValue(40),
+  grant: jest.fn().mockResolvedValue(50),
+  getBalance: jest.fn().mockResolvedValue(50),
+  getOrCreateAccount: jest.fn(),
+  listTransactions: jest.fn(),
+};
+
 const SAMPLE_VISUAL_SUMMARY: VisualSignalSummary = {
   sampleCount: 10,
   coverageMs: 60_000,
@@ -275,6 +284,10 @@ describe('InterviewsService', () => {
           provide: VisualSignalsService,
           useValue: mockVisualSignalsService,
         },
+        {
+          provide: CreditsService,
+          useValue: mockCreditsService,
+        },
       ],
     }).compile();
 
@@ -282,6 +295,12 @@ describe('InterviewsService', () => {
     jest.clearAllMocks();
     mockReset(mockPrismaService);
     mockVisualSignalsService.summarize.mockResolvedValue(null);
+    // Run interactive-transaction callbacks against the same prisma mock so
+    // `tx.interview.create(...)` is the asserted mock; default the charge ok.
+    (mockPrismaService.$transaction as unknown as jest.Mock).mockImplementation(
+      (cb: (tx: typeof mockPrismaService) => unknown) => cb(mockPrismaService),
+    );
+    mockCreditsService.spend.mockResolvedValue(40);
   });
 
   afterEach(() => {

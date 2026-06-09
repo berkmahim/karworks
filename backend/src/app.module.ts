@@ -24,6 +24,9 @@ import { AtsModule } from './ats/ats.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { CandidateJobPostsModule } from './candidate-job-posts/candidate-job-posts.module';
 import { CalendarModule } from './calendar/calendar.module';
+import { CreditsModule } from './credits/credits.module';
+import { CouponsModule } from './coupons/coupons.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -54,6 +57,9 @@ import { CalendarModule } from './calendar/calendar.module';
     NotificationsModule,
     CandidateJobPostsModule,
     CalendarModule,
+    CreditsModule,
+    CouponsModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [

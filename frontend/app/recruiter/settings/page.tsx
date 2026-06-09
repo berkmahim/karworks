@@ -4,6 +4,7 @@ import { ShieldCheck } from "lucide-react";
 import { OrgRequired } from "@/components/recruiter/org-required";
 import { AtsIntegrationPanel } from "@/components/recruiter/ats-integration-panel";
 import { CalendarConnectionsPanel } from "@/components/recruiter/calendar-connections-panel";
+import { CreditsPanel } from "@/components/credits/credits-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -39,6 +40,10 @@ export default async function RecruiterSettingsPage() {
           Configure governance defaults for evidence retention, transcript
           visibility, exports, and scorecard enforcement.
         </p>
+      </section>
+
+      <section>
+        <CreditsPanel />
       </section>
 
       <Card className="border-border bg-card">

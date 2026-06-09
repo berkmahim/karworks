@@ -40,7 +40,10 @@ import {
   Experience,
   Project,
   CvAnalysis,
+  CreditTxnReason,
 } from '@prisma/client';
+import { CreditsService } from '../credits/credits.service';
+import { CREDIT_COSTS } from '../credits/credit-costs';
 
 // ── Type alias for Prisma user with optional relations loaded ─────────────────
 type UserWithRelations = User & {
@@ -115,6 +118,7 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gemini: GeminiAnalysisService,
+    private readonly credits: CreditsService,
   ) {}
 
   /**
@@ -671,6 +675,13 @@ export class UsersService {
     cvText: string,
     userId: string,
   ): Promise<CvAnalysisResponseDto> {
+    // Charge upfront — analysis runs a paid Gemini call. Insufficient credits
+    // throws 402 before any work happens.
+    await this.credits.spend(userId, CREDIT_COSTS.CV_ANALYSIS, {
+      reason: CreditTxnReason.ACTION_SPEND,
+      referenceType: 'cv-analysis',
+    });
+
     const context = await this.loadCandidateContext(userId);
 
     let analysis: StructuredCvAnalysis;

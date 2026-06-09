@@ -1,4 +1,5 @@
 import { Request } from 'express';
+import { PlatformAdminRole } from '@prisma/client';
 
 /**
  * Extends the Express Request with the Clerk JWT payload attached by
@@ -26,5 +27,11 @@ export interface AuthenticatedRequest extends Request {
      * RECRUITER/CANDIDATE role still lives on the User record.
      */
     orgRole?: string;
+  };
+  admin?: {
+    /** Platform-admin role resolved from DB or ADMIN_USER_IDS. */
+    role: PlatformAdminRole;
+    /** Whether access came from the persistent roster or env break-glass list. */
+    source: 'db' | 'env';
   };
 }

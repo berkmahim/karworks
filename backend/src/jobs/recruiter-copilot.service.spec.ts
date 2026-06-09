@@ -11,6 +11,7 @@ import { RecruiterCopilotService } from './recruiter-copilot.service';
 import { JobsService } from './jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { CreditsService } from '../credits/credits.service';
 import { RecruiterCandidateDetailDto } from './dto/recruiter-candidate-detail.dto';
 import { RecruiterCandidateRowDto } from './dto/recruiter-candidate-response.dto';
 
@@ -22,6 +23,7 @@ const JOB = '22222222-2222-4222-8222-222222222222';
 const prisma = mockDeep<PrismaService>();
 const jobs = mock<JobsService>();
 const audit = mock<AuditService>();
+const credits = mock<CreditsService>();
 
 describe('RecruiterCopilotService', () => {
   let service: RecruiterCopilotService;
@@ -35,6 +37,7 @@ describe('RecruiterCopilotService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: JobsService, useValue: jobs },
         { provide: AuditService, useValue: audit },
+        { provide: CreditsService, useValue: credits },
       ],
     }).compile();
     service = module.get(RecruiterCopilotService);

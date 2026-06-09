@@ -19,6 +19,11 @@ enum UserRole {
   RECRUITER
 }
 
+enum PlatformAdminRole {
+  SUPER_ADMIN
+  SUPPORT
+}
+
 enum InterviewStatus {
   PENDING
   IN_PROGRESS
@@ -286,6 +291,34 @@ model User {
 
   /// Candidate-saved external job postings used for JD-specific practice.
   customJobPosts       CandidateJobPost[]
+
+  /// Credit wallet — created lazily on first access with the signup grant.
+  creditAccount        CreditAccount?
+}
+
+/// Platform-operator roster. Separate from User.role because a platform admin
+/// can also be a candidate or recruiter in the product itself.
+model PlatformAdmin {
+  id          String            @id @default(uuid())
+  clerkUserId String            @unique
+  role        PlatformAdminRole @default(SUPPORT)
+  email       String?
+  createdBy   String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([role])
+}
+
+/// Platform-wide typed key/value settings. Environment variables remain the
+/// fallback source, but this table lets the admin panel override runtime
+/// flags and commercial settings without a deploy.
+model PlatformSetting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     Json
+  updatedBy String?
+  updatedAt DateTime @updatedAt
 }
 
 /// A single education entry on the candidate's profile.
@@ -614,6 +647,11 @@ model Interview {
   /// How many times the worker has attempted evaluation for this row. Used to
   /// cap retries and surface "still trying" vs "gave up" to the UI.
   evaluationAttempts Int              @default(0)
+
+  /// Platform moderation marker. Admins can flag an interview for manual
+  /// review without deleting or hiding candidate/recruiter data.
+  flagged            Boolean          @default(false)
+  flagReason         String?          @db.Text
 
   /// For LIVE_CODING sessions: the problems chosen for this interview.
   /// Population path: when the candidate hits "Generate plan" on a
@@ -1275,4 +1313,93 @@ model CodingHint {
   problem     CodingProblem @relation(fields: [problemId], references: [id])
 
   @@index([interviewId, problemId, hintNumber])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Credits + coupons
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Why a credit transaction happened. STRIPE_PURCHASE is reserved for the
+/// future payment integration (payments are on hold); `grant()` is the single
+/// entry point a Stripe webhook will call.
+enum CreditTxnReason {
+  SIGNUP_GRANT
+  ACTION_SPEND
+  COUPON_REDEMPTION
+  ADMIN_ADJUSTMENT
+  STRIPE_PURCHASE
+  REFUND
+}
+
+/// A user's credit wallet. `balance` is the cached running total kept in sync
+/// with the append-only CreditTransaction ledger inside the same transaction.
+/// `stripeCustomerId` is the reserved hook for the later Stripe integration.
+model CreditAccount {
+  id               String              @id @default(uuid())
+  userId           String              @unique
+  balance          Int                 @default(0)
+  stripeCustomerId String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions     CreditTransaction[]
+}
+
+/// Append-only ledger. Never updated or deleted. `amount` is signed (positive =
+/// grant, negative = spend); `balanceAfter` snapshots the wallet balance right
+/// after this row. `idempotencyKey` makes retries (and future Stripe webhook
+/// re-deliveries) safe — a duplicate key is a no-op.
+model CreditTransaction {
+  id             String          @id @default(uuid())
+  accountId      String
+  amount         Int
+  reason         CreditTxnReason
+  balanceAfter   Int
+  referenceType  String?
+  referenceId    String?
+  idempotencyKey String?         @unique
+  metadata       Json?
+  createdAt      DateTime        @default(now())
+
+  account        CreditAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+}
+
+/// A redeemable credit code. `code` is stored UPPER-normalized + unique;
+/// `redemptionCount` is bumped atomically under a conditional WHERE so the
+/// `maxRedemptions` cap is race-safe.
+model Coupon {
+  id              String             @id @default(uuid())
+  code            String             @unique
+  credits         Int
+  maxRedemptions  Int?
+  redemptionCount Int                @default(0)
+  expiresAt       DateTime?
+  active          Boolean            @default(true)
+  note            String?
+  createdBy       String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  redemptions     CouponRedemption[]
+
+  @@index([active])
+}
+
+/// One row per (coupon, user). The composite unique is the load-bearing
+/// anti-double-redeem guard — a second redeem by the same user fails on the
+/// constraint inside the redemption transaction.
+model CouponRedemption {
+  id             String   @id @default(uuid())
+  couponId       String
+  userId         String
+  creditsGranted Int
+  createdAt      DateTime @default(now())
+
+  coupon         Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+
+  @@unique([couponId, userId])
+  @@index([userId])
 }

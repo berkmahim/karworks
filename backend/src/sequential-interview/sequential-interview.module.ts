@@ -3,6 +3,7 @@ import { SequentialInterviewController } from './sequential-interview.controller
 import { SequentialInterviewService } from './sequential-interview.service';
 import { CodingInterviewModule } from '../coding-interview/coding-interview.module';
 import { EmailModule } from '../email/email.module';
+import { CreditsModule } from '../credits/credits.module';
 
 /**
  * Sequential-interview module. Wires the controller + service.
@@ -12,7 +13,7 @@ import { EmailModule } from '../email/email.module';
  * coding stage's score on read. PrismaModule is global.
  */
 @Module({
-  imports: [CodingInterviewModule, EmailModule],
+  imports: [CodingInterviewModule, EmailModule, CreditsModule],
   controllers: [SequentialInterviewController],
   providers: [SequentialInterviewService],
   exports: [SequentialInterviewService],

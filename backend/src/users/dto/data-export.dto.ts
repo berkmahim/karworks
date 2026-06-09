@@ -66,6 +66,19 @@ export class DataExportResponseDto {
     nullable: true,
   })
   globalReport: Record<string, unknown> | null;
+
+  @ApiProperty({
+    description: 'Credit wallet with its full transaction ledger, if any.',
+    type: Object,
+    nullable: true,
+  })
+  creditAccount: Record<string, unknown> | null;
+
+  @ApiProperty({
+    description: 'Coupon redemptions made by the user.',
+    type: [Object],
+  })
+  couponRedemptions: Record<string, unknown>[];
 }
 
 /**

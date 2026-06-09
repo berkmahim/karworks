@@ -7,6 +7,7 @@ import {
 import { UsersService } from './users.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeminiAnalysisService } from './gemini-analysis.service';
+import { CreditsService } from '../credits/credits.service';
 import { Prisma, UserRole } from '@prisma/client';
 import type { User, Education, Experience, Project } from '@prisma/client';
 
@@ -129,6 +130,13 @@ const mockGemini = {
   analyze: jest.fn(),
 };
 
+const mockCredits = {
+  spend: jest.fn().mockResolvedValue(45),
+  grant: jest.fn(),
+  getBalance: jest.fn(),
+  getOrCreateAccount: jest.fn(),
+};
+
 // ---------------------------------------------------------------------------
 // Test suite
 // ---------------------------------------------------------------------------
@@ -142,6 +150,7 @@ describe('UsersService', () => {
         UsersService,
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: GeminiAnalysisService, useValue: mockGemini },
+        { provide: CreditsService, useValue: mockCredits },
       ],
     }).compile();
 

@@ -64,12 +64,21 @@ export class GdprService {
             visualSignals: { orderBy: { startedAtMs: 'asc' } },
           },
         },
+        creditAccount: {
+          include: { transactions: { orderBy: { createdAt: 'desc' } } },
+        },
       },
     });
 
     if (!user) {
       throw new NotFoundException(`User with id ${userId} not found`);
     }
+
+    // CouponRedemption has no relation field on User, so query it by userId.
+    const couponRedemptions = await this.prisma.couponRedemption.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
 
     const {
       education,
@@ -79,6 +88,7 @@ export class GdprService {
       globalReport,
       interviews,
       sequentialInterviews,
+      creditAccount,
       ...scalar
     } = user;
 
@@ -112,6 +122,14 @@ export class GdprService {
         string,
         unknown
       > | null,
+      creditAccount: (creditAccount ?? null) as unknown as Record<
+        string,
+        unknown
+      > | null,
+      couponRedemptions: couponRedemptions as unknown as Record<
+        string,
+        unknown
+      >[],
     };
   }
 

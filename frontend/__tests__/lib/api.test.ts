@@ -24,6 +24,9 @@ import {
   submitVisualSignals,
   fetchOnboarding,
   updateOnboarding,
+  fetchCreditBalance,
+  redeemCoupon,
+  isInsufficientCreditsError,
   syncAuthenticatedUser,
   fetchJobs,
   fetchPublicJob,
@@ -56,6 +59,12 @@ import {
   createQuestionBankItem,
   updateQuestionBankItem,
   deleteQuestionBankItem,
+  fetchAdminMe,
+  fetchAdminOverview,
+  fetchPlatformAdmins,
+  createPlatformAdmin,
+  updatePlatformAdmin,
+  deletePlatformAdmin,
 } from "@/lib/api";
 import type { UserProfile, CvAnalysis, InterviewSession } from "@/lib/api";
 
@@ -1127,6 +1136,55 @@ describe("interview visual signal helpers", () => {
 // Onboarding tour state
 // ---------------------------------------------------------------------------
 
+describe("credits + coupon helpers", () => {
+  it("fetches the credit balance", async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ balance: 40 }) });
+    await expect(fetchCreditBalance("tok")).resolves.toBe(40);
+    expect(mockFetch.mock.calls[0][0]).toContain("/credits/balance");
+  });
+
+  it("returns 0 balance on error (graceful)", async () => {
+    mockFetch.mockResolvedValue({ ok: false, text: async () => "boom" });
+    await expect(fetchCreditBalance("tok")).resolves.toBe(0);
+  });
+
+  it("redeems a coupon (ok result)", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ creditsGranted: 50, balance: 90 }),
+    });
+    await expect(redeemCoupon("tok", "welcome50")).resolves.toEqual({
+      ok: true,
+      creditsGranted: 50,
+      balance: 90,
+    });
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+      code: "welcome50",
+    });
+  });
+
+  it("returns a typed error result with the server message", async () => {
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({ message: "This coupon code is not valid." }),
+    });
+    await expect(redeemCoupon("tok", "NOPE")).resolves.toEqual({
+      ok: false,
+      status: 400,
+      message: "This coupon code is not valid.",
+    });
+  });
+
+  it("detects insufficient-credits errors", () => {
+    expect(isInsufficientCreditsError(new Error("Failed (402): x"))).toBe(true);
+    expect(
+      isInsufficientCreditsError(new Error("INSUFFICIENT_CREDITS")),
+    ).toBe(true);
+    expect(isInsufficientCreditsError(new Error("404"))).toBe(false);
+  });
+});
+
 describe("onboarding helpers", () => {
   it("fetches onboarding state", async () => {
     const payload = { completedAt: null, dismissedAt: null };
@@ -1504,6 +1562,91 @@ describe("question bank helpers", () => {
     await expect(
       deleteQuestionBankItem("mock-token", "q_1"),
     ).resolves.toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Platform admin
+// ---------------------------------------------------------------------------
+
+describe("platform admin helpers", () => {
+  it("fetches the current admin context", async () => {
+    const payload = { clerkUserId: "user_admin", role: "SUPER_ADMIN" };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchAdminMe("mock-token")).resolves.toEqual(payload);
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining("/admin/me"),
+      expect.objectContaining({
+        headers: { Authorization: "Bearer mock-token" },
+        cache: "no-store",
+      }),
+    );
+  });
+
+  it("returns null when the current user is not an admin", async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 403 });
+
+    await expect(fetchAdminMe("mock-token")).resolves.toBeNull();
+  });
+
+  it("fetches overview metrics", async () => {
+    const payload = { totalUsers: 12, interviews: 44 };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await expect(fetchAdminOverview("mock-token")).resolves.toEqual(payload);
+
+    const [url] = mockFetch.mock.calls[0];
+    expect(url).toContain("/admin/overview");
+  });
+
+  it("lists platform admins with a soft failure fallback", async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 500 });
+
+    await expect(fetchPlatformAdmins("mock-token")).resolves.toEqual([]);
+  });
+
+  it("creates a platform admin", async () => {
+    const payload = { clerkUserId: "user_support", role: "SUPPORT" };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await createPlatformAdmin("mock-token", {
+      clerkUserId: "user_support",
+      role: "SUPPORT",
+      email: "support@karworks.ai",
+    });
+
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain("/admin/admins");
+    expect(options).toMatchObject({ method: "POST" });
+    expect(JSON.parse(options.body)).toEqual({
+      clerkUserId: "user_support",
+      role: "SUPPORT",
+      email: "support@karworks.ai",
+    });
+  });
+
+  it("updates and deletes platform admins by encoded Clerk id", async () => {
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ clerkUserId: "user_support", role: "SUPPORT" }),
+      })
+      .mockResolvedValueOnce({ ok: false, status: 204 });
+
+    await updatePlatformAdmin("mock-token", "user/support", {
+      role: "SUPPORT",
+      email: null,
+    });
+    await expect(
+      deletePlatformAdmin("mock-token", "user/support"),
+    ).resolves.toBeUndefined();
+
+    expect(mockFetch.mock.calls[0][0]).toContain("/admin/admins/user%2Fsupport");
+    expect(mockFetch.mock.calls[0][1]).toMatchObject({ method: "PATCH" });
+    expect(mockFetch.mock.calls[1][0]).toContain("/admin/admins/user%2Fsupport");
+    expect(mockFetch.mock.calls[1][1]).toMatchObject({ method: "DELETE" });
   });
 });
 

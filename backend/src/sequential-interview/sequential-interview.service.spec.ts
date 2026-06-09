@@ -10,6 +10,7 @@ import { SequentialInterviewService } from './sequential-interview.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { EmailService } from '../email/email.service';
+import { CreditsService } from '../credits/credits.service';
 
 /**
  * Tests for the sequential-pipeline orchestrator, focused on the change
@@ -41,6 +42,13 @@ const mockCodingSubmissions = {
 
 const mockEmail = {
   send: jest.fn(),
+};
+
+const mockCredits = {
+  spend: jest.fn().mockResolvedValue(25),
+  grant: jest.fn(),
+  getBalance: jest.fn(),
+  getOrCreateAccount: jest.fn(),
 };
 
 // The client the $transaction callback receives. Kept module-level so a
@@ -111,6 +119,7 @@ describe('SequentialInterviewService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: CodingSubmissionService, useValue: mockCodingSubmissions },
         { provide: EmailService, useValue: mockEmail },
+        { provide: CreditsService, useValue: mockCredits },
       ],
     }).compile();
 
