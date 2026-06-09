@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   CreditAccount,
   CreditTransaction,
@@ -91,8 +91,23 @@ export class CreditsService {
     tx?: Prisma.TransactionClient,
   ): Promise<number> {
     await this.getOrCreateAccount(userId);
-    const db: Db = tx ?? this.prisma;
+    // The conditional decrement, the read-back, and the ledger write must be
+    // atomic. `updateMany` can't return the new balance, so we read it back —
+    // and only a transaction stops that read from seeing another spend's
+    // interleaved decrement, which would persist a wrong `balanceAfter`. A
+    // caller-supplied `tx` already is that boundary; otherwise open our own.
+    if (tx) return this.spendWithin(tx, userId, amount, options);
+    return this.prisma.$transaction((t) =>
+      this.spendWithin(t, userId, amount, options),
+    );
+  }
 
+  private async spendWithin(
+    db: Prisma.TransactionClient,
+    userId: string,
+    amount: number,
+    options: SpendOptions,
+  ): Promise<number> {
     if (options.idempotencyKey) {
       const dup = await db.creditTransaction.findUnique({
         where: { idempotencyKey: options.idempotencyKey },
@@ -105,7 +120,9 @@ export class CreditsService {
       }
     }
 
-    // Atomic guard: only decrements when the balance covers the cost.
+    // Atomic guard: only decrements when the balance covers the cost. The
+    // matched row stays locked for the rest of this transaction, so the
+    // read-back below reflects exactly this spend's resulting balance.
     const result = await db.creditAccount.updateMany({
       where: { userId, balance: { gte: amount } },
       data: { balance: { decrement: amount } },
@@ -203,6 +220,7 @@ export class CreditsService {
     db: Prisma.TransactionClient,
     userId: string,
   ): Promise<CreditAccount> {
+    await this.ensurePlatformUserExists(db, userId);
     const account = await db.creditAccount.create({
       data: { userId, balance: SIGNUP_GRANT_CREDITS },
     });
@@ -216,5 +234,23 @@ export class CreditsService {
       },
     });
     return account;
+  }
+
+  private async ensurePlatformUserExists(
+    db: Prisma.TransactionClient,
+    userId: string,
+  ): Promise<void> {
+    const user = await db.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+    if (user) return;
+
+    this.logger.warn(
+      `Skipping credit-wallet creation for missing platform user ${userId}`,
+    );
+    throw new NotFoundException(
+      `User with id ${userId} does not exist in the platform database`,
+    );
   }
 }

@@ -21,6 +21,12 @@ const REQUIRED_PROD_ENV = [
   // webhook handler. Booting without it means we'd accept unsigned
   // payloads, which is a hard security regression.
   'CLERK_WEBHOOK_SECRET',
+  // AES key for ATS credential encryption-at-rest. The cipher resolves it
+  // lazily, so without this an operator can store ATS credentials in the UI
+  // and only hit the failure at first sync. ATS ships as a product feature, so
+  // require it at boot — a deploy that never uses ATS can set any strong random
+  // value. See common/crypto/credential-cipher.ts.
+  'ATS_CREDENTIAL_KEY',
 ] as const;
 
 const REQUIRED_PROD_ONE_OF: { name: string; keys: readonly string[] }[] = [

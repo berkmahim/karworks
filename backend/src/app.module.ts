@@ -27,6 +27,7 @@ import { CalendarModule } from './calendar/calendar.module';
 import { CreditsModule } from './credits/credits.module';
 import { CouponsModule } from './coupons/coupons.module';
 import { AdminModule } from './admin/admin.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -60,6 +61,7 @@ import { AdminModule } from './admin/admin.module';
     CreditsModule,
     CouponsModule,
     AdminModule,
+    HealthModule,
   ],
   controllers: [AppController],
   providers: [

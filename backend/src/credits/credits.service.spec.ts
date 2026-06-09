@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { NotFoundException } from '@nestjs/common';
 import { CreditTxnReason } from '@prisma/client';
 import { mockDeep, mockReset, DeepMockProxy } from 'jest-mock-extended';
 import { PrismaService } from '../prisma/prisma.service';
@@ -30,6 +31,7 @@ describe('CreditsService', () => {
     (prisma.$transaction as unknown as jest.Mock).mockImplementation(
       (cb: (tx: typeof prisma) => unknown) => cb(prisma),
     );
+    prisma.user.findUnique.mockResolvedValue({ id: USER } as never);
   });
 
   afterEach(() => mockReset(prisma));
@@ -61,6 +63,17 @@ describe('CreditsService', () => {
 
       expect(result.balance).toBe(12);
       expect(prisma.creditAccount.create).not.toHaveBeenCalled();
+    });
+
+    it('throws a controlled 404 instead of creating a wallet for a missing user', async () => {
+      prisma.creditAccount.findUnique.mockResolvedValue(null);
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(service.getOrCreateAccount(USER)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.creditAccount.create).not.toHaveBeenCalled();
+      expect(prisma.creditTransaction.create).not.toHaveBeenCalled();
     });
   });
 

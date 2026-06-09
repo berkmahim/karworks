@@ -8,6 +8,7 @@ const PROD_OK: NodeJS.ProcessEnv = {
   REDIS_URL: 'redis://prod-redis:6379',
   GOOGLE_GEMINI_API_KEY: 'gemini-key',
   CLERK_WEBHOOK_SECRET: 'whsec_x',
+  ATS_CREDENTIAL_KEY: 'ats-key',
   RESEND_API_KEY: 're_x',
 };
 
@@ -28,6 +29,13 @@ describe('findProductionEnvProblems', () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain('DATABASE_URL');
     expect(problems[0]).toContain('REDIS_URL');
+  });
+
+  it('requires ATS_CREDENTIAL_KEY in production', () => {
+    const env = { ...PROD_OK };
+    delete env.ATS_CREDENTIAL_KEY;
+    const problems = findProductionEnvProblems(env);
+    expect(problems.some((p) => p.includes('ATS_CREDENTIAL_KEY'))).toBe(true);
   });
 
   it('flags whitespace-only required vars as missing', () => {

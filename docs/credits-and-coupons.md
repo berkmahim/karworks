@@ -14,7 +14,7 @@ Migration: `20260604215608_add_credits_and_coupons` (additive — it also reconc
 ## Credits (`src/credits/`)
 
 `CreditsService` — all mutations accept an optional `tx?: Prisma.TransactionClient` so a charge composes atomically with the work it pays for.
-- `getOrCreateAccount(userId)` — lazy-create; grants `SIGNUP_GRANT_CREDITS` (50) on first creation. Race-safe (catches P2002 → reads the winner).
+- `getOrCreateAccount(userId)` — lazy-create; grants `SIGNUP_GRANT_CREDITS` (50) on first creation. Race-safe (catches P2002 → reads the winner). It first verifies a `User` row exists and returns a controlled 404 when the caller is an auth-only platform admin or otherwise not synced; this prevents raw `CreditAccount_userId_fkey` Prisma errors.
 - `spend(userId, amount, opts, tx?)` — atomic conditional decrement (`updateMany … where balance >= amount`); **0 rows ⇒ `InsufficientCreditsException` (HTTP 402)**. Idempotent via `idempotencyKey`.
 - `grant(userId, amount, opts, tx?)` — increment + ledger row. Single entry point for signup, coupons, and future Stripe.
 - `listTransactions` — cursor-paginated ledger for the billing UI.
@@ -44,7 +44,7 @@ Abuse defenses: atomic over-redeem guard (1), atomic double-redeem guard (2), **
 
 Endpoints:
 - `POST /coupons/redeem` (`ClerkAuthGuard`, throttled).
-- `POST|GET|DELETE /admin/coupons` (`ClerkAuthGuard + AdminGuard`). `AdminGuard` allows callers whose Clerk id is in `ADMIN_USER_IDS` (empty ⇒ closed).
+- `POST|GET|DELETE /admin/coupons` (`ClerkAuthGuard + PlatformAdminGuard`; create/deactivate require `SUPER_ADMIN`).
 
 ## Frontend
 

@@ -39,6 +39,10 @@ import {
   type DeliveryMetrics,
 } from './delivery-metrics';
 import {
+  fakeConversationSummary,
+  fakeEvaluatorResult,
+} from './eval-fake.fixtures';
+import {
   PlanGeneratorService,
   type GeneratedInterviewPlan,
   type GeneratePlanInput,
@@ -135,7 +139,7 @@ export interface QuestionFeedback {
  * `SKILL_RUBRIC_BY_CATEGORY`) so the candidate radar chart — and the
  * future recruiter-side comparison — always have consistent axes.
  */
-interface SkillRating {
+export interface SkillRating {
   /** Competency name — one of the fixed labels for the category. */
   skill: string;
   /** 0-100 rating for this competency. */
@@ -148,7 +152,7 @@ interface SkillRating {
  * Shape of the JSON the Gemini evaluator returns. Enforced via Structured
  * Outputs (`responseSchema`) so the parsed JSON is safe to persist directly.
  */
-interface EvaluatorResult {
+export interface EvaluatorResult {
   cvScore: number;
   interviewScore: number;
   overallScore: number;
@@ -346,34 +350,6 @@ function skillRubricFor(
     (category && SKILL_RUBRIC_BY_CATEGORY[category]) ??
     SKILL_RUBRIC_BY_CATEGORY[InterviewCategory.TECHNICAL]!
   );
-}
-
-/**
- * Deterministic transcript fixture for `EVAL_FAKE=1` (E2E only). Returns a
- * stable two-turn conversation so the evaluation pipeline — delivery metrics,
- * persistence, status transitions — runs end-to-end without calling the real
- * ElevenLabs API. Paired with `fakeEvaluatorResult`. Never used when EVAL_FAKE
- * is unset (production default).
- */
-function fakeConversationSummary(conversationId: string): ConversationSummary {
-  return {
-    conversation_id: conversationId,
-    agent_id: 'e2e-fake-agent',
-    status: 'done',
-    transcript: [
-      {
-        role: 'agent',
-        message: 'Tell me about a technical decision you made recently.',
-        time_in_call_secs: 1,
-      },
-      {
-        role: 'user',
-        message:
-          'I chose a queue-backed worker to decouple evaluation from the request path, trading a little latency for reliability and horizontal scale.',
-        time_in_call_secs: 8,
-      },
-    ],
-  };
 }
 
 /**
@@ -1588,7 +1564,7 @@ export class InterviewsService implements OnModuleInit {
     },
   ): Promise<EvaluatorResult> {
     if (process.env.EVAL_FAKE === '1') {
-      return this.fakeEvaluatorResult(sessionContext.category);
+      return fakeEvaluatorResult(skillRubricFor(sessionContext.category));
     }
     if (!this.evaluatorModel) {
       throw new InternalServerErrorException(
@@ -1804,40 +1780,6 @@ ${fenceUntrusted(
         'Evaluation engine is busy right now. Please retry in a moment.',
       );
     }
-  }
-
-  private fakeEvaluatorResult(
-    category: Interview['category'],
-  ): EvaluatorResult {
-    const rubric = skillRubricFor(category);
-    return {
-      cvScore: 78,
-      interviewScore: 82,
-      overallScore: 80,
-      pros: ['Clear structure and practical examples.'],
-      cons: ['Could go deeper on tradeoffs under pressure.'],
-      cvDiscrepancies: [],
-      hiddenStrengths: ['Explains reasoning in a calm, step-by-step way.'],
-      detailedFeedback:
-        'Deterministic E2E evaluation fixture. The candidate gave a coherent answer with enough signal to render the scorecard.',
-      questionFeedback: [
-        {
-          question: 'Tell me about a technical decision you made.',
-          candidateAnswer:
-            'You explained the tradeoff and implementation path.',
-          feedback: 'Good structure; add measurable impact next time.',
-          suggestedAnswer:
-            'Frame the context, decision, alternatives, outcome, and metric.',
-          exampleToStandOut: 'Mention latency, reliability, or user impact.',
-          strength: 'adequate',
-        },
-      ],
-      skillRatings: rubric.slice(0, 6).map((item, index) => ({
-        skill: item.skill,
-        score: 76 + index,
-        summary: `Deterministic E2E fixture score for ${item.skill}.`,
-      })),
-    };
   }
 
   /** Maps a Prisma Interview model to the outbound InterviewResponseDto. */

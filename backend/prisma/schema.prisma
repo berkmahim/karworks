@@ -233,24 +233,24 @@ enum InterviewDifficulty {
 /// Stores all platform users. The `id` field maps directly to Clerk's userId
 /// so we never generate our own user IDs — Clerk is the source of truth.
 model User {
-  id              String   @id                    // Clerk userId (e.g. "user_2abc...")
-  email           String   @unique
-  role            UserRole @default(CANDIDATE)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id        String   @id // Clerk userId (e.g. "user_2abc...")
+  email     String   @unique
+  role      UserRole @default(CANDIDATE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   /// GDPR soft-delete marker. Set by the self-service "delete my account"
   /// flow (see GdprService.anonymizeAccount). When non-null the row's PII
   /// has been scrubbed in place — the row itself is retained so aggregate
   /// analytics and audit trails stay intact, but the account is treated as
   /// deleted. Null = live account.
-  anonymizedAt    DateTime?
+  anonymizedAt DateTime?
 
   // Candidate profile fields (progressive profiling — all optional)
   bio             String?  @db.Text
   targetRole      String?
   techStack       String[]
-  experienceLevel String?                        // e.g. "Junior" | "Mid" | "Senior" | "Staff"
+  experienceLevel String? // e.g. "Junior" | "Mid" | "Senior" | "Staff"
   githubUrl       String?
   resumeUrl       String?
 
@@ -261,23 +261,23 @@ model User {
   /// First-run onboarding tour state. JSON `{ completedAt?, dismissedAt? }`
   /// (ISO strings). Null/absent ⇒ never seen ⇒ the spotlight tour auto-runs.
   /// Non-PII; rides along in the GDPR export, nothing to scrub on anonymize.
-  onboarding      Json?
+  onboarding Json?
 
   // Parsed CV text — extracted from an uploaded resume (PDF/Word) and fed
   // into the Deep Evaluation engine so the AI can cross-reference claims
   // on the CV with what the candidate actually demonstrates in-interview.
-  cvText          String?  @db.Text
+  cvText String? @db.Text
 
   // Relational profile sections
-  education    Education[]
-  experiences  Experience[]
-  projects     Project[]
+  education   Education[]
+  experiences Experience[]
+  projects    Project[]
 
   // Existing relations
-  interviews    Interview[]   @relation("CandidateInterviews")
-  jobPostings   JobPosting[]  @relation("RecruiterJobPostings")
-  globalReport  GlobalReport?
-  cvAnalyses    CvAnalysis[]
+  interviews           Interview[]           @relation("CandidateInterviews")
+  jobPostings          JobPosting[]          @relation("RecruiterJobPostings")
+  globalReport         GlobalReport?
+  cvAnalyses           CvAnalysis[]
   /// Sequential interview flows this user has started. Each row links to
   /// three child Interview rows (hr/technical/coding); see the
   /// SequentialInterview model at the bottom of this file.
@@ -285,15 +285,15 @@ model User {
 
   /// In-app notifications addressed to this candidate (scorecard ready,
   /// career report ready, skill milestones, …). See the Notification model.
-  notifications        Notification[]
+  notifications Notification[]
   /// Derived, no-video camera observations collected during voice interviews.
-  visualSignals        InterviewVisualSignal[]
+  visualSignals InterviewVisualSignal[]
 
   /// Candidate-saved external job postings used for JD-specific practice.
-  customJobPosts       CandidateJobPost[]
+  customJobPosts CandidateJobPost[]
 
   /// Credit wallet — created lazily on first access with the signup grant.
-  creditAccount        CreditAccount?
+  creditAccount CreditAccount?
 }
 
 /// Platform-operator roster. Separate from User.role because a platform admin
@@ -329,12 +329,12 @@ model Education {
   school       String
   degree       String?
   fieldOfStudy String?
-  startDate    String?                           // e.g. "2019-09"
-  endDate      String?                           // null = still enrolled
-  activities   String?  @db.Text                // clubs, projects, extra-curriculars
+  startDate    String? // e.g. "2019-09"
+  endDate      String? // null = still enrolled
+  activities   String?  @db.Text // clubs, projects, extra-curriculars
   createdAt    DateTime @default(now())
 
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// A work experience entry on the candidate's profile.
@@ -344,11 +344,11 @@ model Experience {
   company     String
   role        String
   startDate   String?
-  endDate     String?                            // null = current position
+  endDate     String? // null = current position
   description String?  @db.Text
   createdAt   DateTime @default(now())
 
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// A portfolio project entry on the candidate's profile.
@@ -361,7 +361,7 @@ model Project {
   url         String?
   createdAt   DateTime @default(now())
 
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Job postings created by recruiters. A posting is the unit a recruiter
@@ -375,47 +375,47 @@ model Project {
 /// authored the posting (for attribution), but isolation is by org, not by
 /// individual recruiter.
 model JobPosting {
-  id              String   @id @default(uuid())
+  id                String              @id @default(uuid())
   /// Clerk Organization id — the tenant boundary. All recruiter-side reads
   /// filter on this so company data stays isolated.
-  clerkOrgId      String
+  clerkOrgId        String
   /// Clerk userId of the recruiter who created the posting (FK to User).
-  createdByUserId String
-  title           String
+  createdByUserId   String
+  title             String
   /// Free-text job description. Propagated to every interview stage's
   /// dynamic variables (the agent prompt reads the first ~1500 chars).
-  description     String   @db.Text
+  description       String              @db.Text
   /// Seniority bar applied to every configured stage.
-  seniority       InterviewDifficulty
+  seniority         InterviewDifficulty
   /// Which interview stages the candidate runs, in flow order. A subset of
   /// { HR, TECHNICAL, LIVE_CODING } chosen by the recruiter per posting.
-  stages          InterviewCategory[]
+  stages            InterviewCategory[]
   /// Optional discipline/specialization hints for the TECHNICAL stage's
   /// plan generator. Null = let the generator infer from the JD.
-  discipline      Discipline?
-  specialization  Specialization?
+  discipline        Discipline?
+  specialization    Specialization?
   /// Preferred programming language for the LIVE_CODING stage editor.
-  codingLanguage  String?
+  codingLanguage    String?
   /// Spoken language for the voice stages (HR + Technical).
-  language        String?
-  status          String   @default("ACTIVE")    // ACTIVE | CLOSED | DRAFT
+  language          String?
+  status            String              @default("ACTIVE") // ACTIVE | CLOSED | DRAFT
   /// Null means no expiry. Expired ACTIVE postings remain stored as ACTIVE
   /// but are treated as closed by `isJobOpen` on public reads and start gates.
-  expiresAt       DateTime?
+  expiresAt         DateTime?
   /// Enterprise scorecard rubric authored by the recruiter. Stored as
   /// structured JSON so v1 can version the contract without adding a table per
   /// competency; backend DTO validation controls the accepted shape.
   scorecardTemplate Json?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
 
   // Relations
-  recruiter            User                  @relation("RecruiterJobPostings", fields: [createdByUserId], references: [id])
-  interviews           Interview[]
-  sequentialInterviews SequentialInterview[]
+  recruiter               User                     @relation("RecruiterJobPostings", fields: [createdByUserId], references: [id])
+  interviews              Interview[]
+  sequentialInterviews    SequentialInterview[]
   generatedCodingProblems CodingProblem[]
   recruiterCommunications RecruiterCommunication[]
-  schedules            InterviewSchedule[]
+  schedules               InterviewSchedule[]
 
   /// Hot path: list a company's postings, newest-active first.
   @@index([clerkOrgId, status])
@@ -433,8 +433,8 @@ model RecruiterCommunication {
   sentByUserId          String
   sentAt                DateTime                   @default(now())
 
-  job                   JobPosting?                @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  sequentialInterview   SequentialInterview?       @relation(fields: [sequentialInterviewId], references: [id], onDelete: SetNull)
+  job                 JobPosting?          @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  sequentialInterview SequentialInterview? @relation(fields: [sequentialInterviewId], references: [id], onDelete: SetNull)
 
   @@index([clerkOrgId, jobId, sentAt])
   @@index([clerkOrgId, sequentialInterviewId, sentAt])
@@ -469,14 +469,14 @@ model OrgMember {
 /// (besides name) is optional so a template can capture as much or as little
 /// of the posting as the recruiter wants. Org-scoped; no candidate data.
 model JobTemplate {
-  id              String @id @default(uuid())
+  id                String               @id @default(uuid())
   /// Clerk Organization id — the tenant boundary for all reads/writes.
-  clerkOrgId      String
+  clerkOrgId        String
   /// Clerk userId of the recruiter who created it. Snapshot only (no FK) so the
   /// shared org template survives the author leaving the organization.
-  createdByUserId String
+  createdByUserId   String
   /// Recruiter-facing template name, e.g. "Senior Frontend (EU)".
-  name            String
+  name              String
   /// Pre-filled posting config. Mirrors the JobPosting authoring fields.
   title             String?
   description       String?              @db.Text
@@ -489,8 +489,8 @@ model JobTemplate {
   /// Optional enterprise rubric captured with the template (same JSON shape as
   /// JobPosting.scorecardTemplate). Validated by the DTO contract.
   scorecardTemplate Json?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
 
   /// Hot path: list a company's templates, most-recently-updated first.
   @@index([clerkOrgId, updatedAt])
@@ -500,13 +500,13 @@ model JobTemplate {
 /// in an org-scoped bank recruiters can curate, filter, and pull from when
 /// building interviews. Reviewer-only — `notes` are never shown to candidates.
 model QuestionBankItem {
-  id              String              @id @default(uuid())
+  id              String               @id @default(uuid())
   /// Clerk Organization id — the tenant boundary.
   clerkOrgId      String
   /// Clerk userId of the recruiter who authored the question (snapshot only).
   createdByUserId String
   /// The interview question / prompt text.
-  prompt          String              @db.Text
+  prompt          String               @db.Text
   /// Which interview stage this question belongs to.
   category        InterviewCategory
   /// Optional seniority bar this question targets.
@@ -514,9 +514,9 @@ model QuestionBankItem {
   /// Free-form tags for filtering (e.g. "react", "leadership", "system-design").
   tags            String[]
   /// Reviewer guidance / ideal-answer notes. Never surfaced to candidates.
-  notes           String?             @db.Text
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
+  notes           String?              @db.Text
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
 
   /// Hot path: list/filter a company's bank by stage.
   @@index([clerkOrgId, category])
@@ -554,17 +554,17 @@ model AtsIntegration {
   /// decrypted in-process by AtsSyncService when calling a provider adapter.
   /// Null until credentials are stored. The plaintext shape is opaque to the
   /// schema; each adapter defines what it expects.
-  encryptedCredentials String?      @db.Text
+  encryptedCredentials String? @db.Text
 
   /// Human-readable reason the last sync/test failed (provider error, missing
   /// credentials, NOT_IMPLEMENTED adapter). Null on success or before first
   /// attempt. Surfaced to the recruiter UI alongside `status = ERROR`.
-  lastError        String?           @db.Text
+  lastError String? @db.Text
 
-  createdByUserId  String
-  updatedByUserId  String?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  createdByUserId String
+  updatedByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   @@unique([clerkOrgId, provider])
   @@index([clerkOrgId, status])
@@ -574,7 +574,7 @@ model AtsIntegration {
 model Interview {
   id          String          @id @default(uuid())
   candidateId String
-  jobId       String?                        // nullable — candidate may do a generic interview
+  jobId       String? // nullable — candidate may do a generic interview
   /// Tenant key copied from the JobPosting when this interview was started
   /// via a recruiter magic link. Null on candidate self-practice sessions.
   /// Denormalized (rather than always joining through jobId) so the
@@ -594,10 +594,10 @@ model Interview {
   // and the picker always sends a value explicitly for new sessions.
   // `discipline` and `specialization` are only meaningful when
   // `category = TECHNICAL`; the live-coding and HR flows leave them null.
-  category        InterviewCategory   @default(TECHNICAL)
-  discipline      Discipline?
-  specialization  Specialization?
-  difficulty      InterviewDifficulty?
+  category       InterviewCategory    @default(TECHNICAL)
+  discipline     Discipline?
+  specialization Specialization?
+  difficulty     InterviewDifficulty?
 
   // Per-interview overrides. Pre-filled from the candidate's profile on the
   // /interview/new picker but the candidate can adjust them for this run
@@ -606,7 +606,7 @@ model Interview {
   // dynamic-variable build time".
   targetRoleOverride String?
   seniorityOverride  String?
-  techStackOverride  String[]              @default([])
+  techStackOverride  String[] @default([])
   languageOverride   String?
 
   /// Optional single question the agent should focus on for this session.
@@ -615,7 +615,7 @@ model Interview {
   /// the ElevenLabs agent via the `practice_question` dynamic variable; the
   /// agent prompt is configured to lead with this question instead of the
   /// usual broad opener when present.
-  practiceQuestion   String?               @db.Text
+  practiceQuestion String? @db.Text
 
   /// When `practiceQuestion` is set, this records which interview the
   /// question came from so we can show "Originally asked in interview X" on
@@ -650,8 +650,8 @@ model Interview {
 
   /// Platform moderation marker. Admins can flag an interview for manual
   /// review without deleting or hiding candidate/recruiter data.
-  flagged            Boolean          @default(false)
-  flagReason         String?          @db.Text
+  flagged    Boolean @default(false)
+  flagReason String? @db.Text
 
   /// For LIVE_CODING sessions: the problems chosen for this interview.
   /// Population path: when the candidate hits "Generate plan" on a
@@ -687,13 +687,13 @@ model Interview {
   /// "hr" | "technical" | "coding". Null on standalone interviews. The
   /// frontend uses this to decide which "next" CTA to surface on
   /// stage-completion pages.
-  sequentialStage       String?
+  sequentialStage String?
 
   // Relations
-  candidate   User        @relation("CandidateInterviews", fields: [candidateId], references: [id])
-  job         JobPosting? @relation(fields: [jobId], references: [id])
-  scorecard   Scorecard?
-  evaluation  InterviewEvaluation?
+  candidate         User                    @relation("CandidateInterviews", fields: [candidateId], references: [id])
+  job               JobPosting?             @relation(fields: [jobId], references: [id])
+  scorecard         Scorecard?
+  evaluation        InterviewEvaluation?
   /// All Run + Submit attempts the candidate made during a LIVE_CODING
   /// session, ordered chronologically. Empty on non-coding interviews.
   codingSubmissions CodingSubmission[]
@@ -704,6 +704,9 @@ model Interview {
 
   /// Recruiter leaderboard: filter a tenant's interviews by posting.
   @@index([clerkOrgId, jobId])
+  /// Candidate dashboard: "my interviews", newest-first. Without this the
+  /// most-run candidate query seq-scans a table that grows platform-wide.
+  @@index([candidateId, createdAt])
 }
 
 /// Browser-side camera affect telemetry for one compact time window. No raw
@@ -726,8 +729,8 @@ model InterviewVisualSignal {
   motionScore      Int
   createdAt        DateTime          @default(now())
 
-  interview        Interview         @relation(fields: [interviewId], references: [id], onDelete: Cascade)
-  candidate        User              @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  interview Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  candidate User      @relation(fields: [candidateId], references: [id], onDelete: Cascade)
 
   @@index([interviewId, startedAtMs])
   @@index([candidateId, createdAt])
@@ -745,16 +748,16 @@ model InterviewVisualSignal {
 /// couldn't explain hydration") and *hidden strengths* not visible on the CV
 /// ("excellent communication, strong systems-thinking").
 model InterviewEvaluation {
-  id                String   @id @default(uuid())
-  interviewId       String   @unique                 // one-to-one with Interview
-  cvScore           Int                              // 0-100
-  interviewScore    Int                              // 0-100
-  overallScore      Int                              // 0-100 — weighted blend
-  pros              String[]
-  cons              String[]
-  cvDiscrepancies   String[]                         // CV claim vs. in-interview reality
-  hiddenStrengths   String[]                         // positives not visible on the CV
-  detailedFeedback  String   @db.Text
+  id               String   @id @default(uuid())
+  interviewId      String   @unique // one-to-one with Interview
+  cvScore          Int // 0-100
+  interviewScore   Int // 0-100
+  overallScore     Int // 0-100 — weighted blend
+  pros             String[]
+  cons             String[]
+  cvDiscrepancies  String[] // CV claim vs. in-interview reality
+  hiddenStrengths  String[] // positives not visible on the CV
+  detailedFeedback String   @db.Text
 
   /// Per-question coaching feedback. Array of `{ question, candidateAnswer,
   /// feedback, suggestedAnswer, exampleToStandOut?, strength }` objects, one
@@ -765,18 +768,18 @@ model InterviewEvaluation {
   /// Stored as `Json?` so we can iterate the shape without a migration each
   /// time, and nullable for backwards compatibility with rows produced
   /// before this column existed.
-  questionFeedback  Json?
+  questionFeedback Json?
 
   /// Delivery score (0-100). Computed deterministically from the transcript
   /// (filler-word density + words-per-minute) without an LLM call. Surfaced
   /// alongside cvScore/interviewScore as the third gauge on the results
   /// page. Nullable for legacy rows that pre-date this column.
-  deliveryScore     Int?
+  deliveryScore Int?
 
   /// `{ wordsPerMinute, fillerWordsPerMinute, fillerCount, wordCount,
   /// candidateSpeakingSecs, notes: string[] }` — raw delivery metrics so
   /// the UI can render the breakdown without re-deriving.
-  deliveryMetrics   Json?
+  deliveryMetrics Json?
 
   /// Browser-camera affect summary. Probabilistic and used only as supporting
   /// evidence, never as an automated hiring/diagnostic decision. Null when the
@@ -791,11 +794,11 @@ model InterviewEvaluation {
   /// TECHNICAL and SYSTEM_DESIGN each have their own axis set). Powers
   /// the candidate-facing skill radar chart and, later, recruiter-side
   /// skill comparison. Null on legacy rows produced before this column.
-  skillRatings      Json?
+  skillRatings Json?
 
-  createdAt         DateTime @default(now())
+  createdAt DateTime @default(now())
 
-  interview         Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  interview Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
 }
 
 /// Global Candidate Profile — the "career DNA" report that fuses every signal
@@ -803,21 +806,21 @@ model InterviewEvaluation {
 /// and every completed interview evaluation. Produced on-demand once at least
 /// one evaluated interview exists.
 model GlobalReport {
-  id                  String   @id @default(uuid())
-  userId              String   @unique               // one active report per user
-  technicalIdentity   String   @db.Text              // e.g. "Pragmatic .NET Expert focused on System Design"
-  skillMatrix         Json                            // [{ skill, claimedLevel, verifiedLevel, status }]
-  growthGap           Json                            // [{ area, selfAssessment, observed, recommendation }]
-  roadmap             String[] @db.Text               // AI-generated action items
-  executiveSummary    String   @db.Text
-  averageCvScore      Int                             // 0-100  aggregate across evaluations
-  averageInterviewScore Int                           // 0-100
-  averageOverallScore Int                             // 0-100
-  interviewCount      Int
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                    String   @id @default(uuid())
+  userId                String   @unique // one active report per user
+  technicalIdentity     String   @db.Text // e.g. "Pragmatic .NET Expert focused on System Design"
+  skillMatrix           Json // [{ skill, claimedLevel, verifiedLevel, status }]
+  growthGap             Json // [{ area, selfAssessment, observed, recommendation }]
+  roadmap               String[] @db.Text // AI-generated action items
+  executiveSummary      String   @db.Text
+  averageCvScore        Int // 0-100  aggregate across evaluations
+  averageInterviewScore Int // 0-100
+  averageOverallScore   Int // 0-100
+  interviewCount        Int
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
-  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Deep, standalone analysis of a candidate's CV — produced every time a
@@ -829,13 +832,13 @@ model GlobalReport {
 /// given user (ordered by createdAt desc).
 model CvAnalysis {
   id              String   @id @default(uuid())
-  userId          String                          // foreign key to User; NOT unique — many per user
-  overallScore    Int                             // 0-100 market-fit score
-  strengths       String[]                        // technical strengths identified in the CV
-  weaknesses      String[]                        // brutal, honest weaknesses the AI spotted
-  growthAreas     String[]                        // concrete skills to develop
-  projectFeedback String   @db.Text               // deep architectural review of listed projects
-  marketFit       String   @db.Text              // narrative about how well the CV matches the target role
+  userId          String // foreign key to User; NOT unique — many per user
+  overallScore    Int // 0-100 market-fit score
+  strengths       String[] // technical strengths identified in the CV
+  weaknesses      String[] // brutal, honest weaknesses the AI spotted
+  growthAreas     String[] // concrete skills to develop
+  projectFeedback String   @db.Text // deep architectural review of listed projects
+  marketFit       String   @db.Text // narrative about how well the CV matches the target role
 
   // ── Extended analysis (phase-2 "action & value" features) ──────────────────
   // All nullable / defaulted so historical rows keep working without backfill.
@@ -843,24 +846,24 @@ model CvAnalysis {
   /// ATS pass probability for the target role, 0-100. Treat as orthogonal to
   /// overallScore — a CV can be well-written (high overallScore) yet keyword-
   /// sparse for an ATS filter (low atsScore) and vice versa.
-  atsScore             Int?
+  atsScore Int?
 
   /// Critical keywords the role expects but the CV is missing, surfaced so the
   /// candidate can re-work the résumé before submitting.
-  atsMissingKeywords   String[] @default([])
+  atsMissingKeywords String[] @default([])
 
   /// Array of `{ flag, severity: 'low'|'medium'|'high', defense }` — items the
   /// interviewer is likely to probe (gaps, inflated claims, job hopping) paired
   /// with a scripted defensive answer. Stored as Json so the shape can evolve.
-  redFlags             Json?
+  redFlags Json?
 
   /// Array of `{ project, situation, task, action, result }` — ready-to-rehearse
   /// STAR-format narratives derived from the candidate's strongest experiences.
-  starStories          Json?
+  starStories Json?
 
   /// Array of `{ title, description, difficulty, skillsPracticed[], whyItHelps }`
   /// — tailored portfolio project ideas that attack declared growth areas.
-  portfolioIdeas       Json?
+  portfolioIdeas Json?
 
   /// `{ headline, aboutSection, experienceBullets[] }` — copy-ready LinkedIn
   /// content generated from the CV so the candidate can upgrade their profile
@@ -873,11 +876,11 @@ model CvAnalysis {
   /// they're looking at a placeholder vs real analysis. Default = 'gemini'
   /// so historical rows (before this column) continue to render without a
   /// fallback banner.
-  source          String   @default("gemini")
+  source String @default("gemini")
 
-  createdAt       DateTime @default(now())
+  createdAt DateTime @default(now())
 
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // Composite index powers the "latest per user" and "history list" queries.
   @@index([userId, createdAt])
@@ -886,11 +889,11 @@ model CvAnalysis {
 /// AI-generated scorecard produced after an interview is completed.
 model Scorecard {
   id                 String   @id @default(uuid())
-  interviewId        String   @unique               // one-to-one with Interview
+  interviewId        String   @unique // one-to-one with Interview
   technicalScore     Int
   communicationScore Int
   overallScore       Int
-  feedbackJson       Json                           // structured breakdown from Gemini/OpenAI
+  feedbackJson       Json // structured breakdown from Gemini/OpenAI
   createdAt          DateTime @default(now())
 
   // Relations
@@ -906,47 +909,47 @@ model Scorecard {
 /// wrong) is too high to risk. The plan generator picks problems from this
 /// bank; it does NOT invent new ones.
 model CodingProblem {
-  id           String                  @id @default(uuid())
+  id                String                  @id @default(uuid())
   /// URL-friendly handle for routing + analytics. Stable, never mutated.
-  slug         String                  @unique
-  title        String
+  slug              String                  @unique
+  title             String
   /// Reuse the existing seniority enum so a "SENIOR" technical screen and
   /// a "SENIOR" coding session calibrate the same way.
-  difficulty   InterviewDifficulty
+  difficulty        InterviewDifficulty
   /// Topic clusters for plan-generator filtering. Free-text strings (not
   /// an enum) so we can iterate the taxonomy without migrations:
   /// e.g. "array", "hashmap", "tree", "graph", "dp", "design".
-  topics       String[]
+  topics            String[]
   /// Markdown problem statement shown in the left pane.
-  description  String                  @db.Text
+  description       String                  @db.Text
   /// `[{ input: string, output: string, explanation?: string }]` — the
   /// visible examples printed in the problem statement.
-  examples     Json
+  examples          Json
   /// `["1 ≤ n ≤ 10^4", "All elements unique"]` — bullet list shown under
   /// examples.
-  constraints  String[]
+  constraints       String[]
   /// Per-language starter code: `{ javascript: "...", python: "...", … }`.
   /// Each entry contains the function signature + a TODO comment so the
   /// candidate has a clear starting point.
-  starterCode  Json
+  starterCode       Json
   /// Per-language function signatures used by typed harnesses to deserialize
   /// JSON args into concrete Java/Go/C#/C++ values.
-  typeSignatures Json?
+  typeSignatures    Json?
   /// Reference solution for one canonical language (usually JS), used to
   /// generate test-case expected outputs at seed time and as a fallback
   /// for AI feedback context. Not shown to candidates.
   referenceSolution Json?
-  source       CodingProblemSource @default(CURATED)
+  source            CodingProblemSource     @default(CURATED)
   generatedForJobId String?
-  reviewStatus String? @default("AUTO_VALIDATED")
-  validationMeta Json?
-  testCases    CodingProblemTestCase[]
-  submissions  CodingSubmission[]
+  reviewStatus      String?                 @default("AUTO_VALIDATED")
+  validationMeta    Json?
+  testCases         CodingProblemTestCase[]
+  submissions       CodingSubmission[]
   /// Hints requested while solving this problem across all interviews.
   /// Useful for problem-bank tuning ("everyone needs a hint on this
   /// problem — too hard?"). See CodingHint model.
-  hints        CodingHint[]
-  createdAt    DateTime                @default(now())
+  hints             CodingHint[]
+  createdAt         DateTime                @default(now())
 
   generatedForJob JobPosting? @relation(fields: [generatedForJobId], references: [id], onDelete: SetNull)
 
@@ -965,20 +968,20 @@ model CodingProblem {
 ///     the input is never revealed. Mirrors LeetCode and prevents
 ///     candidates from hardcoding outputs.
 model CodingProblemTestCase {
-  id          String        @id @default(uuid())
-  problemId   String
+  id        String        @id @default(uuid())
+  problemId String
   /// JSON-encoded array of args passed to the candidate's function in the
   /// order the harness expects. Example for twoSum: `[[2,7,11,15], 9]`.
-  input       Json
+  input     Json
   /// JSON-encoded expected return value. Example: `[0,1]`. Nullable for
   /// stdin/stdout problems (not used in v1).
-  expected    Json
-  isHidden    Boolean       @default(false)
+  expected  Json
+  isHidden  Boolean       @default(false)
   /// For partial-credit later. Defaults to 1 — most cases weight equally.
-  weight      Int           @default(1)
+  weight    Int           @default(1)
   /// Display order, 1-indexed. Examples first, then hidden cases.
-  ordinal     Int
-  problem     CodingProblem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  ordinal   Int
+  problem   CodingProblem @relation(fields: [problemId], references: [id], onDelete: Cascade)
 
   @@index([problemId, ordinal])
 }
@@ -987,14 +990,14 @@ model CodingProblemTestCase {
 /// Distinguishing "Run" (cheap, doesn't end the problem) from "Submit"
 /// (final, locks in the score for the evaluator) is by `isFinal`.
 model CodingSubmission {
-  id             String        @id @default(uuid())
+  id             String  @id @default(uuid())
   interviewId    String
   problemId      String
   /// Lowercase Judge0-style language slug: "javascript", "typescript",
   /// "python", "java", "go", "csharp".
   language       String
   /// Verbatim source the candidate had in the editor at submit time.
-  code           String        @db.Text
+  code           String  @db.Text
   passedCount    Int
   totalCount     Int
   /// Sum of per-test runtime in ms. Useful for surfacing "your solution
@@ -1008,7 +1011,7 @@ model CodingSubmission {
   perTestResults Json
   /// True for "Submit" presses, false for "Run" presses. The evaluator
   /// only counts isFinal=true submissions toward the scorecard.
-  isFinal        Boolean       @default(false)
+  isFinal        Boolean @default(false)
 
   /// Lightweight anti-cheat signal — captures candidate behaviour
   /// during the editor session: paste events (with character count)
@@ -1031,9 +1034,9 @@ model CodingSubmission {
   ///     codeQualityRating: 'excellent' | 'good' | 'adequate' | 'needs_work' }
   /// Null when no review has been requested for this submission yet.
   codeReview Json?
-  createdAt      DateTime      @default(now())
-  interview      Interview     @relation(fields: [interviewId], references: [id], onDelete: Cascade)
-  problem        CodingProblem @relation(fields: [problemId], references: [id])
+  createdAt  DateTime      @default(now())
+  interview  Interview     @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  problem    CodingProblem @relation(fields: [problemId], references: [id])
 
   /// Hot path: list submissions per interview, newest first.
   @@index([interviewId, createdAt])
@@ -1065,38 +1068,38 @@ enum SequentialInterviewStatus {
 /// HR pipeline yet. The placeholder row is still created so the relations
 /// stay non-null and the UI shows a complete three-stage timeline.
 model SequentialInterview {
-  id                   String                    @id @default(uuid())
-  candidateId          String
-  status               SequentialInterviewStatus @default(IN_PROGRESS)
+  id          String                    @id @default(uuid())
+  candidateId String
+  status      SequentialInterviewStatus @default(IN_PROGRESS)
 
   /// Which stages this flow runs, in execution order. A subset of
   /// { HR, TECHNICAL, LIVE_CODING }. Self-serve flows from
   /// /interview/sequential/new use all three; recruiter magic-link flows
   /// use the subset configured on the JobPosting. The matching
   /// `*InterviewId` column is null for any stage NOT in this list.
-  stages               InterviewCategory[]
+  stages InterviewCategory[]
 
   /// Stage rows, created upfront in a single transaction so we never have
   /// a half-built parent. Each is nullable because a flow may omit a stage
   /// (see `stages`). A non-null id means that stage exists for this flow.
-  hrInterviewId        String?                   @unique
-  technicalInterviewId String?                   @unique
-  codingInterviewId    String?                   @unique
+  hrInterviewId        String? @unique
+  technicalInterviewId String? @unique
+  codingInterviewId    String? @unique
 
   /// Recruiter magic-link context. Null on candidate self-serve flows.
   /// `jobId` links the flow (and its rolled-up score) to the posting;
   /// `clerkOrgId` is the tenant key for recruiter-side isolation.
-  jobId                String?
-  clerkOrgId           String?
+  jobId           String?
+  clerkOrgId      String?
   /// Candidate-owned external job-post context. Null for generic practice and
   /// recruiter magic-link flows.
-  customJobPostId      String?
+  customJobPostId String?
 
   /// Shared context that propagates to all three stages at creation time.
   /// Storing on the parent gives us a single source of truth for "what
   /// role + difficulty + JD was this flow targeting" without diffing
   /// three child rows.
-  targetJobDescription String?                   @db.Text
+  targetJobDescription String?             @db.Text
   difficulty           InterviewDifficulty
 
   /// Preferred programming language for the coding stage — the editor
@@ -1104,22 +1107,22 @@ model SequentialInterview {
   /// Null falls back to JavaScript. Stored on the parent (not the child
   /// Interview row) because it is a one-time pipeline-level choice, not
   /// a property of the LIVE_CODING interview itself.
-  codingLanguage       String?
+  codingLanguage String?
 
-  createdAt            DateTime                  @default(now())
-  completedAt          DateTime?
+  createdAt        DateTime  @default(now())
+  completedAt      DateTime?
   /// Recruiter Copilot advisory candidate summary. Cached because it is slow,
   /// AI-generated decision-support copy; recruiters can regenerate on demand.
-  copilotSummary        Json?
-  copilotSummaryAt      DateTime?
+  copilotSummary   Json?
+  copilotSummaryAt DateTime?
 
-  candidate            User                      @relation(fields: [candidateId], references: [id])
-  job                  JobPosting?               @relation(fields: [jobId], references: [id])
-  customJobPost        CandidateJobPost?         @relation(fields: [customJobPostId], references: [id], onDelete: SetNull)
-  recruiterReview      RecruiterCandidateReview?
+  candidate               User                                  @relation(fields: [candidateId], references: [id])
+  job                     JobPosting?                           @relation(fields: [jobId], references: [id])
+  customJobPost           CandidateJobPost?                     @relation(fields: [customJobPostId], references: [id], onDelete: SetNull)
+  recruiterReview         RecruiterCandidateReview?
   recruiterCommunications RecruiterCommunication[]
-  collaborationItems   RecruiterCandidateCollaborationItem[]
-  schedules            InterviewSchedule[]
+  collaborationItems      RecruiterCandidateCollaborationItem[]
+  schedules               InterviewSchedule[]
 
   @@index([candidateId, status])
   /// Recruiter leaderboard: list a posting's candidate flows within a tenant.
@@ -1131,28 +1134,28 @@ model SequentialInterview {
 /// company careers page, or any other source. The parsed fields are used to
 /// generate a JD-specific interview plan and prep roadmap.
 model CandidateJobPost {
-  id                    String              @id @default(uuid())
-  candidateId           String
-  name                  String
-  sourceText            String              @db.Text
-  jobTitle              String?
-  companyName           String?
-  seniority             InterviewDifficulty
-  requiredSkills        String[]
-  niceToHaveSkills      String[]
-  responsibilities      String[]
-  technologies          String[]
-  languageRequirements  String[]
-  softSkills            String[]
-  matchScore            Int
-  skillGaps             String[]
-  preparationRoadmap    String[]
+  id                        String              @id @default(uuid())
+  candidateId               String
+  name                      String
+  sourceText                String              @db.Text
+  jobTitle                  String?
+  companyName               String?
+  seniority                 InterviewDifficulty
+  requiredSkills            String[]
+  niceToHaveSkills          String[]
+  responsibilities          String[]
+  technologies              String[]
+  languageRequirements      String[]
+  softSkills                String[]
+  matchScore                Int
+  skillGaps                 String[]
+  preparationRoadmap        String[]
   lastSequentialInterviewId String?
-  createdAt             DateTime            @default(now())
-  updatedAt             DateTime            @updatedAt
+  createdAt                 DateTime            @default(now())
+  updatedAt                 DateTime            @updatedAt
 
-  candidate             User                @relation(fields: [candidateId], references: [id], onDelete: Cascade)
-  sequentialInterviews  SequentialInterview[]
+  candidate            User                  @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  sequentialInterviews SequentialInterview[]
 
   @@index([candidateId, updatedAt])
 }
@@ -1183,8 +1186,8 @@ model InterviewSchedule {
   createdAt             DateTime                @default(now())
   updatedAt             DateTime                @updatedAt
 
-  sequentialInterview   SequentialInterview?    @relation(fields: [sequentialInterviewId], references: [id], onDelete: Cascade)
-  job                   JobPosting?             @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  sequentialInterview SequentialInterview? @relation(fields: [sequentialInterviewId], references: [id], onDelete: Cascade)
+  job                 JobPosting?          @relation(fields: [jobId], references: [id], onDelete: SetNull)
 
   @@index([clerkOrgId, scheduledStart])
   @@index([clerkOrgId, sequentialInterviewId])
@@ -1216,24 +1219,24 @@ model RecruiterCandidateReview {
   updatedAt             DateTime                @updatedAt
   createdAt             DateTime                @default(now())
 
-  sequentialInterview   SequentialInterview     @relation(fields: [sequentialInterviewId], references: [id], onDelete: Cascade)
+  sequentialInterview SequentialInterview @relation(fields: [sequentialInterviewId], references: [id], onDelete: Cascade)
 
   @@index([clerkOrgId, pipelineStatus])
 }
 
 model RecruiterCandidateCollaborationItem {
-  id                    String                    @id @default(uuid())
+  id                    String                     @id @default(uuid())
   sequentialInterviewId String
   clerkOrgId            String
   type                  CandidateCollaborationType
-  body                  String                    @db.Text
+  body                  String                     @db.Text
   assignedToUserId      String?
-  resolved              Boolean                   @default(false)
+  resolved              Boolean                    @default(false)
   createdByUserId       String
-  createdAt             DateTime                  @default(now())
-  updatedAt             DateTime                  @updatedAt
+  createdAt             DateTime                   @default(now())
+  updatedAt             DateTime                   @updatedAt
 
-  sequentialInterview   SequentialInterview       @relation(fields: [sequentialInterviewId], references: [id], onDelete: Cascade)
+  sequentialInterview SequentialInterview @relation(fields: [sequentialInterviewId], references: [id], onDelete: Cascade)
 
   @@index([clerkOrgId, sequentialInterviewId, createdAt])
   @@index([clerkOrgId, resolved])
@@ -1270,7 +1273,7 @@ model Notification {
   readAt    DateTime?
   createdAt DateTime         @default(now())
 
-  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   /// Hot path: list a candidate's notifications newest-first.
   @@index([userId, createdAt])
@@ -1289,28 +1292,28 @@ model Notification {
 /// The candidate sees their hint count on the results page so they
 /// know what's being tracked.
 model CodingHint {
-  id          String        @id @default(uuid())
-  interviewId String
-  problemId   String
+  id           String   @id @default(uuid())
+  interviewId  String
+  problemId    String
   /// 1-indexed ordinal within the (interview, problem) pair. Lets us
   /// show "Hint 2 of 5" on the results page without a count() query.
-  hintNumber  Int
+  hintNumber   Int
   /// The hint text returned by Gemini. One sentence, no full
   /// solutions. Stored verbatim so we can analyse later whether our
   /// hint prompt was too generous.
-  content     String        @db.Text
+  content      String   @db.Text
   /// Snapshot of the candidate's code at the time the hint was
   /// requested. Lets the recruiter dashboard answer "what was the
   /// candidate stuck on when they asked for hint #2?".
-  codeSnapshot String?      @db.Text
+  codeSnapshot String?  @db.Text
   /// Language the candidate was using when they asked. Stored so the
   /// recruiter dashboard's hint history reads cleanly across
   /// language switches.
-  language    String
-  createdAt   DateTime      @default(now())
+  language     String
+  createdAt    DateTime @default(now())
 
-  interview   Interview     @relation(fields: [interviewId], references: [id], onDelete: Cascade)
-  problem     CodingProblem @relation(fields: [problemId], references: [id])
+  interview Interview     @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  problem   CodingProblem @relation(fields: [problemId], references: [id])
 
   @@index([interviewId, problemId, hintNumber])
 }
@@ -1335,15 +1338,15 @@ enum CreditTxnReason {
 /// with the append-only CreditTransaction ledger inside the same transaction.
 /// `stripeCustomerId` is the reserved hook for the later Stripe integration.
 model CreditAccount {
-  id               String              @id @default(uuid())
-  userId           String              @unique
-  balance          Int                 @default(0)
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  balance          Int      @default(0)
   stripeCustomerId String?
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions     CreditTransaction[]
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions CreditTransaction[]
 }
 
 /// Append-only ledger. Never updated or deleted. `amount` is signed (positive =
@@ -1362,7 +1365,7 @@ model CreditTransaction {
   metadata       Json?
   createdAt      DateTime        @default(now())
 
-  account        CreditAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account CreditAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([accountId, createdAt])
 }
@@ -1371,19 +1374,19 @@ model CreditTransaction {
 /// `redemptionCount` is bumped atomically under a conditional WHERE so the
 /// `maxRedemptions` cap is race-safe.
 model Coupon {
-  id              String             @id @default(uuid())
-  code            String             @unique
+  id              String    @id @default(uuid())
+  code            String    @unique
   credits         Int
   maxRedemptions  Int?
-  redemptionCount Int                @default(0)
+  redemptionCount Int       @default(0)
   expiresAt       DateTime?
-  active          Boolean            @default(true)
+  active          Boolean   @default(true)
   note            String?
   createdBy       String?
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  redemptions     CouponRedemption[]
+  redemptions CouponRedemption[]
 
   @@index([active])
 }
@@ -1398,7 +1401,7 @@ model CouponRedemption {
   creditsGranted Int
   createdAt      DateTime @default(now())
 
-  coupon         Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
 
   @@unique([couponId, userId])
   @@index([userId])
