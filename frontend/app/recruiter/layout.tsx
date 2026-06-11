@@ -20,16 +20,13 @@ export default async function RecruiterLayout({
 }) {
   const [user, { getToken }] = await Promise.all([currentUser(), auth()]);
   const role = getUserRole(user);
-
   if (role === "CANDIDATE") {
     redirect("/dashboard");
   }
-
   const token = await getToken();
   const [onboarding, creditBalance] = token
     ? await Promise.all([fetchOnboarding(token), fetchCreditBalance(token)])
     : [{ completedAt: null, dismissedAt: null }, null];
-
   return (
     <OnboardingProvider role="RECRUITER" initial={onboarding}>
       <CreditsProvider initialBalance={creditBalance}>

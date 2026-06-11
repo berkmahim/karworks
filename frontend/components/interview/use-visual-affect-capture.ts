@@ -69,7 +69,10 @@ export function useVisualAffectCapture({
       }
     ).FaceDetector;
     if (Detector) {
-      detectorRef.current = new Detector({ fastMode: true, maxDetectedFaces: 1 });
+      detectorRef.current = new Detector({
+        fastMode: true,
+        maxDetectedFaces: 1,
+      });
       setModelLabel("browser face model active");
     } else {
       setModelLabel("camera heuristic fallback");

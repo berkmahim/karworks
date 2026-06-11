@@ -136,9 +136,7 @@ export function InterviewRoom({
   const closingGraceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
-  const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
+  const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionDeadlineTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
@@ -447,7 +445,9 @@ export function InterviewRoom({
       setIsStarting(false);
       setCountdown(15);
     } catch (err) {
-      setStartError(err instanceof Error ? err.message : "Failed to start session");
+      setStartError(
+        err instanceof Error ? err.message : "Failed to start session",
+      );
       stopCamera();
       setIsStarting(false);
     }
@@ -477,7 +477,8 @@ export function InterviewRoom({
 
       try {
         const token = await getToken();
-        if (!token) throw new Error("Not authenticated — please sign in again.");
+        if (!token)
+          throw new Error("Not authenticated — please sign in again.");
         if (VISUAL_AFFECT_ENABLED) {
           await flushVisualSignals();
         }
@@ -560,7 +561,9 @@ export function InterviewRoom({
   const statusDotColor: Record<string, string> = {
     disconnected: "bg-zinc-600",
     connecting: "bg-yellow-400 animate-pulse",
-    connected: isUserTurn ? "bg-emerald-400 animate-pulse" : "bg-blue-400 animate-pulse",
+    connected: isUserTurn
+      ? "bg-emerald-400 animate-pulse"
+      : "bg-blue-400 animate-pulse",
     error: "bg-red-500",
   };
 
@@ -583,7 +586,6 @@ export function InterviewRoom({
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-black px-4 py-6 sm:gap-10 sm:py-10">
-
       {/* ── Interviewer avatar ──
           Replaces the previous abstract orb with a category-specific
           stylized character. The mouth scales from the SDK's audio
@@ -600,9 +602,7 @@ export function InterviewRoom({
         {/* Status label */}
         <div className="text-center">
           <h1 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
-            {isCountingDown
-              ? "Get ready…"
-              : statusLabel[status] ?? "Ready"}
+            {isCountingDown ? "Get ready…" : (statusLabel[status] ?? "Ready")}
           </h1>
           {isCountingDown && (
             <p className="text-amber-400/80 text-sm mt-1">
@@ -615,7 +615,7 @@ export function InterviewRoom({
         </div>
 
         {VISUAL_AFFECT_ENABLED && (
-          <div className="w-full overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/80">
+          <div className="w-full overflow-hidden rounded-sm border border-zinc-800 bg-zinc-950/80">
             <div className="relative aspect-video bg-zinc-950">
               {cameraStream ? (
                 <video
@@ -649,9 +649,8 @@ export function InterviewRoom({
       </div>
 
       {/* ── Controls card ── */}
-      <Card className="w-full max-w-md border-zinc-800 bg-zinc-900/80 backdrop-blur-sm">
+      <Card className="w-full max-w-md border-zinc-800 bg-zinc-900/80 ">
         <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
-
           {/* Status indicator row */}
           <div className="flex items-center gap-2 text-sm">
             <span
@@ -686,9 +685,7 @@ export function InterviewRoom({
                 onClick={() => runEvaluation(conversationIdRef.current)}
                 disabled={isEvaluating}
               >
-                {isEvaluating && (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                )}
+                {isEvaluating && <Loader2 className="h-3 w-3 animate-spin" />}
                 Retry evaluation
               </Button>
             </div>
@@ -723,11 +720,15 @@ export function InterviewRoom({
                   : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700 disabled:opacity-30",
               ].join(" ")}
               aria-label={conversation.isMuted ? "Unmute" : "Mute"}
-              title={conversation.isMuted ? "Unmute microphone" : "Mute microphone"}
+              title={
+                conversation.isMuted ? "Unmute microphone" : "Mute microphone"
+              }
             >
-              {conversation.isMuted
-                ? <MicOff className="w-4 h-4" />
-                : <Mic className="w-4 h-4" />}
+              {conversation.isMuted ? (
+                <MicOff className="w-4 h-4" />
+              ) : (
+                <Mic className="w-4 h-4" />
+              )}
             </Button>
 
             {/* Start / Cancel countdown / End */}
@@ -754,9 +755,13 @@ export function InterviewRoom({
                 onClick={handleStart}
                 disabled={isStarting}
               >
-                {isStarting
-                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Starting…</>
-                  : "Start Interview"}
+                {isStarting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> Starting…
+                  </>
+                ) : (
+                  "Start Interview"
+                )}
               </Button>
             ) : (
               <Button
@@ -780,7 +785,8 @@ export function InterviewRoom({
           )}
           {isCountingDown && (
             <p className="text-xs text-zinc-500 text-center">
-              You have {countdown} second{countdown !== 1 ? "s" : ""} to prepare before the AI connects.
+              You have {countdown} second{countdown !== 1 ? "s" : ""} to prepare
+              before the AI connects.
             </p>
           )}
         </CardContent>

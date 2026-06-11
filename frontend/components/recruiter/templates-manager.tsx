@@ -1,5 +1,4 @@
 "use client";
-
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -66,7 +65,6 @@ import {
   type RecruiterCommunicationType,
   type Specialization,
 } from "@/lib/api";
-
 const STAGE_OPTIONS: JobStage[] = ["HR", "TECHNICAL", "LIVE_CODING"];
 const DIFFICULTY_OPTIONS: InterviewDifficulty[] = [
   "INTERN",
@@ -118,15 +116,10 @@ const EMAIL_TEMPLATE_TOKENS = [
   "{{candidateEmail}}",
   "{{link}}",
 ];
-
-type Tab = "templates" | "questions" | "emails";
-
-/**
- * Recruiter management surface for reusable job-posting blueprints and the
- * interview question bank. Two tabs share a layout; each is a list with
- * create/edit dialogs and inline delete. All writes route through server
- * actions that re-validate `/recruiter/templates`.
- */
+type Tab =
+  | "templates"
+  | "questions"
+  | "emails"; /** * Recruiter management surface for reusable job-posting blueprints and the * interview question bank. Two tabs share a layout; each is a list with * create/edit dialogs and inline delete. All writes route through server * actions that re-validate `/recruiter/templates`. */
 export function TemplatesManager({
   templates,
   questions,
@@ -137,44 +130,43 @@ export function TemplatesManager({
   emailTemplates: EmailTemplate[];
 }) {
   const [tab, setTab] = useState<Tab>("templates");
-
   return (
     <div className="flex flex-col gap-6">
+      {" "}
       <div className="flex flex-wrap gap-2">
+        {" "}
         <TabButton
           active={tab === "templates"}
           onClick={() => setTab("templates")}
           icon={<FileText className="h-4 w-4" />}
           label="Job templates"
           count={templates.length}
-        />
+        />{" "}
         <TabButton
           active={tab === "questions"}
           onClick={() => setTab("questions")}
           icon={<MessageSquareText className="h-4 w-4" />}
           label="Question bank"
           count={questions.length}
-        />
+        />{" "}
         <TabButton
           active={tab === "emails"}
           onClick={() => setTab("emails")}
           icon={<Mail className="h-4 w-4" />}
           label="Email templates"
           count={emailTemplates.length}
-        />
-      </div>
-
+        />{" "}
+      </div>{" "}
       {tab === "templates" ? (
         <JobTemplatesPanel templates={templates} />
       ) : tab === "questions" ? (
         <QuestionBankPanel questions={questions} />
       ) : (
         <EmailTemplatesPanel templates={emailTemplates} />
-      )}
+      )}{" "}
     </div>
   );
 }
-
 function TabButton({
   active,
   onClick,
@@ -194,42 +186,40 @@ function TabButton({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition",
+        "inline-flex items-center gap-2 rounded-sm border px-3.5 py-2 text-sm font-medium transition",
         active
           ? "border-primary/60 bg-primary/10 text-primary"
           : "border-border bg-card text-muted-foreground hover:border-primary/40",
       )}
     >
-      {icon}
-      {label}
+      {" "}
+      {icon} {label}{" "}
       <span className="rounded-full bg-muted/70 px-1.5 text-xs text-muted-foreground">
-        {count}
-      </span>
+        {" "}
+        {count}{" "}
+      </span>{" "}
     </button>
   );
 }
-
 // ── Job templates ─────────────────────────────────────────────────────────
-
 function JobTemplatesPanel({ templates }: { templates: JobTemplate[] }) {
   const [editing, setEditing] = useState<JobTemplate | null>(null);
   const [creating, setCreating] = useState(false);
-
   return (
     <DataPanel>
+      {" "}
       <DataPanelHeader className="flex flex-row items-center justify-between gap-3">
+        {" "}
         <DataPanelTitle
           eyebrow="Reusable"
           title="Job templates"
           description="Blueprints recruiters merge into the create-job form."
           hint="Saved presets for new postings — seniority, interview stages, language, and rubric. Pick one when creating a job to pre-fill the form instead of starting blank."
-        />
+        />{" "}
         <Button className="gap-2" onClick={() => setCreating(true)}>
-          <Plus className="h-4 w-4" />
-          New template
-        </Button>
-      </DataPanelHeader>
-
+          {" "}
+          <Plus className="h-4 w-4" /> New template</Button>{" "}
+      </DataPanelHeader>{" "}
       {templates.length === 0 ? (
         <EmptyState
           icon={<FileText className="h-5 w-5" />}
@@ -238,33 +228,43 @@ function JobTemplatesPanel({ templates }: { templates: JobTemplate[] }) {
         />
       ) : (
         <ul className="divide-y divide-border border-t border-border">
+          {" "}
           {templates.map((template) => (
             <li
               key={template.id}
               className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
             >
+              {" "}
               <div className="min-w-0">
-                <p className="font-medium text-foreground">{template.name}</p>
+                {" "}
+                <p className="font-medium text-foreground">
+                  {template.name}
+                </p>{" "}
                 <p className="mt-0.5 truncate text-sm text-muted-foreground">
-                  {template.title || "No default title"}
-                </p>
+                  {" "}
+                  {template.title || "No default title"}{" "}
+                </p>{" "}
                 <div className="mt-2 flex flex-wrap gap-1.5">
+                  {" "}
                   {template.seniority && (
                     <Badge variant="outline">
-                      {INTERVIEW_DIFFICULTY_LABELS[template.seniority]}
+                      {" "}
+                      {INTERVIEW_DIFFICULTY_LABELS[template.seniority]}{" "}
                     </Badge>
-                  )}
+                  )}{" "}
                   {template.stages.map((stage) => (
                     <Badge key={stage} variant="secondary">
-                      {INTERVIEW_CATEGORY_LABELS[stage]}
+                      {" "}
+                      {INTERVIEW_CATEGORY_LABELS[stage]}{" "}
                     </Badge>
-                  ))}
+                  ))}{" "}
                   {template.scorecardTemplate && (
                     <Badge variant="outline">Rubric</Badge>
-                  )}
-                </div>
-              </div>
+                  )}{" "}
+                </div>{" "}
+              </div>{" "}
               <div className="flex shrink-0 items-center gap-1.5">
+                {" "}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -272,29 +272,27 @@ function JobTemplatesPanel({ templates }: { templates: JobTemplate[] }) {
                   aria-label={`Edit ${template.name}`}
                   onClick={() => setEditing(template)}
                 >
-                  <Pencil className="h-4 w-4" />
-                </Button>
+                  {" "}
+                  <Pencil className="h-4 w-4" /></Button>{" "}
                 <DeleteButton
                   label={`Delete ${template.name}`}
                   onConfirm={() => deleteJobTemplateAction(template.id)}
-                />
-              </div>
+                />{" "}
+              </div>{" "}
             </li>
-          ))}
+          ))}{" "}
         </ul>
-      )}
-
-      {creating && <JobTemplateDialog onClose={() => setCreating(false)} />}
+      )}{" "}
+      {creating && <JobTemplateDialog onClose={() => setCreating(false)} />}{" "}
       {editing && (
         <JobTemplateDialog
           template={editing}
           onClose={() => setEditing(null)}
         />
-      )}
+      )}{" "}
     </DataPanel>
   );
 }
-
 function JobTemplateDialog({
   template,
   onClose,
@@ -323,23 +321,19 @@ function JobTemplateDialog({
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const specializationOptions = useMemo(
     () => (discipline ? SPECIALIZATIONS_BY_DISCIPLINE[discipline] : []),
     [discipline],
   );
   const canSubmit = name.trim().length >= 2 && !submitting;
-
   const toggleStage = (stage: JobStage) =>
     setStages((prev) =>
       prev.includes(stage) ? prev.filter((s) => s !== stage) : [...prev, stage],
     );
-
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setError(null);
     setSubmitting(true);
-
     // Only stages that are present gate the track / coding fields.
     const hasCoding = stages.includes("LIVE_CODING");
     const hasTechnical = stages.includes("TECHNICAL");
@@ -347,7 +341,6 @@ function JobTemplateDialog({
     const disciplineValue = hasTechnical && discipline ? discipline : null;
     const specializationValue =
       hasTechnical && discipline && specialization ? specialization : null;
-
     try {
       if (template) {
         // PATCH: send `null` to clear a nullable field.
@@ -385,52 +378,59 @@ function JobTemplateDialog({
       setSubmitting(false);
     }
   };
-
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
+      {" "}
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        {" "}
         <DialogHeader>
+          {" "}
           <DialogTitle>
-            {isEdit ? "Edit template" : "New job template"}
-          </DialogTitle>
+            {" "}
+            {isEdit ? "Edit template" : "New job template"}{" "}
+          </DialogTitle>{" "}
           <DialogDescription>
-            Defaults the create-job form merges in. Only the name is required.
-          </DialogDescription>
-        </DialogHeader>
-
+            {" "}
+            Defaults the create-job form merges in. Only the name is
+            required.{" "}
+          </DialogDescription>{" "}
+        </DialogHeader>{" "}
         <div className="flex flex-col gap-4">
+          {" "}
           <Field label="Template name" htmlFor="tpl-name">
+            {" "}
             <Input
               id="tpl-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Senior Frontend (EU)"
               maxLength={120}
-            />
-          </Field>
-
+            />{" "}
+          </Field>{" "}
           <Field label="Default job title" htmlFor="tpl-title">
+            {" "}
             <Input
               id="tpl-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Senior Frontend Engineer"
               maxLength={200}
-            />
-          </Field>
-
+            />{" "}
+          </Field>{" "}
           <Field label="Default description" htmlFor="tpl-desc">
+            {" "}
             <Textarea
               id="tpl-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={4}
               maxLength={8000}
-            />
-          </Field>
-
+            />{" "}
+          </Field>{" "}
           <Field label="Default seniority">
+            {" "}
             <div className="flex flex-wrap gap-2">
+              {" "}
               {DIFFICULTY_OPTIONS.map((level) => (
                 <Chip
                   key={level}
@@ -439,14 +439,16 @@ function JobTemplateDialog({
                     setSeniority((prev) => (prev === level ? "" : level))
                   }
                 >
-                  {INTERVIEW_DIFFICULTY_LABELS[level]}
+                  {" "}
+                  {INTERVIEW_DIFFICULTY_LABELS[level]}{" "}
                 </Chip>
-              ))}
-            </div>
-          </Field>
-
+              ))}{" "}
+            </div>{" "}
+          </Field>{" "}
           <Field label="Default stages">
+            {" "}
             <div className="flex flex-wrap gap-2">
+              {" "}
               {STAGE_OPTIONS.map((stage) => (
                 <Chip
                   key={stage}
@@ -454,34 +456,40 @@ function JobTemplateDialog({
                   onClick={() => toggleStage(stage)}
                   tone="emerald"
                 >
-                  {INTERVIEW_CATEGORY_LABELS[stage]}
+                  {" "}
+                  {INTERVIEW_CATEGORY_LABELS[stage]}{" "}
                 </Chip>
-              ))}
-            </div>
-          </Field>
-
+              ))}{" "}
+            </div>{" "}
+          </Field>{" "}
           <Field label="Spoken language" htmlFor="tpl-language">
+            {" "}
             <Select
               value={language || "none"}
               onValueChange={(v) => setLanguage(v === "none" ? "" : v)}
             >
+              {" "}
               <SelectTrigger id="tpl-language">
-                <SelectValue placeholder="No default" />
-              </SelectTrigger>
+                {" "}
+                <SelectValue placeholder="No default" />{" "}
+              </SelectTrigger>{" "}
               <SelectContent>
-                <SelectItem value="none">No default</SelectItem>
+                {" "}
+                <SelectItem value="none">No default</SelectItem>{" "}
                 {LANGUAGE_OPTIONS.map((opt) => (
                   <SelectItem key={opt} value={opt}>
-                    {opt}
+                    {" "}
+                    {opt}{" "}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-
+                ))}{" "}
+              </SelectContent>{" "}
+            </Select>{" "}
+          </Field>{" "}
           {stages.includes("LIVE_CODING") && (
             <Field label="Coding stage language">
+              {" "}
               <div className="flex flex-wrap gap-2">
+                {" "}
                 {CODING_LANGUAGE_OPTIONS.map((lang) => (
                   <Chip
                     key={lang}
@@ -490,16 +498,18 @@ function JobTemplateDialog({
                       setCodingLanguage((prev) => (prev === lang ? "" : lang))
                     }
                   >
-                    {CODING_LANGUAGE_LABELS[lang]}
+                    {" "}
+                    {CODING_LANGUAGE_LABELS[lang]}{" "}
                   </Chip>
-                ))}
-              </div>
+                ))}{" "}
+              </div>{" "}
             </Field>
-          )}
-
+          )}{" "}
           {stages.includes("TECHNICAL") && (
             <Field label="Technical track">
+              {" "}
               <div className="flex flex-wrap gap-2">
+                {" "}
                 {DISCIPLINES.map((d) => (
                   <Chip
                     key={d}
@@ -509,12 +519,14 @@ function JobTemplateDialog({
                       setSpecialization("");
                     }}
                   >
-                    {DISCIPLINE_LABELS[d]}
+                    {" "}
+                    {DISCIPLINE_LABELS[d]}{" "}
                   </Chip>
-                ))}
-              </div>
+                ))}{" "}
+              </div>{" "}
               {discipline && (
                 <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {" "}
                   {specializationOptions.map((spec) => (
                     <Chip
                       key={spec}
@@ -523,72 +535,71 @@ function JobTemplateDialog({
                         setSpecialization((prev) => (prev === spec ? "" : spec))
                       }
                     >
-                      {SPECIALIZATION_LABELS[spec]}
+                      {" "}
+                      {SPECIALIZATION_LABELS[spec]}{" "}
                     </Chip>
-                  ))}
+                  ))}{" "}
                 </div>
-              )}
+              )}{" "}
             </Field>
-          )}
-
+          )}{" "}
           {error && (
             <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-          )}
-
+          )}{" "}
           <div className="flex justify-end gap-2">
+            {" "}
             <Button variant="outline" onClick={onClose} disabled={submitting}>
-              Cancel
-            </Button>
+              {" "}
+              Cancel</Button>{" "}
             <Button
               className="gap-2"
               onClick={handleSubmit}
               disabled={!canSubmit}
             >
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEdit ? "Save changes" : "Create template"}
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
+              {" "}
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}{" "}
+              {isEdit ? "Save changes" : "Create template"}</Button>{" "}
+          </div>{" "}
+        </div>{" "}
+      </DialogContent>{" "}
     </Dialog>
   );
 }
-
 // ── Email templates ─────────────────────────────────────────────────────────
-
 function EmailTemplatesPanel({ templates }: { templates: EmailTemplate[] }) {
   const [editing, setEditing] = useState<EmailTemplate | null>(null);
   const [creating, setCreating] = useState(false);
-
   return (
     <DataPanel>
+      {" "}
       <DataPanelHeader className="flex flex-row items-center justify-between gap-3">
+        {" "}
         <DataPanelTitle
           eyebrow="Reusable"
           title="Email templates"
           description="Plain-text candidate emails with token substitution and org defaults."
           hint="Saved candidate emails (invite, reminder, advance, reject). Tokens like {{jobTitle}} are filled in automatically when sent. Mark one per purpose as the default."
-        />
+        />{" "}
         <Button className="gap-2" onClick={() => setCreating(true)}>
-          <Plus className="h-4 w-4" />
-          New email
-        </Button>
-      </DataPanelHeader>
-
+          {" "}
+          <Plus className="h-4 w-4" /> New email</Button>{" "}
+      </DataPanelHeader>{" "}
       <div className="border-t border-border px-6 py-4">
+        {" "}
         <p className="text-sm leading-6 text-muted-foreground">
+          {" "}
           Available tokens:{" "}
           {EMAIL_TEMPLATE_TOKENS.map((token) => (
             <code
               key={token}
               className="mx-1 rounded-md border border-border bg-muted px-1.5 py-0.5 text-xs text-foreground"
             >
-              {token}
+              {" "}
+              {token}{" "}
             </code>
-          ))}
-        </p>
-      </div>
-
+          ))}{" "}
+        </p>{" "}
+      </div>{" "}
       {templates.length === 0 ? (
         <EmptyState
           icon={<Mail className="h-5 w-5" />}
@@ -597,29 +608,39 @@ function EmailTemplatesPanel({ templates }: { templates: EmailTemplate[] }) {
         />
       ) : (
         <ul className="divide-y divide-border border-t border-border">
+          {" "}
           {templates.map((template) => (
             <li
               key={template.id}
               className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-start sm:justify-between"
             >
+              {" "}
               <div className="min-w-0">
+                {" "}
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-medium text-foreground">{template.name}</p>
+                  {" "}
+                  <p className="font-medium text-foreground">
+                    {template.name}
+                  </p>{" "}
                   <Badge variant="secondary">
-                    {EMAIL_TEMPLATE_TYPE_LABELS[template.type]}
-                  </Badge>
+                    {" "}
+                    {EMAIL_TEMPLATE_TYPE_LABELS[template.type]}{" "}
+                  </Badge>{" "}
                   {template.isDefault && (
                     <Badge variant="outline">Default</Badge>
-                  )}
-                </div>
+                  )}{" "}
+                </div>{" "}
                 <p className="mt-1 truncate text-sm text-foreground/80">
-                  {template.subject}
-                </p>
+                  {" "}
+                  {template.subject}{" "}
+                </p>{" "}
                 <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">
-                  {template.body}
-                </p>
-              </div>
+                  {" "}
+                  {template.body}{" "}
+                </p>{" "}
+              </div>{" "}
               <div className="flex shrink-0 items-center gap-1.5">
+                {" "}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -627,29 +648,27 @@ function EmailTemplatesPanel({ templates }: { templates: EmailTemplate[] }) {
                   aria-label={`Edit ${template.name}`}
                   onClick={() => setEditing(template)}
                 >
-                  <Pencil className="h-4 w-4" />
-                </Button>
+                  {" "}
+                  <Pencil className="h-4 w-4" /></Button>{" "}
                 <DeleteButton
                   label={`Delete ${template.name}`}
                   onConfirm={() => deleteEmailTemplateAction(template.id)}
-                />
-              </div>
+                />{" "}
+              </div>{" "}
             </li>
-          ))}
+          ))}{" "}
         </ul>
-      )}
-
-      {creating && <EmailTemplateDialog onClose={() => setCreating(false)} />}
+      )}{" "}
+      {creating && <EmailTemplateDialog onClose={() => setCreating(false)} />}{" "}
       {editing && (
         <EmailTemplateDialog
           template={editing}
           onClose={() => setEditing(null)}
         />
-      )}
+      )}{" "}
     </DataPanel>
   );
 }
-
 function EmailTemplateDialog({
   template,
   onClose,
@@ -668,13 +687,11 @@ function EmailTemplateDialog({
   const [isDefault, setIsDefault] = useState(template?.isDefault ?? false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const canSubmit =
     name.trim().length >= 2 &&
     subject.trim().length >= 2 &&
     body.trim().length >= 1 &&
     !submitting;
-
   const preview = useMemo(
     () =>
       body
@@ -683,7 +700,6 @@ function EmailTemplateDialog({
         .replaceAll("{{link}}", "https://karworks.ai/interview"),
     [body],
   );
-
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setError(null);
@@ -712,62 +728,72 @@ function EmailTemplateDialog({
       setSubmitting(false);
     }
   };
-
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
+      {" "}
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        {" "}
         <DialogHeader>
+          {" "}
           <DialogTitle>
-            {isEdit ? "Edit email template" : "New email template"}
-          </DialogTitle>
+            {" "}
+            {isEdit ? "Edit email template" : "New email template"}{" "}
+          </DialogTitle>{" "}
           <DialogDescription>
+            {" "}
             Plain-text candidate copy. Unknown tokens render as empty text when
-            sent.
-          </DialogDescription>
-        </DialogHeader>
-
+            sent.{" "}
+          </DialogDescription>{" "}
+        </DialogHeader>{" "}
         <div className="grid gap-5 lg:grid-cols-[1fr_0.85fr]">
+          {" "}
           <div className="flex flex-col gap-4">
+            {" "}
             <Field label="Purpose" htmlFor="email-type">
+              {" "}
               <Select
                 value={type}
                 onValueChange={(v) => setType(v as RecruiterCommunicationType)}
                 disabled={isEdit}
               >
+                {" "}
                 <SelectTrigger id="email-type">
-                  <SelectValue />
-                </SelectTrigger>
+                  {" "}
+                  <SelectValue />{" "}
+                </SelectTrigger>{" "}
                 <SelectContent>
+                  {" "}
                   {EMAIL_TEMPLATE_TYPES.map((option) => (
                     <SelectItem key={option} value={option}>
-                      {EMAIL_TEMPLATE_TYPE_LABELS[option]}
+                      {" "}
+                      {EMAIL_TEMPLATE_TYPE_LABELS[option]}{" "}
                     </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-
+                  ))}{" "}
+                </SelectContent>{" "}
+              </Select>{" "}
+            </Field>{" "}
             <Field label="Template name" htmlFor="email-name">
+              {" "}
               <Input
                 id="email-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Default invite"
                 maxLength={120}
-              />
-            </Field>
-
+              />{" "}
+            </Field>{" "}
             <Field label="Subject" htmlFor="email-subject">
+              {" "}
               <Input
                 id="email-subject"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="Interview invitation: {{jobTitle}}"
                 maxLength={200}
-              />
-            </Field>
-
+              />{" "}
+            </Field>{" "}
             <Field label="Body" htmlFor="email-body">
+              {" "}
               <Textarea
                 id="email-body"
                 value={body}
@@ -775,76 +801,83 @@ function EmailTemplateDialog({
                 rows={8}
                 maxLength={8000}
                 placeholder="Hi {{candidateEmail}},&#10;&#10;Please complete the interview for {{jobTitle}}: {{link}}"
-              />
-            </Field>
-
-            <label className="flex items-start gap-3 rounded-lg border border-border bg-card px-3 py-3 text-sm text-foreground">
+              />{" "}
+            </Field>{" "}
+            <label className="flex items-start gap-3 rounded-sm border border-border bg-card px-3 py-3 text-sm text-foreground">
+              {" "}
               <input
                 type="checkbox"
                 checked={isDefault}
                 onChange={(e) => setIsDefault(e.target.checked)}
                 className="mt-0.5 h-4 w-4 rounded border-border"
-              />
+              />{" "}
               <span>
+                {" "}
                 <span className="block font-medium">
+                  {" "}
                   Make this the default for{" "}
-                  {EMAIL_TEMPLATE_TYPE_LABELS[type].toLowerCase()} emails
-                </span>
+                  {EMAIL_TEMPLATE_TYPE_LABELS[type].toLowerCase()} emails{" "}
+                </span>{" "}
                 <span className="mt-1 block text-muted-foreground">
-                  Only one default template can exist for each purpose.
-                </span>
-              </span>
-            </label>
-
+                  {" "}
+                  Only one default template can exist for each purpose.{" "}
+                </span>{" "}
+              </span>{" "}
+            </label>{" "}
             {error && (
               <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-            )}
-
+            )}{" "}
             <div className="flex justify-end gap-2">
+              {" "}
               <Button variant="outline" onClick={onClose} disabled={submitting}>
-                Cancel
-              </Button>
+                {" "}
+                Cancel</Button>{" "}
               <Button
                 className="gap-2"
                 onClick={handleSubmit}
                 disabled={!canSubmit}
               >
-                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                {isEdit ? "Save changes" : "Create email"}
-              </Button>
-            </div>
-          </div>
-
-          <aside className="rounded-xl border border-border bg-muted/30 p-4">
+                {" "}
+                {submitting && (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                )}{" "}
+                {isEdit ? "Save changes" : "Create email"}</Button>{" "}
+            </div>{" "}
+          </div>{" "}
+          <aside className="rounded-sm border border-border bg-muted/30 p-4">
+            {" "}
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              Preview
-            </p>
+              {" "}
+              Preview{" "}
+            </p>{" "}
             <p className="mt-3 text-sm font-medium text-foreground">
+              {" "}
               {subject
                 .replaceAll("{{jobTitle}}", "Frontend Engineer")
                 .replaceAll("{{candidateEmail}}", "candidate@example.com")
                 .replaceAll("{{link}}", "https://karworks.ai/interview") ||
-                "Subject preview"}
-            </p>
-            <div className="mt-4 whitespace-pre-wrap rounded-lg border border-border bg-background p-3 text-sm leading-6 text-muted-foreground">
-              {preview || "Body preview"}
-            </div>
+                "Subject preview"}{" "}
+            </p>{" "}
+            <div className="mt-4 whitespace-pre-wrap rounded-sm border border-border bg-background p-3 text-sm leading-6 text-muted-foreground">
+              {" "}
+              {preview || "Body preview"}{" "}
+            </div>{" "}
             <div className="mt-4 flex flex-wrap gap-1.5">
+              {" "}
               {EMAIL_TEMPLATE_TOKENS.map((token) => (
                 <Badge key={token} variant="outline">
-                  {token}
+                  {" "}
+                  {token}{" "}
                 </Badge>
-              ))}
-            </div>
-          </aside>
-        </div>
-      </DialogContent>
+              ))}{" "}
+            </div>{" "}
+          </aside>{" "}
+        </div>{" "}
+      </DialogContent>{" "}
     </Dialog>
   );
 }
-
 // ── Question bank ────────────────────────────────────────────────────────────
-
 function QuestionBankPanel({ questions }: { questions: QuestionBankItem[] }) {
   const [editing, setEditing] = useState<QuestionBankItem | null>(null);
   const [creating, setCreating] = useState(false);
@@ -852,7 +885,6 @@ function QuestionBankPanel({ questions }: { questions: QuestionBankItem[] }) {
     "",
   );
   const [search, setSearch] = useState("");
-
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return questions.filter((q) => {
@@ -861,53 +893,57 @@ function QuestionBankPanel({ questions }: { questions: QuestionBankItem[] }) {
       return true;
     });
   }, [questions, categoryFilter, search]);
-
   return (
     <DataPanel>
+      {" "}
       <DataPanelHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {" "}
         <DataPanelTitle
           eyebrow="Reusable"
           title="Question bank"
           description="A library of prompts interviewers can pull into stages."
           hint="A reusable library of interview prompts, tagged by stage and seniority. Interviewers pull from it so they never start a stage from a blank page. Reviewer notes stay internal."
-        />
+        />{" "}
         <Button className="gap-2" onClick={() => setCreating(true)}>
-          <Plus className="h-4 w-4" />
-          New question
-        </Button>
-      </DataPanelHeader>
-
+          {" "}
+          <Plus className="h-4 w-4" /> New question</Button>{" "}
+      </DataPanelHeader>{" "}
       <div className="flex flex-col gap-3 border-t border-border px-6 py-4 sm:flex-row sm:items-center">
+        {" "}
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          {" "}
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />{" "}
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search prompts…"
             className="pl-9"
             aria-label="Search questions"
-          />
-        </div>
+          />{" "}
+        </div>{" "}
         <Select
           value={categoryFilter || "all"}
           onValueChange={(v) =>
             setCategoryFilter(v === "all" ? "" : (v as InterviewCategory))
           }
         >
+          {" "}
           <SelectTrigger className="sm:w-48" aria-label="Filter by stage">
-            <SelectValue />
-          </SelectTrigger>
+            {" "}
+            <SelectValue />{" "}
+          </SelectTrigger>{" "}
           <SelectContent>
-            <SelectItem value="all">All stages</SelectItem>
+            {" "}
+            <SelectItem value="all">All stages</SelectItem>{" "}
             {QUESTION_CATEGORIES.map((cat) => (
               <SelectItem key={cat} value={cat}>
-                {INTERVIEW_CATEGORY_LABELS[cat]}
+                {" "}
+                {INTERVIEW_CATEGORY_LABELS[cat]}{" "}
               </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
+            ))}{" "}
+          </SelectContent>{" "}
+        </Select>{" "}
+      </div>{" "}
       {filtered.length === 0 ? (
         <EmptyState
           icon={<MessageSquareText className="h-5 w-5" />}
@@ -920,32 +956,41 @@ function QuestionBankPanel({ questions }: { questions: QuestionBankItem[] }) {
         />
       ) : (
         <ul className="divide-y divide-border border-t border-border">
+          {" "}
           {filtered.map((q) => (
             <li
               key={q.id}
               className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-start sm:justify-between"
             >
+              {" "}
               <div className="min-w-0">
+                {" "}
                 <p className="text-sm font-medium text-foreground">
-                  {q.prompt}
-                </p>
+                  {" "}
+                  {q.prompt}{" "}
+                </p>{" "}
                 <div className="mt-2 flex flex-wrap gap-1.5">
+                  {" "}
                   <Badge variant="secondary">
-                    {INTERVIEW_CATEGORY_LABELS[q.category]}
-                  </Badge>
+                    {" "}
+                    {INTERVIEW_CATEGORY_LABELS[q.category]}{" "}
+                  </Badge>{" "}
                   {q.difficulty && (
                     <Badge variant="outline">
-                      {INTERVIEW_DIFFICULTY_LABELS[q.difficulty]}
+                      {" "}
+                      {INTERVIEW_DIFFICULTY_LABELS[q.difficulty]}{" "}
                     </Badge>
-                  )}
+                  )}{" "}
                   {q.tags.map((tag) => (
                     <Badge key={tag} variant="ghost">
-                      {tag}
+                      {" "}
+                      {tag}{" "}
                     </Badge>
-                  ))}
-                </div>
-              </div>
+                  ))}{" "}
+                </div>{" "}
+              </div>{" "}
               <div className="flex shrink-0 items-center gap-1.5">
+                {" "}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -953,26 +998,24 @@ function QuestionBankPanel({ questions }: { questions: QuestionBankItem[] }) {
                   aria-label="Edit question"
                   onClick={() => setEditing(q)}
                 >
-                  <Pencil className="h-4 w-4" />
-                </Button>
+                  {" "}
+                  <Pencil className="h-4 w-4" /></Button>{" "}
                 <DeleteButton
                   label="Delete question"
                   onConfirm={() => deleteQuestionBankItemAction(q.id)}
-                />
-              </div>
+                />{" "}
+              </div>{" "}
             </li>
-          ))}
+          ))}{" "}
         </ul>
-      )}
-
-      {creating && <QuestionDialog onClose={() => setCreating(false)} />}
+      )}{" "}
+      {creating && <QuestionDialog onClose={() => setCreating(false)} />}{" "}
       {editing && (
         <QuestionDialog item={editing} onClose={() => setEditing(null)} />
-      )}
+      )}{" "}
     </DataPanel>
   );
 }
-
 function QuestionDialog({
   item,
   onClose,
@@ -993,9 +1036,7 @@ function QuestionDialog({
   const [notes, setNotes] = useState(item?.notes ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const canSubmit = prompt.trim().length >= 4 && !submitting;
-
   const parsedTags = useMemo(
     () =>
       Array.from(
@@ -1008,7 +1049,6 @@ function QuestionDialog({
       ).slice(0, 20),
     [tagsInput],
   );
-
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setError(null);
@@ -1038,20 +1078,26 @@ function QuestionDialog({
       setSubmitting(false);
     }
   };
-
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
+      {" "}
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        {" "}
         <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit question" : "New question"}</DialogTitle>
+          {" "}
+          <DialogTitle>
+            {isEdit ? "Edit question" : "New question"}
+          </DialogTitle>{" "}
           <DialogDescription>
+            {" "}
             Reusable interview prompt. Notes stay internal — never shown to
-            candidates.
-          </DialogDescription>
-        </DialogHeader>
-
+            candidates.{" "}
+          </DialogDescription>{" "}
+        </DialogHeader>{" "}
         <div className="flex flex-col gap-4">
+          {" "}
           <Field label="Prompt" htmlFor="q-prompt">
+            {" "}
             <Textarea
               id="q-prompt"
               value={prompt}
@@ -1059,29 +1105,34 @@ function QuestionDialog({
               rows={3}
               maxLength={2000}
               placeholder="Walk me through how you would design a rate limiter."
-            />
-          </Field>
-
+            />{" "}
+          </Field>{" "}
           <Field label="Stage" htmlFor="q-category">
+            {" "}
             <Select
               value={category}
               onValueChange={(v) => setCategory(v as InterviewCategory)}
             >
+              {" "}
               <SelectTrigger id="q-category">
-                <SelectValue />
-              </SelectTrigger>
+                {" "}
+                <SelectValue />{" "}
+              </SelectTrigger>{" "}
               <SelectContent>
+                {" "}
                 {QUESTION_CATEGORIES.map((cat) => (
                   <SelectItem key={cat} value={cat}>
-                    {INTERVIEW_CATEGORY_LABELS[cat]}
+                    {" "}
+                    {INTERVIEW_CATEGORY_LABELS[cat]}{" "}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-
+                ))}{" "}
+              </SelectContent>{" "}
+            </Select>{" "}
+          </Field>{" "}
           <Field label="Target seniority">
+            {" "}
             <div className="flex flex-wrap gap-2">
+              {" "}
               {DIFFICULTY_OPTIONS.map((level) => (
                 <Chip
                   key={level}
@@ -1090,31 +1141,34 @@ function QuestionDialog({
                     setDifficulty((prev) => (prev === level ? "" : level))
                   }
                 >
-                  {INTERVIEW_DIFFICULTY_LABELS[level]}
+                  {" "}
+                  {INTERVIEW_DIFFICULTY_LABELS[level]}{" "}
                 </Chip>
-              ))}
-            </div>
-          </Field>
-
+              ))}{" "}
+            </div>{" "}
+          </Field>{" "}
           <Field label="Tags (comma-separated)" htmlFor="q-tags">
+            {" "}
             <Input
               id="q-tags"
               value={tagsInput}
               onChange={(e) => setTagsInput(e.target.value)}
               placeholder="system-design, backend"
-            />
+            />{" "}
             {parsedTags.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
+                {" "}
                 {parsedTags.map((tag) => (
                   <Badge key={tag} variant="ghost">
-                    {tag}
+                    {" "}
+                    {tag}{" "}
                   </Badge>
-                ))}
+                ))}{" "}
               </div>
-            )}
-          </Field>
-
+            )}{" "}
+          </Field>{" "}
           <Field label="Reviewer notes" htmlFor="q-notes">
+            {" "}
             <Textarea
               id="q-notes"
               value={notes}
@@ -1122,34 +1176,31 @@ function QuestionDialog({
               rows={3}
               maxLength={4000}
               placeholder="Ideal-answer guidance for the interviewer."
-            />
-          </Field>
-
+            />{" "}
+          </Field>{" "}
           {error && (
             <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-          )}
-
+          )}{" "}
           <div className="flex justify-end gap-2">
+            {" "}
             <Button variant="outline" onClick={onClose} disabled={submitting}>
-              Cancel
-            </Button>
+              {" "}
+              Cancel</Button>{" "}
             <Button
               className="gap-2"
               onClick={handleSubmit}
               disabled={!canSubmit}
             >
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEdit ? "Save changes" : "Create question"}
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
+              {" "}
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}{" "}
+              {isEdit ? "Save changes" : "Create question"}</Button>{" "}
+          </div>{" "}
+        </div>{" "}
+      </DialogContent>{" "}
     </Dialog>
   );
 }
-
 // ── Shared primitives ────────────────────────────────────────────────────────
-
 function Field({
   label,
   htmlFor,
@@ -1161,12 +1212,11 @@ function Field({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor={htmlFor}>{label}</Label>
-      {children}
+      {" "}
+      <Label htmlFor={htmlFor}>{label}</Label> {children}{" "}
     </div>
   );
 }
-
 function Chip({
   active,
   onClick,
@@ -1187,17 +1237,17 @@ function Chip({
       type="button"
       onClick={onClick}
       className={cn(
-        "rounded-lg border px-3 py-1.5 text-xs font-medium transition",
+        "rounded-sm border px-3 py-1.5 text-xs font-medium transition",
         active
           ? activeCls
           : "border-border bg-card text-muted-foreground hover:border-primary/40",
       )}
     >
-      {children}
+      {" "}
+      {children}{" "}
     </button>
   );
 }
-
 function EmptyState({
   icon,
   title,
@@ -1209,19 +1259,22 @@ function EmptyState({
 }) {
   return (
     <div className="grid min-h-[220px] place-items-center border-t border-border px-6 py-12 text-center">
+      {" "}
       <div className="max-w-md">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
-          {icon}
-        </div>
-        <h2 className="mt-4 text-lg font-semibold text-foreground">{title}</h2>
+        {" "}
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-sm border border-primary/25 bg-primary/10 text-primary">
+          {" "}
+          {icon}{" "}
+        </div>{" "}
+        <h2 className="mt-4 text-lg font-semibold text-foreground">{title}</h2>{" "}
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          {description}
-        </p>
-      </div>
+          {" "}
+          {description}{" "}
+        </p>{" "}
+      </div>{" "}
     </div>
   );
 }
-
 function DeleteButton({
   label,
   onConfirm,
@@ -1232,7 +1285,6 @@ function DeleteButton({
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-
   const handleDelete = async () => {
     setBusy(true);
     try {
@@ -1243,30 +1295,29 @@ function DeleteButton({
       setConfirming(false);
     }
   };
-
   if (confirming) {
     return (
       <div className="flex items-center gap-1">
+        {" "}
         <Button
           variant="destructive"
           size="sm"
           onClick={handleDelete}
           disabled={busy}
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
-        </Button>
+          {" "}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}</Button>{" "}
         <Button
           variant="ghost"
           size="sm"
           onClick={() => setConfirming(false)}
           disabled={busy}
         >
-          Cancel
-        </Button>
+          {" "}
+          Cancel</Button>{" "}
       </div>
     );
   }
-
   return (
     <Button
       variant="ghost"
@@ -1275,7 +1326,7 @@ function DeleteButton({
       aria-label={label}
       onClick={() => setConfirming(true)}
     >
-      <Trash2 className="h-4 w-4" />
-    </Button>
+      {" "}
+      <Trash2 className="h-4 w-4" /></Button>
   );
 }

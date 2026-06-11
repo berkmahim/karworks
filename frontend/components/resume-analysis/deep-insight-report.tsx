@@ -14,10 +14,10 @@ import {
   Gauge,
   Lightbulb,
   BriefcaseBusiness,
-  Rocket,
+  Route,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
+  ListChecks,
   Target,
   TrendingUp,
   Wrench,
@@ -55,7 +55,10 @@ import type {
 export function DeepInsightReport({ analysis }: { analysis: CvAnalysis }) {
   return (
     <div className="flex flex-col gap-8">
-      <MarketFitHero score={analysis.overallScore} summary={analysis.marketFit} />
+      <MarketFitHero
+        score={analysis.overallScore}
+        summary={analysis.marketFit}
+      />
 
       {(analysis.atsScore !== undefined ||
         (analysis.atsMissingKeywords &&
@@ -161,27 +164,23 @@ function MarketFitHero({ score, summary }: { score: number; summary: string }) {
         ring: "stroke-emerald-500",
         text: "text-emerald-500",
         label: "Strong fit",
-        gradient: "from-emerald-500/10 via-card to-card",
       };
     if (score >= 65)
       return {
         ring: "stroke-blue-500",
         text: "text-blue-500",
         label: "Competitive",
-        gradient: "from-blue-500/10 via-card to-card",
       };
     if (score >= 45)
       return {
         ring: "stroke-amber-500",
         text: "text-amber-500",
         label: "Needs work",
-        gradient: "from-amber-500/10 via-card to-card",
       };
     return {
       ring: "stroke-red-500",
       text: "text-red-500",
       label: "Weak fit",
-      gradient: "from-red-500/10 via-card to-card",
     };
   }, [score]);
 
@@ -191,7 +190,7 @@ function MarketFitHero({ score, summary }: { score: number; summary: string }) {
   const offset = circumference - (pct / 100) * circumference;
 
   return (
-    <Card className={`bg-gradient-to-br ${scoreTone.gradient} border-border`}>
+    <Card className="border-border bg-card">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium text-foreground flex items-center gap-2">
           <Target className="h-4 w-4 text-primary" /> Overall Market Fit
@@ -226,7 +225,9 @@ function MarketFitHero({ score, summary }: { score: number; summary: string }) {
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className={`text-5xl font-bold tabular-nums ${scoreTone.text}`}>
+            <span
+              className={`text-5xl font-bold tabular-nums ${scoreTone.text}`}
+            >
               {score}
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
@@ -309,7 +310,9 @@ function AtsCard({
                 Score vs. target role
               </span>
               <div className="flex items-center gap-2">
-                <span className={`text-2xl font-bold tabular-nums ${tone.text}`}>
+                <span
+                  className={`text-2xl font-bold tabular-nums ${tone.text}`}
+                >
                   {atsScore}
                 </span>
                 <span className="text-xs text-muted-foreground">/ 100</span>
@@ -336,7 +339,8 @@ function AtsCard({
                 </h4>
                 <p className="text-xs text-muted-foreground">
                   These are real, role-defining terms the ATS is likely scanning
-                  for. Work them into the CV where honest to do so — never keyword-stuff.
+                  for. Work them into the CV where honest to do so — never
+                  keyword-stuff.
                 </p>
               </div>
               <CopyButton
@@ -377,7 +381,8 @@ function StrengthsCard({ strengths }: { strengths: string[] }) {
         <ul className="flex flex-col gap-3">
           {strengths.length === 0 ? (
             <li className="text-sm text-muted-foreground italic">
-              No strengths detected yet — re-run the analysis once your CV is more complete.
+              No strengths detected yet — re-run the analysis once your CV is
+              more complete.
             </li>
           ) : (
             strengths.map((s, i) => (
@@ -460,7 +465,7 @@ const SEVERITY_STYLES: Record<
 
 function RedFlagsShield({ redFlags }: { redFlags: CvRedFlag[] }) {
   return (
-    <Card className="bg-gradient-to-br from-red-500/5 via-card to-card border-red-500/20">
+    <Card className="bg-card from-red-500/5   border-red-500/20">
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-medium text-foreground flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-red-500" />
@@ -480,11 +485,13 @@ function RedFlagsShield({ redFlags }: { redFlags: CvRedFlag[] }) {
             return (
               <li
                 key={i}
-                className={`rounded-xl border ${tone.border} ${tone.bg} p-4 flex flex-col gap-3`}
+                className={`rounded-sm border ${tone.border} ${tone.bg} p-4 flex flex-col gap-3`}
               >
                 <div className="flex items-start gap-3 justify-between">
                   <div className="flex items-start gap-2.5">
-                    <Flame className={`h-4 w-4 mt-0.5 flex-shrink-0 ${tone.text}`} />
+                    <Flame
+                      className={`h-4 w-4 mt-0.5 flex-shrink-0 ${tone.text}`}
+                    />
                     <p className="text-sm font-semibold text-foreground leading-relaxed">
                       {f.flag}
                     </p>
@@ -500,7 +507,11 @@ function RedFlagsShield({ redFlags }: { redFlags: CvRedFlag[] }) {
                     <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
                       Your scripted defence
                     </span>
-                    <CopyButton value={f.defense} label="Copy" variant="ghost" />
+                    <CopyButton
+                      value={f.defense}
+                      label="Copy"
+                      variant="ghost"
+                    />
                   </div>
                   <p className="text-sm text-foreground leading-relaxed italic">
                     &ldquo;{f.defense}&rdquo;
@@ -522,7 +533,7 @@ function StarStoriesDeck({ stories }: { stories: CvStarStory[] }) {
     <Card className="bg-card border-border">
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-medium text-foreground flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-primary" />
+          <ListChecks className="h-4 w-4 text-primary" />
           STAR Story Deck
         </CardTitle>
       </CardHeader>
@@ -544,7 +555,7 @@ function StarStoriesDeck({ stories }: { stories: CvStarStory[] }) {
             return (
               <li
                 key={i}
-                className="rounded-xl border border-border bg-gradient-to-br from-primary/[0.03] to-transparent p-4 flex flex-col gap-3"
+                className="rounded-sm border border-border bg-card from-primary/[0.03]  p-4 flex flex-col gap-3"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5">
@@ -591,7 +602,9 @@ function StarRow({
     >
       <dt
         className={`text-[10px] font-semibold uppercase tracking-widest ${
-          tone === "success" ? "text-emerald-600 dark:text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
+          tone === "success"
+            ? "text-emerald-600 dark:text-emerald-600 dark:text-emerald-400"
+            : "text-muted-foreground"
         }`}
       >
         {label}
@@ -618,8 +631,8 @@ const DIFFICULTY_STYLES: Record<
     label: "Medium",
   },
   hard: {
-    border: "border-purple-500/30",
-    text: "text-purple-600 dark:text-purple-400",
+    border: "border-border",
+    text: "text-foreground",
     label: "Hard",
   },
 };
@@ -646,7 +659,7 @@ function PortfolioIdeasGarden({ ideas }: { ideas: CvPortfolioIdea[] }) {
             return (
               <article
                 key={i}
-                className="rounded-xl border border-border bg-background/40 p-4 flex flex-col gap-3"
+                className="rounded-sm border border-border bg-background/40 p-4 flex flex-col gap-3"
               >
                 <header className="flex items-start justify-between gap-3">
                   <h4 className="text-sm font-semibold text-foreground leading-snug">
@@ -702,7 +715,7 @@ function ProjectArchitectureReview({ feedback }: { feedback: string }) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="rounded-xl border border-primary/20 bg-primary/[0.03] p-5">
+        <div className="rounded-sm border border-primary/20 bg-primary/[0.03] p-5">
           <p className="text-sm text-foreground leading-relaxed whitespace-pre-line">
             {feedback}
           </p>
@@ -721,7 +734,7 @@ function LinkedInPackage({ pkg }: { pkg: CvLinkedInOptimization }) {
     `Experience bullets:\n${pkg.experienceBullets.map((b) => `• ${b}`).join("\n")}`;
 
   return (
-    <Card className="bg-gradient-to-br from-blue-500/5 via-card to-card border-blue-500/20">
+    <Card className="bg-card from-blue-500/5   border-blue-500/20">
       <CardHeader className="pb-3 flex flex-row items-start justify-between gap-3">
         <CardTitle className="text-sm font-medium text-foreground flex items-center gap-2">
           <BriefcaseBusiness className="h-4 w-4 text-blue-500" />
@@ -749,7 +762,7 @@ function LinkedInPackage({ pkg }: { pkg: CvLinkedInOptimization }) {
           multiline
         />
 
-        <div className="rounded-xl border border-border bg-background/50 p-4 flex flex-col gap-3">
+        <div className="rounded-sm border border-border bg-background/50 p-4 flex flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex flex-col gap-0.5">
               <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
@@ -798,7 +811,7 @@ function PackageBlock({
   multiline?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-background/50 p-4 flex flex-col gap-3">
+    <div className="rounded-sm border border-border bg-background/50 p-4 flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
@@ -850,10 +863,10 @@ function InterviewStrategy({
   }, [weaknesses, growthAreas]);
 
   return (
-    <Card className="bg-gradient-to-br from-primary/5 to-card border-primary/20">
+    <Card className="bg-card from-primary/5  border-primary/20">
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-medium text-foreground flex items-center gap-2">
-          <Rocket className="h-4 w-4 text-primary" />
+          <Route className="h-4 w-4 text-primary" />
           Suggested Interview Strategy
         </CardTitle>
       </CardHeader>
@@ -868,7 +881,7 @@ function InterviewStrategy({
           {plays.map((play, i) => (
             <li
               key={i}
-              className="flex items-start gap-4 rounded-xl border border-border bg-card px-4 py-3"
+              className="flex items-start gap-4 rounded-sm border border-border bg-card px-4 py-3"
             >
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold flex-shrink-0">
                 {i + 1}

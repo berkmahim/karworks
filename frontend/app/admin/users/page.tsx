@@ -1,23 +1,16 @@
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
-import { Search, UserRound } from "lucide-react";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  EvidenceKpiStrip,
+  SupportModeBanner,
+} from "@/components/ui/evidence-layout";
+import { Input } from "@/components/ui/input";
 import { fetchAdminUsers, type PlatformUserRole } from "@/lib/api";
-
 interface PageProps {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
-
 function firstParam(
   params: Record<string, string | string[] | undefined>,
   key: string,
@@ -25,7 +18,6 @@ function firstParam(
   const value = params[key];
   return Array.isArray(value) ? value[0] : value;
 }
-
 export default async function AdminUsersPage({ searchParams }: PageProps) {
   const params = searchParams ? await searchParams : {};
   const search = firstParam(params, "search") ?? "";
@@ -42,129 +34,198 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
       })
     : { rows: [], total: 0, page: 1, pageSize: 25 };
   const totalPages = Math.max(1, Math.ceil(data.total / data.pageSize));
-
+  const reviewReady = data.rows.filter(
+    (user) => user.interviewCount > 0,
+  ).length;
+  const inProgress = data.rows.filter(
+    (user) => user.role === "CANDIDATE" && user.interviewCount === 0,
+  ).length;
+  const recruiters = data.rows.filter(
+    (user) => user.role === "RECRUITER",
+  ).length;
   return (
-    <div className="flex flex-col gap-7">
-      <section className="border-b border-border pb-7">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-red-600 dark:text-red-300">
-          Core management
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Users</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-          Search candidates and recruiters, inspect support context, and open
-          credit or role controls.
-        </p>
-      </section>
-
-      <form className="flex flex-col gap-3 rounded-xl border border-border bg-card/85 p-4 sm:flex-row">
+    <div className="flex flex-col gap-8">
+      {" "}
+      <section className="border-b border-border pb-8">
+        {" "}
+        <p className="text-[11px] font-medium uppercase text-muted-foreground">
+          {" "}
+          Core management{" "}
+        </p>{" "}
+        <h1 className="mt-3 max-w-4xl text-5xl font-semibold leading-none tracking-tight">
+          {" "}
+          User evidence, credits, and support context.{" "}
+        </h1>{" "}
+        <p className="mt-4 max-w-3xl text-sm leading-6 text-muted-foreground">
+          {" "}
+          Search platform users, inspect operational records, and perform
+          auditable support actions without impersonating the account.{" "}
+        </p>{" "}
+      </section>{" "}
+      <SupportModeBanner description="Operators can inspect user context and support state. Candidate-facing views remain read-only from this console unless a specific admin action is selected." />{" "}
+      <EvidenceKpiStrip
+        items={[
+          {
+            label: "Review-ready",
+            value: reviewReady,
+            detail:
+              "Users in this result set with at least one interview record.",
+          },
+          {
+            label: "In progress",
+            value: inProgress,
+            detail:
+              "Candidate accounts with no completed interview evidence yet.",
+          },
+          {
+            label: "Disparate-impact ratio",
+            value: "N/A",
+            detail: "Not collected here; no demographic proxy is inferred.",
+          },
+          {
+            label: "Recruiter seats",
+            value: recruiters,
+            detail: "Recruiter accounts returned by the current filter.",
+          },
+        ]}
+      />{" "}
+      <form className="grid gap-3 border-y border-border bg-background p-4 sm:grid-cols-[1fr_180px_auto]">
+        {" "}
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          {" "}
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />{" "}
           <Input
             name="search"
             defaultValue={search}
             placeholder="Search by email or Clerk user id"
-            className="pl-9"
-          />
-        </div>
+            className="h-11 rounded-none border-border bg-background pl-9"
+          />{" "}
+        </div>{" "}
         <select
           name="role"
           defaultValue={role ?? ""}
-          className="h-9 rounded-lg border border-input bg-background/70 px-2.5 text-sm text-foreground"
+          className="h-11 border border-input bg-background px-3 text-sm text-foreground"
         >
-          <option value="">All roles</option>
-          <option value="CANDIDATE">Candidates</option>
-          <option value="RECRUITER">Recruiters</option>
-        </select>
-        <Button type="submit">Search</Button>
-      </form>
-
-      <Card className="border-border bg-card/85">
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>User</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Credits</TableHead>
-                <TableHead>Interviews</TableHead>
-                <TableHead>Jobs</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead className="text-right">Open</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.rows.map((user) => (
-                <TableRow key={user.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-muted/50 text-muted-foreground">
-                        <UserRound className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <p className="font-medium">{user.email}</p>
-                        <p className="font-mono text-xs text-muted-foreground">
-                          {user.id}
-                        </p>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>{user.role}</TableCell>
-                  <TableCell>{user.creditBalance}</TableCell>
-                  <TableCell>{user.interviewCount}</TableCell>
-                  <TableCell>{user.jobPostingCount}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {new Date(user.createdAt).toLocaleDateString("en-US")}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="outline" size="sm" asChild>
-                      <Link href={`/admin/users/${encodeURIComponent(user.id)}`}>
-                        View
-                      </Link>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {data.rows.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={7}
-                    className="py-12 text-center text-muted-foreground"
-                  >
-                    No users matched this search.
-                  </TableCell>
-                </TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
+          {" "}
+          <option value="">All roles</option>{" "}
+          <option value="CANDIDATE">Candidates</option>{" "}
+          <option value="RECRUITER">Recruiters</option>{" "}
+        </select>{" "}
+        <Button type="submit" className="h-11">
+          {" "}
+          Search
+        </Button>{" "}
+      </form>{" "}
+      <section className="overflow-x-auto border-y border-border">
+        {" "}
+        <table className="w-full min-w-[920px] border-collapse text-sm">
+          
+          <thead>
+            
+            <tr className="border-b border-border text-left text-[11px] font-medium uppercase text-muted-foreground">
+              
+              <th className="px-5 py-3">User</th>
+              <th className="px-5 py-3">Role</th>
+              <th className="px-5 py-3">Credits</th>
+              <th className="px-5 py-3">Interviews</th>
+              <th className="px-5 py-3">Jobs</th>
+              <th className="px-5 py-3">Created</th>
+              <th className="px-5 py-3 text-right">Open</th>
+            </tr>
+          </thead>
+          <tbody>
+            
+            {data.rows.map((user) => (
+              <tr key={user.id} className="border-b border-border">
+                
+                <td className="px-5 py-4">
+                  {" "}
+                  <p className="font-medium text-foreground">
+                    {user.email}
+                  </p>{" "}
+                  <p className="mt-1 font-mono text-xs text-muted-foreground">
+                    {" "}
+                    {user.id}{" "}
+                  </p>{" "}
+                </td>
+                <td className="px-5 py-4 font-mono text-xs uppercase">
+                  {" "}
+                  {user.role}{" "}
+                </td>
+                <td className="px-5 py-4 tabular-nums">
+                  {" "}
+                  {user.creditBalance}{" "}
+                </td>
+                <td className="px-5 py-4 tabular-nums">
+                  {" "}
+                  {user.interviewCount}{" "}
+                </td>
+                <td className="px-5 py-4 tabular-nums">
+                  {" "}
+                  {user.jobPostingCount}{" "}
+                </td>
+                <td className="px-5 py-4 text-muted-foreground">
+                  {" "}
+                  {new Date(user.createdAt).toLocaleDateString("en-US")}{" "}
+                </td>
+                <td className="px-5 py-4 text-right">
+                  {" "}
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href={`/admin/users/${encodeURIComponent(user.id)}`}>
+                      {" "}
+                      View record{" "}
+                    </Link>
+                  </Button>{" "}
+                </td>
+              </tr>
+            ))}
+            {data.rows.length === 0 ? (
+              <tr>
+                
+                <td
+                  colSpan={7}
+                  className="px-5 py-12 text-center text-muted-foreground"
+                >
+                  {" "}
+                  No users matched this search.{" "}
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>{" "}
+      </section>{" "}
       <div className="flex items-center justify-between text-sm text-muted-foreground">
+        {" "}
         <span>
-          Page {data.page} of {totalPages} · {data.total} users
-        </span>
+          {" "}
+          Page {data.page} of {totalPages} · {data.total} users{" "}
+        </span>{" "}
         <div className="flex gap-2">
+          {" "}
           <Button variant="outline" size="sm" disabled={data.page <= 1} asChild>
             <Link
               href={`/admin/users?search=${encodeURIComponent(search)}&role=${role ?? ""}&page=${data.page - 1}`}
             >
-              Previous
+              {" "}
+              Previous{" "}
             </Link>
-          </Button>
+          </Button>{" "}
           <Button
             variant="outline"
             size="sm"
             disabled={data.page >= totalPages}
             asChild
           >
+            
             <Link
               href={`/admin/users?search=${encodeURIComponent(search)}&role=${role ?? ""}&page=${data.page + 1}`}
             >
-              Next
+              {" "}
+              Next{" "}
             </Link>
-          </Button>
-        </div>
-      </div>
+          </Button>{" "}
+        </div>{" "}
+      </div>{" "}
     </div>
   );
 }

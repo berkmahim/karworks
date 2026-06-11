@@ -1,31 +1,31 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import { Info } from "lucide-react"
+import * as React from "react";
+import { Info } from "lucide-react";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip"
+} from "@/components/ui/tooltip";
 
-type TooltipContentProps = React.ComponentProps<typeof TooltipContent>
+type TooltipContentProps = React.ComponentProps<typeof TooltipContent>;
 
 export interface InfoHintProps {
   /** Helper text shown inside the tooltip. */
-  content: React.ReactNode
+  content: React.ReactNode;
   /** Accessible label for the icon trigger. Defaults to "More information". */
-  label?: string
+  label?: string;
   /** Which side the tooltip prefers to open on. */
-  side?: TooltipContentProps["side"]
-  align?: TooltipContentProps["align"]
+  side?: TooltipContentProps["side"];
+  align?: TooltipContentProps["align"];
   /** Extra classes for the trigger button (e.g. spacing). */
-  className?: string
+  className?: string;
   /** Extra classes for the icon itself. */
-  iconClassName?: string
+  iconClassName?: string;
   /** Extra classes for the tooltip content box. */
-  contentClassName?: string
+  contentClassName?: string;
 }
 
 /**
@@ -52,7 +52,7 @@ export function InfoHint({
           data-slot="info-hint"
           className={cn(
             "inline-flex size-4 shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground/70 align-middle transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40",
-            className
+            className,
           )}
           // Prevent the hint from triggering parent click handlers (e.g. table
           // row navigation, sortable headers, form submits).
@@ -66,5 +66,5 @@ export function InfoHint({
         {content}
       </TooltipContent>
     </Tooltip>
-  )
+  );
 }

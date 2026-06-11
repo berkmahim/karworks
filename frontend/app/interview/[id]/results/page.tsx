@@ -24,7 +24,7 @@ import {
   Mic,
   Play,
   Quote,
-  Sparkles,
+  ListChecks,
   ThumbsDown,
   ThumbsUp,
   TrendingUp,
@@ -55,9 +55,11 @@ import { SkillRadarChart } from "@/components/charts/skill-radar-chart";
 import { cn } from "@/lib/utils";
 
 function scoreColor(score: number): string {
-  if (score >= 80) return "text-emerald-500 dark:text-emerald-600 dark:text-emerald-400";
+  if (score >= 80)
+    return "text-emerald-500 dark:text-emerald-600 dark:text-emerald-400";
   if (score >= 60) return "text-blue-500 dark:text-blue-600 dark:text-blue-400";
-  if (score >= 40) return "text-amber-500 dark:text-amber-600 dark:text-amber-400";
+  if (score >= 40)
+    return "text-amber-500 dark:text-amber-600 dark:text-amber-400";
   return "text-red-500 dark:text-red-600 dark:text-red-400";
 }
 
@@ -73,9 +75,13 @@ export default function InterviewResultsPage() {
   const router = useRouter();
   const { getToken, isLoaded } = useAuth();
 
-  const interviewId = Array.isArray(params.id) ? params.id[0] : (params.id as string);
+  const interviewId = Array.isArray(params.id)
+    ? params.id[0]
+    : (params.id as string);
 
-  const [evaluation, setEvaluation] = useState<InterviewEvaluation | null>(null);
+  const [evaluation, setEvaluation] = useState<InterviewEvaluation | null>(
+    null,
+  );
   const [session, setSession] = useState<InterviewSession | null>(null);
   const [learningPlan, setLearningPlan] = useState<LearningPlanResponse | null>(
     null,
@@ -315,7 +321,7 @@ export default function InterviewResultsPage() {
                 {retrying ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  <Sparkles className="w-4 h-4" />
+                  <ListChecks className="w-4 h-4" />
                 )}
                 {retrying ? "Restarting…" : "Retry evaluation"}
               </Button>
@@ -341,13 +347,14 @@ export default function InterviewResultsPage() {
         <div className="flex items-center justify-between">
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-primary">
-              <Sparkles className="w-3.5 h-3.5" /> Deep Evaluation Scorecard
+              <ListChecks className="w-3.5 h-3.5" /> Deep Evaluation Scorecard
             </div>
             <h1 className="text-3xl font-semibold tracking-tight text-foreground">
               Your interview results
             </h1>
             <p className="text-sm text-muted-foreground">
-              Generated from your CV, your declared profile and the live conversation transcript.
+              Generated from your CV, your declared profile and the live
+              conversation transcript.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -366,11 +373,21 @@ export default function InterviewResultsPage() {
         {/* ── Scores row ── */}
         <div
           className={`grid grid-cols-1 ${
-            evaluation.deliveryScore !== null ? "md:grid-cols-4" : "md:grid-cols-3"
+            evaluation.deliveryScore !== null
+              ? "md:grid-cols-4"
+              : "md:grid-cols-3"
           } gap-4`}
         >
-          <ScoreRadial label="CV Score" value={evaluation.cvScore} description="How strong your CV reads on its own." />
-          <ScoreRadial label="Interview Score" value={evaluation.interviewScore} description="How well you performed in the conversation." />
+          <ScoreRadial
+            label="CV Score"
+            value={evaluation.cvScore}
+            description="How strong your CV reads on its own."
+          />
+          <ScoreRadial
+            label="Interview Score"
+            value={evaluation.interviewScore}
+            description="How well you performed in the conversation."
+          />
           {evaluation.deliveryScore !== null && (
             <ScoreRadial
               label="Delivery"
@@ -378,7 +395,12 @@ export default function InterviewResultsPage() {
               description="Pacing + filler-word density. Independent of content."
             />
           )}
-          <ScoreRadial label="Overall" value={evaluation.overallScore} description="Weighted synthesis of both signals." highlight />
+          <ScoreRadial
+            label="Overall"
+            value={evaluation.overallScore}
+            description="Weighted synthesis of both signals."
+            highlight
+          />
         </div>
 
         {/* ── Skill radar ──
@@ -433,8 +455,8 @@ export default function InterviewResultsPage() {
           />
           <ListCard
             title="Hidden Strengths"
-            icon={<Sparkles className="w-4 h-4 text-violet-500" />}
-            tone="violet"
+            icon={<ListChecks className="w-4 h-4 text-foreground" />}
+            tone="neutral"
             items={evaluation.hiddenStrengths}
             emptyLabel="No bonus signals found beyond the CV."
             hint="Skills you demonstrated in the conversation that aren't on your CV. Consider adding them to strengthen it."
@@ -442,7 +464,8 @@ export default function InterviewResultsPage() {
         </div>
 
         {/* ── Per-question coaching ── */}
-        {evaluation.questionFeedback && evaluation.questionFeedback.length > 0 ? (
+        {evaluation.questionFeedback &&
+        evaluation.questionFeedback.length > 0 ? (
           <QuestionFeedbackSection
             items={evaluation.questionFeedback}
             sourceInterviewId={interviewId}
@@ -572,7 +595,7 @@ function ScoreRadial({
     <Card
       className={
         highlight
-          ? "bg-gradient-to-br from-primary/5 to-card border-primary/20"
+          ? "bg-card from-primary/5  border-primary/20"
           : "bg-card border-border"
       }
     >
@@ -587,11 +610,17 @@ function ScoreRadial({
               endAngle={-270}
             >
               <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-              <RadialBar dataKey="value" cornerRadius={8} background={{ fill: "var(--muted)" }} />
+              <RadialBar
+                dataKey="value"
+                cornerRadius={8}
+                background={{ fill: "var(--muted)" }}
+              />
             </RadialBarChart>
           </ResponsiveContainer>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className={`text-4xl font-bold tabular-nums ${scoreColor(value)}`}>
+            <span
+              className={`text-4xl font-bold tabular-nums ${scoreColor(value)}`}
+            >
               {value}
             </span>
             <span className="text-xs text-muted-foreground">/ 100</span>
@@ -599,14 +628,16 @@ function ScoreRadial({
         </div>
         <div className="text-center">
           <div className="text-sm font-medium text-foreground">{label}</div>
-          <div className="text-xs text-muted-foreground mt-1 max-w-[200px]">{description}</div>
+          <div className="text-xs text-muted-foreground mt-1 max-w-[200px]">
+            {description}
+          </div>
         </div>
       </CardContent>
     </Card>
   );
 }
 
-type Tone = "emerald" | "amber" | "red" | "violet";
+type Tone = "emerald" | "amber" | "red" | "neutral";
 
 function ListCard({
   title,
@@ -627,13 +658,13 @@ function ListCard({
     emerald: "border-emerald-500/20",
     amber: "border-amber-500/20",
     red: "border-red-500/20",
-    violet: "border-violet-500/20",
+    neutral: "border-border",
   };
   const toneDot: Record<Tone, string> = {
     emerald: "bg-emerald-500",
     amber: "bg-amber-500",
     red: "bg-red-500",
-    violet: "bg-violet-500",
+    neutral: "bg-foreground",
   };
 
   return (
@@ -649,8 +680,13 @@ function ListCard({
         ) : (
           <ul className="flex flex-col gap-2">
             {items.map((item, i) => (
-              <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground leading-snug">
-                <span className={`mt-1.5 w-1.5 h-1.5 rounded-full flex-shrink-0 ${toneDot[tone]}`} />
+              <li
+                key={i}
+                className="flex items-start gap-2 text-sm text-muted-foreground leading-snug"
+              >
+                <span
+                  className={`mt-1.5 w-1.5 h-1.5 rounded-full flex-shrink-0 ${toneDot[tone]}`}
+                />
                 <span>{item}</span>
               </li>
             ))}
@@ -663,7 +699,7 @@ function ListCard({
 
 function LearningPlanCard({ plan }: { plan: LearningPlanResponse }) {
   return (
-    <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
+    <Card className="overflow-hidden border-primary/20 bg-card from-primary/5  ">
       <CardContent className="p-6">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -697,7 +733,7 @@ function LearningPlanCard({ plan }: { plan: LearningPlanResponse }) {
             {plan.days.map((day) => (
               <div
                 key={day.day}
-                className="rounded-xl border border-border/80 bg-background/45 p-4"
+                className="rounded-sm border border-border/80 bg-background/45 p-4"
               >
                 <div className="flex items-start gap-3">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-sm font-semibold text-primary">
@@ -709,7 +745,10 @@ function LearningPlanCard({ plan }: { plan: LearningPlanResponse }) {
                     </h3>
                     <ul className="mt-2 space-y-2">
                       {day.tasks.map((task) => (
-                        <li key={`${day.day}-${task.title}`} className="text-sm">
+                        <li
+                          key={`${day.day}-${task.title}`}
+                          className="text-sm"
+                        >
                           <p className="font-medium text-foreground">
                             {task.title}
                           </p>
@@ -881,9 +920,9 @@ function QuestionFeedbackSection({
                       body={item.feedback}
                     />
                     <FeedbackBlock
-                      icon={<Sparkles className="w-3.5 h-3.5" />}
+                      icon={<ListChecks className="w-3.5 h-3.5" />}
                       label="A stronger answer"
-                      tone="violet"
+                      tone="neutral"
                       body={item.suggestedAnswer}
                     />
                     {item.exampleToStandOut && item.exampleToStandOut.trim() ? (
@@ -911,7 +950,7 @@ function QuestionFeedbackSection({
                           </>
                         ) : (
                           <>
-                            <Sparkles className="w-3.5 h-3.5" /> Try this
+                            <ListChecks className="w-3.5 h-3.5" /> Try this
                             question again
                           </>
                         )}
@@ -933,7 +972,7 @@ function QuestionFeedbackSection({
   );
 }
 
-type FeedbackBlockTone = "muted" | "emerald" | "blue" | "amber" | "violet";
+type FeedbackBlockTone = "muted" | "emerald" | "blue" | "amber" | "neutral";
 
 const FEEDBACK_TONE_STYLES: Record<
   FeedbackBlockTone,
@@ -963,11 +1002,11 @@ const FEEDBACK_TONE_STYLES: Record<
     iconColor: "text-amber-500",
     labelColor: "text-amber-600 dark:text-amber-600 dark:text-amber-400",
   },
-  violet: {
-    border: "border-violet-500/20",
-    bg: "bg-violet-500/5",
-    iconColor: "text-violet-500",
-    labelColor: "text-violet-600 dark:text-violet-400",
+  neutral: {
+    border: "border-border",
+    bg: "bg-muted/40",
+    iconColor: "text-foreground",
+    labelColor: "text-foreground",
   },
 };
 
@@ -1034,9 +1073,7 @@ function DeliveryBreakdown({ metrics }: { metrics: DeliveryMetrics }) {
           />
           <DeliveryStat
             label="You spoke for"
-            value={
-              minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`
-            }
+            value={minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`}
             hint={`${metrics.wordCount} words`}
           />
           <DeliveryStat

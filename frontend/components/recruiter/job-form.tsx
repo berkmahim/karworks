@@ -1,5 +1,4 @@
 "use client";
-
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2, Plus, Trash2 } from "lucide-react";
@@ -34,7 +33,6 @@ import {
   type ScorecardCriterion,
   type Specialization,
 } from "@/lib/api";
-
 const STAGE_OPTIONS: JobStage[] = ["HR", "TECHNICAL", "LIVE_CODING"];
 const DIFFICULTY_OPTIONS: InterviewDifficulty[] = [
   "INTERN",
@@ -70,7 +68,6 @@ const DISCIPLINES: Discipline[] = [
   "DEVOPS",
   "DATA",
 ];
-
 const DEFAULT_CRITERIA: ScorecardCriterion[] = [
   {
     name: "Role fundamentals",
@@ -79,7 +76,8 @@ const DEFAULT_CRITERIA: ScorecardCriterion[] = [
   },
   {
     name: "Problem solving",
-    description: "Breaks down ambiguity, explains tradeoffs, and reasons clearly.",
+    description:
+      "Breaks down ambiguity, explains tradeoffs, and reasons clearly.",
     weight: 35,
   },
   {
@@ -87,20 +85,7 @@ const DEFAULT_CRITERIA: ScorecardCriterion[] = [
     description: "Structures answers clearly and collaborates like a teammate.",
     weight: 30,
   },
-];
-
-/**
- * Recruiter form for creating OR editing a job posting. Captures the
- * configurable pipeline (which stages to run) plus the shared context
- * (seniority, JD, track hints) the candidate's interview will inherit.
- *
- * Pass `job` to edit an existing posting (pre-fills fields, PATCHes on save);
- * omit it to create a new one. On success, routes back to the job list where
- * the magic link can be copied.
- *
- * Pass `templates` (create mode only) to offer a "start from a template"
- * picker that merges a saved blueprint's defaults into the form.
- */
+]; /** * Recruiter form for creating OR editing a job posting. Captures the * configurable pipeline (which stages to run) plus the shared context * (seniority, JD, track hints) the candidate's interview will inherit. * * Pass `job` to edit an existing posting (pre-fills fields, PATCHes on save); * omit it to create a new one. On success, routes back to the job list where * the magic link can be copied. * * Pass `templates` (create mode only) to offer a "start from a template" * picker that merges a saved blueprint's defaults into the form. */
 export function JobForm({
   job,
   templates = [],
@@ -150,60 +135,48 @@ export function JobForm({
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const hasTechnical = stages.includes("TECHNICAL");
   const hasCoding = stages.includes("LIVE_CODING");
-
   const specializationOptions = useMemo(
     () => (discipline ? SPECIALIZATIONS_BY_DISCIPLINE[discipline] : []),
     [discipline],
   );
-
   const toggleStage = (stage: JobStage) => {
     setStages((prev) =>
-      prev.includes(stage)
-        ? prev.filter((s) => s !== stage)
-        : [...prev, stage],
+      prev.includes(stage) ? prev.filter((s) => s !== stage) : [...prev, stage],
     );
   };
-
-  /**
-   * Merge a saved template's defaults into the form. Only non-empty template
-   * fields overwrite the current values, so picking a template never wipes
-   * something the recruiter already typed with a blank default.
-   */
-  const applyTemplate = (templateId: string) => {
-    const template = templates.find((t) => t.id === templateId);
-    if (!template) return;
-    if (template.title) setTitle(template.title);
-    if (template.description) setDescription(template.description);
-    if (template.seniority) setSeniority(template.seniority);
-    if (template.stages.length > 0) setStages(template.stages);
-    if (template.language) setLanguage(template.language);
-    if (template.codingLanguage)
-      setCodingLanguage(template.codingLanguage as CodingLanguage);
-    if (template.discipline) {
-      setDiscipline(template.discipline);
-      setSpecialization(template.specialization ?? "");
-    }
-    const rubric = template.scorecardTemplate;
-    if (rubric) {
-      setRubricName(rubric.name);
-      if (rubric.passThreshold !== undefined)
-        setPassThreshold(String(rubric.passThreshold));
-      if (rubric.minimumCriterionScore !== undefined)
-        setMinimumCriterionScore(String(rubric.minimumCriterionScore));
-      if (rubric.criteria.length > 0) setCriteria(rubric.criteria);
-    }
-  };
-
+  /** * Merge a saved template's defaults into the form. Only non-empty template * fields overwrite the current values, so picking a template never wipes * something the recruiter already typed with a blank default. */ const applyTemplate =
+    (templateId: string) => {
+      const template = templates.find((t) => t.id === templateId);
+      if (!template) return;
+      if (template.title) setTitle(template.title);
+      if (template.description) setDescription(template.description);
+      if (template.seniority) setSeniority(template.seniority);
+      if (template.stages.length > 0) setStages(template.stages);
+      if (template.language) setLanguage(template.language);
+      if (template.codingLanguage)
+        setCodingLanguage(template.codingLanguage as CodingLanguage);
+      if (template.discipline) {
+        setDiscipline(template.discipline);
+        setSpecialization(template.specialization ?? "");
+      }
+      const rubric = template.scorecardTemplate;
+      if (rubric) {
+        setRubricName(rubric.name);
+        if (rubric.passThreshold !== undefined)
+          setPassThreshold(String(rubric.passThreshold));
+        if (rubric.minimumCriterionScore !== undefined)
+          setMinimumCriterionScore(String(rubric.minimumCriterionScore));
+        if (rubric.criteria.length > 0) setCriteria(rubric.criteria);
+      }
+    };
   const canSubmit =
     title.trim().length >= 2 &&
     description.trim().length > 0 &&
     stages.length > 0 &&
     normalizedCriteria(criteria).length > 0 &&
     !submitting;
-
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setError(null);
@@ -248,95 +221,106 @@ export function JobForm({
       setSubmitting(false);
     }
   };
-
   return (
     <div className="flex flex-col gap-8">
-      {/* Start from a template — create mode only */}
+      {" "}
+      {/* Start from a template — create mode only */}{" "}
       {!isEdit && templates.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border bg-muted/30 p-4">
-          <Label htmlFor="template-picker">Start from a template</Label>
+        <div className="flex flex-col gap-2 rounded-sm border border-dashed border-border bg-muted/30 p-4">
+          {" "}
+          <Label htmlFor="template-picker">Start from a template</Label>{" "}
           <p className="text-xs text-muted-foreground">
+            {" "}
             Pre-fill this form from a saved blueprint. You can still tweak every
-            field before creating the posting.
-          </p>
+            field before creating the posting.{" "}
+          </p>{" "}
           <Select onValueChange={applyTemplate}>
+            {" "}
             <SelectTrigger id="template-picker" className="w-full max-w-sm">
-              <SelectValue placeholder="Choose a template…" />
-            </SelectTrigger>
+              {" "}
+              <SelectValue placeholder="Choose a template…" />{" "}
+            </SelectTrigger>{" "}
             <SelectContent>
+              {" "}
               {templates.map((template) => (
                 <SelectItem key={template.id} value={template.id}>
-                  {template.name}
+                  {" "}
+                  {template.name}{" "}
                 </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              ))}{" "}
+            </SelectContent>{" "}
+          </Select>{" "}
         </div>
-      )}
-
-      {/* Title */}
+      )}{" "}
+      {/* Title */}{" "}
       <div className="flex flex-col gap-2">
-        <Label htmlFor="title">Position title</Label>
+        {" "}
+        <Label htmlFor="title">Position title</Label>{" "}
         <Input
           id="title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Senior Frontend Engineer"
           maxLength={200}
-        />
-      </div>
-
-      {/* Seniority */}
+        />{" "}
+      </div>{" "}
+      {/* Seniority */}{" "}
       <div className="flex flex-col gap-2">
-        <Label>Seniority</Label>
+        {" "}
+        <Label>Seniority</Label>{" "}
         <div className="flex flex-wrap gap-2">
+          {" "}
           {DIFFICULTY_OPTIONS.map((level) => (
             <button
               key={level}
               type="button"
               onClick={() => setSeniority(level)}
               className={cn(
-                "rounded-lg border px-3 py-1.5 text-sm font-medium transition",
+                "rounded-sm border px-3 py-1.5 text-sm font-medium transition",
                 seniority === level
                   ? "border-primary/60 bg-primary/10 text-primary"
                   : "border-border bg-card text-muted-foreground hover:border-primary/40",
               )}
             >
-              {INTERVIEW_DIFFICULTY_LABELS[level]}
+              {" "}
+              {INTERVIEW_DIFFICULTY_LABELS[level]}{" "}
             </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Stages */}
+          ))}{" "}
+        </div>{" "}
+      </div>{" "}
+      {/* Stages */}{" "}
       <div className="flex flex-col gap-2">
-        <Label>Interview stages</Label>
+        {" "}
+        <Label>Interview stages</Label>{" "}
         <p className="text-xs text-muted-foreground">
+          {" "}
           Candidates run these stages in order (HR → Technical → Live Coding).
-          Pick at least one.
-        </p>
+          Pick at least one.{" "}
+        </p>{" "}
         <div className="flex flex-wrap gap-2">
+          {" "}
           {STAGE_OPTIONS.map((stage) => (
             <button
               key={stage}
               type="button"
               onClick={() => toggleStage(stage)}
               className={cn(
-                "rounded-lg border px-3 py-1.5 text-sm font-medium transition",
+                "rounded-sm border px-3 py-1.5 text-sm font-medium transition",
                 stages.includes(stage)
                   ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300"
                   : "border-border bg-card text-muted-foreground hover:border-emerald-400/30",
               )}
             >
-              {INTERVIEW_CATEGORY_LABELS[stage]}
+              {" "}
+              {INTERVIEW_CATEGORY_LABELS[stage]}{" "}
             </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Job description */}
+          ))}{" "}
+        </div>{" "}
+      </div>{" "}
+      {/* Job description */}{" "}
       <div className="flex flex-col gap-2">
-        <Label htmlFor="description">Job description</Label>
+        {" "}
+        <Label htmlFor="description">Job description</Label>{" "}
         <Textarea
           id="description"
           value={description}
@@ -344,53 +328,61 @@ export function JobForm({
           placeholder="Responsibilities, required skills, tech stack. Every stage uses this to tailor its questions."
           rows={8}
           maxLength={8000}
-        />
-      </div>
-
-      {/* Spoken language */}
+        />{" "}
+      </div>{" "}
+      {/* Spoken language */}{" "}
       <div className="flex flex-col gap-2">
+        {" "}
         <Label htmlFor="language" className="flex items-center gap-1">
-          Spoken language (voice stages)
-          <InfoHint content="The language the AI interviewer speaks during voice stages (HR and Technical). Coding stages are unaffected." />
-        </Label>
+          {" "}
+          Spoken language (voice stages){" "}
+          <InfoHint content="The language the AI interviewer speaks during voice stages (HR and Technical). Coding stages are unaffected." />{" "}
+        </Label>{" "}
         <Select value={language} onValueChange={setLanguage}>
+          {" "}
           <SelectTrigger id="language" className="w-full max-w-xs">
-            <SelectValue placeholder="Choose language" />
-          </SelectTrigger>
+            {" "}
+            <SelectValue placeholder="Choose language" />{" "}
+          </SelectTrigger>{" "}
           <SelectContent>
+            {" "}
             {LANGUAGE_OPTIONS.map((opt) => (
               <SelectItem key={opt} value={opt}>
-                {opt}
+                {" "}
+                {opt}{" "}
               </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Expiration */}
+            ))}{" "}
+          </SelectContent>{" "}
+        </Select>{" "}
+      </div>{" "}
+      {/* Expiration */}{" "}
       <div className="flex flex-col gap-2">
-        <Label>Posting expiration</Label>
+        {" "}
+        <Label>Posting expiration</Label>{" "}
         <p className="text-xs text-muted-foreground">
+          {" "}
           Expired links stay visible to recruiters but stop accepting new
-          candidate pipelines.
-        </p>
+          candidate pipelines.{" "}
+        </p>{" "}
         <div className="flex flex-wrap gap-2">
+          {" "}
           {EXPIRATION_OPTIONS.map((option) => (
             <button
               key={option.value}
               type="button"
               onClick={() => setExpirationOption(option.value)}
               className={cn(
-                "rounded-lg border px-3 py-1.5 text-sm font-medium transition",
+                "rounded-sm border px-3 py-1.5 text-sm font-medium transition",
                 expirationOption === option.value
                   ? "border-primary/60 bg-primary/10 text-primary"
                   : "border-border bg-card text-muted-foreground hover:border-primary/40",
               )}
             >
-              {option.label}
+              {" "}
+              {option.label}{" "}
             </button>
-          ))}
-        </div>
+          ))}{" "}
+        </div>{" "}
         {expirationOption === "custom" && (
           <Input
             type="date"
@@ -398,43 +390,48 @@ export function JobForm({
             onChange={(e) => setCustomExpiryDate(e.target.value)}
             className="max-w-xs"
           />
-        )}
-      </div>
-
-      {/* Coding language — only when a coding stage is configured */}
+        )}{" "}
+      </div>{" "}
+      {/* Coding language — only when a coding stage is configured */}{" "}
       {hasCoding && (
         <div className="flex flex-col gap-2">
-          <Label>Coding stage language</Label>
+          {" "}
+          <Label>Coding stage language</Label>{" "}
           <div className="flex flex-wrap gap-2">
+            {" "}
             {CODING_LANGUAGE_OPTIONS.map((lang) => (
               <button
                 key={lang}
                 type="button"
                 onClick={() => setCodingLanguage(lang)}
                 className={cn(
-                  "rounded-lg border px-3 py-1.5 text-sm font-medium transition",
+                  "rounded-sm border px-3 py-1.5 text-sm font-medium transition",
                   codingLanguage === lang
                     ? "border-primary/60 bg-primary/10 text-primary"
                     : "border-border bg-card text-muted-foreground hover:border-primary/40",
                 )}
               >
-                {CODING_LANGUAGE_LABELS[lang]}
+                {" "}
+                {CODING_LANGUAGE_LABELS[lang]}{" "}
               </button>
-            ))}
-          </div>
+            ))}{" "}
+          </div>{" "}
         </div>
-      )}
-
-      {/* Technical track hints — only when a technical stage is configured */}
+      )}{" "}
+      {/* Technical track hints — only when a technical stage is configured */}{" "}
       {hasTechnical && (
         <div className="flex flex-col gap-4">
+          {" "}
           <div className="flex flex-col gap-2">
-            <Label>Technical track (optional)</Label>
+            {" "}
+            <Label>Technical track (optional)</Label>{" "}
             <p className="text-xs text-muted-foreground">
+              {" "}
               Force a discipline for the technical stage. Leave unset to let the
-              plan generator infer it from the JD.
-            </p>
+              plan generator infer it from the JD.{" "}
+            </p>{" "}
             <div className="flex flex-wrap gap-2">
+              {" "}
               {DISCIPLINES.map((d) => (
                 <button
                   key={d}
@@ -444,22 +441,24 @@ export function JobForm({
                     setSpecialization("");
                   }}
                   className={cn(
-                    "rounded-lg border px-3 py-1.5 text-xs font-medium transition",
+                    "rounded-sm border px-3 py-1.5 text-xs font-medium transition",
                     discipline === d
                       ? "border-primary/60 bg-primary/10 text-primary"
                       : "border-border bg-card text-muted-foreground hover:border-primary/40",
                   )}
                 >
-                  {DISCIPLINE_LABELS[d]}
+                  {" "}
+                  {DISCIPLINE_LABELS[d]}{" "}
                 </button>
-              ))}
-            </div>
-          </div>
-
+              ))}{" "}
+            </div>{" "}
+          </div>{" "}
           {discipline && (
             <div className="flex flex-col gap-2">
-              <Label>Specialization (optional)</Label>
+              {" "}
+              <Label>Specialization (optional)</Label>{" "}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {" "}
                 {specializationOptions.map((spec) => (
                   <button
                     key={spec}
@@ -468,48 +467,56 @@ export function JobForm({
                       setSpecialization((prev) => (prev === spec ? "" : spec))
                     }
                     className={cn(
-                      "rounded-lg border bg-card p-2.5 text-left text-sm transition",
+                      "rounded-sm border bg-card p-2.5 text-left text-sm transition",
                       specialization === spec
                         ? "border-primary/60 bg-primary/10 text-primary"
                         : "border-border text-muted-foreground hover:border-primary/40",
                     )}
                   >
-                    {SPECIALIZATION_LABELS[spec]}
+                    {" "}
+                    {SPECIALIZATION_LABELS[spec]}{" "}
                   </button>
-                ))}
-              </div>
+                ))}{" "}
+              </div>{" "}
             </div>
-          )}
+          )}{" "}
         </div>
-      )}
-
-      {/* Enterprise scorecard */}
-      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card/70 p-5">
+      )}{" "}
+      {/* Enterprise scorecard */}{" "}
+      <div className="flex flex-col gap-4 rounded-sm border border-border bg-card/70 p-5">
+        {" "}
         <div className="flex flex-col gap-1">
+          {" "}
           <Label className="flex items-center gap-1">
-            Scorecard template
-            <InfoHint content="The rubric the AI grades this role against. Each criterion has a weight (share of the final score) and an optional knockout flag. Weights should add up to 100." />
-          </Label>
+            {" "}
+            Scorecard template{" "}
+            <InfoHint content="The rubric the AI grades this role against. Each criterion has a weight (share of the final score) and an optional knockout flag. Weights should add up to 100." />{" "}
+          </Label>{" "}
           <p className="text-xs text-muted-foreground">
-            Standardize how hiring teams review this role. Weights should add
-            up to 100.
-          </p>
-        </div>
+            {" "}
+            Standardize how hiring teams review this role. Weights should add up
+            to 100.{" "}
+          </p>{" "}
+        </div>{" "}
         <div className="grid gap-3 md:grid-cols-[1fr_140px_160px]">
+          {" "}
           <div className="flex flex-col gap-2">
-            <Label htmlFor="rubric-name">Rubric name</Label>
+            {" "}
+            <Label htmlFor="rubric-name">Rubric name</Label>{" "}
             <Input
               id="rubric-name"
               value={rubricName}
               onChange={(e) => setRubricName(e.target.value)}
               maxLength={120}
-            />
-          </div>
+            />{" "}
+          </div>{" "}
           <div className="flex flex-col gap-2">
+            {" "}
             <Label htmlFor="pass-threshold" className="flex items-center gap-1">
-              Pass score
-              <InfoHint content="The minimum overall score (0–100) a candidate needs for this role to count as a pass." />
-            </Label>
+              {" "}
+              Pass score{" "}
+              <InfoHint content="The minimum overall score (0–100) a candidate needs for this role to count as a pass." />{" "}
+            </Label>{" "}
             <Input
               id="pass-threshold"
               type="number"
@@ -517,13 +524,18 @@ export function JobForm({
               max={100}
               value={passThreshold}
               onChange={(e) => setPassThreshold(e.target.value)}
-            />
-          </div>
+            />{" "}
+          </div>{" "}
           <div className="flex flex-col gap-2">
-            <Label htmlFor="criterion-threshold" className="flex items-center gap-1">
-              Signal floor
-              <InfoHint content="The minimum score any single criterion must reach. A candidate scoring below this on even one criterion is flagged, even if their overall score passes." />
-            </Label>
+            {" "}
+            <Label
+              htmlFor="criterion-threshold"
+              className="flex items-center gap-1"
+            >
+              {" "}
+              Signal floor{" "}
+              <InfoHint content="The minimum score any single criterion must reach. A candidate scoring below this on even one criterion is flagged, even if their overall score passes." />{" "}
+            </Label>{" "}
             <Input
               id="criterion-threshold"
               type="number"
@@ -531,16 +543,19 @@ export function JobForm({
               max={100}
               value={minimumCriterionScore}
               onChange={(e) => setMinimumCriterionScore(e.target.value)}
-            />
-          </div>
-        </div>
+            />{" "}
+          </div>{" "}
+        </div>{" "}
         <div className="flex flex-col gap-3">
+          {" "}
           {criteria.map((criterion, index) => (
             <div
               key={index}
-              className="grid gap-3 rounded-lg border border-border bg-background/40 p-3 lg:grid-cols-[1fr_88px_120px_40px]"
+              className="grid gap-3 rounded-sm border border-border bg-background/40 p-3 lg:grid-cols-[1fr_88px_120px_40px]"
             >
+              {" "}
               <div className="grid gap-2 md:grid-cols-[220px_1fr]">
+                {" "}
                 <Input
                   value={criterion.name}
                   onChange={(e) =>
@@ -548,7 +563,7 @@ export function JobForm({
                   }
                   placeholder="Signal name"
                   maxLength={80}
-                />
+                />{" "}
                 <Input
                   value={criterion.description}
                   onChange={(e) =>
@@ -556,8 +571,8 @@ export function JobForm({
                   }
                   placeholder="What good evidence looks like"
                   maxLength={600}
-                />
-              </div>
+                />{" "}
+              </div>{" "}
               <Input
                 type="number"
                 min={0}
@@ -569,21 +584,22 @@ export function JobForm({
                   })
                 }
                 aria-label="Weight"
-              />
+              />{" "}
               <button
                 type="button"
                 onClick={() =>
                   updateCriterion(index, { knockout: !criterion.knockout })
                 }
                 className={cn(
-                  "rounded-lg border px-3 py-2 text-xs font-medium transition",
+                  "rounded-sm border px-3 py-2 text-xs font-medium transition",
                   criterion.knockout
                     ? "border-red-400/40 bg-red-400/10 text-red-700 dark:text-red-300"
                     : "border-border text-muted-foreground hover:border-primary/40",
                 )}
               >
-                Knockout
-              </button>
+                {" "}
+                Knockout{" "}
+              </button>{" "}
               <Button
                 type="button"
                 variant="ghost"
@@ -594,15 +610,18 @@ export function JobForm({
                 disabled={criteria.length === 1}
                 aria-label="Remove criterion"
               >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+                {" "}
+                <Trash2 className="h-4 w-4" /></Button>{" "}
             </div>
-          ))}
-        </div>
+          ))}{" "}
+        </div>{" "}
         <div className="flex items-center justify-between gap-3">
+          {" "}
           <p className="text-xs text-muted-foreground">
-            Current weight total: {criteria.reduce((sum, c) => sum + c.weight, 0)}
-          </p>
+            {" "}
+            Current weight total:{" "}
+            {criteria.reduce((sum, c) => sum + c.weight, 0)}{" "}
+          </p>{" "}
           <Button
             type="button"
             variant="outline"
@@ -618,52 +637,54 @@ export function JobForm({
               ])
             }
           >
-            <Plus className="h-4 w-4" />
-            Add signal
-          </Button>
-        </div>
-      </div>
-
-      {/* Submit */}
+            {" "}
+            <Plus className="h-4 w-4" /> Add signal</Button>{" "}
+        </div>{" "}
+      </div>{" "}
+      {/* Submit */}{" "}
       <Card className="flex flex-col gap-4 border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
+        {" "}
         <div>
+          {" "}
           <p className="text-sm text-muted-foreground">
-            Candidates who open the link will run
-          </p>
+            {" "}
+            Candidates who open the link will run{" "}
+          </p>{" "}
           <p className="mt-1 text-lg font-semibold text-foreground">
+            {" "}
             {stages.length > 0
               ? stages.map((s) => INTERVIEW_CATEGORY_LABELS[s]).join(" · ")
-              : "— pick at least one stage —"}
-          </p>
-          {error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
-        </div>
+              : "— pick at least one stage —"}{" "}
+          </p>{" "}
+          {error && (
+            <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+              {error}
+            </p>
+          )}{" "}
+        </div>{" "}
         <Button
           size="lg"
           className="gap-2"
           onClick={handleSubmit}
           disabled={!canSubmit}
         >
+          {" "}
           {submitting ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
             <ArrowRight className="h-4 w-4" />
-          )}
+          )}{" "}
           {submitting
             ? isEdit
               ? "Saving…"
               : "Creating…"
             : isEdit
               ? "Save changes"
-              : "Create posting"}
-        </Button>
-      </Card>
+              : "Create posting"}</Button>{" "}
+      </Card>{" "}
     </div>
   );
-
-  function updateCriterion(
-    index: number,
-    patch: Partial<ScorecardCriterion>,
-  ) {
+  function updateCriterion(index: number, patch: Partial<ScorecardCriterion>) {
     setCriteria((prev) =>
       prev.map((criterion, i) =>
         i === index ? { ...criterion, ...patch } : criterion,
@@ -671,21 +692,17 @@ export function JobForm({
     );
   }
 }
-
 function expirationPayload(option: ExpirationOption, customDate: string) {
   if (option === "none") {
     return { expiresAt: null };
   }
-
   if (option === "custom") {
     return customDate
       ? { expiresAt: new Date(`${customDate}T23:59:59.999`).toISOString() }
       : {};
   }
-
   return { expirationPreset: option };
 }
-
 function boundedNumber(
   value: string | number,
   min: number,
@@ -696,7 +713,6 @@ function boundedNumber(
   if (!Number.isFinite(parsed)) return fallback;
   return Math.max(min, Math.min(max, Math.round(parsed)));
 }
-
 function normalizedCriteria(criteria: ScorecardCriterion[]) {
   return criteria
     .map((criterion) => ({

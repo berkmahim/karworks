@@ -1,5 +1,4 @@
 "use client";
-
 import { useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { CheckCircle2, Loader2, MessageSquarePlus } from "lucide-react";
@@ -14,7 +13,6 @@ import {
   type CandidateCollaborationType,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
-
 export function CandidateCollaborationPanel({
   sequentialInterviewId,
   initialItems,
@@ -28,34 +26,41 @@ export function CandidateCollaborationPanel({
   const [type, setType] = useState<CandidateCollaborationType>("COMMENT");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   return (
     <Card className="border-border bg-card">
+      {" "}
       <CardHeader>
+        {" "}
         <CardTitle className="flex items-center gap-2 text-sm">
-          <MessageSquarePlus className="h-4 w-4 text-primary" />
-          Team collaboration
-          <InfoHint content="Internal comments and follow-up tasks shared with your hiring team for this candidate. A Comment records context; a Task is an actionable item you can mark resolved. Never visible to the candidate." />
-        </CardTitle>
-      </CardHeader>
+          {" "}
+          <MessageSquarePlus className="h-4 w-4 text-primary" /> Team
+          collaboration{" "}
+          <InfoHint content="Internal comments and follow-up tasks shared with your hiring team for this candidate. A Comment records context; a Task is an actionable item you can mark resolved. Never visible to the candidate." />{" "}
+        </CardTitle>{" "}
+      </CardHeader>{" "}
       <CardContent className="space-y-4">
+        {" "}
         <div className="flex gap-2">
-          {(["COMMENT", "TASK"] as CandidateCollaborationType[]).map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => setType(option)}
-              className={cn(
-                "rounded-lg border px-3 py-1.5 text-xs font-medium transition",
-                type === option
-                  ? "border-primary/50 bg-primary/10 text-primary"
-                  : "border-border text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {option === "COMMENT" ? "Comment" : "Task"}
-            </button>
-          ))}
-        </div>
+          {" "}
+          {(["COMMENT", "TASK"] as CandidateCollaborationType[]).map(
+            (option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setType(option)}
+                className={cn(
+                  "rounded-sm border px-3 py-1.5 text-xs font-medium transition",
+                  type === option
+                    ? "border-primary/50 bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {" "}
+                {option === "COMMENT" ? "Comment" : "Task"}{" "}
+              </button>
+            ),
+          )}{" "}
+        </div>{" "}
         <Textarea
           value={body}
           onChange={(event) => setBody(event.target.value)}
@@ -66,9 +71,14 @@ export function CandidateCollaborationPanel({
               ? "Assign a follow-up for the hiring team"
               : "Add context for the hiring team"
           }
-        />
+        />{" "}
         <div className="flex items-center justify-between gap-3">
-          {error ? <p className="text-xs text-red-600 dark:text-red-400">{error}</p> : <span />}
+          {" "}
+          {error ? (
+            <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
+          ) : (
+            <span />
+          )}{" "}
           <Button
             type="button"
             className="gap-2"
@@ -93,36 +103,42 @@ export function CandidateCollaborationPanel({
               }
             }}
           >
+            {" "}
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <MessageSquarePlus className="h-4 w-4" />
-            )}
-            Add
-          </Button>
-        </div>
-
+            )}{" "}
+            Add</Button>{" "}
+        </div>{" "}
         <div className="space-y-3">
+          {" "}
           {items.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No shared comments or tasks yet.
+              {" "}
+              No shared comments or tasks yet.{" "}
             </p>
           ) : (
             items.map((item) => (
               <div
                 key={item.id}
-                className="rounded-lg border border-border bg-background/40 p-3"
+                className="rounded-sm border border-border bg-background/40 p-3"
               >
+                {" "}
                 <div className="flex items-start justify-between gap-3">
+                  {" "}
                   <div>
+                    {" "}
                     <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
-                      {item.type}
-                    </span>
-                    <p className="mt-2 text-sm text-foreground">{item.body}</p>
+                      {" "}
+                      {item.type}{" "}
+                    </span>{" "}
+                    <p className="mt-2 text-sm text-foreground">{item.body}</p>{" "}
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {new Date(item.createdAt).toLocaleString()}
-                    </p>
-                  </div>
+                      {" "}
+                      {new Date(item.createdAt).toLocaleString()}{" "}
+                    </p>{" "}
+                  </div>{" "}
                   {item.type === "TASK" && (
                     <Button
                       type="button"
@@ -145,16 +161,16 @@ export function CandidateCollaborationPanel({
                         );
                       }}
                     >
-                      <CheckCircle2 className="h-4 w-4" />
-                      {item.resolved ? "Done" : "Resolve"}
-                    </Button>
-                  )}
-                </div>
+                      {" "}
+                      <CheckCircle2 className="h-4 w-4" />{" "}
+                      {item.resolved ? "Done" : "Resolve"}</Button>
+                  )}{" "}
+                </div>{" "}
               </div>
             ))
-          )}
-        </div>
-      </CardContent>
+          )}{" "}
+        </div>{" "}
+      </CardContent>{" "}
     </Card>
   );
 }

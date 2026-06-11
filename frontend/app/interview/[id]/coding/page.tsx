@@ -216,7 +216,10 @@ export default function CodingInterviewPage() {
       // wouldn't show on a direct ?problemId= URL.
       const session = await fetchInterviewById(interviewId, token);
       if (cancelled) return;
-      if (session?.selectedProblemIds && session.selectedProblemIds.length > 0) {
+      if (
+        session?.selectedProblemIds &&
+        session.selectedProblemIds.length > 0
+      ) {
         setAllProblemIds(session.selectedProblemIds);
       }
       if (!effectiveProblemId) {
@@ -511,7 +514,8 @@ export default function CodingInterviewPage() {
   // don't expose a language until the problem author has written
   // starter code for it, since the harness varies by language.
   const availableLanguages = useMemo(() => {
-    if (!problem) return Object.keys(CODING_LANGUAGE_LABELS) as CodingLanguage[];
+    if (!problem)
+      return Object.keys(CODING_LANGUAGE_LABELS) as CodingLanguage[];
     return (Object.keys(problem.starterCode) as CodingLanguage[]).filter(
       (l) => problem.starterCode[l],
     );
@@ -589,8 +593,7 @@ export default function CodingInterviewPage() {
               variant="outline"
               className="border-primary/40 bg-primary/10 text-primary text-[10px] uppercase tracking-wider"
             >
-              Problem{" "}
-              {Math.max(1, allProblemIds.indexOf(problem.id) + 1)} of{" "}
+              Problem {Math.max(1, allProblemIds.indexOf(problem.id) + 1)} of{" "}
               {allProblemIds.length}
             </Badge>
           )}
@@ -725,7 +728,9 @@ export default function CodingInterviewPage() {
                 ))}
               </ul>
               {hintError && (
-                <p className="text-xs text-red-600 dark:text-red-400">{hintError}</p>
+                <p className="text-xs text-red-600 dark:text-red-400">
+                  {hintError}
+                </p>
               )}
             </section>
           )}
@@ -764,7 +769,10 @@ export default function CodingInterviewPage() {
               nextProblemId={(() => {
                 if (!problem || allProblemIds.length <= 1) return null;
                 const currentIdx = allProblemIds.indexOf(problem.id);
-                if (currentIdx === -1 || currentIdx === allProblemIds.length - 1) {
+                if (
+                  currentIdx === -1 ||
+                  currentIdx === allProblemIds.length - 1
+                ) {
                   return null;
                 }
                 return allProblemIds[currentIdx + 1];
@@ -881,8 +889,7 @@ function ProblemStatement({ problem }: { problem: CodingProblem }) {
       {problem.hiddenTestCount > 0 && (
         <p className="text-xs text-muted-foreground">
           {problem.hiddenTestCount} hidden test case
-          {problem.hiddenTestCount === 1 ? "" : "s"} will be graded on
-          submit.
+          {problem.hiddenTestCount === 1 ? "" : "s"} will be graded on submit.
         </p>
       )}
     </div>
@@ -924,8 +931,8 @@ function TestResultsPanel({
       <div className="px-4 py-6 text-xs text-muted-foreground">
         Click <span className="font-medium text-muted-foreground">Run</span> to
         execute against the visible test cases, or{" "}
-        <span className="font-medium text-muted-foreground">Submit</span> for the
-        hidden cases too.
+        <span className="font-medium text-muted-foreground">Submit</span> for
+        the hidden cases too.
       </div>
     );
   }
@@ -968,7 +975,9 @@ function TestResultsPanel({
           <span
             className={cn(
               "text-sm font-semibold",
-              allPassed ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400",
+              allPassed
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-amber-600 dark:text-amber-400",
             )}
           >
             {result.passedCount} / {result.totalCount} passed
@@ -994,14 +1003,16 @@ function TestResultsPanel({
       {mode === "submit" && (
         <div className="border-b border-border bg-primary/5 px-4 py-2.5 flex items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground">
-            Want a deeper look? View the AI code review for this
-            submission.
+            Want a deeper look? View the AI code review for this submission.
           </span>
           <button
             type="button"
             onClick={() => {
               const url = new URL(window.location.href);
-              url.pathname = url.pathname.replace(/\/coding\/?$/, "/coding/results");
+              url.pathname = url.pathname.replace(
+                /\/coding\/?$/,
+                "/coding/results",
+              );
               // Keep ?problemId and ?sequentialId so the results
               // page can route back the same way.
               window.location.href = url.toString();
@@ -1021,8 +1032,7 @@ function TestResultsPanel({
       {mode === "submit" && nextProblemId && (
         <div className="border-b border-border bg-primary/5 px-4 py-2.5 flex items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground">
-            Submission locked in. Ready for the next problem in this
-            session?
+            Submission locked in. Ready for the next problem in this session?
           </span>
           <button
             type="button"
@@ -1041,8 +1051,8 @@ function TestResultsPanel({
       {mode === "submit" && sequentialId && !nextProblemId && (
         <div className="border-b border-border bg-primary/5 px-4 py-2.5 flex items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground">
-            Your submission is locked in. Head back to see your combined
-            score and review your stages.
+            Your submission is locked in. Head back to see your combined score
+            and review your stages.
           </span>
           <button
             type="button"
@@ -1085,7 +1095,9 @@ function TestResultsPanel({
                     Visible
                   </span>
                 )}
-                <span className="text-muted-foreground">· {t.runtimeMs} ms</span>
+                <span className="text-muted-foreground">
+                  · {t.runtimeMs} ms
+                </span>
               </div>
               {!t.passed && (
                 <div className="mt-1 font-mono text-muted-foreground space-y-0.5">
@@ -1102,7 +1114,7 @@ function TestResultsPanel({
                   )}
                   {t.actual !== null && (
                     <div>
-                      <span className="text-muted-foreground">got:      </span>
+                      <span className="text-muted-foreground">got: </span>
                       {t.actual}
                     </div>
                   )}
@@ -1116,11 +1128,13 @@ function TestResultsPanel({
   );
 }
 
-function humaniseErrorKind(kind: RunResult["topLevelError"] extends infer T
-  ? T extends { kind: infer K }
-    ? K
-    : never
-  : never): string {
+function humaniseErrorKind(
+  kind: RunResult["topLevelError"] extends infer T
+    ? T extends { kind: infer K }
+      ? K
+      : never
+    : never,
+): string {
   switch (kind) {
     case "compile_error":
       return "Compile error";

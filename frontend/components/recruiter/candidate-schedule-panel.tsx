@@ -1,5 +1,4 @@
 "use client";
-
 import { useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { CalendarClock, Loader2, XCircle } from "lucide-react";
@@ -15,17 +14,14 @@ import {
   rescheduleInterviewSchedule,
   type InterviewSchedule,
 } from "@/lib/api";
-
 function toLocalInputValue(value: string) {
   const date = new Date(value);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
-
 function localInputToIso(value: string) {
   return new Date(value).toISOString();
 }
-
 export function CandidateSchedulePanel({
   sequentialInterviewId,
   jobId,
@@ -68,13 +64,11 @@ export function CandidateSchedulePanel({
   const [checkingAvailability, setCheckingAvailability] = useState(false);
   const [availability, setAvailability] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
   const canSubmit =
     start.trim().length > 0 &&
     timezone.trim().length > 0 &&
     Number(duration) >= 15 &&
     !busy;
-
   const handleSave = async () => {
     if (!canSubmit) return;
     setBusy("save");
@@ -108,7 +102,6 @@ export function CandidateSchedulePanel({
       setBusy(null);
     }
   };
-
   const handleCheckAvailability = async () => {
     setCheckingAvailability(true);
     setAvailability(null);
@@ -138,7 +131,6 @@ export function CandidateSchedulePanel({
       setCheckingAvailability(false);
     }
   };
-
   const handleCancel = async () => {
     if (!activeSchedule || activeSchedule.status === "CANCELLED") return;
     setBusy("cancel");
@@ -160,50 +152,61 @@ export function CandidateSchedulePanel({
       setBusy(null);
     }
   };
-
   return (
     <Card className="border-border bg-card">
+      {" "}
       <CardHeader>
+        {" "}
         <CardTitle className="flex items-center gap-2 text-sm">
-          <CalendarClock className="h-4 w-4 text-primary" />
-          Interview schedule
-          <InfoHint content="Book or reschedule a live interview slot for this candidate. Saving emails them a calendar invite with the time, duration, and meeting link." />
-        </CardTitle>
-      </CardHeader>
+          {" "}
+          <CalendarClock className="h-4 w-4 text-primary" /> Interview schedule{" "}
+          <InfoHint content="Book or reschedule a live interview slot for this candidate. Saving emails them a calendar invite with the time, duration, and meeting link." />{" "}
+        </CardTitle>{" "}
+      </CardHeader>{" "}
       <CardContent className="space-y-4">
+        {" "}
         {activeSchedule && (
-          <div className="rounded-lg border border-border bg-background/40 p-3 text-sm">
+          <div className="rounded-sm border border-border bg-background/40 p-3 text-sm">
+            {" "}
             <div className="flex flex-wrap items-center justify-between gap-2">
+              {" "}
               <p className="font-medium text-foreground">
-                {new Date(activeSchedule.scheduledStart).toLocaleString()}
-              </p>
+                {" "}
+                {new Date(activeSchedule.scheduledStart).toLocaleString()}{" "}
+              </p>{" "}
               <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
-                {activeSchedule.status}
-              </span>
-            </div>
+                {" "}
+                {activeSchedule.status}{" "}
+              </span>{" "}
+            </div>{" "}
             <p className="mt-1 text-muted-foreground">
-              {activeSchedule.durationMinutes} min · {activeSchedule.timezone}
-            </p>
+              {" "}
+              {activeSchedule.durationMinutes} min ·{" "}
+              {activeSchedule.timezone}{" "}
+            </p>{" "}
             {(activeSchedule.meetingUrl || activeSchedule.location) && (
               <p className="mt-1 truncate text-muted-foreground">
-                {activeSchedule.meetingUrl || activeSchedule.location}
+                {" "}
+                {activeSchedule.meetingUrl || activeSchedule.location}{" "}
               </p>
-            )}
+            )}{" "}
           </div>
-        )}
-
+        )}{" "}
         <div className="grid gap-3 sm:grid-cols-2">
+          {" "}
           <div className="space-y-2">
-            <Label htmlFor="schedule-start">Date and time</Label>
+            {" "}
+            <Label htmlFor="schedule-start">Date and time</Label>{" "}
             <Input
               id="schedule-start"
               type="datetime-local"
               value={start}
               onChange={(event) => setStart(event.target.value)}
-            />
-          </div>
+            />{" "}
+          </div>{" "}
           <div className="space-y-2">
-            <Label htmlFor="schedule-duration">Duration</Label>
+            {" "}
+            <Label htmlFor="schedule-duration">Duration</Label>{" "}
             <Input
               id="schedule-duration"
               type="number"
@@ -212,47 +215,52 @@ export function CandidateSchedulePanel({
               step={15}
               value={duration}
               onChange={(event) => setDuration(event.target.value)}
-            />
-          </div>
+            />{" "}
+          </div>{" "}
           <div className="space-y-2">
-            <Label htmlFor="schedule-timezone">Timezone</Label>
+            {" "}
+            <Label htmlFor="schedule-timezone">Timezone</Label>{" "}
             <Input
               id="schedule-timezone"
               value={timezone}
               onChange={(event) => setTimezone(event.target.value)}
               placeholder="Europe/Istanbul"
-            />
-          </div>
+            />{" "}
+          </div>{" "}
           <div className="space-y-2">
-            <Label htmlFor="schedule-location">Location</Label>
+            {" "}
+            <Label htmlFor="schedule-location">Location</Label>{" "}
             <Input
               id="schedule-location"
               value={location}
               onChange={(event) => setLocation(event.target.value)}
               placeholder="Google Meet"
-            />
-          </div>
+            />{" "}
+          </div>{" "}
           <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="schedule-meeting-url">Meeting URL</Label>
+            {" "}
+            <Label htmlFor="schedule-meeting-url">Meeting URL</Label>{" "}
             <Input
               id="schedule-meeting-url"
               value={meetingUrl}
               onChange={(event) => setMeetingUrl(event.target.value)}
               placeholder="https://meet.google.com/..."
-            />
-          </div>
-        </div>
-
+            />{" "}
+          </div>{" "}
+        </div>{" "}
         <div className="flex flex-wrap items-center justify-between gap-3">
+          {" "}
           {error ? (
             <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              Saving sends an updated calendar invite to {candidateEmail}.
-              {availability ? ` ${availability}` : ""}
+              {" "}
+              Saving sends an updated calendar invite to {candidateEmail}.{" "}
+              {availability ? ` ${availability}` : ""}{" "}
             </p>
-          )}
+          )}{" "}
           <div className="flex gap-2">
+            {" "}
             <Button
               type="button"
               variant="outline"
@@ -260,11 +268,11 @@ export function CandidateSchedulePanel({
               onClick={handleCheckAvailability}
               disabled={checkingAvailability || !canSubmit}
             >
+              {" "}
               {checkingAvailability && (
                 <Loader2 className="h-4 w-4 animate-spin" />
-              )}
-              Check availability
-            </Button>
+              )}{" "}
+              Check availability</Button>{" "}
             {activeSchedule && activeSchedule.status !== "CANCELLED" && (
               <Button
                 type="button"
@@ -273,28 +281,30 @@ export function CandidateSchedulePanel({
                 onClick={handleCancel}
                 disabled={!!busy}
               >
+                {" "}
                 {busy === "cancel" ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <XCircle className="h-4 w-4" />
-                )}
-                Cancel
-              </Button>
-            )}
+                )}{" "}
+                Cancel</Button>
+            )}{" "}
             <Button
               type="button"
               className="gap-2"
               onClick={handleSave}
               disabled={!canSubmit}
             >
-              {busy === "save" && <Loader2 className="h-4 w-4 animate-spin" />}
+              {" "}
+              {busy === "save" && (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              )}{" "}
               {activeSchedule && activeSchedule.status !== "CANCELLED"
                 ? "Reschedule"
-                : "Schedule"}
-            </Button>
-          </div>
-        </div>
-      </CardContent>
+                : "Schedule"}</Button>{" "}
+          </div>{" "}
+        </div>{" "}
+      </CardContent>{" "}
     </Card>
   );
 }

@@ -138,28 +138,37 @@ export function InterviewHistoryTable({
             <TableHead className="text-right">
               <span className="inline-flex items-center justify-end gap-1">
                 CV
-                <InfoHint content="Score (0–100) from analyzing your uploaded CV against the target role, if a CV was provided." side="left" />
+                <InfoHint
+                  content="Score (0–100) from analyzing your uploaded CV against the target role, if a CV was provided."
+                  side="left"
+                />
               </span>
             </TableHead>
             <TableHead className="text-right">
               <span className="inline-flex items-center justify-end gap-1">
                 Interview
-                <InfoHint content="Score (0–100) for your performance during the interview conversation itself." side="left" />
+                <InfoHint
+                  content="Score (0–100) for your performance during the interview conversation itself."
+                  side="left"
+                />
               </span>
             </TableHead>
             <TableHead className="text-right">
               <span className="inline-flex items-center justify-end gap-1">
                 Overall
-                <InfoHint content="The combined final score (0–100) that blends your CV and interview performance." side="left" />
+                <InfoHint
+                  content="The combined final score (0–100) that blends your CV and interview performance."
+                  side="left"
+                />
               </span>
             </TableHead>
             <TableHead className="w-12 text-right">Open</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-            {interviews.map((interview) => (
-              <Row key={interview.id} interview={interview} />
-            ))}
+          {interviews.map((interview) => (
+            <Row key={interview.id} interview={interview} />
+          ))}
         </TableBody>
       </Table>
     </DataPanel>
@@ -176,9 +185,7 @@ function Row({ interview }: { interview: InterviewListItem }) {
   return (
     <TableRow
       className={
-        interview.hasEvaluation
-          ? "group"
-          : "group bg-amber-400/[0.025]"
+        interview.hasEvaluation ? "group" : "group bg-amber-400/[0.025]"
       }
     >
       <TableCell className="text-muted-foreground">{created}</TableCell>

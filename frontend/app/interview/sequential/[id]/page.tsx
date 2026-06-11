@@ -135,7 +135,8 @@ export default function SequentialOverviewPage() {
             variant="outline"
             className="mb-4 border-border text-muted-foreground"
           >
-            Sequential pipeline · {INTERVIEW_DIFFICULTY_LABELS[session.difficulty]}
+            Sequential pipeline ·{" "}
+            {INTERVIEW_DIFFICULTY_LABELS[session.difficulty]}
           </Badge>
           <h1 className="text-3xl font-semibold tracking-tight">
             {isCompleted ? "Pipeline complete." : "Your interview pipeline."}
@@ -149,7 +150,10 @@ export default function SequentialOverviewPage() {
 
         {/* Combined score — only meaningful once at least one stage scores */}
         {session.combinedScore !== null && (
-          <CombinedScoreCard score={session.combinedScore} isCompleted={isCompleted} />
+          <CombinedScoreCard
+            score={session.combinedScore}
+            isCompleted={isCompleted}
+          />
         )}
 
         {/* Configured stage cards */}
@@ -172,9 +176,7 @@ export default function SequentialOverviewPage() {
               size="lg"
               variant="outline"
               className="gap-2"
-              onClick={() =>
-                router.push(`/reports/compare?a=${session.id}`)
-              }
+              onClick={() => router.push(`/reports/compare?a=${session.id}`)}
             >
               Compare with another pipeline
             </Button>
@@ -200,7 +202,8 @@ function hasConfiguredStage(
   stage: SequentialStage,
 ): boolean {
   if (stage.stage === "hr") return configuredStages.includes("HR");
-  if (stage.stage === "technical") return configuredStages.includes("TECHNICAL");
+  if (stage.stage === "technical")
+    return configuredStages.includes("TECHNICAL");
   return configuredStages.includes("LIVE_CODING");
 }
 
@@ -230,7 +233,10 @@ function CombinedScoreCard({
         </div>
         <div className={cn("mt-1 text-3xl font-bold tabular-nums", tone)}>
           {score}
-          <span className="text-base font-normal text-muted-foreground"> / 100</span>
+          <span className="text-base font-normal text-muted-foreground">
+            {" "}
+            / 100
+          </span>
         </div>
         <div className="mt-1 text-xs text-muted-foreground">
           Average of every stage that has produced a score.
@@ -300,11 +306,7 @@ function StageCard({
   const isScored = stage.score !== null;
   const isLocked = !isNext && !isScored;
 
-  const stateLabel = isScored
-    ? "Completed"
-    : isNext
-      ? "Up next"
-      : "Locked";
+  const stateLabel = isScored ? "Completed" : isNext ? "Up next" : "Locked";
 
   const stateColor = isScored
     ? "text-emerald-600 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/10"
@@ -395,7 +397,7 @@ function StageCard({
   return (
     <li
       className={cn(
-        "rounded-xl border bg-card p-4 transition",
+        "rounded-sm border bg-card p-4 transition",
         isNext && "border-primary/50 ring-1 ring-primary/30",
         !isNext && !isScored && "border-border",
         isScored && "border-emerald-500/30",

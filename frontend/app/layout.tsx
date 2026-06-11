@@ -7,32 +7,22 @@ import { LanguageProvider } from "@/components/providers/language-provider";
 import { RealtimeProvider } from "@/components/providers/realtime-provider";
 import { getFallbackLocale, LOCALE_COOKIE_NAME } from "@/lib/i18n";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
+const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
-
 export const metadata: Metadata = {
   title: "AI Interview Platform",
-  description: "AI-powered technical interviews for candidates and recruiters",
+  description: "AI-assisted technical interviews for candidates and recruiters",
 };
-
 export default async function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+}: Readonly<{ children: React.ReactNode }>) {
   const cookieStore = await cookies();
   const initialLocale = getFallbackLocale(
     cookieStore.get(LOCALE_COOKIE_NAME)?.value,
   );
-
   return (
     <ClerkProvider>
       <html

@@ -13,7 +13,7 @@ import {
   EyeOff,
   Lightbulb,
   Loader2,
-  Sparkles,
+  ListChecks,
   XCircle,
   ShieldAlert,
 } from "lucide-react";
@@ -276,7 +276,9 @@ export default function CodingResultsPage() {
                       )}
                       {t.isHidden ? "Hidden" : "Visible"}
                     </span>
-                    <span className="text-muted-foreground">· {t.runtimeMs} ms</span>
+                    <span className="text-muted-foreground">
+                      · {t.runtimeMs} ms
+                    </span>
                   </div>
                   {!t.passed && (
                     <div className="mt-1 font-mono text-muted-foreground space-y-0.5">
@@ -287,13 +289,15 @@ export default function CodingResultsPage() {
                       )}
                       {t.expected !== null && (
                         <div>
-                          <span className="text-muted-foreground">expected: </span>
+                          <span className="text-muted-foreground">
+                            expected:{" "}
+                          </span>
                           {t.expected}
                         </div>
                       )}
                       {t.actual !== null && (
                         <div>
-                          <span className="text-muted-foreground">got:      </span>
+                          <span className="text-muted-foreground">got: </span>
                           {t.actual}
                         </div>
                       )}
@@ -350,8 +354,8 @@ export default function CodingResultsPage() {
             </ul>
             <p className="mt-3 text-[11px] text-muted-foreground">
               Hints don't affect your score today — they're recorded for
-              transparency so you (and any recruiter reviewing this
-              session) see what assistance you received.
+              transparency so you (and any recruiter reviewing this session) see
+              what assistance you received.
             </p>
           </Card>
         )}
@@ -479,8 +483,8 @@ function CodeReviewSection({
           </p>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Usually takes 2-4 seconds. Cached after first generation so
-          re-visits are instant.
+          Usually takes 2-4 seconds. Cached after first generation so re-visits
+          are instant.
         </p>
       </Card>
     );
@@ -494,7 +498,9 @@ function CodeReviewSection({
             <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">
               Code review failed
             </p>
-            <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-300/80">{error}</p>
+            <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-300/80">
+              {error}
+            </p>
           </div>
           <Button size="sm" variant="outline" onClick={onRetry}>
             Retry
@@ -506,13 +512,12 @@ function CodeReviewSection({
 
   if (!review) return null;
 
-  const ratingStyles: Record<
-    CodingCodeReview["codeQualityRating"],
-    string
-  > = {
-    excellent: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  const ratingStyles: Record<CodingCodeReview["codeQualityRating"], string> = {
+    excellent:
+      "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
     good: "border-sky-500/40 bg-sky-500/10 text-sky-300",
-    adequate: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    adequate:
+      "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
     needs_work: "border-rose-500/40 bg-rose-500/10 text-rose-300",
   };
 
@@ -520,7 +525,7 @@ function CodeReviewSection({
     <Card className="p-5 border-primary/30 bg-primary/5 flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-primary flex items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5" />
+          <ListChecks className="h-3.5 w-3.5" />
           AI code review
         </h2>
         <span
@@ -538,11 +543,7 @@ function CodeReviewSection({
       </p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <ReviewList
-          title="Strengths"
-          items={review.strengths}
-          tone="emerald"
-        />
+        <ReviewList title="Strengths" items={review.strengths} tone="emerald" />
         <ReviewList
           title="Could improve"
           items={review.weaknesses}

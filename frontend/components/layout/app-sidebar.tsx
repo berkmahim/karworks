@@ -1,5 +1,4 @@
 "use client";
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
@@ -11,7 +10,6 @@ import {
   ChevronLeft,
   ChevronRight,
   FileSearch,
-  Sparkles,
   Settings,
   UserCog,
   TrendingUp,
@@ -26,18 +24,14 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { useSidebar } from "@/components/layout/sidebar-context";
 import { useLanguage } from "@/components/providers/language-provider";
 import type { MessageKey } from "@/lib/i18n";
-
 type AppSidebarVariant = "candidate" | "recruiter";
-
 interface NavItem {
   labelKey: MessageKey;
   href: string;
   icon: React.ReactNode;
   matchPrefix: string;
-  /** Stable anchor for the onboarding spotlight tour, when this item is a step. */
-  tourId?: string;
+  /** Stable anchor for the onboarding spotlight tour, when this item is a step. */ tourId?: string;
 }
-
 const NAV_ITEMS: NavItem[] = [
   {
     labelKey: "nav.overview",
@@ -48,7 +42,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     labelKey: "nav.startInterview",
     href: "/start",
-    icon: <Sparkles className="h-[18px] w-[18px]" />,
+    icon: <BrainCircuit className="h-[18px] w-[18px]" />,
     matchPrefix: "/start",
     tourId: "start-interview",
   },
@@ -99,7 +93,6 @@ const NAV_ITEMS: NavItem[] = [
     tourId: "nav-settings",
   },
 ];
-
 const RECRUITER_NAV_ITEMS: NavItem[] = [
   {
     labelKey: "nav.recruiterPanel",
@@ -148,7 +141,6 @@ const RECRUITER_NAV_ITEMS: NavItem[] = [
     matchPrefix: "/recruiter/settings",
   },
 ];
-
 export function AppSidebar({
   variant = "candidate",
 }: {
@@ -159,30 +151,33 @@ export function AppSidebar({
   const { t } = useLanguage();
   const navItems = variant === "recruiter" ? RECRUITER_NAV_ITEMS : NAV_ITEMS;
   const homeHref = variant === "recruiter" ? "/recruiter" : "/dashboard";
-
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-sidebar-border bg-sidebar/92 text-sidebar-foreground shadow-2xl shadow-slate-950/10 backdrop-blur-xl transition-[width] duration-200 dark:shadow-black/40 ${
-        collapsed ? "w-[68px]" : "w-[240px]"
-      }`}
+      className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ${collapsed ? "w-[68px]" : "w-[240px]"}`}
     >
-      {/* Logo */}
+      {" "}
+      {/* Logo */}{" "}
       <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4">
+        {" "}
         <Link href={homeHref} className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar-accent text-primary shadow-[0_0_24px_-12px] shadow-primary">
-            <BrainCircuit className="h-[18px] w-[18px]" />
-          </div>
+          {" "}
+          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-sm border border-sidebar-border bg-sidebar-accent text-primary">
+            {" "}
+            <BrainCircuit className="h-[18px] w-[18px]" />{" "}
+          </div>{" "}
           {!collapsed && (
             <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-sidebar-foreground">
-              karworks
+              {" "}
+              karworks{" "}
             </span>
-          )}
-        </Link>
-      </div>
-
-      {/* Nav links */}
+          )}{" "}
+        </Link>{" "}
+      </div>{" "}
+      {/* Nav links */}{" "}
       <nav className="flex-1 overflow-y-auto px-3 py-4">
+        {" "}
         <ul className="flex flex-col gap-1">
+          {" "}
           {navItems.map((item) => {
             const active =
               item.href === homeHref
@@ -191,45 +186,53 @@ export function AppSidebar({
             const label = t(item.labelKey);
             return (
               <li key={item.href}>
+                {" "}
                 <Link
                   href={item.href}
                   data-tour={item.tourId}
-                  className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                    active
-                      ? "border border-primary/25 bg-primary/10 text-primary"
-                      : "border border-transparent text-muted-foreground hover:border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                  }`}
+                  className={`group flex items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium transition-colors ${active ? "border border-primary/25 bg-primary/10 text-primary" : "border border-transparent text-muted-foreground hover:border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"}`}
                   title={collapsed ? label : undefined}
                 >
-                  <span className="flex-shrink-0">{item.icon}</span>
-                  {!collapsed && <span>{label}</span>}
-                </Link>
+                  {" "}
+                  <span className="flex-shrink-0">{item.icon}</span>{" "}
+                  {!collapsed && <span>{label}</span>}{" "}
+                </Link>{" "}
               </li>
             );
-          })}
-        </ul>
-      </nav>
-
-      {/* Bottom controls */}
+          })}{" "}
+        </ul>{" "}
+      </nav>{" "}
+      {/* Bottom controls */}{" "}
       <div className="flex flex-col gap-2 border-t border-sidebar-border p-3">
-        <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between"}`}>
+        {" "}
+        <div
+          className={`flex items-center ${collapsed ? "justify-center" : "justify-between"}`}
+        >
+          {" "}
           <UserButton
             appearance={{
               elements: { avatarBox: "h-8 w-8 ring-2 ring-white/10" },
             }}
-          />
-          {!collapsed && <ThemeToggle />}
-        </div>
+          />{" "}
+          {!collapsed && <ThemeToggle />}{" "}
+        </div>{" "}
         <Button
           variant="ghost"
           size="sm"
           onClick={toggle}
           className="w-full justify-center text-muted-foreground hover:text-foreground"
         >
-          {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-          {!collapsed && <span className="ml-2 text-xs">{t("nav.collapse")}</span>}
-        </Button>
-      </div>
+          {" "}
+          {collapsed ? (
+            <ChevronRight className="h-4 w-4" />
+          ) : (
+            <ChevronLeft className="h-4 w-4" />
+          )}{" "}
+          {!collapsed && (
+            <span className="ml-2 text-xs">{t("nav.collapse")}</span>
+          )}
+        </Button>{" "}
+      </div>{" "}
     </aside>
   );
 }

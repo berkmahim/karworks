@@ -3,7 +3,7 @@
 import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 import { PERSONAS, type PersonaConfig } from "./personas";
-import type { AvatarMode, InterviewerAvatarProps } from "./types";
+import type { InterviewerAvatarProps } from "./types";
 
 /**
  * Path A — illustrated stylized avatar. Renders a flat-art SVG character
@@ -17,144 +17,184 @@ import type { AvatarMode, InterviewerAvatarProps } from "./types";
  * connecting / countdown) and `category` only. Audio amplitude is
  * intentionally OFF the React render path.
  */
-export const StylizedAvatar = forwardRef<HTMLDivElement, InterviewerAvatarProps>(
-  function StylizedAvatar(
-    { category, mode, countdownSeconds, className },
-    ref,
-  ) {
-    const persona = PERSONAS[category];
-    return (
-      <div
-        ref={ref}
-        data-mode={mode}
-        className={cn("avatar-root group relative", className)}
-        style={
-          {
-            // Default amplitude floor — the parent's rAF loop overwrites
-            // this with a 0..1 value while audio is streaming, and lets
-            // it decay back to 0 in the gaps.
-            "--amplitude": "0",
-            "--avatar-accent": persona.palette.accent,
-            "--avatar-glow": persona.palette.glow,
-            "--avatar-speaking-ring": persona.palette.speakingRing,
-            "--avatar-listening-ring": persona.palette.listeningRing,
-          } as React.CSSProperties
-        }
-        aria-label={`${persona.name}, ${persona.role}`}
+export const StylizedAvatar = forwardRef<
+  HTMLDivElement,
+  InterviewerAvatarProps
+>(function StylizedAvatar(
+  { category, mode, countdownSeconds, className },
+  ref,
+) {
+  const persona = PERSONAS[category];
+  return (
+    <div
+      ref={ref}
+      data-mode={mode}
+      className={cn("avatar-root group relative", className)}
+      style={
+        {
+          // Default amplitude floor — the parent's rAF loop overwrites
+          // this with a 0..1 value while audio is streaming, and lets
+          // it decay back to 0 in the gaps.
+          "--amplitude": "0",
+          "--avatar-accent": persona.palette.accent,
+          "--avatar-glow": persona.palette.glow,
+          "--avatar-speaking-ring": persona.palette.speakingRing,
+          "--avatar-listening-ring": persona.palette.listeningRing,
+        } as React.CSSProperties
+      }
+      aria-label={`${persona.name}, ${persona.role}`}
+    >
+      {/* Flat live-state layer; no decorative glow outside active rings. */}
+      <div className="avatar-glow pointer-events-none absolute inset-0 rounded-full" />
+
+      {/* Concentric pulse rings — same idea as the orb, just sized for a portrait */}
+      <div className="avatar-pulse-outer pointer-events-none absolute inset-0 rounded-full border" />
+      <div className="avatar-pulse-inner pointer-events-none absolute inset-4 rounded-full border" />
+
+      <svg
+        viewBox="0 0 256 256"
+        className="avatar-svg relative h-56 w-56 sm:h-64 sm:w-64"
+        aria-hidden="true"
       >
-        {/* Outer ambient glow — colour fades based on mode */}
-        <div className="avatar-glow pointer-events-none absolute inset-0 rounded-full" />
+        {/* Backplate — flat stroke, aligned with the product hairline system. */}
+        <circle
+          cx="128"
+          cy="128"
+          r="120"
+          fill="transparent"
+          stroke={persona.palette.accent}
+          strokeOpacity="0.18"
+          strokeWidth="1"
+        />
 
-        {/* Concentric pulse rings — same idea as the orb, just sized for a portrait */}
-        <div className="avatar-pulse-outer pointer-events-none absolute inset-0 rounded-full border" />
-        <div className="avatar-pulse-inner pointer-events-none absolute inset-4 rounded-full border" />
+        {/* Body / shoulders — subtle, just enough to anchor the head */}
+        <Body persona={persona} />
 
-        <svg
-          viewBox="0 0 256 256"
-          className="avatar-svg relative h-56 w-56 sm:h-64 sm:w-64"
-          aria-hidden="true"
-        >
-          <defs>
-            <radialGradient id={`avatar-bg-${category}`} cx="50%" cy="55%" r="65%">
-              <stop offset="0%" stopColor={persona.palette.accent} stopOpacity="0.16" />
-              <stop offset="100%" stopColor={persona.palette.accent} stopOpacity="0" />
-            </radialGradient>
-          </defs>
-
-          {/* Backplate — a soft tinted disc behind the character */}
-          <circle cx="128" cy="128" r="120" fill={`url(#avatar-bg-${category})`} />
-
-          {/* Body / shoulders — subtle, just enough to anchor the head */}
-          <Body persona={persona} />
-
-          {/* The character. Slight head-sway on idle, listening lean. */}
-          <g className="avatar-head">
-            {/* Hair behind face (back layer) */}
-            <path d={persona.features.hairPath} fill={persona.features.hair} />
-            {/* Head */}
-            <ellipse
-              cx="128"
-              cy="124"
-              rx="58"
-              ry="68"
-              fill={persona.features.skin}
-            />
-            {/* Cheek shadow hint */}
-            <ellipse
-              cx="128"
-              cy="158"
-              rx="42"
-              ry="26"
-              fill={persona.features.skinShadow}
-              opacity="0.18"
-            />
-            {/* Eyebrows */}
-            <rect x="100" y="106" width="18" height="3" rx="1.5" fill={persona.features.hair} />
-            <rect x="138" y="106" width="18" height="3" rx="1.5" fill={persona.features.hair} />
-            {/* Eyes — group keyed by persona so blink-delay CSS can stagger */}
-            <g className="avatar-eyes" style={{ animationDelay: `${persona.features.blinkDelay}s` }}>
-              <ellipse cx="109" cy="120" rx="5" ry="7" fill="#0f172a" />
-              <ellipse cx="147" cy="120" rx="5" ry="7" fill="#0f172a" />
-              {/* Catchlights */}
-              <circle cx="111" cy="118" r="1.4" fill="#ffffff" />
-              <circle cx="149" cy="118" r="1.4" fill="#ffffff" />
-            </g>
-            {/* Glasses (per persona) */}
-            {persona.features.glasses && (
-              <g className="avatar-glasses" stroke={persona.features.hair} strokeWidth="2.5" fill="none">
-                <rect x="92" y="108" width="34" height="24" rx="5" />
-                <rect x="130" y="108" width="34" height="24" rx="5" />
-                <line x1="126" y1="120" x2="130" y2="120" />
-              </g>
-            )}
-            {/* Nose hint — just two short strokes */}
-            <path
-              d="M126 138 Q124 152 128 152 Q132 152 130 138"
-              fill="none"
-              stroke={persona.features.skinShadow}
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              opacity="0.55"
-            />
-            {/* Mouth — scaleY driven by --amplitude on the avatar root */}
-            <g className="avatar-mouth" style={{ transformOrigin: "128px 168px" }}>
-              <ellipse cx="128" cy="170" rx="14" ry="4" fill={persona.features.mouth} />
-              <ellipse cx="128" cy="170" rx="10" ry="2" fill="#3a0f0f" opacity="0.55" />
-            </g>
+        {/* The character. Slight head-sway on idle, listening lean. */}
+        <g className="avatar-head">
+          {/* Hair behind face (back layer) */}
+          <path d={persona.features.hairPath} fill={persona.features.hair} />
+          {/* Head */}
+          <ellipse
+            cx="128"
+            cy="124"
+            rx="58"
+            ry="68"
+            fill={persona.features.skin}
+          />
+          {/* Cheek shadow hint */}
+          <ellipse
+            cx="128"
+            cy="158"
+            rx="42"
+            ry="26"
+            fill={persona.features.skinShadow}
+            opacity="0.18"
+          />
+          {/* Eyebrows */}
+          <rect
+            x="100"
+            y="106"
+            width="18"
+            height="3"
+            rx="1.5"
+            fill={persona.features.hair}
+          />
+          <rect
+            x="138"
+            y="106"
+            width="18"
+            height="3"
+            rx="1.5"
+            fill={persona.features.hair}
+          />
+          {/* Eyes — group keyed by persona so blink-delay CSS can stagger */}
+          <g
+            className="avatar-eyes"
+            style={{ animationDelay: `${persona.features.blinkDelay}s` }}
+          >
+            <ellipse cx="109" cy="120" rx="5" ry="7" fill="#0f172a" />
+            <ellipse cx="147" cy="120" rx="5" ry="7" fill="#0f172a" />
+            {/* Catchlights */}
+            <circle cx="111" cy="118" r="1.4" fill="#ffffff" />
+            <circle cx="149" cy="118" r="1.4" fill="#ffffff" />
           </g>
-
-          {/* Countdown overlay — replaces face content visually when in countdown mode */}
-          {mode === "countdown" && countdownSeconds != null && (
-            <g className="avatar-countdown">
-              <circle cx="128" cy="128" r="56" fill="rgba(15, 23, 42, 0.78)" />
-              <text
-                x="128"
-                y="142"
-                textAnchor="middle"
-                fontSize="48"
-                fontWeight="700"
-                fill={persona.palette.accent}
-                style={{ fontVariantNumeric: "tabular-nums" }}
-              >
-                {countdownSeconds}
-              </text>
+          {/* Glasses (per persona) */}
+          {persona.features.glasses && (
+            <g
+              className="avatar-glasses"
+              stroke={persona.features.hair}
+              strokeWidth="2.5"
+              fill="none"
+            >
+              <rect x="92" y="108" width="34" height="24" rx="5" />
+              <rect x="130" y="108" width="34" height="24" rx="5" />
+              <line x1="126" y1="120" x2="130" y2="120" />
             </g>
           )}
-        </svg>
+          {/* Nose hint — just two short strokes */}
+          <path
+            d="M126 138 Q124 152 128 152 Q132 152 130 138"
+            fill="none"
+            stroke={persona.features.skinShadow}
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            opacity="0.55"
+          />
+          {/* Mouth — scaleY driven by --amplitude on the avatar root */}
+          <g
+            className="avatar-mouth"
+            style={{ transformOrigin: "128px 168px" }}
+          >
+            <ellipse
+              cx="128"
+              cy="170"
+              rx="14"
+              ry="4"
+              fill={persona.features.mouth}
+            />
+            <ellipse
+              cx="128"
+              cy="170"
+              rx="10"
+              ry="2"
+              fill="#3a0f0f"
+              opacity="0.55"
+            />
+          </g>
+        </g>
 
-        {/* Persona caption — name + role pill below the avatar */}
-        <div className="avatar-caption mt-4 flex flex-col items-center gap-1 text-center">
-          <p className="text-sm font-semibold tracking-tight text-foreground">
-            {persona.name}
-          </p>
-          <p className="text-xs text-muted-foreground">{persona.role}</p>
-        </div>
+        {/* Countdown overlay — replaces face content visually when in countdown mode */}
+        {mode === "countdown" && countdownSeconds != null && (
+          <g className="avatar-countdown">
+            <circle cx="128" cy="128" r="56" fill="rgba(15, 23, 42, 0.78)" />
+            <text
+              x="128"
+              y="142"
+              textAnchor="middle"
+              fontSize="48"
+              fontWeight="700"
+              fill={persona.palette.accent}
+              style={{ fontVariantNumeric: "tabular-nums" }}
+            >
+              {countdownSeconds}
+            </text>
+          </g>
+        )}
+      </svg>
 
-        <StylizedAvatarStyles />
+      {/* Persona caption — name + role pill below the avatar */}
+      <div className="avatar-caption mt-4 flex flex-col items-center gap-1 text-center">
+        <p className="text-sm font-semibold tracking-tight text-foreground">
+          {persona.name}
+        </p>
+        <p className="text-xs text-muted-foreground">{persona.role}</p>
       </div>
-    );
-  },
-);
+
+      <StylizedAvatarStyles />
+    </div>
+  );
+});
 
 // ─── Body / shoulders ─────────────────────────────────────────────
 
@@ -167,7 +207,13 @@ function Body({ persona }: { persona: PersonaConfig }) {
         fill={persona.palette.shirt}
       />
       {/* Neck */}
-      <rect x="112" y="178" width="32" height="20" fill={persona.features.skin} />
+      <rect
+        x="112"
+        y="178"
+        width="32"
+        height="20"
+        fill={persona.features.skin}
+      />
       <rect
         x="112"
         y="190"
@@ -200,12 +246,12 @@ function StylizedAvatarStyles() {
         justify-content: flex-start;
       }
       .avatar-svg {
-        filter: drop-shadow(0 24px 60px var(--avatar-glow));
+        filter: none;
         transition: transform 600ms ease;
       }
       .avatar-glow {
-        background: radial-gradient(circle at 50% 55%, var(--avatar-glow), transparent 60%);
-        opacity: 0.6;
+        background: transparent;
+        opacity: 0;
         transition: opacity 300ms ease;
       }
       .avatar-pulse-outer,

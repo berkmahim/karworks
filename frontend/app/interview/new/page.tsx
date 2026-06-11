@@ -22,7 +22,7 @@ import {
   Server,
   Smartphone,
   SlidersHorizontal,
-  Sparkles,
+  ListChecks,
   Target,
   Wrench,
 } from "lucide-react";
@@ -116,8 +116,7 @@ const CATEGORY_CARDS: CategoryCard[] = [
     blurb:
       "Whiteboard-style architecture interview. Scaling, trade-offs, failure modes.",
     Icon: Network,
-    accent:
-      "from-violet-500/20 to-indigo-500/10 border-violet-500/40 text-violet-300",
+    accent: "border-border text-muted-foreground",
   },
   {
     category: "HR",
@@ -132,8 +131,7 @@ const CATEGORY_CARDS: CategoryCard[] = [
     blurb:
       "Pair on a real coding problem with the AI. Write and run code in the browser.",
     Icon: Code2,
-    accent:
-      "from-sky-500/20 to-cyan-500/10 border-sky-500/40 text-sky-300",
+    accent: "from-sky-500/20 to-cyan-500/10 border-sky-500/40 text-sky-300",
   },
 ];
 
@@ -169,9 +167,8 @@ const DISCIPLINE_CARDS: DisciplineCard[] = [
     discipline: "FULLSTACK",
     blurb:
       "End-to-end product engineering — data flow, auth, performance across the stack.",
-    Icon: Sparkles,
-    accent:
-      "from-sky-500/20 to-cyan-500/10 border-sky-500/40 text-sky-300",
+    Icon: ListChecks,
+    accent: "from-sky-500/20 to-cyan-500/10 border-sky-500/40 text-sky-300",
   },
   {
     discipline: "MOBILE",
@@ -186,16 +183,14 @@ const DISCIPLINE_CARDS: DisciplineCard[] = [
     blurb:
       "Infrastructure, orchestration, CI/CD, observability and reliability.",
     Icon: Cloud,
-    accent:
-      "from-indigo-500/20 to-blue-500/10 border-indigo-500/40 text-indigo-300",
+    accent: "border-indigo-500/40 text-indigo-300",
   },
   {
     discipline: "DATA",
     blurb:
       "Databases, pipelines, warehouses and applied ML — moving and modelling data.",
     Icon: Database,
-    accent:
-      "from-teal-500/20 to-cyan-500/10 border-teal-500/40 text-teal-300",
+    accent: "from-teal-500/20 to-cyan-500/10 border-teal-500/40 text-teal-300",
   },
 ];
 
@@ -236,8 +231,8 @@ const DIFFICULTY_OPTIONS: DifficultyOption[] = [
   {
     level: "STAFF",
     blurb: "Cross-team scope — architecture, influence, deep specialisation.",
-    Icon: Sparkles,
-    accent: "border-violet-500/40 text-violet-300",
+    Icon: ListChecks,
+    accent: "border-border text-muted-foreground",
   },
 ];
 
@@ -480,8 +475,8 @@ function CategoryPickerScreen({
                   if (!comingSoon) onPick(c);
                 }}
                 className={cn(
-                  "group relative overflow-hidden rounded-xl border bg-gradient-to-br p-5 text-left transition",
-                  "border-border from-card to-card",
+                  "group relative overflow-hidden rounded-sm border bg-card p-5 text-left transition",
+                  "border-border from-card ",
                   comingSoon
                     ? "cursor-not-allowed opacity-60"
                     : "hover:border-border",
@@ -490,9 +485,7 @@ function CategoryPickerScreen({
                 <div
                   className={cn(
                     "mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg border",
-                    comingSoon
-                      ? "border-border text-muted-foreground"
-                      : accent,
+                    comingSoon ? "border-border text-muted-foreground" : accent,
                   )}
                 >
                   <Icon className="h-5 w-5" />
@@ -570,7 +563,7 @@ function DifficultyGrid({
               type="button"
               onClick={() => onSelect(level)}
               className={cn(
-                "group relative rounded-xl border bg-card p-3 text-left transition",
+                "group relative rounded-sm border bg-card p-3 text-left transition",
                 "border-border hover:border-border",
                 selected && [
                   "ring-2 ring-offset-2 ring-offset-slate-950",
@@ -609,13 +602,7 @@ function DifficultyGrid({
 }
 
 /** Shared header for a setup screen — a "back to categories" button. */
-function SetupHeader({
-  label,
-  onBack,
-}: {
-  label: string;
-  onBack: () => void;
-}) {
+function SetupHeader({ label, onBack }: { label: string; onBack: () => void }) {
   return (
     <button
       type="button"
@@ -714,9 +701,7 @@ function TechnicalSetupScreen({
         category: "TECHNICAL",
         // Discipline + specialization are optional power-user hints — only
         // sent when both were chosen via the advanced disclosure.
-        ...(discipline && specialization
-          ? { discipline, specialization }
-          : {}),
+        ...(discipline && specialization ? { discipline, specialization } : {}),
         difficulty,
         ...overrides,
         ...(trimmedJd ? { targetJobDescription: trimmedJd } : {}),
@@ -728,9 +713,7 @@ function TechnicalSetupScreen({
         plan = await generateInterviewPlan(interviewId, timeBudget, token);
       } catch (planErr) {
         planError =
-          planErr instanceof Error
-            ? planErr.message
-            : "Plan generation failed";
+          planErr instanceof Error ? planErr.message : "Plan generation failed";
       }
 
       onPreview({
@@ -853,8 +836,8 @@ function TechnicalSetupScreen({
             </SelectContent>
           </Select>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            The agent speaks and listens in this language for the whole
-            session. Pre-filled from your profile.
+            The agent speaks and listens in this language for the whole session.
+            Pre-filled from your profile.
           </p>
         </section>
 
@@ -927,8 +910,8 @@ function TechnicalSetupScreen({
                           if (d !== discipline) setSpecialization(null);
                         }}
                         className={cn(
-                          "group relative overflow-hidden rounded-xl border bg-gradient-to-br p-4 text-left transition",
-                          "border-border from-card to-card hover:border-border",
+                          "group relative overflow-hidden rounded-sm border bg-card p-4 text-left transition",
+                          "border-border from-card  hover:border-border",
                           selected && [
                             "ring-2 ring-offset-2 ring-offset-slate-950",
                             accent,
@@ -1023,7 +1006,11 @@ function TechnicalSetupScreen({
                 You&apos;ll see the plan + can regenerate before the live
                 session starts.
               </p>
-              {error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
+              {error && (
+                <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+                  {error}
+                </p>
+              )}
             </div>
             <Button
               size="lg"
@@ -1034,7 +1021,7 @@ function TechnicalSetupScreen({
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Sparkles className="h-4 w-4" />
+                <ListChecks className="h-4 w-4" />
               )}
               {submitting ? "Generating plan…" : "Generate plan"}
             </Button>
@@ -1094,10 +1081,7 @@ function LiveCodingSetupScreen({
         difficulty,
       });
 
-      const { problemIds } = await autoAssignCodingProblems(
-        interviewId,
-        token,
-      );
+      const { problemIds } = await autoAssignCodingProblems(interviewId, token);
       if (problemIds.length === 0) {
         throw new Error(
           "The coding-problem bank is empty — seed it with: " +
@@ -1173,8 +1157,8 @@ function LiveCodingSetupScreen({
             2. Preferred language
           </h2>
           <p className="mb-4 text-xs text-muted-foreground">
-            Sets the editor&apos;s starting language. You can switch it
-            anytime inside the coding room.
+            Sets the editor&apos;s starting language. You can switch it anytime
+            inside the coding room.
           </p>
           <div className="flex flex-wrap gap-2">
             {CODING_LANGUAGE_OPTIONS.map((lang) => (
@@ -1208,10 +1192,14 @@ function LiveCodingSetupScreen({
                 {CODING_LANGUAGE_LABELS[codingLanguage]}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                We&apos;ll assign a problem matching your seniority and drop
-                you straight into the editor.
+                We&apos;ll assign a problem matching your seniority and drop you
+                straight into the editor.
               </p>
-              {error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
+              {error && (
+                <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+                  {error}
+                </p>
+              )}
             </div>
             <Button
               size="lg"
@@ -1296,9 +1284,7 @@ function HrSetupScreen({
         plan = await generateInterviewPlan(interviewId, timeBudget, token);
       } catch (planErr) {
         planError =
-          planErr instanceof Error
-            ? planErr.message
-            : "Plan generation failed";
+          planErr instanceof Error ? planErr.message : "Plan generation failed";
       }
 
       onPreview({
@@ -1340,9 +1326,8 @@ function HrSetupScreen({
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
             A voice interview about how you work — collaboration, ownership,
-            handling ambiguity and conflict. Pick the seniority bar and
-            length; we&apos;ll outline the behavioural themes for you to
-            review first.
+            handling ambiguity and conflict. Pick the seniority bar and length;
+            we&apos;ll outline the behavioural themes for you to review first.
           </p>
         </div>
 
@@ -1359,8 +1344,8 @@ function HrSetupScreen({
             )}
           </div>
           <p className="mb-4 text-xs text-muted-foreground">
-            Calibrates how much scope and ownership the interviewer expects
-            in your stories.
+            Calibrates how much scope and ownership the interviewer expects in
+            your stories.
           </p>
           <DifficultyGrid
             difficulty={difficulty}
@@ -1417,7 +1402,11 @@ function HrSetupScreen({
                 You&apos;ll see the themes + can regenerate before the live
                 session starts.
               </p>
-              {error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
+              {error && (
+                <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+                  {error}
+                </p>
+              )}
             </div>
             <Button
               size="lg"
@@ -1428,7 +1417,7 @@ function HrSetupScreen({
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Sparkles className="h-4 w-4" />
+                <ListChecks className="h-4 w-4" />
               )}
               {submitting ? "Generating plan…" : "Generate plan"}
             </Button>
@@ -1488,7 +1477,7 @@ function PlanPreview({
             variant="outline"
             className="mb-4 border-border text-muted-foreground"
           >
-            <Sparkles className="mr-1.5 h-3 w-3" />
+            <ListChecks className="mr-1.5 h-3 w-3" />
             Generated outline
           </Badge>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -1573,7 +1562,7 @@ function PlanPreview({
               {regenerating ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Sparkles className="h-4 w-4" />
+                <ListChecks className="h-4 w-4" />
               )}
               {regenerating ? "Regenerating…" : "Regenerate"}
             </Button>

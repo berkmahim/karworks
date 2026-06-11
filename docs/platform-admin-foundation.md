@@ -130,3 +130,21 @@ console. The next admin phases can build on the same guard and shell:
 - System-health, queue/retry, provider-status, and incident dashboards.
 - Content/catalog management for question banks, generated coding problems, and
   homepage/configurable copy.
+
+## Bootstrapping the first admin
+
+A fresh deployment has **no admins**: the `PlatformAdmin` table starts empty
+and `ADMIN_USER_IDS` is unset, so `/admin` returns not-found for everyone.
+Two ways in (use either; both resolve to SUPER_ADMIN):
+
+1. **Env break-glass** — set `ADMIN_USER_IDS=<clerkUserId>[,...]` in
+   `backend/.env` and restart the backend. Env admins survive a wiped table
+   but can only be changed by editing the env var.
+2. **Seed a DB row** — insert a `PlatformAdmin` row (e.g. via Prisma):
+   `prisma.platformAdmin.create({ data: { clerkUserId, role: 'SUPER_ADMIN', email } })`.
+   Takes effect on the next request — no restart — and from then on the
+   roster is manageable in the panel at `/admin/admins`.
+
+The lockout guard refuses to delete/demote the last DB SUPER_ADMIN unless
+`ADMIN_USER_IDS` is set, so keeping the env var configured in production is
+the recommended safety net.

@@ -31,7 +31,10 @@ type SortKey =
 
 type SortDir = "asc" | "desc";
 
-const PIPELINE_OPTIONS: { value: CandidatePipelineStatus | "ALL"; label: string }[] = [
+const PIPELINE_OPTIONS: {
+  value: CandidatePipelineStatus | "ALL";
+  label: string;
+}[] = [
   { value: "ALL", label: "All statuses" },
   { value: "NEW", label: "New" },
   { value: "SHORTLISTED", label: "Shortlisted" },
@@ -49,10 +52,14 @@ const PIPELINE_LABEL: Record<CandidatePipelineStatus, string> =
 
 const PIPELINE_BADGE: Record<CandidatePipelineStatus, string> = {
   NEW: "bg-muted text-muted-foreground",
-  SHORTLISTED: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20",
-  ADVANCED: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20",
-  HIRED: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
-  REJECTED: "bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20",
+  SHORTLISTED:
+    "bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20",
+  ADVANCED:
+    "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20",
+  HIRED:
+    "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
+  REJECTED:
+    "bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20",
 };
 
 interface Props {
@@ -127,7 +134,7 @@ export function CandidateLeaderboard({ candidates, jobs }: Props) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 rounded-sm border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-2">
           <Label htmlFor="lb-job" className="flex items-center gap-1">
             Job posting
@@ -216,7 +223,7 @@ export function CandidateLeaderboard({ candidates, jobs }: Props) {
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="overflow-hidden rounded-sm border border-border bg-card">
         {sorted.length === 0 ? (
           <p className="p-6 text-sm text-muted-foreground">
             No candidates matched the active filters.

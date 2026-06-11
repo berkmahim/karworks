@@ -1,19 +1,12 @@
 "use client";
-
 import { useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { downloadAnalyticsCsv } from "@/lib/api";
-
-/**
- * Triggers a per-job analytics CSV download. The server records the
- * export in the audit log as `analytics.export.csv`.
- */
+import { downloadAnalyticsCsv } from "@/lib/api"; /** * Triggers a per-job analytics CSV download. The server records the * export in the audit log as `analytics.export.csv`. */
 export function ExportAnalyticsCsvButton() {
   const { getToken } = useAuth();
   const [loading, setLoading] = useState(false);
-
   const onClick = async () => {
     const token = await getToken();
     if (!token) return;
@@ -24,7 +17,6 @@ export function ExportAnalyticsCsvButton() {
       setLoading(false);
     }
   };
-
   return (
     <Button
       type="button"
@@ -34,12 +26,12 @@ export function ExportAnalyticsCsvButton() {
       onClick={onClick}
       disabled={loading}
     >
+      {" "}
       {loading ? (
         <Loader2 className="h-4 w-4 animate-spin" />
       ) : (
         <Download className="h-4 w-4" />
-      )}
-      Export analytics CSV
-    </Button>
+      )}{" "}
+      Export analytics CSV</Button>
   );
 }

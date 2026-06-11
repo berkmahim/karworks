@@ -204,8 +204,8 @@ export default function CompareSequentialsPage() {
           Compare two interview pipelines
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Pick two sequential flows to see your delta on each stage.
-          Useful for tracking growth over time.
+          Pick two sequential flows to see your delta on each stage. Useful for
+          tracking growth over time.
         </p>
       </div>
 
@@ -219,9 +219,7 @@ export default function CompareSequentialsPage() {
           <Select value={a} onValueChange={setA} disabled={listLoading}>
             <SelectTrigger>
               <SelectValue
-                placeholder={
-                  listLoading ? "Loading…" : "Choose a pipeline"
-                }
+                placeholder={listLoading ? "Loading…" : "Choose a pipeline"}
               />
             </SelectTrigger>
             <SelectContent>
@@ -300,8 +298,8 @@ export default function CompareSequentialsPage() {
         </>
       ) : (
         <Card className="p-8 text-center text-sm text-amber-500">
-          Could not load one or both pipelines. They may have been
-          deleted or you may not own them.
+          Could not load one or both pipelines. They may have been deleted or
+          you may not own them.
         </Card>
       )}
     </div>

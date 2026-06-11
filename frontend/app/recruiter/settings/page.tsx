@@ -13,11 +13,9 @@ import {
   fetchCalendarConnections,
   fetchRecruiterOrgSettings,
 } from "@/lib/api";
-
 export default async function RecruiterSettingsPage() {
   const { getToken, orgId } = await auth();
   if (!orgId) return <OrgRequired />;
-
   const token = await getToken();
   const [settings, integrations, calendars] = token
     ? await Promise.all([
@@ -26,57 +24,63 @@ export default async function RecruiterSettingsPage() {
         fetchCalendarConnections(token),
       ])
     : [null, [], []];
-
   return (
     <div className="space-y-7">
+      {" "}
       <section className="max-w-3xl">
+        {" "}
         <p className="text-xs font-semibold uppercase tracking-[0.26em] text-primary">
-          Enterprise controls
-        </p>
+          {" "}
+          Enterprise controls{" "}
+        </p>{" "}
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
-          Recruiter settings
-        </h1>
+          {" "}
+          Recruiter settings{" "}
+        </h1>{" "}
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          {" "}
           Configure governance defaults for evidence retention, transcript
-          visibility, exports, and scorecard enforcement.
-        </p>
-      </section>
-
+          visibility, exports, and scorecard enforcement.{" "}
+        </p>{" "}
+      </section>{" "}
       <section>
-        <CreditsPanel />
-      </section>
-
+        {" "}
+        <CreditsPanel />{" "}
+      </section>{" "}
       <Card className="border-border bg-card">
+        {" "}
         <CardHeader>
+          {" "}
           <CardTitle className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-primary" />
-            Governance policy
-            <InfoHint content="Organization-wide defaults that control how interview evidence is retained, who can see transcripts, and whether exports and scorecards are enforced. Org-admins can change these." />
-          </CardTitle>
-        </CardHeader>
+            {" "}
+            <ShieldCheck className="h-4 w-4 text-primary" /> Governance policy{" "}
+            <InfoHint content="Organization-wide defaults that control how interview evidence is retained, who can see transcripts, and whether exports and scorecards are enforced. Org-admins can change these." />{" "}
+          </CardTitle>{" "}
+        </CardHeader>{" "}
         <CardContent className="grid gap-4 md:grid-cols-2">
+          {" "}
           <PolicyItem
             label="Evidence retention"
             value={
               settings ? `${settings.retentionDays} days` : "Default: 365 days"
             }
             hint="How long interview recordings, transcripts, and evidence are kept before automatic deletion."
-          />
+          />{" "}
           <PolicyItem
             label="Transcript visibility"
             value={settings?.transcriptVisibility ?? "RECRUITERS"}
             hint="Who in your organization can read full interview transcripts — for example all recruiters, or admins only."
-          />
+          />{" "}
           <PolicyItem
             label="CSV export"
             value={settings?.exportEnabled === false ? "Disabled" : "Enabled"}
             hint="When enabled, recruiters can download candidate and analytics data as CSV files. Disable to keep data inside the platform."
-          />
+          />{" "}
           <PolicyItem
             label="Scorecard required"
             value={settings?.requireScorecard ? "Required" : "Optional"}
             hint="When required, reviewers must complete a structured scorecard before advancing or rejecting a candidate."
-          />
+          />{" "}
           <PolicyItem
             label="Seat limit"
             value={
@@ -85,55 +89,62 @@ export default async function RecruiterSettingsPage() {
                 : "Unlimited"
             }
             hint="Seats used versus your plan's allowance. This is a soft limit — you'll be warned, but invites are not blocked."
-          />
-        </CardContent>
-      </Card>
-
+          />{" "}
+        </CardContent>{" "}
+      </Card>{" "}
       <Card className="border-border bg-card">
+        {" "}
         <CardHeader>
-          <CardTitle>ATS integrations</CardTitle>
+          {" "}
+          <CardTitle>ATS integrations</CardTitle>{" "}
           <p className="text-sm text-muted-foreground">
+            {" "}
             Store provider API credentials (encrypted at rest) and test the
             connection. Push individual candidates to a connected ATS from their
-            scorecard page. Org-admins only.
-          </p>
-        </CardHeader>
+            scorecard page. Org-admins only.{" "}
+          </p>{" "}
+        </CardHeader>{" "}
         <CardContent>
-          <AtsIntegrationPanel initial={integrations} />
-        </CardContent>
-      </Card>
-
+          {" "}
+          <AtsIntegrationPanel initial={integrations} />{" "}
+        </CardContent>{" "}
+      </Card>{" "}
       <Card className="border-border bg-card">
+        {" "}
         <CardHeader>
-          <CardTitle>Calendar connections</CardTitle>
+          {" "}
+          <CardTitle>Calendar connections</CardTitle>{" "}
           <p className="text-sm text-muted-foreground">
+            {" "}
             Connect Google or Outlook so scheduled interviews are mirrored to
             your calendar. Email ICS invites remain enabled even when calendar
-            sync is disconnected.
-          </p>
-        </CardHeader>
+            sync is disconnected.{" "}
+          </p>{" "}
+        </CardHeader>{" "}
         <CardContent>
-          <CalendarConnectionsPanel initial={calendars} />
-        </CardContent>
-      </Card>
-
+          {" "}
+          <CalendarConnectionsPanel initial={calendars} />{" "}
+        </CardContent>{" "}
+      </Card>{" "}
       <Card className="border-border bg-card">
+        {" "}
         <CardHeader>
-          <CardTitle>Administration</CardTitle>
-        </CardHeader>
+          {" "}
+          <CardTitle>Administration</CardTitle>{" "}
+        </CardHeader>{" "}
         <CardContent className="flex flex-wrap gap-2">
+          {" "}
           <Button variant="outline" asChild>
             <Link href="/recruiter/team">Manage team</Link>
-          </Button>
+          </Button>{" "}
           <Button variant="outline" asChild>
             <Link href="/recruiter/audit">View audit log</Link>
-          </Button>
-        </CardContent>
-      </Card>
+          </Button>{" "}
+        </CardContent>{" "}
+      </Card>{" "}
     </div>
   );
 }
-
 function PolicyItem({
   label,
   value,
@@ -144,12 +155,16 @@ function PolicyItem({
   hint?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-background/40 p-4">
+    <div className="rounded-sm border border-border bg-background/40 p-4">
+      {" "}
       <p className="flex items-center gap-1 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-        {label}
-        {hint ? <InfoHint content={hint} label={`About ${label}`} /> : null}
-      </p>
-      <p className="mt-2 text-lg font-semibold text-foreground">{value}</p>
+        {" "}
+        {label}{" "}
+        {hint ? (
+          <InfoHint content={hint} label={`About ${label}`} />
+        ) : null}{" "}
+      </p>{" "}
+      <p className="mt-2 text-lg font-semibold text-foreground">{value}</p>{" "}
     </div>
   );
 }

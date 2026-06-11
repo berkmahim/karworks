@@ -1,5 +1,4 @@
 "use client";
-
 import {
   createContext,
   useContext,
@@ -11,7 +10,6 @@ import {
 import { useAuth } from "@clerk/nextjs";
 import { io, type Socket } from "socket.io-client";
 import type { NotificationItem } from "@/lib/api";
-
 interface ServerToClientEvents {
   "notification:new": (payload: NotificationItem) => void;
   "notification:unread": (payload: { unread: number }) => void;
@@ -21,13 +19,9 @@ interface ServerToClientEvents {
     evaluationStatus?: string;
   }) => void;
 }
-
 type ClientToServerEvents = Record<string, never>;
-
 type RealtimeSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
-
 const RealtimeContext = createContext<RealtimeSocket | null>(null);
-
 const BACKEND_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
 
@@ -40,11 +34,9 @@ const BACKEND_URL =
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const { getToken, isSignedIn } = useAuth();
   const [socket, setSocket] = useState<RealtimeSocket | null>(null);
-
   useEffect(() => {
     let cancelled = false;
     let activeSocket: RealtimeSocket | null = null;
-
     async function connect() {
       if (!isSignedIn) {
         setSocket(null);
@@ -52,7 +44,6 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
       const token = await getToken();
       if (!token || cancelled) return;
-
       activeSocket = io(`${BACKEND_URL}/realtime`, {
         auth: { token },
         transports: ["websocket", "polling"],
@@ -60,25 +51,20 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       });
       setSocket(activeSocket);
     }
-
     void connect();
-
     return () => {
       cancelled = true;
       activeSocket?.disconnect();
       setSocket(null);
     };
   }, [getToken, isSignedIn]);
-
   const value = useMemo(() => socket, [socket]);
-
   return (
     <RealtimeContext.Provider value={value}>
       {children}
     </RealtimeContext.Provider>
   );
 }
-
 export function useRealtimeSocket() {
   return useContext(RealtimeContext);
 }

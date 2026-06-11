@@ -1,5 +1,4 @@
 "use client";
-
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
@@ -24,7 +23,6 @@ import {
   type RecruiterCandidateRow,
   type RecruiterRadarResponse,
 } from "@/lib/api";
-
 const MAX_SELECTION = 3;
 const MIN_SELECTION = 2;
 const PIPELINE_STATUSES: CandidatePipelineStatus[] = [
@@ -33,19 +31,7 @@ const PIPELINE_STATUSES: CandidatePipelineStatus[] = [
   "ADVANCED",
   "REJECTED",
   "HIRED",
-];
-
-/**
- * Interactive recruiter talent panel: an org-scoped candidate leaderboard with
- * selection checkboxes, wired to the comparison radar. Recruiters tick 2-3
- * candidates and overlay their skill radars on shared axes.
- *
- * A candidate is only selectable once it has an overall score — radar axes are
- * derived from scored stages, so an unscored pipeline has nothing to plot.
- *
- * Seeded with a server-rendered radar (`initialRadar` for `initialSelectedIds`)
- * so the panel isn't empty on first paint; re-selection refetches client-side.
- */
+]; /** * Interactive recruiter talent panel: an org-scoped candidate leaderboard with * selection checkboxes, wired to the comparison radar. Recruiters tick 2-3 * candidates and overlay their skill radars on shared axes. * * A candidate is only selectable once it has an overall score — radar axes are * derived from scored stages, so an unscored pipeline has nothing to plot. * * Seeded with a server-rendered radar (`initialRadar` for `initialSelectedIds`) * so the panel isn't empty on first paint; re-selection refetches client-side. */
 export function TalentComparison({
   candidates,
   initialRadar,
@@ -72,18 +58,16 @@ export function TalentComparison({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rows, setRows] = useState(candidates);
-
   const isSelectable = (c: RecruiterCandidateRow) => c.overallScore !== null;
-
   const toggle = (id: string) => {
     setError(null);
     setSelected((prev) => {
       if (prev.includes(id)) return prev.filter((x) => x !== id);
-      if (prev.length >= MAX_SELECTION) return prev; // cap at 3
+      if (prev.length >= MAX_SELECTION) return prev;
+      // cap at 3
       return [...prev, id];
     });
   };
-
   const sameAsRendered =
     selected.length === renderedIds.length &&
     selected.every((id) => renderedIds.includes(id));
@@ -91,7 +75,6 @@ export function TalentComparison({
     selected.length >= MIN_SELECTION &&
     (!sameAsRendered || radar === null) &&
     !loading;
-
   const handleCompare = async () => {
     if (selected.length < MIN_SELECTION) return;
     setLoading(true);
@@ -109,97 +92,114 @@ export function TalentComparison({
       setLoading(false);
     }
   };
-
   return (
     <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-      <div className="rounded-xl border border-border bg-card">
+      {" "}
+      <div className="border-y border-border bg-background">
+        {" "}
         <div className="flex flex-col gap-2 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
+          {" "}
           <div>
+            {" "}
             <h2 className="text-sm font-semibold text-foreground">
-              {title}
-            </h2>
+              {" "}
+              {title}{" "}
+            </h2>{" "}
             <p className="text-xs text-muted-foreground">
-              {description}
-            </p>
-          </div>
+              {" "}
+              {description}{" "}
+            </p>{" "}
+          </div>{" "}
           <div className="flex items-center gap-3">
+            {" "}
             <span className="text-xs text-muted-foreground">
-              {selected.length} selected
-            </span>
+              {" "}
+              {selected.length} selected{" "}
+            </span>{" "}
             <Button
               size="sm"
               onClick={handleCompare}
               disabled={!canCompare}
               className="gap-1.5"
             >
+              {" "}
               {loading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <GitCompareArrows className="h-3.5 w-3.5" />
-              )}
-              Compare
-            </Button>
-          </div>
-        </div>
-
+              )}{" "}
+              Compare</Button>{" "}
+          </div>{" "}
+        </div>{" "}
         {error && (
-          <p className="px-4 pt-3 text-xs text-red-600 dark:text-red-400">{error}</p>
-        )}
-
+          <p className="px-4 pt-3 text-xs text-red-600 dark:text-red-400">
+            {error}
+          </p>
+        )}{" "}
         {rows.length === 0 ? (
           <div className="px-4 py-10 text-center">
+            {" "}
             <p className="text-sm text-muted-foreground">
-              {emptyMessage}
-            </p>
+              {" "}
+              {emptyMessage}{" "}
+            </p>{" "}
           </div>
         ) : (
           <Table>
+            
             <TableHeader>
+              
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-10" />
-                <TableHead>Candidate</TableHead>
+                
+                <TableHead className="w-10" /> <TableHead>Candidate</TableHead>
                 <TableHead>Job</TableHead>
                 <TableHead>
+                  {" "}
                   <span className="inline-flex items-center gap-1">
-                    Stages
-                    <InfoHint content="The interview stages this candidate has in their pipeline, each with its score once evaluated." />
-                  </span>
+                    {" "}
+                    Stages{" "}
+                    <InfoHint content="The interview stages this candidate has in their pipeline, each with its score once evaluated." />{" "}
+                  </span>{" "}
                 </TableHead>
                 <TableHead>Level</TableHead>
                 <TableHead>
+                  {" "}
                   <span className="inline-flex items-center gap-1">
-                    Pipeline
-                    <InfoHint content="The candidate's current hiring stage. Change it inline to move them through your funnel." />
-                  </span>
+                    {" "}
+                    Pipeline{" "}
+                    <InfoHint content="The candidate's current hiring stage. Change it inline to move them through your funnel." />{" "}
+                  </span>{" "}
                 </TableHead>
                 <TableHead>
+                  {" "}
                   <span className="inline-flex items-center gap-1">
-                    Overall
-                    <InfoHint content="The candidate's combined score (0–100) across all evaluated stages. Shows “Pending” until at least one stage is scored." />
-                  </span>
+                    {" "}
+                    Overall{" "}
+                    <InfoHint content="The candidate's combined score (0–100) across all evaluated stages. Shows “Pending” until at least one stage is scored." />{" "}
+                  </span>{" "}
                 </TableHead>
                 <TableHead>Started</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
+              
               {rows.map((candidate) => {
                 const selectable = isSelectable(candidate);
                 const checked = selected.includes(
                   candidate.sequentialInterviewId,
                 );
-                const atCap =
-                  !checked && selected.length >= MAX_SELECTION;
+                const atCap = !checked && selected.length >= MAX_SELECTION;
                 return (
                   <TableRow key={candidate.sequentialInterviewId}>
+                    
                     <TableCell>
+                      {" "}
                       <input
                         type="checkbox"
                         className="h-4 w-4 cursor-pointer accent-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
                         checked={checked}
                         disabled={!selectable || atCap}
-                        onChange={() =>
-                          toggle(candidate.sequentialInterviewId)
-                        }
+                        onChange={() => toggle(candidate.sequentialInterviewId)}
                         aria-label={`Select ${candidate.candidateLabel} for comparison`}
                         title={
                           !selectable
@@ -208,45 +208,57 @@ export function TalentComparison({
                               ? `Compare at most ${MAX_SELECTION} candidates`
                               : undefined
                         }
-                      />
+                      />{" "}
                     </TableCell>
                     <TableCell>
+                      {" "}
                       <Link
                         href={`/recruiter/candidates/${candidate.sequentialInterviewId}`}
                         className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
                       >
-                        {candidate.candidateLabel}
-                      </Link>
+                        {" "}
+                        {candidate.candidateLabel}{" "}
+                      </Link>{" "}
                       <div className="mt-1 text-xs text-muted-foreground">
-                        {candidate.targetRole ?? "No target role"}
-                      </div>
+                        {" "}
+                        {candidate.targetRole ?? "No target role"}{" "}
+                      </div>{" "}
                     </TableCell>
                     <TableCell>{candidate.jobTitle ?? "Unassigned"}</TableCell>
                     <TableCell>
+                      {" "}
                       <div className="flex flex-wrap gap-1.5">
+                        {" "}
                         {candidate.stages.map((stage) => (
                           <span
                             key={`${candidate.sequentialInterviewId}-${stage.category}`}
-                            className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground"
+                            className="border border-border px-2 py-0.5 font-mono text-[11px] uppercase text-muted-foreground"
                           >
-                            {INTERVIEW_CATEGORY_LABELS[stage.category]}
-                            {stage.score !== null ? ` · ${stage.score}` : ""}
+                            {" "}
+                            {INTERVIEW_CATEGORY_LABELS[stage.category]}{" "}
+                            {stage.score !== null
+                              ? ` · ${stage.score}`
+                              : ""}{" "}
                           </span>
-                        ))}
-                      </div>
+                        ))}{" "}
+                      </div>{" "}
                     </TableCell>
                     <TableCell>
-                      {INTERVIEW_DIFFICULTY_LABELS[candidate.difficulty]}
+                      {" "}
+                      {INTERVIEW_DIFFICULTY_LABELS[candidate.difficulty]}{" "}
                     </TableCell>
                     <TableCell>
+                      {" "}
                       <select
                         value={candidate.pipelineStatus}
-                        className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
+                        className="border border-border bg-background px-2 py-1 text-xs text-foreground"
                         onChange={async (event) => {
-                          const next = event.target.value as CandidatePipelineStatus;
+                          const next = event.target
+                            .value as CandidatePipelineStatus;
                           setRows((prev) =>
                             prev.map((row) =>
-                              row.sequentialInterviewId === candidate.sequentialInterviewId
+                              row.sequentialInterviewId ===
+                              candidate.sequentialInterviewId
                                 ? { ...row, pipelineStatus: next }
                                 : row,
                             ),
@@ -261,35 +273,39 @@ export function TalentComparison({
                           }
                         }}
                       >
+                        {" "}
                         {PIPELINE_STATUSES.map((status) => (
                           <option key={status} value={status}>
-                            {status}
+                            {" "}
+                            {status}{" "}
                           </option>
-                        ))}
-                      </select>
+                        ))}{" "}
+                      </select>{" "}
                     </TableCell>
                     <TableCell>
+                      {" "}
                       <span className="font-semibold tabular-nums text-foreground">
+                        {" "}
                         {candidate.overallScore !== null
                           ? `${candidate.overallScore}/100`
-                          : "Pending"}
-                      </span>
+                          : "Pending"}{" "}
+                      </span>{" "}
                     </TableCell>
                     <TableCell>
+                      {" "}
                       {new Date(candidate.startedAt).toLocaleDateString(
                         undefined,
                         { month: "short", day: "numeric", year: "numeric" },
-                      )}
+                      )}{" "}
                     </TableCell>
                   </TableRow>
                 );
               })}
             </TableBody>
           </Table>
-        )}
-      </div>
-
-      <CandidateRadarComparison radar={radar} />
+        )}{" "}
+      </div>{" "}
+      <CandidateRadarComparison radar={radar} />{" "}
     </div>
   );
 }

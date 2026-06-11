@@ -39,9 +39,26 @@ import {
 // Constants
 // ---------------------------------------------------------------------------
 
-const EXPERIENCE_LEVELS = ["Junior", "Mid", "Senior", "Staff", "Principal"] as const;
-const INTERVIEW_TYPES = ["Technical", "Behavioral", "System Design", "Mixed"] as const;
-const LANGUAGES = ["English", "Turkish", "German", "French", "Spanish"] as const;
+const EXPERIENCE_LEVELS = [
+  "Junior",
+  "Mid",
+  "Senior",
+  "Staff",
+  "Principal",
+] as const;
+const INTERVIEW_TYPES = [
+  "Technical",
+  "Behavioral",
+  "System Design",
+  "Mixed",
+] as const;
+const LANGUAGES = [
+  "English",
+  "Turkish",
+  "German",
+  "French",
+  "Spanish",
+] as const;
 const TOTAL_STEPS = 3;
 
 const STEP_LABELS = [
@@ -57,14 +74,14 @@ type ProfileRelation = {
 const hasProfileData = (profile: UserProfile): boolean =>
   Boolean(
     profile.targetRole ||
-      profile.experienceLevel ||
-      profile.techStack?.length ||
-      profile.bio ||
-      profile.githubUrl ||
-      profile.hasResume ||
-      profile.experiences?.length ||
-      profile.projects?.length ||
-      profile.education?.length,
+    profile.experienceLevel ||
+    profile.techStack?.length ||
+    profile.bio ||
+    profile.githubUrl ||
+    profile.hasResume ||
+    profile.experiences?.length ||
+    profile.projects?.length ||
+    profile.education?.length,
   );
 
 function stripBlankRelationFields<T extends ProfileRelation>(
@@ -162,8 +179,8 @@ function StepIndicator({ current }: { current: number }) {
                   done
                     ? "bg-primary text-foreground"
                     : active
-                    ? "bg-primary/20 border border-primary/50 text-primary"
-                    : "bg-muted border border-border text-muted-foreground/60",
+                      ? "bg-primary/20 border border-primary/50 text-primary"
+                      : "bg-muted border border-border text-muted-foreground/60",
                 ].join(" ")}
               >
                 {done ? <CheckCircle2 className="w-3.5 h-3.5" /> : idx}
@@ -179,10 +196,9 @@ function StepIndicator({ current }: { current: number }) {
             </div>
             {i < STEP_LABELS.length - 1 && (
               <div
-                className={[
-                  "w-8 h-px",
-                  done ? "bg-primary" : "bg-border",
-                ].join(" ")}
+                className={["w-8 h-px", done ? "bg-primary" : "bg-border"].join(
+                  " ",
+                )}
               />
             )}
           </div>
@@ -302,7 +318,8 @@ export function ProfileSetupForm() {
       return;
     }
 
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
+    const backendUrl =
+      process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
     try {
       const res = await fetch(`${backendUrl}/users/${user.id}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -335,26 +352,42 @@ export function ProfileSetupForm() {
     if (e.key === "Enter" || e.key === ",") {
       e.preventDefault();
       addTag(tagInput);
-    } else if (e.key === "Backspace" && tagInput === "" && techStack.length > 0) {
+    } else if (
+      e.key === "Backspace" &&
+      tagInput === "" &&
+      techStack.length > 0
+    ) {
       setTechStack((prev) => prev.slice(0, -1));
     }
   };
 
   // ── Experience helpers ─────────────────────────────────────────────────
 
-  const updateExperience = (idx: number, field: keyof ExperienceEntry, value: string) => {
+  const updateExperience = (
+    idx: number,
+    field: keyof ExperienceEntry,
+    value: string,
+  ) => {
     setExperiences((prev) =>
       prev.map((e, i) => (i === idx ? { ...e, [field]: value } : e)),
     );
   };
 
-  const updateProject = (idx: number, field: keyof ProjectEntry, value: string) => {
+  const updateProject = (
+    idx: number,
+    field: keyof ProjectEntry,
+    value: string,
+  ) => {
     setProjects((prev) =>
       prev.map((p, i) => (i === idx ? { ...p, [field]: value } : p)),
     );
   };
 
-  const updateEducation = (idx: number, field: keyof EducationEntry, value: string) => {
+  const updateEducation = (
+    idx: number,
+    field: keyof EducationEntry,
+    value: string,
+  ) => {
     setEducationList((prev) =>
       prev.map((e, i) => (i === idx ? { ...e, [field]: value } : e)),
     );
@@ -371,18 +404,19 @@ export function ProfileSetupForm() {
       const token = await getToken();
       if (!token) throw new Error("Not authenticated");
 
-      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
+      const backendUrl =
+        process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:3000";
 
       // Build payload. Profile fields are intentionally sent on every save so
       // returning users can edit values instead of only filling blanks.
       const payload: Record<string, unknown> = {};
-      payload.targetRole         = targetRole.trim();
-      if (experienceLevel)       payload.experienceLevel = experienceLevel;
-      payload.techStack          = techStack;
-      if (interviewType)         payload.interviewType   = interviewType;
-      if (interviewLanguage)     payload.interviewLanguage = interviewLanguage;
-      payload.bio                = bio.trim();
-      if (githubUrl.trim())      payload.githubUrl       = githubUrl.trim();
+      payload.targetRole = targetRole.trim();
+      if (experienceLevel) payload.experienceLevel = experienceLevel;
+      payload.techStack = techStack;
+      if (interviewType) payload.interviewType = interviewType;
+      if (interviewLanguage) payload.interviewLanguage = interviewLanguage;
+      payload.bio = bio.trim();
+      if (githubUrl.trim()) payload.githubUrl = githubUrl.trim();
 
       // Relational sections — always send (empty array clears the section)
       payload.education = educationList
@@ -433,7 +467,9 @@ export function ProfileSetupForm() {
       experiences.length > 0,
       projects.length > 0,
       educationList.length > 0,
-    ].filter(Boolean).length * 14 + (techStack.length > 0 ? 2 : 0);
+    ].filter(Boolean).length *
+      14 +
+    (techStack.length > 0 ? 2 : 0);
 
   // ── Render ─────────────────────────────────────────────────────────────
 
@@ -449,17 +485,19 @@ export function ProfileSetupForm() {
   return (
     <div className="grid gap-6 xl:grid-cols-[360px_1fr]">
       <aside className="grid content-start gap-4">
-        <div className="relative overflow-hidden rounded-2xl border border-border bg-card/80 p-6 shadow-[0_28px_120px_rgb(0_0_0_/_0.24)]">
-          <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
+        <div className="relative overflow-hidden rounded-sm border border-border bg-card/80 p-6 ">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-primary/10 " />
           <div className="relative">
-            <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+            <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-sm border border-primary/25 bg-primary/10 text-primary">
               <UserCog className="h-5 w-5" />
             </div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
               {hasSavedProfile ? "Profile" : "Initial setup"}
             </p>
             <h1 className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
-              {hasSavedProfile ? "Edit your profile" : "Build your candidate profile"}
+              {hasSavedProfile
+                ? "Edit your profile"
+                : "Build your candidate profile"}
             </h1>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
               {hasSavedProfile
@@ -469,7 +507,7 @@ export function ProfileSetupForm() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card/70 p-5">
+        <div className="rounded-sm border border-border bg-card/70 p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               Completion
@@ -485,7 +523,10 @@ export function ProfileSetupForm() {
             />
           </div>
           <div className="mt-5 grid gap-3">
-            <ProfileSignal label="Target role" done={Boolean(targetRole.trim())} />
+            <ProfileSignal
+              label="Target role"
+              done={Boolean(targetRole.trim())}
+            />
             <ProfileSignal label="Tech stack" done={techStack.length > 0} />
             <ProfileSignal label="Experience" done={experiences.length > 0} />
             <ProfileSignal label="Portfolio" done={projects.length > 0} />
@@ -493,20 +534,21 @@ export function ProfileSetupForm() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-black/20 p-5">
+        <div className="rounded-sm border border-border bg-black/20 p-5">
           <div className="flex items-start gap-3">
             <Gauge className="mt-0.5 h-4 w-4 text-primary" />
             <div>
-              <p className="text-sm font-medium text-foreground">
-                Saved state
-              </p>
+              <p className="text-sm font-medium text-foreground">Saved state</p>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
                 {lastSavedAt
-                  ? `Last saved ${new Date(lastSavedAt).toLocaleDateString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}.`
+                  ? `Last saved ${new Date(lastSavedAt).toLocaleDateString(
+                      undefined,
+                      {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      },
+                    )}.`
                   : "No saved profile data found yet."}
               </p>
             </div>
@@ -514,13 +556,15 @@ export function ProfileSetupForm() {
         </div>
       </aside>
 
-      <section className="rounded-2xl border border-border bg-card/80 p-5 shadow-[0_28px_120px_rgb(0_0_0_/_0.22)] sm:p-6">
+      <section className="rounded-sm border border-border bg-card/80 p-5  sm:p-6">
         <div className="mb-8 flex flex-col gap-4 border-b border-border pb-6 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex items-center gap-2">
               <BrainCircuit className="h-5 w-5 text-primary" />
               <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                {hasSavedProfile ? "Editable candidate profile" : "Interview preparation setup"}
+                {hasSavedProfile
+                  ? "Editable candidate profile"
+                  : "Interview preparation setup"}
               </span>
             </div>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -545,494 +589,586 @@ export function ProfileSetupForm() {
           </div>
         </div>
 
-      {/* ── Step 1: Core Identity ── */}
-      {step === 1 && (
-        <div className="flex flex-col gap-6">
-          <SectionHeading
-            step={1}
-            title="Core Identity"
-            subtitle="Tell the AI interviewer who you are and what you're going for."
-          />
-
-          {/* Target Role + Experience */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FieldGroup
-              label="Target Role"
-              hint="The job you're preparing for. The AI tailors its questions and difficulty to this role and compares your interview answers against what's expected of it."
-            >
-              <Input
-                placeholder="e.g. Senior .NET Developer"
-                value={targetRole}
-                onChange={(e) => setTargetRole(e.target.value)}
-                className={inputCls}
-              />
-            </FieldGroup>
-
-            <FieldGroup
-              label="Seniority Level"
-              hint="Your experience tier. Higher levels make the interviewer probe deeper and expect more autonomy and system-level thinking in your answers."
-            >
-              <Select value={experienceLevel} onValueChange={setExperienceLevel}>
-                <SelectTrigger className={selectTriggerCls}>
-                  <SelectValue placeholder="Select level…" />
-                </SelectTrigger>
-                <SelectContent className={selectContentCls}>
-                  {EXPERIENCE_LEVELS.map((l) => (
-                    <SelectItem key={l} value={l} className={selectItemCls}>{l}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldGroup>
-          </div>
-
-          {/* Tech Stack */}
-          <FieldGroup
-            label="Tech Stack"
-            hint="Languages, frameworks, and tools you work with. The AI draws on these to ask technically relevant questions and to verify claimed skills during the interview."
-          >
-            <div
-              className="min-h-[44px] flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 cursor-text focus-within:ring-2 focus-within:ring-primary/50 focus-within:border-primary/50 transition-colors"
-              onClick={() => tagInputRef.current?.focus()}
-            >
-              {techStack.map((tag) => (
-                <Badge
-                  key={tag}
-                  className="gap-1 bg-primary/15 border border-primary/30 text-primary hover:bg-primary/20 pr-1"
-                >
-                  {tag}
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setTechStack((p) => p.filter((t) => t !== tag)); }}
-                    className="ml-0.5 rounded-full hover:text-foreground transition-colors"
-                    aria-label={`Remove ${tag}`}
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </Badge>
-              ))}
-              <input
-                ref={tagInputRef}
-                value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
-                onKeyDown={handleTagKeyDown}
-                onBlur={() => { if (tagInput.trim()) addTag(tagInput); }}
-                placeholder={techStack.length === 0 ? "e.g. C#, .NET 8, Next.js — press Enter" : ""}
-                className="flex-1 min-w-[120px] bg-transparent text-sm text-foreground placeholder:text-muted-foreground/60 outline-none"
-              />
-            </div>
-            <p className="text-xs text-muted-foreground/60">Enter or comma to add · Backspace to remove last</p>
-          </FieldGroup>
-
-          {/* Interview Preferences */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FieldGroup
-              label="Interview Type"
-              hint="The default focus for practice sessions: Technical (coding/concepts), Behavioral (past experience, soft skills), System Design (architecture), or Mixed (a blend)."
-            >
-              <Select value={interviewType} onValueChange={setInterviewType}>
-                <SelectTrigger className={selectTriggerCls}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className={selectContentCls}>
-                  {INTERVIEW_TYPES.map((t) => (
-                    <SelectItem key={t} value={t} className={selectItemCls}>{t}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldGroup>
-
-            <FieldGroup
-              label="Preferred Language"
-              hint="The language your AI interviewer speaks during voice interviews. This is the spoken interview language and is separate from the app's interface language in Settings."
-            >
-              <Select value={interviewLanguage} onValueChange={setInterviewLanguage}>
-                <SelectTrigger className={selectTriggerCls}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className={selectContentCls}>
-                  {LANGUAGES.map((l) => (
-                    <SelectItem key={l} value={l} className={selectItemCls}>{l}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldGroup>
-          </div>
-        </div>
-      )}
-
-      {/* ── Step 2: Experience & Projects ── */}
-      {step === 2 && (
-        <div className="flex flex-col gap-8">
-          <SectionHeading
-            step={2}
-            title="Experience & Projects"
-            subtitle="Add your work history and portfolio. The AI uses this to ask relevant questions."
-          />
-
-          {/* Work Experience */}
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium text-foreground">Work Experience</h3>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setExperiences((p) => [...p, emptyExperience()])}
-                className="gap-1.5 text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add Position
-              </Button>
-            </div>
-
-            {experiences.length === 0 && (
-              <EmptySlot label="No experience added yet — tap Add Position to start." />
-            )}
-
-            {experiences.map((exp, i) => (
-              <RelationCard
-                key={i}
-                onRemove={() => setExperiences((p) => p.filter((_, j) => j !== i))}
-                label={exp.company || `Position ${i + 1}`}
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <FieldGroup label="Company *">
-                    <Input
-                      placeholder="Acme Corp"
-                      value={exp.company}
-                      onChange={(e) => updateExperience(i, "company", e.target.value)}
-                      className={inputCls}
-                    />
-                  </FieldGroup>
-                  <FieldGroup label="Role *">
-                    <Input
-                      placeholder="Software Engineer"
-                      value={exp.role}
-                      onChange={(e) => updateExperience(i, "role", e.target.value)}
-                      className={inputCls}
-                    />
-                  </FieldGroup>
-                  <FieldGroup label="Start">
-                    <Input
-                      placeholder="2022-03"
-                      value={exp.startDate}
-                      onChange={(e) => updateExperience(i, "startDate", e.target.value)}
-                      className={inputCls}
-                    />
-                  </FieldGroup>
-                  <FieldGroup label="End (leave blank if current)">
-                    <Input
-                      placeholder="2024-01"
-                      value={exp.endDate}
-                      onChange={(e) => updateExperience(i, "endDate", e.target.value)}
-                      className={inputCls}
-                    />
-                  </FieldGroup>
-                </div>
-                <FieldGroup label="Description">
-                  <Textarea
-                    placeholder="Key responsibilities and achievements…"
-                    value={exp.description}
-                    onChange={(e) => updateExperience(i, "description", e.target.value)}
-                    rows={2}
-                    className={`${inputCls} resize-none`}
-                  />
-                </FieldGroup>
-              </RelationCard>
-            ))}
-          </div>
-
-          {/* Projects */}
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium text-foreground">Portfolio Projects</h3>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setProjects((p) => [...p, emptyProject()])}
-                className="gap-1.5 text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add Project
-              </Button>
-            </div>
-
-            {projects.length === 0 && (
-              <EmptySlot label="No projects added yet — tap Add Project to start." />
-            )}
-
-            {projects.map((proj, i) => (
-              <RelationCard
-                key={i}
-                onRemove={() => setProjects((p) => p.filter((_, j) => j !== i))}
-                label={proj.name || `Project ${i + 1}`}
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <FieldGroup label="Project Name *">
-                    <Input
-                      placeholder="Karworks"
-                      value={proj.name}
-                      onChange={(e) => updateProject(i, "name", e.target.value)}
-                      className={inputCls}
-                    />
-                  </FieldGroup>
-                  <FieldGroup label="Your Role">
-                    <Input
-                      placeholder="Full-stack Developer"
-                      value={proj.role}
-                      onChange={(e) => updateProject(i, "role", e.target.value)}
-                      className={inputCls}
-                    />
-                  </FieldGroup>
-                  <FieldGroup label="URL">
-                    <Input
-                      placeholder="https://github.com/user/project"
-                      value={proj.url}
-                      onChange={(e) => updateProject(i, "url", e.target.value)}
-                      className={inputCls}
-                    />
-                  </FieldGroup>
-                </div>
-                <FieldGroup label="Description">
-                  <Textarea
-                    placeholder="What did you build and with what tech?"
-                    value={proj.description}
-                    onChange={(e) => updateProject(i, "description", e.target.value)}
-                    rows={2}
-                    className={`${inputCls} resize-none`}
-                  />
-                </FieldGroup>
-              </RelationCard>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Step 3: Education & Social ── */}
-      {step === 3 && (
-        <div className="flex flex-col gap-8">
-          <SectionHeading
-            step={3}
-            title="Education & Social"
-            subtitle="Add your academic background and online presence."
-          />
-
-          {/* Education */}
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium text-foreground">Education</h3>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setEducationList((p) => [...p, emptyEducation()])}
-                className="gap-1.5 text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add Education
-              </Button>
-            </div>
-
-            {educationList.length === 0 && (
-              <EmptySlot label="No education added yet — tap Add Education to start." />
-            )}
-
-            {educationList.map((edu, i) => (
-              <RelationCard
-                key={i}
-                onRemove={() => setEducationList((p) => p.filter((_, j) => j !== i))}
-                label={edu.school || `Education ${i + 1}`}
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <FieldGroup label="School *">
-                    <Input
-                      placeholder="Kocaeli University"
-                      value={edu.school}
-                      onChange={(e) => updateEducation(i, "school", e.target.value)}
-                      className={inputCls}
-                    />
-                  </FieldGroup>
-                  <FieldGroup label="Field of Study">
-                    <Input
-                      placeholder="Computer Engineering"
-                      value={edu.fieldOfStudy}
-                      onChange={(e) => updateEducation(i, "fieldOfStudy", e.target.value)}
-                      className={inputCls}
-                    />
-                  </FieldGroup>
-                  <FieldGroup label="Degree">
-                    <Input
-                      placeholder="Bachelor's"
-                      value={edu.degree}
-                      onChange={(e) => updateEducation(i, "degree", e.target.value)}
-                      className={inputCls}
-                    />
-                  </FieldGroup>
-                  <FieldGroup label="Start">
-                    <Input
-                      placeholder="2019-09"
-                      value={edu.startDate}
-                      onChange={(e) => updateEducation(i, "startDate", e.target.value)}
-                      className={inputCls}
-                    />
-                  </FieldGroup>
-                  <FieldGroup label="End (blank if current)">
-                    <Input
-                      placeholder="2023-06"
-                      value={edu.endDate}
-                      onChange={(e) => updateEducation(i, "endDate", e.target.value)}
-                      className={inputCls}
-                    />
-                  </FieldGroup>
-                </div>
-                <FieldGroup label="Activities / Clubs / Honours">
-                  <Textarea
-                    placeholder="ACM Student Chapter, graduation project award…"
-                    value={edu.activities}
-                    onChange={(e) => updateEducation(i, "activities", e.target.value)}
-                    rows={2}
-                    className={`${inputCls} resize-none`}
-                  />
-                </FieldGroup>
-              </RelationCard>
-            ))}
-          </div>
-
-          {/* Resume upload — feeds the Deep Evaluation engine */}
-          <FieldGroup
-            label={
-              <>
-                Resume <span className="text-muted-foreground/60 font-normal">(optional, PDF)</span>
-              </>
-            }
-          >
-            <ResumeUpload getToken={getToken} />
-            <p className="text-xs text-muted-foreground/60">
-              We parse your CV so the AI can cross-reference your claims against
-              what you demonstrate in the interview.
-            </p>
-          </FieldGroup>
-
-          {/* Bio */}
-          <FieldGroup label={<>Bio <span className="text-muted-foreground/60 font-normal">(optional)</span></>}>
-            <Textarea
-              placeholder="Brief professional summary — the AI uses this to personalise questions."
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              maxLength={500}
-              rows={3}
-              className={`${inputCls} resize-none`}
+        {/* ── Step 1: Core Identity ── */}
+        {step === 1 && (
+          <div className="flex flex-col gap-6">
+            <SectionHeading
+              step={1}
+              title="Core Identity"
+              subtitle="Tell the AI interviewer who you are and what you're going for."
             />
-            <p className="text-xs text-muted-foreground/60 text-right">{bio.length}/500</p>
-          </FieldGroup>
 
-          {/* GitHub URL */}
-          <FieldGroup label={<>GitHub URL <span className="text-muted-foreground/60 font-normal">(optional)</span></>}>
-            <div className="relative">
-              <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/60" />
-              <Input
-                type="url"
-                placeholder="https://github.com/username"
-                value={githubUrl}
-                onChange={(e) => setGithubUrl(e.target.value)}
-                className={`pl-9 ${inputCls}`}
-              />
+            {/* Target Role + Experience */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FieldGroup
+                label="Target Role"
+                hint="The job you're preparing for. The AI tailors its questions and difficulty to this role and compares your interview answers against what's expected of it."
+              >
+                <Input
+                  placeholder="e.g. Senior .NET Developer"
+                  value={targetRole}
+                  onChange={(e) => setTargetRole(e.target.value)}
+                  className={inputCls}
+                />
+              </FieldGroup>
+
+              <FieldGroup
+                label="Seniority Level"
+                hint="Your experience tier. Higher levels make the interviewer probe deeper and expect more autonomy and system-level thinking in your answers."
+              >
+                <Select
+                  value={experienceLevel}
+                  onValueChange={setExperienceLevel}
+                >
+                  <SelectTrigger className={selectTriggerCls}>
+                    <SelectValue placeholder="Select level…" />
+                  </SelectTrigger>
+                  <SelectContent className={selectContentCls}>
+                    {EXPERIENCE_LEVELS.map((l) => (
+                      <SelectItem key={l} value={l} className={selectItemCls}>
+                        {l}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FieldGroup>
             </div>
-          </FieldGroup>
-        </div>
-      )}
 
-      {/* Error */}
-      {error && (
-        <p className="text-sm text-red-600 dark:text-red-400 bg-red-950/30 border border-red-900/40 rounded-lg px-4 py-2">
-          {error}
-        </p>
-      )}
-
-      {saveSuccess && (
-        <div className="flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/10 px-4 py-3 text-sm text-primary">
-          <CheckCircle className="h-4 w-4" />
-          Profile saved. Your latest information will load here next time.
-        </div>
-      )}
-
-      {/* Navigation */}
-      <div className="flex items-center justify-between gap-3 pt-2 border-t border-border">
-        <div className="flex items-center gap-2">
-          {step > 1 ? (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={goBack}
-              disabled={isSubmitting}
-              className="gap-2 text-muted-foreground hover:text-foreground"
+            {/* Tech Stack */}
+            <FieldGroup
+              label="Tech Stack"
+              hint="Languages, frameworks, and tools you work with. The AI draws on these to ask technically relevant questions and to verify claimed skills during the interview."
             >
-              <ArrowLeft className="w-4 h-4" /> Back
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={handleSkipAll}
-              disabled={isSubmitting}
-              className="text-muted-foreground/60 hover:text-muted-foreground"
-            >
-              {hasSavedProfile ? "Back to dashboard" : "Skip for now"}
-            </Button>
-          )}
-        </div>
+              <div
+                className="min-h-[44px] flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 cursor-text focus-within:ring-2 focus-within:ring-primary/50 focus-within:border-primary/50 transition-colors"
+                onClick={() => tagInputRef.current?.focus()}
+              >
+                {techStack.map((tag) => (
+                  <Badge
+                    key={tag}
+                    className="gap-1 bg-primary/15 border border-primary/30 text-primary hover:bg-primary/20 pr-1"
+                  >
+                    {tag}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setTechStack((p) => p.filter((t) => t !== tag));
+                      }}
+                      className="ml-0.5 rounded-full hover:text-foreground transition-colors"
+                      aria-label={`Remove ${tag}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </Badge>
+                ))}
+                <input
+                  ref={tagInputRef}
+                  value={tagInput}
+                  onChange={(e) => setTagInput(e.target.value)}
+                  onKeyDown={handleTagKeyDown}
+                  onBlur={() => {
+                    if (tagInput.trim()) addTag(tagInput);
+                  }}
+                  placeholder={
+                    techStack.length === 0
+                      ? "e.g. C#, .NET 8, Next.js — press Enter"
+                      : ""
+                  }
+                  className="flex-1 min-w-[120px] bg-transparent text-sm text-foreground placeholder:text-muted-foreground/60 outline-none"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground/60">
+                Enter or comma to add · Backspace to remove last
+              </p>
+            </FieldGroup>
 
-        <div className="flex items-center gap-2">
-          {step < TOTAL_STEPS ? (
-            <>
+            {/* Interview Preferences */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FieldGroup
+                label="Interview Type"
+                hint="The default focus for practice sessions: Technical (coding/concepts), Behavioral (past experience, soft skills), System Design (architecture), or Mixed (a blend)."
+              >
+                <Select value={interviewType} onValueChange={setInterviewType}>
+                  <SelectTrigger className={selectTriggerCls}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className={selectContentCls}>
+                    {INTERVIEW_TYPES.map((t) => (
+                      <SelectItem key={t} value={t} className={selectItemCls}>
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FieldGroup>
+
+              <FieldGroup
+                label="Preferred Language"
+                hint="The language your AI interviewer speaks during voice interviews. This is the spoken interview language and is separate from the app's interface language in Settings."
+              >
+                <Select
+                  value={interviewLanguage}
+                  onValueChange={setInterviewLanguage}
+                >
+                  <SelectTrigger className={selectTriggerCls}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className={selectContentCls}>
+                    {LANGUAGES.map((l) => (
+                      <SelectItem key={l} value={l} className={selectItemCls}>
+                        {l}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FieldGroup>
+            </div>
+          </div>
+        )}
+
+        {/* ── Step 2: Experience & Projects ── */}
+        {step === 2 && (
+          <div className="flex flex-col gap-8">
+            <SectionHeading
+              step={2}
+              title="Experience & Projects"
+              subtitle="Add your work history and portfolio. The AI uses this to ask relevant questions."
+            />
+
+            {/* Work Experience */}
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-medium text-foreground">
+                  Work Experience
+                </h3>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setExperiences((p) => [...p, emptyExperience()])
+                  }
+                  className="gap-1.5 text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Position
+                </Button>
+              </div>
+
+              {experiences.length === 0 && (
+                <EmptySlot label="No experience added yet — tap Add Position to start." />
+              )}
+
+              {experiences.map((exp, i) => (
+                <RelationCard
+                  key={i}
+                  onRemove={() =>
+                    setExperiences((p) => p.filter((_, j) => j !== i))
+                  }
+                  label={exp.company || `Position ${i + 1}`}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <FieldGroup label="Company *">
+                      <Input
+                        placeholder="Acme Corp"
+                        value={exp.company}
+                        onChange={(e) =>
+                          updateExperience(i, "company", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </FieldGroup>
+                    <FieldGroup label="Role *">
+                      <Input
+                        placeholder="Software Engineer"
+                        value={exp.role}
+                        onChange={(e) =>
+                          updateExperience(i, "role", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </FieldGroup>
+                    <FieldGroup label="Start">
+                      <Input
+                        placeholder="2022-03"
+                        value={exp.startDate}
+                        onChange={(e) =>
+                          updateExperience(i, "startDate", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </FieldGroup>
+                    <FieldGroup label="End (leave blank if current)">
+                      <Input
+                        placeholder="2024-01"
+                        value={exp.endDate}
+                        onChange={(e) =>
+                          updateExperience(i, "endDate", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </FieldGroup>
+                  </div>
+                  <FieldGroup label="Description">
+                    <Textarea
+                      placeholder="Key responsibilities and achievements…"
+                      value={exp.description}
+                      onChange={(e) =>
+                        updateExperience(i, "description", e.target.value)
+                      }
+                      rows={2}
+                      className={`${inputCls} resize-none`}
+                    />
+                  </FieldGroup>
+                </RelationCard>
+              ))}
+            </div>
+
+            {/* Projects */}
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-medium text-foreground">
+                  Portfolio Projects
+                </h3>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setProjects((p) => [...p, emptyProject()])}
+                  className="gap-1.5 text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Project
+                </Button>
+              </div>
+
+              {projects.length === 0 && (
+                <EmptySlot label="No projects added yet — tap Add Project to start." />
+              )}
+
+              {projects.map((proj, i) => (
+                <RelationCard
+                  key={i}
+                  onRemove={() =>
+                    setProjects((p) => p.filter((_, j) => j !== i))
+                  }
+                  label={proj.name || `Project ${i + 1}`}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <FieldGroup label="Project Name *">
+                      <Input
+                        placeholder="Karworks"
+                        value={proj.name}
+                        onChange={(e) =>
+                          updateProject(i, "name", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </FieldGroup>
+                    <FieldGroup label="Your Role">
+                      <Input
+                        placeholder="Full-stack Developer"
+                        value={proj.role}
+                        onChange={(e) =>
+                          updateProject(i, "role", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </FieldGroup>
+                    <FieldGroup label="URL">
+                      <Input
+                        placeholder="https://github.com/user/project"
+                        value={proj.url}
+                        onChange={(e) =>
+                          updateProject(i, "url", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </FieldGroup>
+                  </div>
+                  <FieldGroup label="Description">
+                    <Textarea
+                      placeholder="What did you build and with what tech?"
+                      value={proj.description}
+                      onChange={(e) =>
+                        updateProject(i, "description", e.target.value)
+                      }
+                      rows={2}
+                      className={`${inputCls} resize-none`}
+                    />
+                  </FieldGroup>
+                </RelationCard>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ── Step 3: Education & Social ── */}
+        {step === 3 && (
+          <div className="flex flex-col gap-8">
+            <SectionHeading
+              step={3}
+              title="Education & Social"
+              subtitle="Add your academic background and online presence."
+            />
+
+            {/* Education */}
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-medium text-foreground">
+                  Education
+                </h3>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setEducationList((p) => [...p, emptyEducation()])
+                  }
+                  className="gap-1.5 text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Education
+                </Button>
+              </div>
+
+              {educationList.length === 0 && (
+                <EmptySlot label="No education added yet — tap Add Education to start." />
+              )}
+
+              {educationList.map((edu, i) => (
+                <RelationCard
+                  key={i}
+                  onRemove={() =>
+                    setEducationList((p) => p.filter((_, j) => j !== i))
+                  }
+                  label={edu.school || `Education ${i + 1}`}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <FieldGroup label="School *">
+                      <Input
+                        placeholder="Kocaeli University"
+                        value={edu.school}
+                        onChange={(e) =>
+                          updateEducation(i, "school", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </FieldGroup>
+                    <FieldGroup label="Field of Study">
+                      <Input
+                        placeholder="Computer Engineering"
+                        value={edu.fieldOfStudy}
+                        onChange={(e) =>
+                          updateEducation(i, "fieldOfStudy", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </FieldGroup>
+                    <FieldGroup label="Degree">
+                      <Input
+                        placeholder="Bachelor's"
+                        value={edu.degree}
+                        onChange={(e) =>
+                          updateEducation(i, "degree", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </FieldGroup>
+                    <FieldGroup label="Start">
+                      <Input
+                        placeholder="2019-09"
+                        value={edu.startDate}
+                        onChange={(e) =>
+                          updateEducation(i, "startDate", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </FieldGroup>
+                    <FieldGroup label="End (blank if current)">
+                      <Input
+                        placeholder="2023-06"
+                        value={edu.endDate}
+                        onChange={(e) =>
+                          updateEducation(i, "endDate", e.target.value)
+                        }
+                        className={inputCls}
+                      />
+                    </FieldGroup>
+                  </div>
+                  <FieldGroup label="Activities / Clubs / Honours">
+                    <Textarea
+                      placeholder="ACM Student Chapter, graduation project award…"
+                      value={edu.activities}
+                      onChange={(e) =>
+                        updateEducation(i, "activities", e.target.value)
+                      }
+                      rows={2}
+                      className={`${inputCls} resize-none`}
+                    />
+                  </FieldGroup>
+                </RelationCard>
+              ))}
+            </div>
+
+            {/* Resume upload — feeds the Deep Evaluation engine */}
+            <FieldGroup
+              label={
+                <>
+                  Resume{" "}
+                  <span className="text-muted-foreground/60 font-normal">
+                    (optional, PDF)
+                  </span>
+                </>
+              }
+            >
+              <ResumeUpload getToken={getToken} />
+              <p className="text-xs text-muted-foreground/60">
+                We parse your CV so the AI can cross-reference your claims
+                against what you demonstrate in the interview.
+              </p>
+            </FieldGroup>
+
+            {/* Bio */}
+            <FieldGroup
+              label={
+                <>
+                  Bio{" "}
+                  <span className="text-muted-foreground/60 font-normal">
+                    (optional)
+                  </span>
+                </>
+              }
+            >
+              <Textarea
+                placeholder="Brief professional summary — the AI uses this to personalise questions."
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                maxLength={500}
+                rows={3}
+                className={`${inputCls} resize-none`}
+              />
+              <p className="text-xs text-muted-foreground/60 text-right">
+                {bio.length}/500
+              </p>
+            </FieldGroup>
+
+            {/* GitHub URL */}
+            <FieldGroup
+              label={
+                <>
+                  GitHub URL{" "}
+                  <span className="text-muted-foreground/60 font-normal">
+                    (optional)
+                  </span>
+                </>
+              }
+            >
+              <div className="relative">
+                <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/60" />
+                <Input
+                  type="url"
+                  placeholder="https://github.com/username"
+                  value={githubUrl}
+                  onChange={(e) => setGithubUrl(e.target.value)}
+                  className={`pl-9 ${inputCls}`}
+                />
+              </div>
+            </FieldGroup>
+          </div>
+        )}
+
+        {/* Error */}
+        {error && (
+          <p className="text-sm text-red-600 dark:text-red-400 bg-red-950/30 border border-red-900/40 rounded-lg px-4 py-2">
+            {error}
+          </p>
+        )}
+
+        {saveSuccess && (
+          <div className="flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/10 px-4 py-3 text-sm text-primary">
+            <CheckCircle className="h-4 w-4" />
+            Profile saved. Your latest information will load here next time.
+          </div>
+        )}
+
+        {/* Navigation */}
+        <div className="flex items-center justify-between gap-3 pt-2 border-t border-border">
+          <div className="flex items-center gap-2">
+            {step > 1 ? (
               <Button
                 type="button"
                 variant="ghost"
-                onClick={goNext}
+                onClick={goBack}
                 disabled={isSubmitting}
-                className="text-muted-foreground hover:text-foreground text-sm"
+                className="gap-2 text-muted-foreground hover:text-foreground"
               >
-                Skip step
+                <ArrowLeft className="w-4 h-4" /> Back
               </Button>
-              <Button
-                type="button"
-                onClick={goNext}
-                disabled={isSubmitting}
-                className="gap-2 bg-primary hover:bg-primary/90 text-foreground"
-              >
-                Next <ArrowRight className="w-4 h-4" />
-              </Button>
-            </>
-          ) : (
-            <>
+            ) : (
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => router.push("/dashboard")}
+                onClick={handleSkipAll}
                 disabled={isSubmitting}
-                className="text-muted-foreground hover:text-foreground text-sm"
+                className="text-muted-foreground/60 hover:text-muted-foreground"
               >
-                Skip step
+                {hasSavedProfile ? "Back to dashboard" : "Skip for now"}
               </Button>
-              <Button
-                type="button"
-                onClick={handleSubmit}
-                disabled={isSubmitting}
-                className="gap-2 bg-primary hover:bg-primary/90 text-foreground min-w-[160px]"
-              >
-                {isSubmitting ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="w-4 h-4" />
-                )}
-                {isSubmitting
-                  ? "Saving…"
-                  : hasSavedProfile
-                    ? "Save profile"
-                    : "Save profile"}
-              </Button>
-            </>
-          )}
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {step < TOTAL_STEPS ? (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={goNext}
+                  disabled={isSubmitting}
+                  className="text-muted-foreground hover:text-foreground text-sm"
+                >
+                  Skip step
+                </Button>
+                <Button
+                  type="button"
+                  onClick={goNext}
+                  disabled={isSubmitting}
+                  className="gap-2 bg-primary hover:bg-primary/90 text-foreground"
+                >
+                  Next <ArrowRight className="w-4 h-4" />
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => router.push("/dashboard")}
+                  disabled={isSubmitting}
+                  className="text-muted-foreground hover:text-foreground text-sm"
+                >
+                  Skip step
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={isSubmitting}
+                  className="gap-2 bg-primary hover:bg-primary/90 text-foreground min-w-[160px]"
+                >
+                  {isSubmitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4" />
+                  )}
+                  {isSubmitting
+                    ? "Saving…"
+                    : hasSavedProfile
+                      ? "Save profile"
+                      : "Save profile"}
+                </Button>
+              </>
+            )}
+          </div>
         </div>
-      </div>
       </section>
     </div>
   );
@@ -1047,7 +1183,7 @@ const inputCls =
 const selectTriggerCls =
   "bg-muted/50 border-border text-foreground focus:ring-primary/50";
 const selectContentCls = "bg-popover border-border text-popover-foreground";
-const selectItemCls    = "focus:bg-accent focus:text-accent-foreground";
+const selectItemCls = "focus:bg-accent focus:text-accent-foreground";
 
 function ProfileSignal({ label, done }: { label: string; done: boolean }) {
   return (
@@ -1118,7 +1254,7 @@ function RelationCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-muted/40 p-4 flex flex-col gap-3">
+    <div className="rounded-sm border border-border bg-muted/40 p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between mb-1">
         <span className="text-sm font-medium text-foreground truncate max-w-[200px]">
           {label}
@@ -1139,7 +1275,7 @@ function RelationCard({
 
 function EmptySlot({ label }: { label: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-border bg-black/10 py-6 flex items-center justify-center">
+    <div className="rounded-sm border border-dashed border-border bg-black/10 py-6 flex items-center justify-center">
       <p className="text-sm text-muted-foreground/60">{label}</p>
     </div>
   );
@@ -1233,14 +1369,14 @@ function ResumeUpload({
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
       className={[
-        "rounded-xl border-2 border-dashed px-5 py-8 flex flex-col items-center gap-3 text-center transition-colors",
+        "rounded-sm border-2 border-dashed px-5 py-8 flex flex-col items-center gap-3 text-center transition-colors",
         isDragging
           ? "border-primary bg-primary/5"
           : status.kind === "uploaded"
-          ? "border-emerald-700/60 bg-emerald-950/20"
-          : status.kind === "error"
-          ? "border-red-800/60 bg-red-950/20"
-          : "border-border bg-muted/50/40 hover:border-border",
+            ? "border-emerald-700/60 bg-emerald-950/20"
+            : status.kind === "error"
+              ? "border-red-800/60 bg-red-950/20"
+              : "border-border bg-muted/50/40 hover:border-border",
       ].join(" ")}
     >
       <input
@@ -1254,9 +1390,7 @@ function ResumeUpload({
       {status.kind === "uploading" ? (
         <>
           <Loader2 className="w-8 h-8 text-primary animate-spin" />
-          <p className="text-sm text-foreground">
-            Parsing {status.fileName}…
-          </p>
+          <p className="text-sm text-foreground">Parsing {status.fileName}…</p>
           <p className="text-xs text-muted-foreground">
             Gemini is analysing your potential — this can take a few seconds.
           </p>
@@ -1292,7 +1426,9 @@ function ResumeUpload({
       ) : status.kind === "error" ? (
         <>
           <AlertCircle className="w-8 h-8 text-red-600 dark:text-red-400" />
-          <p className="text-sm text-red-700 dark:text-red-300">{status.message}</p>
+          <p className="text-sm text-red-700 dark:text-red-300">
+            {status.message}
+          </p>
           <Button
             type="button"
             variant="outline"
@@ -1316,7 +1452,9 @@ function ResumeUpload({
               browse
             </button>
           </p>
-          <p className="text-xs text-muted-foreground/60">Max 10 MB · PDF only</p>
+          <p className="text-xs text-muted-foreground/60">
+            Max 10 MB · PDF only
+          </p>
         </>
       )}
     </div>

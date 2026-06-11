@@ -67,9 +67,8 @@ export function PipelineKanban({ candidates, jobs }: Props) {
   const [rows, setRows] = useState<RecruiterCandidateRow[]>(candidates);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [jobId, setJobId] = useState<string>("ALL");
-  const [bulkTarget, setBulkTarget] = useState<CandidatePipelineStatus>(
-    "SHORTLISTED",
-  );
+  const [bulkTarget, setBulkTarget] =
+    useState<CandidatePipelineStatus>("SHORTLISTED");
   const [dragId, setDragId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -163,7 +162,7 @@ export function PipelineKanban({ candidates, jobs }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-sm border border-border bg-card p-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full space-y-2 sm:max-w-xs">
           <Label htmlFor="kanban-job" className="flex items-center gap-1">
             Job posting
@@ -189,16 +188,14 @@ export function PipelineKanban({ candidates, jobs }: Props) {
       </div>
 
       {selected.size > 0 && (
-        <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-sm border border-primary/30 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm font-medium text-foreground">
             {selected.size} selected
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Select
               value={bulkTarget}
-              onValueChange={(v) =>
-                setBulkTarget(v as CandidatePipelineStatus)
-              }
+              onValueChange={(v) => setBulkTarget(v as CandidatePipelineStatus)}
             >
               <SelectTrigger className="w-40" aria-label="Move selection to">
                 <SelectValue />
@@ -245,7 +242,7 @@ export function PipelineKanban({ candidates, jobs }: Props) {
                 if (dragId) moveOne(dragId, col.status);
                 setDragId(null);
               }}
-              className={`flex min-h-32 flex-col gap-2 rounded-xl border border-t-4 border-border bg-muted/20 p-3 ${col.accent}`}
+              className={`flex min-h-32 flex-col gap-2 rounded-sm border border-t-4 border-border bg-muted/20 p-3 ${col.accent}`}
             >
               <header className="flex items-center justify-between">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -306,7 +303,7 @@ function KanbanCard({
       draggable
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
-      className={`group rounded-lg border bg-card p-3 text-sm shadow-sm transition-colors ${
+      className={`group rounded-lg border bg-card p-3 text-sm  transition-colors ${
         selected ? "border-primary/60 ring-1 ring-primary/30" : "border-border"
       }`}
     >

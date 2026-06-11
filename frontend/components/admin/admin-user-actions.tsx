@@ -1,5 +1,4 @@
 "use client";
-
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
@@ -15,7 +14,6 @@ import {
   type PlatformUserRole,
 } from "@/lib/api";
 import { isSuperAdmin } from "@/lib/admin";
-
 export function AdminUserActions({
   user,
   currentAdmin,
@@ -28,13 +26,11 @@ export function AdminUserActions({
   const canWrite = isSuperAdmin(currentAdmin);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-
   async function requireToken(): Promise<string> {
     const token = await getToken();
     if (!token) throw new Error("No active session token.");
     return token;
   }
-
   async function onRoleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canWrite) return;
@@ -56,7 +52,6 @@ export function AdminUserActions({
       setBusy(false);
     }
   }
-
   async function onCreditsSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canWrite) return;
@@ -80,37 +75,41 @@ export function AdminUserActions({
       setBusy(false);
     }
   }
-
   return (
     <div className="space-y-5">
+      {" "}
       {message ? (
-        <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-          {message}
+        <div className="rounded-sm border border-border bg-muted/40 px-3 py-2 text-sm">
+          {" "}
+          {message}{" "}
         </div>
-      ) : null}
-
+      ) : null}{" "}
       <form onSubmit={onRoleSubmit} className="space-y-3">
+        {" "}
         <div className="space-y-1.5">
-          <Label htmlFor="admin-user-role">Product role</Label>
+          {" "}
+          <Label htmlFor="admin-user-role">Product role</Label>{" "}
           <select
             id="admin-user-role"
             name="role"
             defaultValue={user.role}
             disabled={!canWrite || busy}
-            className="h-9 w-full rounded-lg border border-input bg-background/70 px-2.5 text-sm text-foreground"
+            className="h-9 w-full rounded-sm border border-input bg-background/70 px-2.5 text-sm text-foreground"
           >
-            <option value="CANDIDATE">CANDIDATE</option>
-            <option value="RECRUITER">RECRUITER</option>
-          </select>
-        </div>
+            {" "}
+            <option value="CANDIDATE">CANDIDATE</option>{" "}
+            <option value="RECRUITER">RECRUITER</option>{" "}
+          </select>{" "}
+        </div>{" "}
         <Button type="submit" variant="outline" disabled={!canWrite || busy}>
-          {canWrite ? "Update role" : "SUPER_ADMIN required"}
-        </Button>
-      </form>
-
+          {" "}
+          {canWrite ? "Update role" : "SUPER_ADMIN required"}</Button>{" "}
+      </form>{" "}
       <form onSubmit={onCreditsSubmit} className="space-y-3">
+        {" "}
         <div className="space-y-1.5">
-          <Label htmlFor="admin-credit-amount">Credit adjustment</Label>
+          {" "}
+          <Label htmlFor="admin-credit-amount">Credit adjustment</Label>{" "}
           <Input
             id="admin-credit-amount"
             name="amount"
@@ -118,21 +117,22 @@ export function AdminUserActions({
             placeholder="25 or -10"
             disabled={!canWrite || busy}
             required
-          />
-        </div>
+          />{" "}
+        </div>{" "}
         <div className="space-y-1.5">
-          <Label htmlFor="admin-credit-note">Internal note</Label>
+          {" "}
+          <Label htmlFor="admin-credit-note">Internal note</Label>{" "}
           <Textarea
             id="admin-credit-note"
             name="note"
             placeholder="Why this adjustment is being made"
             disabled={!canWrite || busy}
-          />
-        </div>
+          />{" "}
+        </div>{" "}
         <Button type="submit" disabled={!canWrite || busy}>
-          {canWrite ? "Apply adjustment" : "SUPER_ADMIN required"}
-        </Button>
-      </form>
+          {" "}
+          {canWrite ? "Apply adjustment" : "SUPER_ADMIN required"}</Button>{" "}
+      </form>{" "}
     </div>
   );
 }

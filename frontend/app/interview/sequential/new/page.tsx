@@ -14,7 +14,7 @@ import {
   Loader2,
   MessagesSquare,
   SlidersHorizontal,
-  Sparkles,
+  ListChecks,
   Target,
   Wrench,
 } from "lucide-react";
@@ -85,8 +85,8 @@ const STAGES_PREVIEW = [
     title: "Live Coding",
     blurb:
       "Write and run code in the browser. The system picks a problem from the curated bank matching the same seniority bar.",
-    Icon: Sparkles,
-    accent: "border-violet-500/40 text-violet-300",
+    Icon: ListChecks,
+    accent: "border-border text-muted-foreground",
     badge: "Hands-on",
   },
 ] as const;
@@ -128,8 +128,8 @@ const DIFFICULTY_OPTIONS: DifficultyOption[] = [
   {
     level: "STAFF",
     blurb: "Cross-team scope — architecture, influence.",
-    Icon: Sparkles,
-    accent: "border-violet-500/40 text-violet-300",
+    Icon: ListChecks,
+    accent: "border-border text-muted-foreground",
   },
 ];
 
@@ -238,8 +238,7 @@ export default function NewSequentialInterviewPage() {
       // (sending an identical override would still work, but null keeps
       // the data tidier).
       const languageOverride =
-        language.trim() &&
-        language.trim() !== (profileLanguage ?? "").trim()
+        language.trim() && language.trim() !== (profileLanguage ?? "").trim()
           ? language.trim()
           : undefined;
       const created = await createSequentialInterview(token, {
@@ -251,9 +250,7 @@ export default function NewSequentialInterviewPage() {
         // hints. Only send when BOTH are chosen — a discipline without
         // a specialization is the same as no hint to the plan
         // generator and confuses the prompt.
-        ...(discipline && specialization
-          ? { discipline, specialization }
-          : {}),
+        ...(discipline && specialization ? { discipline, specialization } : {}),
       });
       router.push(`/interview/sequential/${created.id}`);
     } catch (err) {
@@ -350,7 +347,7 @@ export default function NewSequentialInterviewPage() {
                   type="button"
                   onClick={() => setDifficulty(level)}
                   className={cn(
-                    "group relative rounded-xl border bg-card p-3 text-left transition",
+                    "group relative rounded-sm border bg-card p-3 text-left transition",
                     "border-border hover:border-border",
                     selected && [
                       "ring-2 ring-offset-2 ring-offset-slate-950",
@@ -398,8 +395,8 @@ export default function NewSequentialInterviewPage() {
           </div>
           <p className="mb-3 text-xs text-muted-foreground">
             Paste the JD you're preparing for. Every stage uses this — the
-            technical agent biases its probing toward the role's skills, and
-            the coding stage picks a problem that matches.
+            technical agent biases its probing toward the role's skills, and the
+            coding stage picks a problem that matches.
           </p>
           <Label htmlFor="jd" className="sr-only">
             Job description
@@ -426,8 +423,8 @@ export default function NewSequentialInterviewPage() {
             )}
           </div>
           <p className="mb-3 text-xs text-muted-foreground">
-            The agent speaks and listens in this language for both voice
-            stages (HR + Technical). Pre-filled from your profile.
+            The agent speaks and listens in this language for both voice stages
+            (HR + Technical). Pre-filled from your profile.
           </p>
           <Label htmlFor="spoken-language" className="sr-only">
             Spoken language
@@ -455,8 +452,8 @@ export default function NewSequentialInterviewPage() {
             4. Preferred coding language
           </h2>
           <p className="mb-4 text-xs text-muted-foreground">
-            Opens the editor in this language when you reach the coding
-            stage. You can still switch languages inside the editor.
+            Opens the editor in this language when you reach the coding stage.
+            You can still switch languages inside the editor.
           </p>
           <div className="flex flex-wrap gap-2">
             {CODING_LANGUAGE_OPTIONS.map((lang) => (
@@ -590,11 +587,13 @@ export default function NewSequentialInterviewPage() {
               </p>
               <p className="mt-1 text-lg font-semibold text-foreground">
                 HR · Technical · Coding ·{" "}
-                {difficulty
-                  ? INTERVIEW_DIFFICULTY_LABELS[difficulty]
-                  : "—"}
+                {difficulty ? INTERVIEW_DIFFICULTY_LABELS[difficulty] : "—"}
               </p>
-              {error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
+              {error && (
+                <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+                  {error}
+                </p>
+              )}
             </div>
             <Button
               size="lg"

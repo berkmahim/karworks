@@ -72,7 +72,9 @@ export function OnboardingProvider({
 
     // Only keep steps whose anchor is actually on the page right now.
     const steps = onboardingSteps(role)
-      .filter((step) => step.target === null || document.querySelector(step.target))
+      .filter(
+        (step) => step.target === null || document.querySelector(step.target),
+      )
       .map((step) => ({
         element: step.target ?? undefined,
         popover: { title: t(step.titleKey), description: t(step.descKey) },

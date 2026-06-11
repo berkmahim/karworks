@@ -48,34 +48,36 @@ export function ProgressChart({
   interviews: InterviewListItem[];
 }) {
   const data = useMemo<ProgressPoint[]>(() => {
-    return interviews
-      .filter((i) => i.hasEvaluation && i.overallScore != null)
-      .slice()
-      // newest-first → oldest-first so the line moves left-to-right in time
-      .sort(
-        (a, b) =>
-          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-      )
-      .map((i, index) => ({
-        index: index + 1,
-        label: new Date(i.createdAt).toLocaleDateString(undefined, {
-          month: "short",
-          day: "numeric",
-        }),
-        overall: i.overallScore as number,
-        cv: i.cvScore ?? null,
-        interview: i.interviewScore ?? null,
-        topic: i.specialization
-          ? SPECIALIZATION_LABELS[i.specialization]
-          : i.discipline
-            ? DISCIPLINE_LABELS[i.discipline]
-            : i.category
-              ? INTERVIEW_CATEGORY_LABELS[i.category]
-              : "—",
-        difficulty: i.difficulty
-          ? INTERVIEW_DIFFICULTY_LABELS[i.difficulty]
-          : "—",
-      }));
+    return (
+      interviews
+        .filter((i) => i.hasEvaluation && i.overallScore != null)
+        .slice()
+        // newest-first → oldest-first so the line moves left-to-right in time
+        .sort(
+          (a, b) =>
+            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+        )
+        .map((i, index) => ({
+          index: index + 1,
+          label: new Date(i.createdAt).toLocaleDateString(undefined, {
+            month: "short",
+            day: "numeric",
+          }),
+          overall: i.overallScore as number,
+          cv: i.cvScore ?? null,
+          interview: i.interviewScore ?? null,
+          topic: i.specialization
+            ? SPECIALIZATION_LABELS[i.specialization]
+            : i.discipline
+              ? DISCIPLINE_LABELS[i.discipline]
+              : i.category
+                ? INTERVIEW_CATEGORY_LABELS[i.category]
+                : "—",
+          difficulty: i.difficulty
+            ? INTERVIEW_DIFFICULTY_LABELS[i.difficulty]
+            : "—",
+        }))
+    );
   }, [interviews]);
 
   if (data.length < 2) {
@@ -106,8 +108,8 @@ export function ProgressChart({
     delta > 0
       ? `+${delta} vs first session — you're improving.`
       : delta < 0
-      ? `${delta} vs first session — recent dip to address.`
-      : "Holding steady vs your first session.";
+        ? `${delta} vs first session — recent dip to address.`
+        : "Holding steady vs your first session.";
   const latest = data[data.length - 1].overall;
   const best = Math.max(...data.map((point) => point.overall));
 
@@ -120,15 +122,43 @@ export function ProgressChart({
           description={`Overall score across ${data.length} evaluated sessions`}
         />
         <div className="grid grid-cols-3 gap-2">
-          <DataMetric label="Latest" value={latest} tone={latest >= 80 ? "success" : latest >= 60 ? "primary" : latest >= 40 ? "warning" : "danger"} />
-          <DataMetric label="Best" value={best} tone={best >= 80 ? "success" : best >= 60 ? "primary" : best >= 40 ? "warning" : "danger"} />
-          <DataMetric label="Delta" value={delta > 0 ? `+${delta}` : delta} tone={delta > 0 ? "success" : delta < 0 ? "danger" : "default"} />
+          <DataMetric
+            label="Latest"
+            value={latest}
+            tone={
+              latest >= 80
+                ? "success"
+                : latest >= 60
+                  ? "primary"
+                  : latest >= 40
+                    ? "warning"
+                    : "danger"
+            }
+          />
+          <DataMetric
+            label="Best"
+            value={best}
+            tone={
+              best >= 80
+                ? "success"
+                : best >= 60
+                  ? "primary"
+                  : best >= 40
+                    ? "warning"
+                    : "danger"
+            }
+          />
+          <DataMetric
+            label="Delta"
+            value={delta > 0 ? `+${delta}` : delta}
+            tone={delta > 0 ? "success" : delta < 0 ? "danger" : "default"}
+          />
         </div>
       </DataPanelHeader>
       <DataPanelBody className="flex flex-col gap-4">
-        <div className="flex items-center gap-2 rounded-xl border border-border bg-black/20 px-3 py-2 text-xs text-muted-foreground">
-            {trendIcon}
-            <span>{trendLabel}</span>
+        <div className="flex items-center gap-2 rounded-sm border border-border bg-black/20 px-3 py-2 text-xs text-muted-foreground">
+          {trendIcon}
+          <span>{trendLabel}</span>
         </div>
 
         <div className="h-72 w-full">
@@ -138,9 +168,23 @@ export function ProgressChart({
               margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
             >
               <defs>
-                <linearGradient id="scoreProgressFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="rgb(52 211 153)" stopOpacity={0.26} />
-                  <stop offset="72%" stopColor="rgb(52 211 153)" stopOpacity={0.04} />
+                <linearGradient
+                  id="scoreProgressFill"
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <stop
+                    offset="0%"
+                    stopColor="rgb(52 211 153)"
+                    stopOpacity={0.26}
+                  />
+                  <stop
+                    offset="72%"
+                    stopColor="rgb(52 211 153)"
+                    stopOpacity={0.04}
+                  />
                 </linearGradient>
               </defs>
               <CartesianGrid
@@ -173,8 +217,18 @@ export function ProgressChart({
                 stroke="rgb(52 211 153)"
                 strokeWidth={3}
                 fill="url(#scoreProgressFill)"
-                dot={{ r: 5, fill: "rgb(9 9 11)", stroke: "rgb(52 211 153)", strokeWidth: 2 }}
-                activeDot={{ r: 7, fill: "rgb(52 211 153)", stroke: "rgb(9 9 11)", strokeWidth: 3 }}
+                dot={{
+                  r: 5,
+                  fill: "rgb(9 9 11)",
+                  stroke: "rgb(52 211 153)",
+                  strokeWidth: 2,
+                }}
+                activeDot={{
+                  r: 7,
+                  fill: "rgb(52 211 153)",
+                  stroke: "rgb(9 9 11)",
+                  strokeWidth: 3,
+                }}
                 isAnimationActive={false}
               />
             </AreaChart>
@@ -194,7 +248,7 @@ function ChartTooltip({ active, payload }: ChartTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
   const point = payload[0].payload;
   return (
-    <div className="rounded-xl border border-border bg-background/95 px-3 py-2 text-xs shadow-2xl shadow-black/40">
+    <div className="rounded-sm border border-border bg-background/95 px-3 py-2 text-xs  shadow-black/40">
       <p className="font-medium text-foreground">
         {point.topic} · {point.difficulty}
       </p>

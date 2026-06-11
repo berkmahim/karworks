@@ -47,16 +47,11 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
-  --animate-float: float 6s ease-in-out infinite;
-  --animate-float-delay: float 6s ease-in-out 2s infinite;
-  --animate-float-slow: float 8s ease-in-out 1s infinite;
-  --animate-glow-pulse: glow-pulse 3s ease-in-out infinite;
   --animate-slide-up: slide-up 0.5s ease-out;
   --animate-slide-up-delay: slide-up 0.5s ease-out 0.1s both;
   --animate-slide-up-delay-2: slide-up 0.5s ease-out 0.2s both;
   --animate-slide-up-delay-3: slide-up 0.5s ease-out 0.3s both;
   --animate-fade-in: fade-in 0.6s ease-out;
-  --animate-gradient-x: gradient-x 6s ease infinite;
 }
 
 /* ── Karworks design language ─────────────────────────────────────────────
@@ -90,14 +85,14 @@
   --accent-foreground: oklch(0.32 0.11 160);
   --destructive: oklch(0.56 0.19 22);
   --border: oklch(0.86 0.008 264);
-  --input: oklch(0.90 0.008 264);
+  --input: oklch(0.9 0.008 264);
   --ring: oklch(0.58 0.16 160);
   --chart-1: oklch(0.58 0.16 160);
   --chart-2: oklch(0.55 0.14 220);
   --chart-3: oklch(0.62 0.14 80);
   --chart-4: oklch(0.58 0.16 25);
   --chart-5: oklch(0.58 0.13 300);
-  --radius: 0.625rem;
+  --radius: 0.25rem;
   --sidebar: oklch(0.97 0.004 264);
   --sidebar-foreground: oklch(0.22 0.012 264);
   --sidebar-primary: oklch(0.58 0.16 160);
@@ -125,7 +120,7 @@
   --muted-foreground: oklch(0.67 0 0);
   --accent: oklch(0.24 0.035 160);
   --accent-foreground: oklch(0.88 0.09 160);
-  --destructive: oklch(0.70 0.19 22);
+  --destructive: oklch(0.7 0.19 22);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 12%);
   --ring: oklch(0.78 0.18 160);
@@ -139,7 +134,7 @@
   --sidebar-primary: oklch(0.78 0.18 160);
   --sidebar-primary-foreground: oklch(0.13 0.005 264);
   --sidebar-accent: oklch(0.23 0.012 264);
-  --sidebar-accent-foreground: oklch(0.90 0 0);
+  --sidebar-accent-foreground: oklch(0.9 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.78 0.18 160);
 }
@@ -160,51 +155,44 @@
 
 /* ── Custom keyframes ──────────────────────────────────────────────────── */
 
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-16px); }
-}
-
-@keyframes glow-pulse {
-  0%, 100% { opacity: 0.4; transform: scale(1); }
-  50%      { opacity: 0.8; transform: scale(1.05); }
-}
-
 @keyframes slide-up {
-  from { opacity: 0; transform: translateY(20px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-@keyframes gradient-x {
-  0%, 100% { background-position: 0% 50%; }
-  50%      { background-position: 100% 50%; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* ── Utility classes ───────────────────────────────────────────────────── */
 
-.gradient-text {
-  background: linear-gradient(135deg, oklch(0.78 0.18 160) 0%, oklch(0.72 0.16 220) 55%, oklch(0.78 0.18 160) 100%);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  animation: gradient-x 6s ease infinite;
-}
-
 .glass {
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  background: color-mix(in oklch, var(--background) 92%, transparent);
 }
 
 .kw-grid-bg {
   background-image:
-    linear-gradient(to right, oklch(0.18 0.012 264 / 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, oklch(0.18 0.012 264 / 0.055) 1px, transparent 1px);
+    linear-gradient(
+      to right,
+      oklch(0.18 0.012 264 / 0.055) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      oklch(0.18 0.012 264 / 0.055) 1px,
+      transparent 1px
+    );
   background-size: 72px 72px;
 }
 
@@ -216,14 +204,12 @@
 
 .kw-panel {
   border: 1px solid oklch(0.86 0.008 264);
-  background: oklch(1 0 0 / 0.82);
-  box-shadow: 0 24px 80px rgb(15 23 42 / 0.10);
+  background: oklch(1 0 0 / 0.9);
 }
 
 .dark .kw-panel {
-  border-color: rgb(255 255 255 / 0.10);
-  background: rgb(24 24 27 / 0.78);
-  box-shadow: 0 24px 80px rgb(0 0 0 / 0.28);
+  border-color: rgb(255 255 255 / 0.1);
+  background: rgb(24 24 27 / 0.86);
 }
 
 .kw-surface {
@@ -232,7 +218,7 @@
 }
 
 .dark .kw-surface {
-  border-color: rgb(255 255 255 / 0.10);
+  border-color: rgb(255 255 255 / 0.1);
   background: rgb(255 255 255 / 0.035);
 }
 
@@ -283,7 +269,7 @@
 .kw-auth-card .cl-socialButtonsBlockButton,
 .kw-auth-card .cl-alternativeMethodsBlockButton {
   height: 2.75rem;
-  border: 1px solid rgb(255 255 255 / 0.10);
+  border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 0.75rem;
   background: rgb(255 255 255 / 0.04);
   color: rgb(244 244 245);
@@ -292,7 +278,7 @@
 
 .kw-auth-card .cl-socialButtonsBlockButton:hover,
 .kw-auth-card .cl-alternativeMethodsBlockButton:hover {
-  border-color: rgb(255 255 255 / 0.20);
+  border-color: rgb(255 255 255 / 0.2);
   background: rgb(255 255 255 / 0.08);
   color: white;
 }
@@ -309,7 +295,7 @@
 }
 
 .kw-auth-card .cl-dividerLine {
-  background: rgb(255 255 255 / 0.10);
+  background: rgb(255 255 255 / 0.1);
 }
 
 .kw-auth-card .cl-dividerText,
@@ -331,7 +317,7 @@
 .kw-auth-card .cl-formFieldInput,
 .kw-auth-card .cl-otpCodeFieldInput {
   min-height: 2.75rem;
-  border: 1px solid rgb(255 255 255 / 0.10);
+  border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 0.75rem;
   background: rgb(9 9 11 / 0.82);
   color: rgb(250 250 250);
@@ -394,7 +380,7 @@
 .kw-auth-card .cl-alert {
   border: 1px solid rgb(248 113 113 / 0.22);
   border-radius: 0.75rem;
-  background: rgb(248 113 113 / 0.10);
+  background: rgb(248 113 113 / 0.1);
   color: rgb(254 226 226);
 }
 
@@ -442,7 +428,10 @@ html[data-density="compact"] td {
  * sidebar removal, page-break tuning — lives here. */
 @media print {
   /* Hide the SaaS chrome — sidebar, top header, theme toggle, etc. */
-  aside, header[class*="sticky"], nav[class*="sticky"], [data-print-hide] {
+  aside,
+  header[class*="sticky"],
+  nav[class*="sticky"],
+  [data-print-hide] {
     display: none !important;
   }
   /* Force a clean canvas for the print engine */
@@ -451,7 +440,9 @@ html[data-density="compact"] td {
     color: black !important;
   }
   /* Cards / muted backgrounds vanish their tint so ink isn't wasted */
-  [class*="bg-card"], [class*="bg-muted"], [class*="bg-primary/"] {
+  [class*="bg-card"],
+  [class*="bg-muted"],
+  [class*="bg-primary/"] {
     background: white !important;
     box-shadow: none !important;
   }
@@ -461,7 +452,8 @@ html[data-density="compact"] td {
     page-break-inside: avoid;
   }
   /* Drop the wrapper padding so the report fills the page */
-  main, [class*="pl-"][class*="lg:pl-"] {
+  main,
+  [class*="pl-"][class*="lg:pl-"] {
     padding: 0 !important;
   }
 }

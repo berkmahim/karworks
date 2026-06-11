@@ -1,5 +1,4 @@
 "use client";
-
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
@@ -26,7 +25,6 @@ import {
   type PlatformAdminUser,
 } from "@/lib/api";
 import { isSuperAdmin } from "@/lib/admin";
-
 export function AdminRoster({
   admins,
   currentAdmin,
@@ -39,7 +37,6 @@ export function AdminRoster({
   const canWrite = isSuperAdmin(currentAdmin);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
   const sortedAdmins = useMemo(
     () =>
       [...admins].sort((a, b) =>
@@ -49,13 +46,11 @@ export function AdminRoster({
       ),
     [admins],
   );
-
   async function requireToken(): Promise<string> {
     const token = await getToken();
     if (!token) throw new Error("No active session token.");
     return token;
   }
-
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canWrite) return;
@@ -77,7 +72,6 @@ export function AdminRoster({
       setBusyId(null);
     }
   }
-
   async function handleUpdate(
     event: React.FormEvent<HTMLFormElement>,
     clerkUserId: string,
@@ -100,7 +94,6 @@ export function AdminRoster({
       setBusyId(null);
     }
   }
-
   async function handleDelete(clerkUserId: string) {
     if (!canWrite) return;
     setError(null);
@@ -115,56 +108,70 @@ export function AdminRoster({
       setBusyId(null);
     }
   }
-
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+      {" "}
       <Card className="border-border bg-card/85">
+        {" "}
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          {" "}
           <div>
-            <CardTitle>Admin roster</CardTitle>
+            {" "}
+            <CardTitle>Admin roster</CardTitle>{" "}
             <p className="mt-1 text-sm text-muted-foreground">
+              {" "}
               Database-backed platform admins. Env break-glass users from
-              ADMIN_USER_IDS are not editable here.
-            </p>
-          </div>
+              ADMIN_USER_IDS are not editable here.{" "}
+            </p>{" "}
+          </div>{" "}
           <Badge variant={canWrite ? "default" : "secondary"}>
-            {canWrite ? "SUPER_ADMIN" : "Read-only support"}
-          </Badge>
-        </CardHeader>
+            {" "}
+            {canWrite ? "SUPER_ADMIN" : "Read-only support"}{" "}
+          </Badge>{" "}
+        </CardHeader>{" "}
         <CardContent className="space-y-4">
+          {" "}
           {error ? (
-            <div className="rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
+            <div className="rounded-sm border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {" "}
+              {error}{" "}
             </div>
-          ) : null}
+          ) : null}{" "}
           <Table>
+            
             <TableHeader>
+              
               <TableRow>
-                <TableHead>Clerk user</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Created</TableHead>
+                
+                <TableHead>Clerk user</TableHead> <TableHead>Email</TableHead>
+                <TableHead>Role</TableHead> <TableHead>Created</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
+              
               {sortedAdmins.map((admin) => (
                 <TableRow key={admin.clerkUserId}>
+                  
                   <TableCell className="font-mono text-xs">
+                    {" "}
                     <div className="flex items-center gap-2">
-                      <span>{admin.clerkUserId}</span>
+                      {" "}
+                      <span>{admin.clerkUserId}</span>{" "}
                       {admin.source === "env" ? (
                         <Badge
                           variant="secondary"
                           className="text-[10px] uppercase"
                           title="Break-glass admin from ADMIN_USER_IDS — managed via env, not editable here."
                         >
-                          env
+                          {" "}
+                          env{" "}
                         </Badge>
-                      ) : null}
-                    </div>
+                      ) : null}{" "}
+                    </div>{" "}
                   </TableCell>
                   <TableCell>
+                    {" "}
                     <form
                       id={`admin-${admin.clerkUserId}`}
                       onSubmit={(event) =>
@@ -172,6 +179,7 @@ export function AdminRoster({
                       }
                       className="flex items-center gap-2"
                     >
+                      {" "}
                       <Input
                         name="email"
                         defaultValue={admin.email ?? ""}
@@ -183,37 +191,42 @@ export function AdminRoster({
                         placeholder="operator@karworks.ai"
                         aria-label={`Email for ${admin.clerkUserId}`}
                         className="min-w-[220px]"
-                      />
-                    </form>
+                      />{" "}
+                    </form>{" "}
                   </TableCell>
                   <TableCell>
+                    {" "}
                     <select
                       name="role"
                       form={`admin-${admin.clerkUserId}`}
                       defaultValue={admin.role}
                       disabled={
-                          !canWrite ||
-                          busyId === admin.clerkUserId ||
-                          admin.source === "env"
-                        }
-                      className="h-9 rounded-lg border border-input bg-background/70 px-2.5 text-sm text-foreground"
+                        !canWrite ||
+                        busyId === admin.clerkUserId ||
+                        admin.source === "env"
+                      }
+                      className="h-9 rounded-sm border border-input bg-background/70 px-2.5 text-sm text-foreground"
                       aria-label={`Role for ${admin.clerkUserId}`}
                     >
-                      <option value="SUPPORT">SUPPORT</option>
-                      <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-                    </select>
+                      {" "}
+                      <option value="SUPPORT">SUPPORT</option>{" "}
+                      <option value="SUPER_ADMIN">SUPER_ADMIN</option>{" "}
+                    </select>{" "}
                   </TableCell>
                   <TableCell className="text-muted-foreground">
+                    {" "}
                     {admin.createdAt
                       ? new Date(admin.createdAt).toLocaleDateString("en-US", {
                           month: "short",
                           day: "numeric",
                           year: "numeric",
                         })
-                      : "—"}
+                      : "—"}{" "}
                   </TableCell>
                   <TableCell>
+                    {" "}
                     <div className="flex justify-end gap-2">
+                      {" "}
                       <Button
                         type="submit"
                         form={`admin-${admin.clerkUserId}`}
@@ -225,8 +238,8 @@ export function AdminRoster({
                           admin.source === "env"
                         }
                       >
-                        Save
-                      </Button>
+                        {" "}
+                        Save</Button>{" "}
                       <Button
                         type="button"
                         variant="destructive"
@@ -239,79 +252,90 @@ export function AdminRoster({
                         aria-label={`Remove ${admin.clerkUserId}`}
                         onClick={() => void handleDelete(admin.clerkUserId)}
                       >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                        {" "}
+                        <Trash2 className="h-4 w-4" /></Button>{" "}
+                    </div>{" "}
                   </TableCell>
                 </TableRow>
               ))}
               {sortedAdmins.length === 0 ? (
                 <TableRow>
+                  
                   <TableCell
                     colSpan={5}
                     className="py-10 text-center text-muted-foreground"
                   >
-                    No database-backed platform admins yet.
+                    {" "}
+                    No database-backed platform admins yet.{" "}
                   </TableCell>
                 </TableRow>
               ) : null}
             </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
+          </Table>{" "}
+        </CardContent>{" "}
+      </Card>{" "}
       <Card className="h-fit border-border bg-card/85">
+        {" "}
         <CardHeader>
+          {" "}
           <CardTitle className="flex items-center gap-2">
-            <UserPlus className="h-4 w-4 text-red-600 dark:text-red-300" />
-            Add admin
-          </CardTitle>
+            {" "}
+            <UserPlus className="h-4 w-4 text-red-600 dark:text-red-300" /> Add
+            admin{" "}
+          </CardTitle>{" "}
           <p className="text-sm text-muted-foreground">
+            {" "}
             SUPER_ADMIN can grant persistent panel access after the first
-            break-glass login.
-          </p>
-        </CardHeader>
+            break-glass login.{" "}
+          </p>{" "}
+        </CardHeader>{" "}
         <CardContent>
+          {" "}
           <form onSubmit={handleCreate} className="space-y-4">
+            {" "}
             <div className="space-y-1.5">
-              <Label htmlFor="clerkUserId">Clerk user ID</Label>
+              {" "}
+              <Label htmlFor="clerkUserId">Clerk user ID</Label>{" "}
               <Input
                 id="clerkUserId"
                 name="clerkUserId"
                 placeholder="user_..."
                 required
                 disabled={!canWrite || busyId === "new"}
-              />
-            </div>
+              />{" "}
+            </div>{" "}
             <div className="space-y-1.5">
-              <Label htmlFor="email">Email</Label>
+              {" "}
+              <Label htmlFor="email">Email</Label>{" "}
               <Input
                 id="email"
                 name="email"
                 type="email"
                 placeholder="support@karworks.ai"
                 disabled={!canWrite || busyId === "new"}
-              />
-            </div>
+              />{" "}
+            </div>{" "}
             <div className="space-y-1.5">
-              <Label htmlFor="role">Role</Label>
+              {" "}
+              <Label htmlFor="role">Role</Label>{" "}
               <select
                 id="role"
                 name="role"
                 defaultValue="SUPPORT"
                 disabled={!canWrite || busyId === "new"}
-                className="h-9 w-full rounded-lg border border-input bg-background/70 px-2.5 text-sm text-foreground"
+                className="h-9 w-full rounded-sm border border-input bg-background/70 px-2.5 text-sm text-foreground"
               >
-                <option value="SUPPORT">SUPPORT</option>
-                <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-              </select>
-            </div>
+                {" "}
+                <option value="SUPPORT">SUPPORT</option>{" "}
+                <option value="SUPER_ADMIN">SUPER_ADMIN</option>{" "}
+              </select>{" "}
+            </div>{" "}
             <Button type="submit" className="w-full" disabled={!canWrite}>
-              {canWrite ? "Grant access" : "SUPER_ADMIN required"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+              {" "}
+              {canWrite ? "Grant access" : "SUPER_ADMIN required"}</Button>{" "}
+          </form>{" "}
+        </CardContent>{" "}
+      </Card>{" "}
     </div>
   );
 }

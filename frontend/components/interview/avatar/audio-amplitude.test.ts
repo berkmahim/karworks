@@ -1,8 +1,4 @@
-import {
-  amplitudeFromChunk,
-  computeRms,
-  decodePcm16,
-} from "./audio-amplitude";
+import { amplitudeFromChunk, computeRms, decodePcm16 } from "./audio-amplitude";
 
 /**
  * Encode a PCM16 sample array → base64 chunk the way the SDK delivers

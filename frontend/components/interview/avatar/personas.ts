@@ -99,11 +99,11 @@ export const PERSONAS: Record<InterviewCategory, PersonaConfig> = {
     role: "Staff Engineer",
     bio: "Architecture lead. Cares about how you decompose the problem.",
     palette: {
-      accent: "#a78bfa", // violet — matches System Design category card
-      glow: "rgba(167, 139, 250, 0.22)",
-      speakingRing: "rgba(167, 139, 250, 0.55)",
-      listeningRing: "rgba(167, 139, 250, 0.32)",
-      shirt: "#2d2d3a",
+      accent: "#a3a3a3",
+      glow: "rgba(163, 163, 163, 0.18)",
+      speakingRing: "rgba(163, 163, 163, 0.52)",
+      listeningRing: "rgba(163, 163, 163, 0.28)",
+      shirt: "#2d2d2d",
     },
     features: {
       skin: "#e2b48a",

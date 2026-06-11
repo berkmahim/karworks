@@ -1,5 +1,4 @@
 "use client";
-
 import {
   PolarAngleAxis,
   PolarGrid,
@@ -10,19 +9,11 @@ import {
   Tooltip,
 } from "recharts";
 import type { RecruiterRadarResponse } from "@/lib/api";
-
 const COLORS = ["#34d399", "#60a5fa", "#f472b6"];
-
 interface RadarRow {
   skill: string;
   [candidateLabel: string]: string | number;
-}
-
-/**
- * Multi-candidate radar overlay for recruiter comparison. It accepts the
- * backend's normalized shared axes, so every candidate has a value for every
- * skill and Recharts can draw comparable polygons.
- */
+} /** * Multi-candidate radar overlay for recruiter comparison. It accepts the * backend's normalized shared axes, so every candidate has a value for every * skill and Recharts can draw comparable polygons. */
 export function CandidateRadarComparison({
   radar,
 }: {
@@ -30,18 +21,20 @@ export function CandidateRadarComparison({
 }) {
   if (!radar || radar.skills.length < 3 || radar.candidates.length < 2) {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
+      <div className="rounded-sm border border-border bg-card p-6">
+        {" "}
         <p className="text-sm font-medium text-foreground">
-          Comparison radar
-        </p>
+          {" "}
+          Comparison radar{" "}
+        </p>{" "}
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          {" "}
           Select candidates with completed skill ratings to compare their
-          strengths on the same axes.
-        </p>
+          strengths on the same axes.{" "}
+        </p>{" "}
       </div>
     );
   }
-
   const data: RadarRow[] = radar.skills.map((skill) => {
     const row: RadarRow = { skill };
     for (const candidate of radar.candidates) {
@@ -50,43 +43,51 @@ export function CandidateRadarComparison({
     }
     return row;
   });
-
   return (
-    <div className="rounded-xl border border-border bg-card p-5">
+    <div className="rounded-sm border border-border bg-card p-5">
+      {" "}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+        {" "}
         <div>
+          {" "}
           <h2 className="text-sm font-semibold text-foreground">
-            Candidate comparison
-          </h2>
+            {" "}
+            Candidate comparison{" "}
+          </h2>{" "}
           <p className="text-xs text-muted-foreground">
-            Selected candidates, normalized across shared skill axes.
-          </p>
-        </div>
+            {" "}
+            Selected candidates, normalized across shared skill axes.{" "}
+          </p>{" "}
+        </div>{" "}
         <div className="flex flex-wrap gap-2">
+          {" "}
           {radar.candidates.map((candidate, index) => (
             <span
               key={candidate.sequentialInterviewId}
               className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground"
             >
+              {" "}
               <span
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: COLORS[index % COLORS.length] }}
-              />
-              {candidate.candidateLabel}
+              />{" "}
+              {candidate.candidateLabel}{" "}
             </span>
-          ))}
-        </div>
-      </div>
-
+          ))}{" "}
+        </div>{" "}
+      </div>{" "}
       <div className="mt-4 h-[320px] text-muted-foreground">
+        {" "}
         <ResponsiveContainer width="100%" height="100%">
+          {" "}
           <RadarChart data={data} outerRadius="72%">
-            <PolarGrid stroke="currentColor" strokeOpacity={0.25} />
+            {" "}
+            <PolarGrid stroke="currentColor" strokeOpacity={0.25} />{" "}
             <PolarAngleAxis
               dataKey="skill"
               tick={{ fontSize: 11, fill: "currentColor" }}
-            />
-            <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+            />{" "}
+            <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />{" "}
             {radar.candidates.map((candidate, index) => (
               <Radar
                 key={candidate.sequentialInterviewId}
@@ -96,7 +97,7 @@ export function CandidateRadarComparison({
                 fill={COLORS[index % COLORS.length]}
                 fillOpacity={0.18}
               />
-            ))}
+            ))}{" "}
             <Tooltip
               formatter={(value) => [`${value as number} / 100`, "Score"]}
               contentStyle={{
@@ -106,10 +107,10 @@ export function CandidateRadarComparison({
                 fontSize: 12,
                 color: "var(--card-foreground)",
               }}
-            />
-          </RadarChart>
-        </ResponsiveContainer>
-      </div>
+            />{" "}
+          </RadarChart>{" "}
+        </ResponsiveContainer>{" "}
+      </div>{" "}
     </div>
   );
 }
