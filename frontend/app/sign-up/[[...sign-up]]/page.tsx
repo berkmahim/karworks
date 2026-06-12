@@ -226,8 +226,28 @@ export default async function SignUpPage() {
                   <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />{" "}
                   <span>
                     {" "}
-                    By continuing you agree to responsible interview practice
-                    and secure handling of evaluation data.{" "}
+                    By continuing you agree to the{" "}
+                    <Link
+                      href="/legal/terms"
+                      className="text-emerald-300 hover:text-emerald-200"
+                    >
+                      Terms of Service
+                    </Link>{" "}
+                    and{" "}
+                    <Link
+                      href="/legal/privacy"
+                      className="text-emerald-300 hover:text-emerald-200"
+                    >
+                      Privacy Policy
+                    </Link>
+                    , including the{" "}
+                    <Link
+                      href="/legal/ai-disclosure"
+                      className="text-emerald-300 hover:text-emerald-200"
+                    >
+                      AI disclosure
+                    </Link>
+                    .{" "}
                   </span>{" "}
                 </div>{" "}
               </div>{" "}

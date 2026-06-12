@@ -31,6 +31,12 @@ describe('findProductionEnvProblems', () => {
     expect(problems[0]).toContain('REDIS_URL');
   });
 
+  it('refuses to boot production with EVAL_FAKE=1', () => {
+    const env = { ...PROD_OK, EVAL_FAKE: '1' };
+    const problems = findProductionEnvProblems(env);
+    expect(problems.some((p) => p.includes('EVAL_FAKE'))).toBe(true);
+  });
+
   it('requires ATS_CREDENTIAL_KEY in production', () => {
     const env = { ...PROD_OK };
     delete env.ATS_CREDENTIAL_KEY;

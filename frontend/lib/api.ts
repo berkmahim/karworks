@@ -4910,3 +4910,121 @@ export async function deactivateAdminCoupon(
   }
   return (await res.json()) as AdminCoupon;
 }
+
+// ── Admin: system health (queue + failed evaluations) ──────────────────────
+
+export interface AdminQueueStats {
+  backend: "bullmq" | "in-process";
+  waiting: number;
+  active: number;
+  delayed: number;
+  failed: number;
+}
+
+export interface AdminFailedEvaluation {
+  interviewId: string;
+  candidateId: string;
+  candidateEmail: string | null;
+  error: string | null;
+  attempts: number;
+  createdAt: string;
+}
+
+export interface AdminSystemHealth {
+  queue: AdminQueueStats;
+  evaluations: {
+    queued: number;
+    processing: number;
+    failed: number;
+    completed: number;
+  };
+  recentFailures: AdminFailedEvaluation[];
+}
+
+export async function fetchAdminSystemHealth(
+  token: string,
+): Promise<AdminSystemHealth | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/admin/system`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as AdminSystemHealth;
+  } catch {
+    return null;
+  }
+}
+
+export async function requeueAdminEvaluation(
+  token: string,
+  interviewId: string,
+): Promise<{ interviewId: string; status: string }> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/system/evaluations/${interviewId}/requeue`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not requeue evaluation (${res.status}): ${body}`);
+  }
+  return (await res.json()) as { interviewId: string; status: string };
+}
+
+// ── Admin: interview moderation ─────────────────────────────────────────────
+
+export interface AdminFlaggedInterview {
+  id: string;
+  candidateId: string;
+  candidateEmail: string | null;
+  category: string;
+  status: string;
+  flagReason: string | null;
+  createdAt: string;
+}
+
+export async function fetchFlaggedInterviews(
+  token: string,
+): Promise<AdminFlaggedInterview[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/admin/moderation/interviews`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as AdminFlaggedInterview[];
+  } catch {
+    return [];
+  }
+}
+
+export async function setInterviewFlag(
+  token: string,
+  interviewId: string,
+  flagged: boolean,
+  reason?: string,
+): Promise<{ id: string; flagged: boolean; flagReason: string | null }> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/moderation/interviews/${interviewId}/flag`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ flagged, ...(reason ? { reason } : {}) }),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update flag (${res.status}): ${body}`);
+  }
+  return (await res.json()) as {
+    id: string;
+    flagged: boolean;
+    flagReason: string | null;
+  };
+}

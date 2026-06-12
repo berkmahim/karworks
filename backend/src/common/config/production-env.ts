@@ -70,6 +70,15 @@ export function findProductionEnvProblems(
     }
   }
 
+  // Test backdoor: EVAL_FAKE=1 replaces the entire evaluation pipeline with
+  // deterministic fixtures (no real transcripts, fixed scores). It exists for
+  // the Playwright E2E only — a production process must never boot with it.
+  if (env.EVAL_FAKE === '1') {
+    problems.push(
+      'EVAL_FAKE=1 is set — production would serve fixture evaluations instead of real ones. Unset it.',
+    );
+  }
+
   const frontendUrl = env.FRONTEND_URL ?? '';
   if (
     frontendUrl &&

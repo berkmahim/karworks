@@ -104,7 +104,10 @@ if (!FIX) {
     console.log(`${f.kind.padEnd(13)} ${f.file}:${f.line}  parent=<${f.parent}>`);
   }
   console.log(`\n${findings.length} finding(s).`);
-  process.exit(0);
+  // Non-zero exit so CI can use this as a gate: these placements pass
+  // build/typecheck/lint but crash React at runtime (hydration errors in
+  // table structures, React.Children.only in Slot/asChild parents).
+  process.exit(findings.length > 0 ? 1 : 0);
 }
 
 // --fix: delete table/asChild space nodes, grouped per file, right-to-left.

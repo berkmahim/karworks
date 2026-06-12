@@ -1,0 +1,88 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# TEST + PROD environments — full application stack.
+#
+# One parameterized file serves both environments; everything that differs
+# lives in the per-environment dotenv file you start it with:
+#
+#   test: docker compose --env-file deploy/env/test.env  -f deploy/docker-compose.deploy.yml -p karworks-test up -d
+#   prod: docker compose --env-file deploy/env/prod.env  -f deploy/docker-compose.deploy.yml -p karworks-prod up -d
+#
+# (`--env-file` feeds BOTH the ${...} interpolation below and, via env_file:,
+# the containers themselves. Copy deploy/env/*.env.example and fill it in.)
+#
+# Migrations are run as a one-shot BEFORE up (the deploy workflow does this):
+#   docker compose --env-file ... -f ... -p ... run --rm backend npx prisma migrate deploy
+#
+# Using a managed Postgres/Redis instead? Point DATABASE_URL / REDIS_URL at
+# them in the env file and start only the apps:
+#   ... up -d backend frontend
+# ─────────────────────────────────────────────────────────────────────────────
+name: ${COMPOSE_PROJECT_NAME:-karworks}
+
+services:
+  backend:
+    image: ${BACKEND_IMAGE:?set BACKEND_IMAGE in the env file}
+    restart: unless-stopped
+    env_file: ${ENV_FILE:?set ENV_FILE in the env file (path to itself)}
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # Inside the compose network the services see each other by name.
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/karworks}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+    ports:
+      - "${BACKEND_PUBLISH:-127.0.0.1:3000}:3000"
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      redis:
+        condition: service_healthy
+        required: false
+
+  frontend:
+    image: ${FRONTEND_IMAGE:?set FRONTEND_IMAGE in the env file}
+    restart: unless-stopped
+    # Run-time (server-side) secrets only — public config was baked at build.
+    environment:
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY}
+      NODE_ENV: production
+      PORT: "3001"
+    ports:
+      - "${FRONTEND_PUBLISH:-127.0.0.1:3001}:3001"
+    depends_on:
+      - backend
+
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}
+      POSTGRES_DB: karworks
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d karworks"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pg-data:
+  redis-data:
+  uploads:

@@ -1,7 +1,10 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { ModerationResultDto } from './dto/moderate-interview.dto';
+import {
+  FlaggedInterviewDto,
+  ModerationResultDto,
+} from './dto/moderate-interview.dto';
 
 /** Tenant key used for platform-operator audit entries. */
 const PLATFORM_TENANT = 'platform';
@@ -20,6 +23,33 @@ export class AdminModerationService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
   ) {}
+
+  /** Currently-flagged interviews, newest change first. */
+  async listFlagged(): Promise<FlaggedInterviewDto[]> {
+    const rows = await this.prisma.interview.findMany({
+      where: { flagged: true },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: {
+        id: true,
+        candidateId: true,
+        category: true,
+        status: true,
+        flagReason: true,
+        createdAt: true,
+        candidate: { select: { email: true } },
+      },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      candidateId: row.candidateId,
+      candidateEmail: row.candidate?.email ?? null,
+      category: row.category,
+      status: row.status,
+      flagReason: row.flagReason,
+      createdAt: row.createdAt,
+    }));
+  }
 
   /**
    * Flag or unflag an interview for review. Unflagging always clears the reason.

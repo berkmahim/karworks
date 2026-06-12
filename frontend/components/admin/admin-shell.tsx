@@ -3,8 +3,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
 import {
+  Activity,
   Building2,
   FileClock,
+  Flag,
   Gauge,
   Settings,
   ShieldAlert,
@@ -45,6 +47,18 @@ const NAV_ITEMS = [
     href: "/admin/config",
     match: "/admin/config",
     icon: Settings,
+  },
+  {
+    label: "Moderation",
+    href: "/admin/moderation",
+    match: "/admin/moderation",
+    icon: Flag,
+  },
+  {
+    label: "System",
+    href: "/admin/system",
+    match: "/admin/system",
+    icon: Activity,
   },
   {
     label: "Admins",

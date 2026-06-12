@@ -1,0 +1,196 @@
+name: Deploy
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Release pipeline (CI in ci.yml stays the per-commit quality gate):
+#
+#   push to main ──► build images ──► deploy to TEST   (automatic)
+#   push tag v*  ──► build images ──► deploy to PROD   (waits for the manual
+#                                     approval configured on the "production"
+#                                     GitHub Environment)
+#   workflow_dispatch ──► pick test|prod explicitly (re-deploys/rollbacks).
+#
+# Image strategy:
+#   backend  — environment-agnostic; built ONCE per commit/tag and promoted
+#              (test and prod run the same digest; behaviour comes from env).
+#   frontend — NEXT_PUBLIC_* values are baked into the bundle at build time,
+#              so it is built PER ENVIRONMENT from that GitHub Environment's
+#              variables (vars.NEXT_PUBLIC_*).
+#
+# Required GitHub configuration (Settings → Environments → "test"/"production"):
+#   variables: NEXT_PUBLIC_BACKEND_URL, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+#              NEXT_PUBLIC_ELEVENLABS_AGENT_ID, NEXT_PUBLIC_SENTRY_DSN (opt),
+#              DEPLOY_VIA_SSH ("true" to enable the host-deploy step)
+#   secrets  : DEPLOY_SSH_HOST, DEPLOY_SSH_USER, DEPLOY_SSH_KEY,
+#              DEPLOY_DIR (checkout path on the host, e.g. /opt/karworks)
+#   "production" additionally: required reviewers (the manual prod gate).
+# ─────────────────────────────────────────────────────────────────────────────
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [test, prod]
+        required: true
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false # never cancel a half-finished deploy
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_BASE: ghcr.io/${{ github.repository }}
+
+jobs:
+  # ── Backend image: build once, promote everywhere ─────────────────────────
+  build-backend:
+    name: Build backend image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        name: Resolve tag (vX.Y.Z for releases, "main" for branch builds)
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=main" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: |
+            ${{ env.IMAGE_BASE }}/backend:${{ steps.meta.outputs.tag }}
+            ${{ env.IMAGE_BASE }}/backend:sha-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ── TEST: automatic on main (or dispatched) ───────────────────────────────
+  deploy-test:
+    name: Deploy → test
+    needs: build-backend
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'test')
+    runs-on: ubuntu-latest
+    environment: test
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build frontend image (test public config baked in)
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: true
+          tags: ${{ env.IMAGE_BASE }}/frontend:test
+          build-args: |
+            NEXT_PUBLIC_BACKEND_URL=${{ vars.NEXT_PUBLIC_BACKEND_URL }}
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_BACKEND_URL }}
+            NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+            NEXT_PUBLIC_ELEVENLABS_AGENT_ID=${{ vars.NEXT_PUBLIC_ELEVENLABS_AGENT_ID }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Deploy to test host (migrate, then up)
+        if: ${{ vars.DEPLOY_VIA_SSH == 'true' }}
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_SSH_HOST }}
+          username: ${{ secrets.DEPLOY_SSH_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script_stop: true
+          script: |
+            cd "${{ secrets.DEPLOY_DIR }}"
+            git fetch --all && git checkout ${{ github.sha }}
+            docker compose --env-file deploy/env/test.env -f deploy/docker-compose.deploy.yml -p karworks-test pull
+            docker compose --env-file deploy/env/test.env -f deploy/docker-compose.deploy.yml -p karworks-test run --rm backend npx prisma migrate deploy
+            docker compose --env-file deploy/env/test.env -f deploy/docker-compose.deploy.yml -p karworks-test up -d --remove-orphans
+            sleep 10
+            curl -fsS http://127.0.0.1:3000/health/ready
+      - name: Manual-deploy notice
+        if: ${{ vars.DEPLOY_VIA_SSH != 'true' }}
+        run: |
+          echo "Images pushed. SSH deploy disabled (set environment variable DEPLOY_VIA_SSH=true + DEPLOY_* secrets to enable)."
+          echo "Manual: on the test host run the three compose commands from docs/deployment.md §Operating."
+
+  # ── PROD: tag-triggered, gated by the 'production' environment approval ──
+  deploy-prod:
+    name: Deploy → prod
+    needs: build-backend
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'prod')
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build frontend image (prod public config baked in)
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: true
+          tags: ${{ env.IMAGE_BASE }}/frontend:${{ needs.build-backend.outputs.tag }}-prod
+          build-args: |
+            NEXT_PUBLIC_BACKEND_URL=${{ vars.NEXT_PUBLIC_BACKEND_URL }}
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_BACKEND_URL }}
+            NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+            NEXT_PUBLIC_ELEVENLABS_AGENT_ID=${{ vars.NEXT_PUBLIC_ELEVENLABS_AGENT_ID }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Deploy to prod host (migrate, then up)
+        if: ${{ vars.DEPLOY_VIA_SSH == 'true' }}
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_SSH_HOST }}
+          username: ${{ secrets.DEPLOY_SSH_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script_stop: true
+          script: |
+            cd "${{ secrets.DEPLOY_DIR }}"
+            git fetch --all --tags && git checkout ${{ github.sha }}
+            sed -i "s|^BACKEND_IMAGE=.*|BACKEND_IMAGE=${{ env.IMAGE_BASE }}/backend:${{ needs.build-backend.outputs.tag }}|" deploy/env/prod.env
+            sed -i "s|^FRONTEND_IMAGE=.*|FRONTEND_IMAGE=${{ env.IMAGE_BASE }}/frontend:${{ needs.build-backend.outputs.tag }}-prod|" deploy/env/prod.env
+            docker compose --env-file deploy/env/prod.env -f deploy/docker-compose.deploy.yml -p karworks-prod pull
+            docker compose --env-file deploy/env/prod.env -f deploy/docker-compose.deploy.yml -p karworks-prod run --rm backend npx prisma migrate deploy
+            docker compose --env-file deploy/env/prod.env -f deploy/docker-compose.deploy.yml -p karworks-prod up -d --remove-orphans
+            sleep 10
+            curl -fsS http://127.0.0.1:3000/health/ready
+      - name: Manual-deploy notice
+        if: ${{ vars.DEPLOY_VIA_SSH != 'true' }}
+        run: |
+          echo "Images pushed for ${{ needs.build-backend.outputs.tag }}. SSH deploy disabled."
+          echo "Manual: pin the new tags in deploy/env/prod.env and run the compose commands from docs/deployment.md §Operating."

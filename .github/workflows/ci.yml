@@ -62,6 +62,11 @@ jobs:
       - run: npm ci
       - name: Lint
         run: npx eslint .
+      # Stray JSX space-node gate: `{" "}` inside table structures or
+      # Slot/asChild parents passes lint+build but crashes React at runtime
+      # (hydration errors / React.Children.only). Exits non-zero on findings.
+      - name: JSX stray-space gate
+        run: node scripts/find-stray-space-nodes.js
       - name: Test
         run: npm test -- --ci
       - name: Build

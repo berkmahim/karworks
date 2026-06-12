@@ -1,7 +1,10 @@
 import { Global, Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module';
 import { CreditsModule } from '../credits/credits.module';
+import { InterviewsModule } from '../interviews/interviews.module';
 import { AdminAuthService } from './admin-auth.service';
+import { AdminSystemController } from './admin-system.controller';
+import { AdminSystemService } from './admin-system.service';
 import { AdminAuditController } from './admin-audit.controller';
 import { AdminController } from './admin.controller';
 import { AdminModerationController } from './admin-moderation.controller';
@@ -19,7 +22,7 @@ import { PlatformSettingsService } from './platform-settings.service';
  */
 @Global()
 @Module({
-  imports: [AuditModule, CreditsModule],
+  imports: [AuditModule, CreditsModule, InterviewsModule],
   controllers: [
     AdminController,
     AdminsController,
@@ -28,12 +31,14 @@ import { PlatformSettingsService } from './platform-settings.service';
     AdminOrgsController,
     AdminAuditController,
     AdminModerationController,
+    AdminSystemController,
   ],
   providers: [
     AdminAuthService,
     AdminService,
     PlatformSettingsService,
     AdminModerationService,
+    AdminSystemService,
   ],
   exports: [AdminAuthService, PlatformSettingsService],
 })

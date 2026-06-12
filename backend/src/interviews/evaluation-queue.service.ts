@@ -139,6 +139,48 @@ export class EvaluationQueueService implements OnModuleInit, OnModuleDestroy {
     return this.pending.length;
   }
 
+  /**
+   * Live queue depth for the admin System page. Works on both backends; the
+   * in-process fallback reports its FIFO length (failed jobs aren't retained
+   * there — the row's evaluationStatus is the durable failure record).
+   */
+  async stats(): Promise<{
+    backend: 'bullmq' | 'in-process';
+    counts: {
+      waiting: number;
+      active: number;
+      delayed: number;
+      failed: number;
+    };
+  }> {
+    if (this.queue) {
+      const c = await this.queue.getJobCounts(
+        'waiting',
+        'active',
+        'delayed',
+        'failed',
+      );
+      return {
+        backend: 'bullmq',
+        counts: {
+          waiting: c.waiting ?? 0,
+          active: c.active ?? 0,
+          delayed: c.delayed ?? 0,
+          failed: c.failed ?? 0,
+        },
+      };
+    }
+    return {
+      backend: 'in-process',
+      counts: {
+        waiting: this.pending.length,
+        active: this.draining ? 1 : 0,
+        delayed: 0,
+        failed: 0,
+      },
+    };
+  }
+
   private async drain(): Promise<void> {
     if (this.draining) return;
     if (!this.processor) {

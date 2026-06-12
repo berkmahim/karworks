@@ -34,6 +34,8 @@ import { CreditsModule } from '../credits/credits.module';
     EvaluationQueueService,
     VisualSignalsService,
   ],
-  exports: [InterviewsService],
+  // EvaluationQueueService is exported for the admin System page (queue
+  // depth + requeue); the queue itself still lives and drains here.
+  exports: [InterviewsService, EvaluationQueueService],
 })
 export class InterviewsModule {}

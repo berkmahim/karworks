@@ -25,6 +25,30 @@ export class ModerateInterviewDto {
   reason?: string;
 }
 
+/** A currently-flagged interview row for the moderation queue. */
+export class FlaggedInterviewDto {
+  @ApiProperty({ description: 'Interview id.' })
+  id: string;
+
+  @ApiProperty({ description: 'Candidate Clerk user id.' })
+  candidateId: string;
+
+  @ApiProperty({ nullable: true, description: 'Candidate email.' })
+  candidateEmail: string | null;
+
+  @ApiProperty({ description: 'Interview category.' })
+  category: string;
+
+  @ApiProperty({ description: 'Interview lifecycle status.' })
+  status: string;
+
+  @ApiProperty({ nullable: true, description: 'Reason recorded at flag time.' })
+  flagReason: string | null;
+
+  @ApiProperty()
+  createdAt: Date;
+}
+
 /**
  * The post-moderation state of an interview returned to the admin panel.
  */

@@ -23,3 +23,6 @@ backend/generated/
 *.log
 .vscode/
 .idea/
+
+# Deployment secrets — only the .example templates are committed
+deploy/env/*.env
