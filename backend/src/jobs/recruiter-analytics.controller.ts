@@ -13,6 +13,7 @@ import type { AuthenticatedRequest } from '../common/types/authenticated-request
 import { JobsService } from './jobs.service';
 import { RecruiterAnalyticsResponseDto } from './dto/recruiter-analytics.dto';
 import { RecruiterAnalyticsQueryDto } from './dto/recruiter-analytics-query.dto';
+import { HiringDefensibilityResponseDto } from './dto/hiring-defensibility.dto';
 
 @ApiTags('recruiter-analytics')
 @ApiBearerAuth('clerk-jwt')
@@ -36,6 +37,25 @@ export class RecruiterAnalyticsController {
     @Query() query: RecruiterAnalyticsQueryDto,
   ): Promise<RecruiterAnalyticsResponseDto> {
     return this.jobs.getRecruiterAnalytics(req.auth.orgId!, query.jobId);
+  }
+
+  @Get('hiring-defensibility')
+  @ApiOperation({
+    summary: 'Defensible-hiring analytics for the active organization',
+    description:
+      'Quantifies whether hiring decisions track the interview evidence: ' +
+      'score statistics per decision group (advanced / rejected / pending), ' +
+      'the separation between advanced and rejected medians, the share of ' +
+      'decisions backed by a score, and the specific decisions that ' +
+      'contradict the scores (and therefore need a documented rationale). ' +
+      'Pass `jobId` to scope to one posting.',
+  })
+  @ApiResponse({ status: 200, type: HiringDefensibilityResponseDto })
+  hiringDefensibility(
+    @Req() req: AuthenticatedRequest,
+    @Query() query: RecruiterAnalyticsQueryDto,
+  ): Promise<HiringDefensibilityResponseDto> {
+    return this.jobs.getHiringDefensibility(req.auth.orgId!, query.jobId);
   }
 
   @Get('export.csv')

@@ -17,6 +17,7 @@ import {
   UsersRound,
   LibraryBig,
   Building2,
+  BarChart3,
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -127,6 +128,12 @@ const RECRUITER_NAV_ITEMS: NavItem[] = [
     icon: <Building2 className="h-[18px] w-[18px]" />,
     matchPrefix: "/recruiter/team",
     tourId: "nav-team",
+  },
+  {
+    labelKey: "nav.analytics",
+    href: "/recruiter/analytics",
+    icon: <BarChart3 className="h-[18px] w-[18px]" />,
+    matchPrefix: "/recruiter/analytics",
   },
   {
     labelKey: "nav.audit",

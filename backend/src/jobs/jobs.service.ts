@@ -38,6 +38,8 @@ import {
   RecruiterStageScorecardDto,
 } from './dto/recruiter-candidate-detail.dto';
 import { RecruiterAnalyticsResponseDto } from './dto/recruiter-analytics.dto';
+import { HiringDefensibilityResponseDto } from './dto/hiring-defensibility.dto';
+import { computeDefensibility, type DecisionRow } from './hiring-defensibility';
 import {
   BulkInviteCandidatesDto,
   RecruiterCommunicationResponseDto,
@@ -719,6 +721,59 @@ export class JobsService {
     });
 
     return [header.map(csvCell).join(','), ...jobLines].join('\n');
+  }
+
+  /**
+   * Defensible-hiring analytics: does the org's decision-making track the
+   * evidence? Reuses the same org-scoped candidate shaping the leaderboard
+   * uses (so scores match what recruiters see), then delegates the statistics
+   * to the pure `computeDefensibility` and re-attaches candidate identity to
+   * each flagged inversion so the UI can link straight to the candidate.
+   */
+  async getHiringDefensibility(
+    clerkOrgId: string,
+    jobId?: string,
+  ): Promise<HiringDefensibilityResponseDto> {
+    const flows = await this.prisma.sequentialInterview.findMany({
+      where: jobId ? { clerkOrgId, jobId } : { clerkOrgId },
+      include: {
+        candidate: { select: { id: true, email: true, targetRole: true } },
+        job: { select: { id: true, title: true } },
+        recruiterReview: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    const rows = await this.shapeCandidateRows(flows);
+
+    const decisionRows: DecisionRow[] = rows.map((row) => ({
+      id: row.sequentialInterviewId,
+      overallScore: row.overallScore,
+      pipelineStatus: row.pipelineStatus,
+    }));
+    const result = computeDefensibility(decisionRows);
+
+    // Re-attach identity to the flagged inversions for the UI.
+    const byId = new Map(rows.map((row) => [row.sequentialInterviewId, row]));
+    const inversions = result.inversions.map((inv) => {
+      const candidate = byId.get(inv.id);
+      return {
+        sequentialInterviewId: inv.id,
+        candidateLabel: candidate?.candidateLabel ?? inv.id,
+        jobTitle: candidate?.jobTitle ?? null,
+        score: inv.score,
+        decision: inv.decision as 'advanced' | 'rejected',
+        kind: inv.kind,
+      };
+    });
+
+    return {
+      advanced: result.groups.advanced,
+      rejected: result.groups.rejected,
+      pending: result.groups.pending,
+      separation: result.separation,
+      coverage: result.coverage,
+      inversions,
+    };
   }
 
   async sendCandidateCommunication(

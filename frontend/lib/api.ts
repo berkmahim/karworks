@@ -5028,3 +5028,55 @@ export async function setInterviewFlag(
     flagReason: string | null;
   };
 }
+
+// ── Recruiter: defensible-hiring analytics ─────────────────────────────────
+
+export interface DefensibilityGroupStats {
+  count: number;
+  scoredCount: number;
+  mean: number | null;
+  median: number | null;
+  min: number | null;
+  max: number | null;
+}
+
+export interface DefensibilityInversion {
+  sequentialInterviewId: string;
+  candidateLabel: string;
+  jobTitle: string | null;
+  score: number;
+  decision: "advanced" | "rejected";
+  kind: "rejected-high" | "advanced-low";
+}
+
+export interface HiringDefensibility {
+  advanced: DefensibilityGroupStats;
+  rejected: DefensibilityGroupStats;
+  pending: DefensibilityGroupStats;
+  separation: {
+    value: number | null;
+    label: "strong" | "moderate" | "weak" | "inverted" | "insufficient";
+  };
+  coverage: { decided: number; decidedWithScore: number; rate: number };
+  inversions: DefensibilityInversion[];
+}
+
+export async function fetchHiringDefensibility(
+  token: string,
+  jobId?: string,
+): Promise<HiringDefensibility | null> {
+  try {
+    const query = jobId ? `?jobId=${encodeURIComponent(jobId)}` : "";
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/analytics/hiring-defensibility${query}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as HiringDefensibility;
+  } catch {
+    return null;
+  }
+}
