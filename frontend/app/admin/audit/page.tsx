@@ -80,8 +80,8 @@ export default async function AdminAuditPage({ searchParams }: PageProps) {
               
               <TableRow>
                 
-                <TableHead>Action</TableHead> <TableHead>Actor</TableHead>
-                <TableHead>Target</TableHead> <TableHead>Metadata</TableHead>
+                <TableHead>Action</TableHead><TableHead>Actor</TableHead>
+                <TableHead>Target</TableHead><TableHead>Metadata</TableHead>
                 <TableHead>Time</TableHead>
               </TableRow>
             </TableHeader>

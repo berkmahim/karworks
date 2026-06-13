@@ -143,8 +143,8 @@ export function AdminRoster({
               
               <TableRow>
                 
-                <TableHead>Clerk user</TableHead> <TableHead>Email</TableHead>
-                <TableHead>Role</TableHead> <TableHead>Created</TableHead>
+                <TableHead>Clerk user</TableHead><TableHead>Email</TableHead>
+                <TableHead>Role</TableHead><TableHead>Created</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>

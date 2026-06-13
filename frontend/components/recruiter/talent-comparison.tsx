@@ -151,7 +151,7 @@ export function TalentComparison({
               
               <TableRow className="hover:bg-transparent">
                 
-                <TableHead className="w-10" /> <TableHead>Candidate</TableHead>
+                <TableHead className="w-10" /><TableHead>Candidate</TableHead>
                 <TableHead>Job</TableHead>
                 <TableHead>
                   {" "}

@@ -46,8 +46,8 @@ export default async function AdminOrganizationsPage() {
               <TableRow>
                 
                 <TableHead>Organization</TableHead>
-                <TableHead>Members</TableHead> <TableHead>Admins</TableHead>
-                <TableHead>Jobs</TableHead> <TableHead>Seat limit</TableHead>
+                <TableHead>Members</TableHead><TableHead>Admins</TableHead>
+                <TableHead>Jobs</TableHead><TableHead>Seat limit</TableHead>
                 <TableHead>Retention</TableHead>
                 <TableHead className="text-right">Open</TableHead>
               </TableRow>

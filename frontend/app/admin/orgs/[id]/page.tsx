@@ -73,7 +73,7 @@ export default async function AdminOrgDetailPage({ params }: PageProps) {
               
               <TableRow>
                 
-                <TableHead>User</TableHead> <TableHead>Email</TableHead>
+                <TableHead>User</TableHead><TableHead>Email</TableHead>
                 <TableHead>Org role</TableHead>
                 <TableHead>Updated</TableHead>
               </TableRow>

@@ -53,7 +53,21 @@ function isSpaceExpr(child) {
   );
 }
 
-/** Whitespace-only JsxText is stripped by the JSX transform — not a child. */
+/**
+ * Whitespace-only JsxText is only stripped by the JSX transform when it spans a
+ * NEWLINE. Same-line whitespace between two elements (e.g. `</td> <td>`) is
+ * preserved as a `" "` text node — which is just as invalid a child of a table
+ * structure as `{" "}`, and the original gap that let a crash through CI.
+ */
+function isPreservedWhitespaceText(child) {
+  return (
+    ts.isJsxText(child) &&
+    child.text.trim().length === 0 &&
+    !child.text.includes('\n')
+  );
+}
+
+/** A child that renders to a real node (element, non-empty text, or expression). */
 function isRealChild(child) {
   if (ts.isJsxText(child)) return child.text.trim().length > 0;
   if (ts.isJsxExpression(child)) return child.expression !== undefined;
@@ -75,12 +89,20 @@ for (const root of roots) {
         const children = node.children;
 
         for (const child of children) {
-          if (!isSpaceExpr(child)) continue;
-          const { line } = sf.getLineAndCharacterOfPosition(child.getStart());
+          const exprSpace = isSpaceExpr(child);
+          const textSpace = isPreservedWhitespaceText(child);
+          if (!exprSpace && !textSpace) continue;
+          // Expression nodes ({" "}) skip leading trivia with getStart(); for a
+          // whitespace JsxText the token *is* the whitespace, so use its full span.
+          const start = exprSpace ? child.getStart() : child.getFullStart();
+          const end = child.getEnd();
+          const { line } = sf.getLineAndCharacterOfPosition(start);
           if (TABLE_PARENTS.has(name)) {
-            findings.push({ file: rel, line: line + 1, kind: 'table', parent: name, start: child.getStart(), end: child.getEnd() });
-          } else if (asChild) {
-            findings.push({ file: rel, line: line + 1, kind: 'asChild', parent: name, start: child.getStart(), end: child.getEnd() });
+            findings.push({ file: rel, line: line + 1, kind: textSpace ? 'table-text' : 'table', parent: name, start, end });
+          } else if (asChild && exprSpace) {
+            // Same-line text between asChild children is already covered by the
+            // asChild-multi (Children.only) check below.
+            findings.push({ file: rel, line: line + 1, kind: 'asChild', parent: name, start, end });
           }
         }
 

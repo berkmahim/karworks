@@ -107,8 +107,8 @@ export function AdminCouponsPanel({
               
               <TableRow>
                 
-                <TableHead>Code</TableHead> <TableHead>Credits</TableHead>
-                <TableHead>Redeemed</TableHead> <TableHead>Status</TableHead>
+                <TableHead>Code</TableHead><TableHead>Credits</TableHead>
+                <TableHead>Redeemed</TableHead><TableHead>Status</TableHead>
                 <TableHead>Note</TableHead>
                 <TableHead className="text-right">Action</TableHead>
               </TableRow>
