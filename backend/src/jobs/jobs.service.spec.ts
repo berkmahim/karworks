@@ -12,6 +12,7 @@ import {
   JobInvitationStatus,
   JobPosting,
   JobVisibility,
+  JobWorkMode,
   Prisma,
   RecruiterCommunicationType,
   SequentialInterviewStatus,
@@ -48,6 +49,9 @@ function makeJob(overrides: Partial<JobPosting> = {}): JobPosting {
     createdByUserId: RECRUITER,
     title: 'Senior Frontend Engineer',
     companyName: 'Karworks',
+    location: 'Istanbul, Turkey',
+    workMode: JobWorkMode.HYBRID,
+    skills: ['React', 'TypeScript'],
     description: 'Build the product UI.',
     seniority: InterviewDifficulty.SENIOR,
     visibility: JobVisibility.PUBLIC,
@@ -318,6 +322,9 @@ describe('JobsService', () => {
         id: 'job_1',
         title: 'Senior Frontend Engineer',
         companyName: 'Karworks',
+        location: 'Istanbul, Turkey',
+        workMode: JobWorkMode.HYBRID,
+        skills: ['React', 'TypeScript'],
         description: 'Build the product UI.',
         seniority: InterviewDifficulty.SENIOR,
         visibility: JobVisibility.PUBLIC,
@@ -355,7 +362,9 @@ describe('JobsService', () => {
       prisma.jobPosting.count.mockResolvedValue(1);
 
       const result = await service.listPublicJobs({
-        search: 'frontend',
+        search: 'react remote istanbul',
+        location: 'Istanbul',
+        workMode: JobWorkMode.HYBRID,
         page: 1,
         pageSize: 20,
       });
@@ -365,6 +374,18 @@ describe('JobsService', () => {
           where: expect.objectContaining({
             visibility: JobVisibility.PUBLIC,
             status: 'ACTIVE',
+            workMode: JobWorkMode.HYBRID,
+            AND: expect.arrayContaining([
+              expect.objectContaining({
+                OR: expect.arrayContaining([
+                  { title: { contains: 'react', mode: 'insensitive' } },
+                  { skills: { hasSome: ['react', 'REACT', 'React'] } },
+                ]),
+              }),
+              expect.objectContaining({
+                location: { contains: 'Istanbul', mode: 'insensitive' },
+              }),
+            ]),
           }),
           take: 20,
         }),
@@ -374,6 +395,9 @@ describe('JobsService', () => {
           id: 'job_1',
           title: 'Senior Frontend Engineer',
           companyName: 'Karworks',
+          location: 'Istanbul, Turkey',
+          workMode: JobWorkMode.HYBRID,
+          skills: ['React', 'TypeScript'],
           open: true,
         }),
       ]);

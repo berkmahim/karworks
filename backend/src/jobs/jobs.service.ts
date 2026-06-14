@@ -8,18 +8,21 @@ import {
   AtsIntegration,
   CandidatePipelineStatus,
   CandidateCollaborationType,
+  Discipline,
   InterviewCategory,
   InterviewStatus,
   JobInvitation,
   JobInvitationStatus,
   JobPosting,
   JobVisibility,
+  JobWorkMode,
   Prisma,
   RecruiterCandidateCollaborationItem,
   RecruiterCommunication,
   RecruiterCommunicationType,
   RecruiterOrgSettings,
   SequentialInterviewStatus,
+  Specialization,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { retryOnUniqueConflict } from '../common/prisma/retry-on-unique-conflict';
@@ -119,6 +122,9 @@ type CandidateInvitationWithJob = JobInvitation & {
     | 'id'
     | 'title'
     | 'companyName'
+    | 'location'
+    | 'workMode'
+    | 'skills'
     | 'seniority'
     | 'stages'
     | 'status'
@@ -164,6 +170,9 @@ export class JobsService {
         createdByUserId,
         title: dto.title.trim(),
         companyName: dto.companyName?.trim() || null,
+        location: dto.location?.trim() || null,
+        workMode: dto.workMode ?? null,
+        skills: this.normalizeSkills(dto.skills ?? []),
         description: dto.description.trim(),
         seniority: dto.seniority,
         stages: dto.stages,
@@ -232,6 +241,11 @@ export class JobsService {
     if (dto.title !== undefined) data.title = dto.title.trim();
     if (dto.companyName !== undefined)
       data.companyName = dto.companyName?.trim() || null;
+    if (dto.location !== undefined)
+      data.location = dto.location?.trim() || null;
+    if (dto.workMode !== undefined) data.workMode = dto.workMode;
+    if (dto.skills !== undefined)
+      data.skills = this.normalizeSkills(dto.skills);
     if (dto.description !== undefined)
       data.description = dto.description.trim();
     if (dto.seniority !== undefined) data.seniority = dto.seniority;
@@ -319,6 +333,9 @@ export class JobsService {
       id: job.id,
       title: job.title,
       companyName: job.companyName,
+      location: job.location,
+      workMode: job.workMode,
+      skills: job.skills,
       description: job.description,
       seniority: job.seniority,
       visibility: job.visibility,
@@ -337,22 +354,25 @@ export class JobsService {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
     const search = query.search?.trim();
+    const location = query.location?.trim();
+    const searchTokenFilters = this.publicJobSearchFilters(search);
     const where: Prisma.JobPostingWhereInput = {
       visibility: JobVisibility.PUBLIC,
       status: 'ACTIVE',
       OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-      ...(search
+      ...(query.workMode ? { workMode: query.workMode } : {}),
+      ...(location
         ? {
             AND: [
+              ...(searchTokenFilters.length > 0 ? searchTokenFilters : []),
               {
-                OR: [
-                  { title: { contains: search, mode: 'insensitive' } },
-                  { companyName: { contains: search, mode: 'insensitive' } },
-                ],
+                location: { contains: location, mode: 'insensitive' },
               },
             ],
           }
-        : {}),
+        : searchTokenFilters.length > 0
+          ? { AND: searchTokenFilters }
+          : {}),
     };
     const [rows, total] = await Promise.all([
       this.prisma.jobPosting.findMany({
@@ -368,6 +388,9 @@ export class JobsService {
         id: job.id,
         title: job.title,
         companyName: job.companyName,
+        location: job.location,
+        workMode: job.workMode,
+        skills: job.skills,
         seniority: job.seniority,
         stages: job.stages,
         expiresAt: job.expiresAt,
@@ -485,6 +508,9 @@ export class JobsService {
             id: true,
             title: true,
             companyName: true,
+            location: true,
+            workMode: true,
+            skills: true,
             seniority: true,
             stages: true,
             status: true,
@@ -1418,6 +1444,9 @@ export class JobsService {
       createdByUserId: job.createdByUserId,
       title: job.title,
       companyName: job.companyName,
+      location: job.location,
+      workMode: job.workMode,
+      skills: job.skills,
       description: job.description,
       seniority: job.seniority,
       visibility: job.visibility,
@@ -1462,6 +1491,9 @@ export class JobsService {
       jobId: invitation.job.id,
       title: invitation.job.title,
       companyName: invitation.job.companyName,
+      location: invitation.job.location,
+      workMode: invitation.job.workMode,
+      skills: invitation.job.skills,
       seniority: invitation.job.seniority,
       stages: invitation.job.stages,
       status: invitation.status,
@@ -1483,6 +1515,100 @@ export class JobsService {
 
   private normalizeEmail(email: string): string {
     return email.trim().toLowerCase();
+  }
+
+  private normalizeSkills(skills: string[]): string[] {
+    return Array.from(
+      new Set(
+        skills
+          .map((skill) => skill.trim())
+          .filter((skill) => skill.length > 0)
+          .slice(0, 30),
+      ),
+    );
+  }
+
+  /**
+   * Builds a forgiving candidate-directory search. Each token must match at
+   * least one meaningful posting field, while tokens may match different
+   * fields (for example: "react remote istanbul").
+   */
+  private publicJobSearchFilters(
+    search?: string,
+  ): Prisma.JobPostingWhereInput[] {
+    if (!search) return [];
+    return this.searchTokens(search).map((token) => ({
+      OR: [
+        { title: { contains: token, mode: 'insensitive' } },
+        { companyName: { contains: token, mode: 'insensitive' } },
+        { location: { contains: token, mode: 'insensitive' } },
+        { description: { contains: token, mode: 'insensitive' } },
+        { language: { contains: token, mode: 'insensitive' } },
+        { codingLanguage: { contains: token, mode: 'insensitive' } },
+        { skills: { hasSome: this.skillSearchVariants(token) } },
+        ...this.enumSearchFilters(token),
+      ],
+    }));
+  }
+
+  private searchTokens(search: string): string[] {
+    return Array.from(
+      new Set(
+        search
+          .split(/[\s,;/|]+/)
+          .map((token) => token.trim())
+          .filter((token) => token.length >= 2)
+          .slice(0, 8),
+      ),
+    );
+  }
+
+  private skillSearchVariants(token: string): string[] {
+    const lower = token.toLowerCase();
+    const upper = token.toUpperCase();
+    const title = `${lower.slice(0, 1).toUpperCase()}${lower.slice(1)}`;
+    return Array.from(new Set([token, lower, upper, title]));
+  }
+
+  private enumSearchFilters(token: string): Prisma.JobPostingWhereInput[] {
+    const normalized = this.normalizeSearchLabel(token);
+    const workModes = Object.values(JobWorkMode).filter((value) =>
+      this.normalizeSearchLabel(value).includes(normalized),
+    );
+    const disciplines = Object.values(Discipline).filter((value) =>
+      this.normalizeSearchLabel(value).includes(normalized),
+    );
+    const specializations = Object.values(Specialization).filter((value) =>
+      this.normalizeSearchLabel(value).includes(normalized),
+    );
+
+    return [
+      ...(workModes.length > 0
+        ? [
+            {
+              workMode: { in: workModes },
+            } satisfies Prisma.JobPostingWhereInput,
+          ]
+        : []),
+      ...(disciplines.length > 0
+        ? [
+            {
+              discipline: { in: disciplines },
+            } satisfies Prisma.JobPostingWhereInput,
+          ]
+        : []),
+      ...(specializations.length > 0
+        ? [
+            {
+              specialization: { in: specializations },
+            } satisfies Prisma.JobPostingWhereInput,
+          ]
+        : []),
+    ];
+  }
+
+  private normalizeSearchLabel(value: string): string {
+    return value.toLowerCase().replace(/[^a-z0-9]/g, '');
   }
 
   private async sendJobInvitationEmail(

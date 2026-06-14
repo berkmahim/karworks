@@ -8,6 +8,8 @@
 
 ## ✅ Done
 
+- [x] Candidate job metadata and flexible search — added recruiter-authored location, work mode (`REMOTE`/`HYBRID`/`ON_SITE`), and skills to `JobPosting` with migration `20260614143000_add_job_location_work_mode`; exposed the fields on recruiter create/edit, recruiter job lists/details, candidate public job cards, private invitations, and shared-link setup; expanded `GET /public/jobs` with location/work-mode filters and tokenized multi-field search across title, company, location, description, skills, technical hints, and role type; documented the behavior in `docs/public-private-jobs.md`.
+
 - [x] Public/private job postings + candidate job browser — added `JobVisibility`, `JobInvitation`, migration `20260614130000_add_public_private_jobs`, public job directory API, private invitation allowlist/inbox APIs, private-job start enforcement in the sequential pipeline, recruiter visibility/invitation UI, protected candidate `/jobs` browser, sidebar/i18n entries, and `docs/public-private-jobs.md`.
 
 - [x] Dashboard monochrome accent system — moved the app/dashboard accent away from green by changing the centralized theme tokens in `frontend/app/globals.css` to a black-and-white preset, added semantic `success`/`warning`/`danger` color tokens, preserved the previous green direction behind `data-accent="green"`, and migrated dashboard/data-display green usages to token utilities (`text-success`, `bg-success/10`, `var(--chart-1)`) instead of hardcoded emerald classes. Documented in `docs/app-accent-token-system.md` and updated README design guidance.

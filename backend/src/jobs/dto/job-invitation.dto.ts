@@ -3,6 +3,7 @@ import {
   InterviewCategory,
   InterviewDifficulty,
   JobInvitationStatus,
+  JobWorkMode,
 } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
@@ -11,6 +12,7 @@ import {
   ArrayUnique,
   IsArray,
   IsEmail,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -38,14 +40,34 @@ export class InviteJobCandidatesDto {
 
 export class PublicJobListQueryDto {
   @ApiPropertyOptional({
-    description: 'Case-insensitive search across title and company name.',
-    example: 'frontend',
+    description:
+      'Flexible token search across title, company, location, description, skills, technical hints, and work mode.',
+    example: 'react remote istanbul',
     maxLength: 120,
   })
   @IsOptional()
   @IsString()
   @MaxLength(120)
   search?: string;
+
+  @ApiPropertyOptional({
+    description: 'Case-insensitive location filter.',
+    example: 'Istanbul',
+    maxLength: 120,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  location?: string;
+
+  @ApiPropertyOptional({
+    enum: JobWorkMode,
+    description: 'Filter by remote, hybrid, or on-site roles.',
+    example: JobWorkMode.REMOTE,
+  })
+  @IsOptional()
+  @IsEnum(JobWorkMode)
+  workMode?: JobWorkMode;
 
   @ApiPropertyOptional({ default: 1, minimum: 1 })
   @IsOptional()
@@ -82,6 +104,10 @@ export class CandidateInvitationDto {
   @ApiProperty() jobId: string;
   @ApiProperty() title: string;
   @ApiPropertyOptional({ nullable: true }) companyName: string | null;
+  @ApiPropertyOptional({ nullable: true }) location: string | null;
+  @ApiPropertyOptional({ enum: JobWorkMode, nullable: true })
+  workMode: JobWorkMode | null;
+  @ApiProperty({ type: [String] }) skills: string[];
   @ApiProperty({ enum: InterviewDifficulty }) seniority: InterviewDifficulty;
   @ApiProperty({ enum: InterviewCategory, isArray: true })
   stages: InterviewCategory[];

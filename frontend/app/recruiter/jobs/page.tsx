@@ -31,6 +31,7 @@ import {
   fetchJobs,
   INTERVIEW_CATEGORY_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
+  JOB_WORK_MODE_LABELS,
   type JobPosting,
 } from "@/lib/api"; /** * `/recruiter/jobs` — organization-scoped posting list. The backend enforces * recruiter role + active Clerk org; this page only renders the returned rows. */
 export default async function RecruiterJobsPage() {
@@ -270,9 +271,23 @@ function JobRow({ job }: { job: JobPosting }) {
         <div className="mt-1 max-w-md truncate text-xs text-muted-foreground">
           {" "}
           {job.companyName ? `${job.companyName} · ` : ""}
+          {job.location ? `${job.location} · ` : ""}
+          {job.workMode ? `${JOB_WORK_MODE_LABELS[job.workMode]} · ` : ""}
           {job.visibility === "PRIVATE" ? "Invite-only" : "Public listing"} ·{" "}
           {job.description}{" "}
         </div>{" "}
+        {job.skills.length > 0 && (
+          <div className="mt-2 flex max-w-md flex-wrap gap-1">
+            {job.skills.slice(0, 4).map((skill) => (
+              <span
+                key={skill}
+                className="border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+              >
+                {skill}
+              </span>
+            ))}
+          </div>
+        )}
       </TableCell>
       <TableCell>{INTERVIEW_DIFFICULTY_LABELS[job.seniority]}</TableCell>
       <TableCell>

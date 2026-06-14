@@ -22,6 +22,7 @@ import {
   DISCIPLINE_LABELS,
   INTERVIEW_CATEGORY_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
+  JOB_WORK_MODE_LABELS,
   SPECIALIZATIONS_BY_DISCIPLINE,
   SPECIALIZATION_LABELS,
   type CodingLanguage,
@@ -31,6 +32,7 @@ import {
   type JobStage,
   type JobTemplate,
   type JobVisibility,
+  type JobWorkMode,
   type ScorecardCriterion,
   type Specialization,
 } from "@/lib/api";
@@ -43,6 +45,7 @@ const DIFFICULTY_OPTIONS: InterviewDifficulty[] = [
   "STAFF",
 ];
 const LANGUAGE_OPTIONS = ["English", "Turkish", "German", "French", "Spanish"];
+const WORK_MODE_OPTIONS: JobWorkMode[] = ["REMOTE", "HYBRID", "ON_SITE"];
 const CODING_LANGUAGE_OPTIONS: CodingLanguage[] = [
   "javascript",
   "typescript",
@@ -98,6 +101,11 @@ export function JobForm({
   const isEdit = job !== undefined;
   const [title, setTitle] = useState(job?.title ?? "");
   const [companyName, setCompanyName] = useState(job?.companyName ?? "");
+  const [location, setLocation] = useState(job?.location ?? "");
+  const [workMode, setWorkMode] = useState<JobWorkMode | "">(
+    job?.workMode ?? "",
+  );
+  const [skills, setSkills] = useState((job?.skills ?? []).join(", "));
   const [description, setDescription] = useState(job?.description ?? "");
   const [seniority, setSeniority] = useState<InterviewDifficulty>(
     job?.seniority ?? "MID",
@@ -195,6 +203,9 @@ export function JobForm({
       const payload = {
         title: title.trim(),
         companyName: companyName.trim() || undefined,
+        location: location.trim() || undefined,
+        workMode: workMode || undefined,
+        skills: parseSkillList(skills),
         description: description.trim(),
         seniority,
         visibility,
@@ -289,6 +300,56 @@ export function JobForm({
             Shown on candidate job cards. Leave blank to show only the role.
           </p>
         </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="location">Location</Label>
+          <Input
+            id="location"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            placeholder="Istanbul, Turkey"
+            maxLength={160}
+          />
+          <p className="text-xs text-muted-foreground">
+            Candidate-facing city, country, region, or timezone label.
+          </p>
+        </div>
+      </div>
+      <div className="grid gap-4 md:grid-cols-[0.75fr_1fr]">
+        <div className="flex flex-col gap-2">
+          <Label>Work mode</Label>
+          <Select
+            value={workMode || "UNSPECIFIED"}
+            onValueChange={(value) =>
+              setWorkMode(value === "UNSPECIFIED" ? "" : (value as JobWorkMode))
+            }
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Choose work mode" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="UNSPECIFIED">Not specified</SelectItem>
+              {WORK_MODE_OPTIONS.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {JOB_WORK_MODE_LABELS[option]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="skills">Skills and keywords</Label>
+          <Input
+            id="skills"
+            value={skills}
+            onChange={(e) => setSkills(e.target.value)}
+            placeholder="React, TypeScript, GraphQL"
+          />
+          <p className="text-xs text-muted-foreground">
+            Used by candidate search and shown on public job cards.
+          </p>
+        </div>
+      </div>
+      <div className="grid gap-4">
         <div className="flex flex-col gap-2">
           <Label>Posting visibility</Label>
           <div className="grid grid-cols-2 gap-2">
@@ -800,4 +861,15 @@ function parseEmailList(value: string): string[] {
         .filter(Boolean),
     ),
   );
+}
+
+function parseSkillList(value: string): string[] {
+  return Array.from(
+    new Set(
+      value
+        .split(/[\n,;]+/)
+        .map((skill) => skill.trim())
+        .filter(Boolean),
+    ),
+  ).slice(0, 30);
 }

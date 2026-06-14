@@ -24,6 +24,7 @@ import {
   fetchRecruiterRadarComparison,
   INTERVIEW_CATEGORY_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
+  JOB_WORK_MODE_LABELS,
 } from "@/lib/api"; /** * Recruiter job detail page. It is the filtered candidate workspace behind * the postings table: one posting, all candidate pipelines tagged to it, and * direct links into each candidate's detailed scorecard. */
 export default async function RecruiterJobDetailPage({
   params,
@@ -122,6 +123,26 @@ export default async function RecruiterJobDetailPage({
               {job.companyName}
             </p>
           )}
+          <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+            {job.location && (
+              <span className="border border-border px-2.5 py-1">
+                {job.location}
+              </span>
+            )}
+            {job.workMode && (
+              <span className="border border-border px-2.5 py-1">
+                {JOB_WORK_MODE_LABELS[job.workMode]}
+              </span>
+            )}
+            {job.skills.slice(0, 8).map((skill) => (
+              <span
+                key={skill}
+                className="border border-border px-2.5 py-1 font-mono text-[11px]"
+              >
+                {skill}
+              </span>
+            ))}
+          </div>
           <p className="mt-5 max-w-4xl whitespace-pre-line text-sm leading-6 text-muted-foreground">
             {" "}
             {job.description}{" "}

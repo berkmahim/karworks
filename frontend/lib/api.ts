@@ -1226,6 +1226,12 @@ export const INTERVIEW_DIFFICULTY_LABELS: Record<InterviewDifficulty, string> =
     STAFF: "Staff / Principal",
   };
 
+export const JOB_WORK_MODE_LABELS: Record<JobWorkMode, string> = {
+  REMOTE: "Remote",
+  HYBRID: "Hybrid",
+  ON_SITE: "On-site",
+};
+
 /**
  * One-line description of what each level means in industry terms. Surfaced
  * on the picker so candidates know what they're committing to without
@@ -2777,6 +2783,7 @@ export async function startCandidateJobPostInterview(
 /** Interview stages a recruiter may put on a posting (subset of categories). */
 export type JobStage = "HR" | "TECHNICAL" | "LIVE_CODING";
 export type JobVisibility = "PUBLIC" | "PRIVATE";
+export type JobWorkMode = "REMOTE" | "HYBRID" | "ON_SITE";
 export type JobInvitationStatus = "PENDING" | "ACCEPTED" | "REVOKED";
 
 export interface ScorecardCriterion {
@@ -2800,6 +2807,9 @@ export interface JobPosting {
   createdByUserId: string;
   title: string;
   companyName: string | null;
+  location: string | null;
+  workMode: JobWorkMode | null;
+  skills: string[];
   description: string;
   seniority: InterviewDifficulty;
   visibility: JobVisibility;
@@ -2823,6 +2833,9 @@ export interface PublicJob {
   id: string;
   title: string;
   companyName: string | null;
+  location: string | null;
+  workMode: JobWorkMode | null;
+  skills: string[];
   description: string;
   seniority: InterviewDifficulty;
   visibility: JobVisibility;
@@ -2838,6 +2851,9 @@ export interface PublicJobListItem {
   id: string;
   title: string;
   companyName: string | null;
+  location: string | null;
+  workMode: JobWorkMode | null;
+  skills: string[];
   seniority: InterviewDifficulty;
   stages: JobStage[];
   expiresAt: string | null;
@@ -2870,6 +2886,9 @@ export interface CandidateJobInvitation {
   jobId: string;
   title: string;
   companyName: string | null;
+  location: string | null;
+  workMode: JobWorkMode | null;
+  skills: string[];
   seniority: InterviewDifficulty;
   stages: JobStage[];
   status: JobInvitationStatus;
@@ -3101,6 +3120,9 @@ export interface CalendarFreeBusy {
 export interface CreateJobInput {
   title: string;
   companyName?: string;
+  location?: string;
+  workMode?: JobWorkMode;
+  skills?: string[];
   description: string;
   seniority: InterviewDifficulty;
   visibility?: JobVisibility;
@@ -3216,10 +3238,18 @@ export async function fetchPublicJob(id: string): Promise<PublicJob | null> {
 }
 
 export async function fetchPublicJobsList(
-  params: { search?: string; page?: number; pageSize?: number } = {},
+  params: {
+    search?: string;
+    location?: string;
+    workMode?: JobWorkMode;
+    page?: number;
+    pageSize?: number;
+  } = {},
 ): Promise<PublicJobListPage> {
   const query = new URLSearchParams();
   if (params.search) query.set("search", params.search);
+  if (params.location) query.set("location", params.location);
+  if (params.workMode) query.set("workMode", params.workMode);
   if (params.page) query.set("page", String(params.page));
   if (params.pageSize) query.set("pageSize", String(params.pageSize));
   const suffix = query.size > 0 ? `?${query.toString()}` : "";

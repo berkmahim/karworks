@@ -16,7 +16,11 @@ magic links keep working during pre-launch.
 
 - `visibility JobVisibility @default(PUBLIC)`
 - `companyName String?`
+- `location String?`
+- `workMode JobWorkMode?` (`REMOTE`, `HYBRID`, `ON_SITE`)
+- `skills String[] @default([])`
 - `@@index([visibility, status])`
+- `@@index([workMode])`
 
 `JobInvitation` stores the private allowlist and candidate inbox state:
 
@@ -31,7 +35,16 @@ magic links keep working during pre-launch.
 Public:
 
 - `GET /public/jobs/:id`: direct magic-link card projection.
-- `GET /public/jobs?search=&page=&pageSize=`: open public directory listing.
+- `GET /public/jobs?search=&location=&workMode=&page=&pageSize=`: open public
+  directory listing.
+
+Public directory search is deliberately flexible: the backend tokenizes the
+`search` string and lets each token match any relevant field, including title,
+company, location, description, recruiter-authored skills, language, coding
+language, discipline, specialization, and work mode. Structured filters are
+applied separately: `location` is a case-insensitive substring filter and
+`workMode` is an enum filter. This keeps candidate searches like
+`react remote istanbul` useful even when job titles vary.
 
 Recruiter:
 
@@ -63,13 +76,15 @@ Candidate:
 
 - `/jobs` is protected and appears in the candidate sidebar as Browse Jobs.
 - The page has an invited-private section and an open-public section.
+- Public jobs can be filtered by free-text search, location, and work mode.
+- Job cards show company, location, work mode, stages, seniority, and skills.
 - Both link into the existing `/interview/sequential/setup?jobId=...` apply
   page.
 
 Recruiter:
 
-- The job form includes `Public` / `Private`, company name, and initial private
-  invite emails.
+- The job form includes company name, location, work mode, skills, `Public` /
+  `Private`, and initial private invite emails.
 - Public jobs keep the copy-link and bulk-invite path.
 - Private job detail pages show an invitation allowlist panel with add/revoke
   actions and do not present copy-link as the primary sharing action.

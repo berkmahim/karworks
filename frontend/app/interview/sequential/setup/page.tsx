@@ -16,6 +16,7 @@ import {
   fetchPublicJob,
   INTERVIEW_CATEGORY_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
+  JOB_WORK_MODE_LABELS,
 } from "@/lib/api"; /** * Public recruiter magic-link landing: * `/interview/sequential/setup?jobId=<uuid>`. * * The job details render before authentication via `GET /public/jobs/:id`. * Starting the pipeline still requires Clerk sign-in because the created * SequentialInterview must be owned by a candidate. */
 export default async function SequentialJobSetupPage({
   searchParams,
@@ -83,6 +84,26 @@ export default async function SequentialJobSetupPage({
                   {job.companyName}
                 </p>
               )}
+              <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                {job.location && (
+                  <span className="border border-border px-2.5 py-1">
+                    {job.location}
+                  </span>
+                )}
+                {job.workMode && (
+                  <span className="border border-border px-2.5 py-1">
+                    {JOB_WORK_MODE_LABELS[job.workMode]}
+                  </span>
+                )}
+                {job.skills.slice(0, 8).map((skill) => (
+                  <span
+                    key={skill}
+                    className="border border-border px-2.5 py-1 font-mono text-[11px]"
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
               {job.visibility === "PRIVATE" && (
                 <p className="mt-4 border border-border bg-muted/30 p-3 text-sm leading-6 text-muted-foreground">
                   This posting is invitation-only. You can read the role

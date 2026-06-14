@@ -1,27 +1,50 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { auth } from "@clerk/nextjs/server";
-import { ArrowRight, BriefcaseBusiness, Lock, Search } from "lucide-react";
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  Lock,
+  MapPin,
+  Search,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   fetchCandidateInvitations,
   fetchPublicJobsList,
   INTERVIEW_CATEGORY_LABELS,
   INTERVIEW_DIFFICULTY_LABELS,
+  JOB_WORK_MODE_LABELS,
   type CandidateJobInvitation,
+  type JobWorkMode,
   type PublicJobListItem,
 } from "@/lib/api";
+
+const WORK_MODE_FILTERS: JobWorkMode[] = ["REMOTE", "HYBRID", "ON_SITE"];
 
 export default async function CandidateJobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string }>;
+  searchParams: Promise<{
+    search?: string;
+    location?: string;
+    workMode?: JobWorkMode;
+  }>;
 }) {
-  const [{ search }, { getToken }] = await Promise.all([searchParams, auth()]);
+  const [{ search, location, workMode }, { getToken }] = await Promise.all([
+    searchParams,
+    auth(),
+  ]);
+  const normalizedWorkMode = isJobWorkMode(workMode) ? workMode : undefined;
   const token = await getToken();
   const [invitations, publicJobs] = await Promise.all([
     token ? fetchCandidateInvitations(token) : Promise.resolve([]),
-    fetchPublicJobsList({ search, pageSize: 24 }),
+    fetchPublicJobsList({
+      search,
+      location,
+      workMode: normalizedWorkMode,
+      pageSize: 24,
+    }),
   ]);
 
   return (
@@ -62,16 +85,40 @@ export default async function CandidateJobsPage({
             title="Open positions"
             detail={`${publicJobs.total} public posting${publicJobs.total === 1 ? "" : "s"}`}
           />
-          <form className="flex w-full gap-2 md:w-[360px]">
-            <label className="relative flex-1">
+          <form className="grid w-full gap-2 md:w-[640px] md:grid-cols-[1fr_180px_150px_auto]">
+            <label className="relative">
               <span className="sr-only">Search jobs</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 name="search"
                 defaultValue={search ?? ""}
-                placeholder="Search title or company"
+                placeholder="Search title, skills, company"
                 className="h-10 w-full rounded-sm border border-input bg-background pl-9 pr-3 text-sm outline-none focus:border-ring"
               />
+            </label>
+            <label>
+              <span className="sr-only">Filter by location</span>
+              <input
+                name="location"
+                defaultValue={location ?? ""}
+                placeholder="Location"
+                className="h-10 w-full rounded-sm border border-input bg-background px-3 text-sm outline-none focus:border-ring"
+              />
+            </label>
+            <label>
+              <span className="sr-only">Filter by work mode</span>
+              <select
+                name="workMode"
+                defaultValue={normalizedWorkMode ?? ""}
+                className="h-10 w-full rounded-sm border border-input bg-background px-3 text-sm outline-none focus:border-ring"
+              >
+                <option value="">Any mode</option>
+                {WORK_MODE_FILTERS.map((option) => (
+                  <option key={option} value={option}>
+                    {JOB_WORK_MODE_LABELS[option]}
+                  </option>
+                ))}
+              </select>
             </label>
             <Button type="submit" variant="outline">
               Search
@@ -110,6 +157,9 @@ function InvitationRow({
     <JobShell
       title={invitation.title}
       companyName={invitation.companyName}
+      location={invitation.location}
+      workMode={invitation.workMode}
+      skills={invitation.skills}
       seniority={invitation.seniority}
       stages={invitation.stages}
       statusLabel={invitation.status}
@@ -125,6 +175,9 @@ function PublicJobRow({ job }: { job: PublicJobListItem }) {
     <JobShell
       title={job.title}
       companyName={job.companyName}
+      location={job.location}
+      workMode={job.workMode}
+      skills={job.skills}
       seniority={job.seniority}
       stages={job.stages}
       statusLabel="PUBLIC"
@@ -138,6 +191,9 @@ function PublicJobRow({ job }: { job: PublicJobListItem }) {
 function JobShell({
   title,
   companyName,
+  location,
+  workMode,
+  skills,
   seniority,
   stages,
   statusLabel,
@@ -147,6 +203,9 @@ function JobShell({
 }: {
   title: string;
   companyName: string | null;
+  location: string | null;
+  workMode: JobWorkMode | null;
+  skills: string[];
   seniority: string;
   stages: string[];
   statusLabel: string;
@@ -174,6 +233,19 @@ function JobShell({
             {companyName}
           </p>
         )}
+        <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+          {location && (
+            <span className="inline-flex items-center gap-1 border border-border px-2 py-1">
+              <MapPin className="h-3.5 w-3.5" />
+              {location}
+            </span>
+          )}
+          {workMode && (
+            <span className="border border-border px-2 py-1">
+              {JOB_WORK_MODE_LABELS[workMode]}
+            </span>
+          )}
+        </div>
         <p className="mt-3 text-xs text-muted-foreground">
           {stages
             .map(
@@ -184,6 +256,18 @@ function JobShell({
             )
             .join(" · ")}
         </p>
+        {skills.length > 0 && (
+          <p className="mt-3 flex flex-wrap gap-1.5">
+            {skills.slice(0, 6).map((skill) => (
+              <span
+                key={skill}
+                className="border border-border px-2 py-1 font-mono text-[11px] text-muted-foreground"
+              >
+                {skill}
+              </span>
+            ))}
+          </p>
+        )}
       </div>
       <Button
         asChild={!disabled}
@@ -207,5 +291,12 @@ function EmptyState({ text }: { text: string }) {
     <div className="border border-dashed border-border bg-muted/20 p-6 text-sm text-muted-foreground">
       {text}
     </div>
+  );
+}
+
+function isJobWorkMode(value: unknown): value is JobWorkMode {
+  return (
+    typeof value === "string" &&
+    WORK_MODE_FILTERS.includes(value as JobWorkMode)
   );
 }

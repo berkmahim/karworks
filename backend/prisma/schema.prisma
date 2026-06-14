@@ -76,6 +76,12 @@ enum JobVisibility {
   PRIVATE
 }
 
+enum JobWorkMode {
+  REMOTE
+  HYBRID
+  ON_SITE
+}
+
 enum JobInvitationStatus {
   PENDING
   ACCEPTED
@@ -396,6 +402,13 @@ model JobPosting {
   /// Candidate-facing hiring company label. Kept on the posting so public
   /// directory cards do not depend on Clerk organization name resolution.
   companyName       String?
+  /// Candidate-facing role location. Free text so recruiters can write
+  /// city/country/region labels without us owning a geography taxonomy.
+  location          String?
+  /// Candidate-facing workplace expectation for filtering public postings.
+  workMode          JobWorkMode?
+  /// Recruiter-authored searchable role keywords, technologies, and skills.
+  skills            String[]            @default([])
   /// Free-text job description. Propagated to every interview stage's
   /// dynamic variables (the agent prompt reads the first ~1500 chars).
   description       String              @db.Text
@@ -439,6 +452,7 @@ model JobPosting {
   @@index([clerkOrgId, status])
   /// Candidate directory: active, public postings ordered by freshness.
   @@index([visibility, status])
+  @@index([workMode])
 }
 
 model JobInvitation {

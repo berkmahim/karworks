@@ -4,6 +4,7 @@ import {
   InterviewCategory,
   InterviewDifficulty,
   JobVisibility,
+  JobWorkMode,
   Prisma,
   Specialization,
 } from '@prisma/client';
@@ -20,6 +21,10 @@ export class JobResponseDto {
   createdByUserId: string;
   @ApiProperty() title: string;
   @ApiPropertyOptional({ nullable: true }) companyName: string | null;
+  @ApiPropertyOptional({ nullable: true }) location: string | null;
+  @ApiPropertyOptional({ enum: JobWorkMode, nullable: true })
+  workMode: JobWorkMode | null;
+  @ApiProperty({ type: [String] }) skills: string[];
   @ApiProperty() description: string;
   @ApiProperty({ enum: InterviewDifficulty }) seniority: InterviewDifficulty;
   @ApiProperty({ enum: JobVisibility }) visibility: JobVisibility;
@@ -66,6 +71,10 @@ export class PublicJobResponseDto {
   @ApiProperty() id: string;
   @ApiProperty() title: string;
   @ApiPropertyOptional({ nullable: true }) companyName: string | null;
+  @ApiPropertyOptional({ nullable: true }) location: string | null;
+  @ApiPropertyOptional({ enum: JobWorkMode, nullable: true })
+  workMode: JobWorkMode | null;
+  @ApiProperty({ type: [String] }) skills: string[];
   @ApiProperty() description: string;
   @ApiProperty({ enum: InterviewDifficulty }) seniority: InterviewDifficulty;
   @ApiProperty({ enum: JobVisibility }) visibility: JobVisibility;
@@ -88,6 +97,10 @@ export class PublicJobListItemDto {
   @ApiProperty() id: string;
   @ApiProperty() title: string;
   @ApiPropertyOptional({ nullable: true }) companyName: string | null;
+  @ApiPropertyOptional({ nullable: true }) location: string | null;
+  @ApiPropertyOptional({ enum: JobWorkMode, nullable: true })
+  workMode: JobWorkMode | null;
+  @ApiProperty({ type: [String] }) skills: string[];
   @ApiProperty({ enum: InterviewDifficulty }) seniority: InterviewDifficulty;
   @ApiProperty({ enum: InterviewCategory, isArray: true })
   stages: InterviewCategory[];

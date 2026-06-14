@@ -4,6 +4,7 @@ import {
   InterviewCategory,
   InterviewDifficulty,
   JobVisibility,
+  JobWorkMode,
   Specialization,
 } from '@prisma/client';
 import {
@@ -159,6 +160,41 @@ export class CreateJobDto {
   @IsString()
   @MaxLength(160)
   companyName?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Candidate-facing role location label, such as city, region, country, or timezone.',
+    example: 'Istanbul, Turkey',
+    maxLength: 160,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  location?: string;
+
+  @ApiPropertyOptional({
+    enum: JobWorkMode,
+    description: 'Workplace expectation used for candidate-side filtering.',
+    example: JobWorkMode.HYBRID,
+  })
+  @IsOptional()
+  @IsEnum(JobWorkMode)
+  workMode?: JobWorkMode;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Searchable role skills, tools, and keywords shown on candidate job cards.',
+    example: ['React', 'TypeScript', 'GraphQL'],
+    maxItems: 30,
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MaxLength(80, { each: true })
+  skills?: string[];
 
   @ApiProperty({
     description:
