@@ -231,6 +231,7 @@ function makeMockSession(
     sequentialInterviewId: null,
     sequentialStage: null,
     selectedProblemIds: [],
+    hasConversation: false,
     createdAt: "2026-01-01T00:00:00Z",
     ...overrides,
   };

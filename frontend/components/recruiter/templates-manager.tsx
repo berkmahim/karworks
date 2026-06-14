@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ClipboardCheck,
   FileText,
   Loader2,
   Mail,
@@ -37,17 +38,26 @@ import {
 } from "@/components/ui/data-display";
 import { cn } from "@/lib/utils";
 import {
+  createAiUsageScenarioAction,
   createEmailTemplateAction,
+  createEnglishMcqQuestionAction,
   createJobTemplateAction,
   createQuestionBankItemAction,
+  deleteAiUsageScenarioAction,
   deleteEmailTemplateAction,
+  deleteEnglishMcqQuestionAction,
   deleteJobTemplateAction,
   deleteQuestionBankItemAction,
+  updateAiUsageScenarioAction,
   updateEmailTemplateAction,
+  updateEnglishMcqQuestionAction,
   updateJobTemplateAction,
   updateQuestionBankItemAction,
 } from "@/app/actions/templates";
 import {
+  type AiUsageScenarioKind,
+  type AuthoredAiUsageScenario,
+  type AuthoredEnglishMcqQuestion,
   CODING_LANGUAGE_LABELS,
   DISCIPLINE_LABELS,
   INTERVIEW_CATEGORY_LABELS,
@@ -65,7 +75,13 @@ import {
   type RecruiterCommunicationType,
   type Specialization,
 } from "@/lib/api";
-const STAGE_OPTIONS: JobStage[] = ["HR", "TECHNICAL", "LIVE_CODING"];
+const STAGE_OPTIONS: JobStage[] = [
+  "HR",
+  "TECHNICAL",
+  "AI_USAGE",
+  "ENGLISH_PROFICIENCY",
+  "LIVE_CODING",
+];
 const DIFFICULTY_OPTIONS: InterviewDifficulty[] = [
   "INTERN",
   "JUNIOR",
@@ -94,6 +110,8 @@ const DISCIPLINES: Discipline[] = [
 const QUESTION_CATEGORIES: InterviewCategory[] = [
   "HR",
   "TECHNICAL",
+  "AI_USAGE",
+  "ENGLISH_PROFICIENCY",
   "LIVE_CODING",
 ];
 const EMAIL_TEMPLATE_TYPES: RecruiterCommunicationType[] = [
@@ -115,18 +133,31 @@ const EMAIL_TEMPLATE_TOKENS = [
   "{{candidateEmail}}",
   "{{link}}",
 ];
+const AI_USAGE_KIND_LABELS: Record<AiUsageScenarioKind, string> = {
+  PROMPT_AUTHORING: "Prompt authoring",
+  BUG_GUIDANCE: "Bug guidance",
+};
+const AI_USAGE_KIND_OPTIONS: AiUsageScenarioKind[] = [
+  "PROMPT_AUTHORING",
+  "BUG_GUIDANCE",
+];
 type Tab =
   | "templates"
   | "questions"
-  | "emails"; /** * Recruiter management surface for reusable job-posting blueprints and the * interview question bank. Two tabs share a layout; each is a list with * create/edit dialogs and inline delete. All writes route through server * actions that re-validate `/recruiter/templates`. */
+  | "emails"
+  | "assessments"; /** * Recruiter management surface for reusable job-posting blueprints and the * interview question bank. Two tabs share a layout; each is a list with * create/edit dialogs and inline delete. All writes route through server * actions that re-validate `/recruiter/templates`. */
 export function TemplatesManager({
   templates,
   questions,
   emailTemplates,
+  aiUsageScenarios,
+  englishQuestions,
 }: {
   templates: JobTemplate[];
   questions: QuestionBankItem[];
   emailTemplates: EmailTemplate[];
+  aiUsageScenarios: AuthoredAiUsageScenario[];
+  englishQuestions: AuthoredEnglishMcqQuestion[];
 }) {
   const [tab, setTab] = useState<Tab>("templates");
   return (
@@ -155,13 +186,25 @@ export function TemplatesManager({
           label="Email templates"
           count={emailTemplates.length}
         />{" "}
+        <TabButton
+          active={tab === "assessments"}
+          onClick={() => setTab("assessments")}
+          icon={<ClipboardCheck className="h-4 w-4" />}
+          label="Assessments"
+          count={aiUsageScenarios.length + englishQuestions.length}
+        />{" "}
       </div>{" "}
       {tab === "templates" ? (
         <JobTemplatesPanel templates={templates} />
       ) : tab === "questions" ? (
         <QuestionBankPanel questions={questions} />
-      ) : (
+      ) : tab === "emails" ? (
         <EmailTemplatesPanel templates={emailTemplates} />
+      ) : (
+        <AssessmentContentPanel
+          aiUsageScenarios={aiUsageScenarios}
+          englishQuestions={englishQuestions}
+        />
       )}{" "}
     </div>
   );
@@ -1208,6 +1251,542 @@ function QuestionDialog({
           </div>{" "}
         </div>{" "}
       </DialogContent>{" "}
+    </Dialog>
+  );
+}
+// ── Assessment content ──────────────────────────────────────────────────────
+function AssessmentContentPanel({
+  aiUsageScenarios,
+  englishQuestions,
+}: {
+  aiUsageScenarios: AuthoredAiUsageScenario[];
+  englishQuestions: AuthoredEnglishMcqQuestion[];
+}) {
+  const [editingAi, setEditingAi] = useState<AuthoredAiUsageScenario | null>(
+    null,
+  );
+  const [creatingAi, setCreatingAi] = useState(false);
+  const [editingEnglish, setEditingEnglish] =
+    useState<AuthoredEnglishMcqQuestion | null>(null);
+  const [creatingEnglish, setCreatingEnglish] = useState(false);
+
+  return (
+    <DataPanel>
+      <DataPanelHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <DataPanelTitle
+          eyebrow="Authored"
+          title="Typed assessment content"
+          description="Org-owned AI Usage scenarios and English MCQ questions."
+          hint="Curated platform content remains available automatically. Authored rows are added to the same selection pool for your organization's candidate pipelines."
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={() => setCreatingAi(true)}
+          >
+            <Plus className="h-4 w-4" /> AI scenario
+          </Button>
+          <Button className="gap-2" onClick={() => setCreatingEnglish(true)}>
+            <Plus className="h-4 w-4" /> English MCQ
+          </Button>
+        </div>
+      </DataPanelHeader>
+
+      <div className="grid border-t border-border lg:grid-cols-2">
+        <section className="border-b border-border lg:border-b-0 lg:border-r">
+          <div className="border-b border-border px-6 py-4">
+            <h3 className="text-sm font-semibold text-foreground">
+              AI Usage scenarios
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Typed tasks that measure prompt framing, iteration, and
+              validation.
+            </p>
+          </div>
+          {aiUsageScenarios.length === 0 ? (
+            <EmptyState
+              icon={<ClipboardCheck className="h-5 w-5" />}
+              title="No AI scenarios yet"
+              description="Create a scenario to extend the AI Usage assessment beyond the curated set."
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {aiUsageScenarios.map((scenario) => (
+                <li
+                  key={scenario.id}
+                  className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-start sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground">
+                      {scenario.title}
+                    </p>
+                    <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">
+                      {scenario.brief}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <Badge variant="secondary">
+                        {AI_USAGE_KIND_LABELS[scenario.kind]}
+                      </Badge>
+                      <Badge variant="outline">
+                        {INTERVIEW_DIFFICULTY_LABELS[scenario.difficulty]}
+                      </Badge>
+                      <Badge variant="ghost">
+                        {scenario.tasks.length} task
+                        {scenario.tasks.length === 1 ? "" : "s"}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      aria-label={`Edit ${scenario.title}`}
+                      onClick={() => setEditingAi(scenario)}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <DeleteButton
+                      label={`Delete ${scenario.title}`}
+                      onConfirm={() => deleteAiUsageScenarioAction(scenario.id)}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section>
+          <div className="border-b border-border px-6 py-4">
+            <h3 className="text-sm font-semibold text-foreground">
+              English MCQ questions
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Written English checks paired with the required spoken assessment.
+            </p>
+          </div>
+          {englishQuestions.length === 0 ? (
+            <EmptyState
+              icon={<MessageSquareText className="h-5 w-5" />}
+              title="No English MCQs yet"
+              description="Add organization-specific technical-English questions for the MCQ step."
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {englishQuestions.map((question) => (
+                <li
+                  key={question.id}
+                  className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-start sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground">
+                      {question.prompt}
+                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Correct: {question.options[question.correctIndex] ?? "—"}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {question.skill && (
+                        <Badge variant="secondary">{question.skill}</Badge>
+                      )}
+                      {question.difficulty && (
+                        <Badge variant="outline">
+                          {INTERVIEW_DIFFICULTY_LABELS[question.difficulty]}
+                        </Badge>
+                      )}
+                      <Badge variant="ghost">
+                        {question.options.length} options
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      aria-label="Edit English question"
+                      onClick={() => setEditingEnglish(question)}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <DeleteButton
+                      label="Delete English question"
+                      onConfirm={() =>
+                        deleteEnglishMcqQuestionAction(question.id)
+                      }
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {creatingAi && (
+        <AiUsageScenarioDialog onClose={() => setCreatingAi(false)} />
+      )}
+      {editingAi && (
+        <AiUsageScenarioDialog
+          scenario={editingAi}
+          onClose={() => setEditingAi(null)}
+        />
+      )}
+      {creatingEnglish && (
+        <EnglishQuestionDialog onClose={() => setCreatingEnglish(false)} />
+      )}
+      {editingEnglish && (
+        <EnglishQuestionDialog
+          question={editingEnglish}
+          onClose={() => setEditingEnglish(null)}
+        />
+      )}
+    </DataPanel>
+  );
+}
+
+function tasksToText(tasks: AuthoredAiUsageScenario["tasks"]): string {
+  return tasks.map((task) => `${task.id} | ${task.prompt}`).join("\n");
+}
+
+function parseTasks(text: string): AuthoredAiUsageScenario["tasks"] {
+  return text
+    .split("\n")
+    .map((line, index) => {
+      const trimmed = line.trim();
+      if (!trimmed) return null;
+      const separatorIndex = trimmed.indexOf("|");
+      if (separatorIndex === -1) {
+        return {
+          id: `task-${index + 1}`,
+          prompt: trimmed,
+        };
+      }
+      const id = trimmed.slice(0, separatorIndex).trim() || `task-${index + 1}`;
+      const prompt = trimmed.slice(separatorIndex + 1).trim();
+      if (!prompt) return null;
+      return { id, prompt };
+    })
+    .filter(
+      (task): task is AuthoredAiUsageScenario["tasks"][number] => task !== null,
+    );
+}
+
+function AiUsageScenarioDialog({
+  scenario,
+  onClose,
+}: {
+  scenario?: AuthoredAiUsageScenario;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const isEdit = scenario !== undefined;
+  const [title, setTitle] = useState(scenario?.title ?? "");
+  const [brief, setBrief] = useState(scenario?.brief ?? "");
+  const [kind, setKind] = useState<AiUsageScenarioKind>(
+    scenario?.kind ?? "PROMPT_AUTHORING",
+  );
+  const [difficulty, setDifficulty] = useState<InterviewDifficulty>(
+    scenario?.difficulty ?? "MID",
+  );
+  const [tasksText, setTasksText] = useState(
+    scenario
+      ? tasksToText(scenario.tasks)
+      : "context | Write the initial prompt.",
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const tasks = useMemo(() => parseTasks(tasksText), [tasksText]);
+  const canSubmit =
+    title.trim().length >= 4 &&
+    brief.trim().length >= 20 &&
+    tasks.length > 0 &&
+    !submitting;
+
+  const handleSubmit = async () => {
+    if (!canSubmit) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const payload = {
+        title: title.trim(),
+        brief: brief.trim(),
+        kind,
+        difficulty,
+        tasks,
+      };
+      if (scenario) {
+        await updateAiUsageScenarioAction(scenario.id, payload);
+      } else {
+        await createAiUsageScenarioAction(payload);
+      }
+      router.refresh();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>
+            {isEdit ? "Edit AI Usage scenario" : "New AI Usage scenario"}
+          </DialogTitle>
+          <DialogDescription>
+            Candidate-facing typed tasks. Use one task per line: id | prompt.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          <Field label="Title" htmlFor="ai-title">
+            <Input
+              id="ai-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={160}
+              placeholder="Refactor a brittle interview room"
+            />
+          </Field>
+          <Field label="Brief" htmlFor="ai-brief">
+            <Textarea
+              id="ai-brief"
+              value={brief}
+              onChange={(e) => setBrief(e.target.value)}
+              rows={4}
+              maxLength={4000}
+              placeholder="Give the candidate a realistic AI-assistant workflow to navigate."
+            />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Scenario kind" htmlFor="ai-kind">
+              <Select
+                value={kind}
+                onValueChange={(v) => setKind(v as AiUsageScenarioKind)}
+              >
+                <SelectTrigger id="ai-kind">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {AI_USAGE_KIND_OPTIONS.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {AI_USAGE_KIND_LABELS[option]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Target seniority" htmlFor="ai-difficulty">
+              <Select
+                value={difficulty}
+                onValueChange={(v) => setDifficulty(v as InterviewDifficulty)}
+              >
+                <SelectTrigger id="ai-difficulty">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DIFFICULTY_OPTIONS.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {INTERVIEW_DIFFICULTY_LABELS[option]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+          <Field label="Tasks" htmlFor="ai-tasks">
+            <Textarea
+              id="ai-tasks"
+              value={tasksText}
+              onChange={(e) => setTasksText(e.target.value)}
+              rows={6}
+              placeholder="context | Write the initial prompt.&#10;validation | Explain how you would verify the AI output."
+            />
+            <p className="text-xs text-muted-foreground">
+              Parsed tasks: {tasks.length}. Each line may be either "id |
+              prompt" or just a prompt.
+            </p>
+          </Field>
+          {error && (
+            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose} disabled={submitting}>
+              Cancel
+            </Button>
+            <Button
+              className="gap-2"
+              onClick={handleSubmit}
+              disabled={!canSubmit}
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isEdit ? "Save changes" : "Create scenario"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EnglishQuestionDialog({
+  question,
+  onClose,
+}: {
+  question?: AuthoredEnglishMcqQuestion;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const isEdit = question !== undefined;
+  const [prompt, setPrompt] = useState(question?.prompt ?? "");
+  const [optionsText, setOptionsText] = useState(
+    question?.options.join("\n") ?? "Option A\nOption B",
+  );
+  const [correctIndex, setCorrectIndex] = useState(
+    String(question?.correctIndex ?? 0),
+  );
+  const [skill, setSkill] = useState(question?.skill ?? "");
+  const [difficulty, setDifficulty] = useState<InterviewDifficulty | "">(
+    question?.difficulty ?? "",
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const options = useMemo(
+    () =>
+      optionsText
+        .split("\n")
+        .map((option) => option.trim())
+        .filter(Boolean)
+        .slice(0, 6),
+    [optionsText],
+  );
+  const parsedCorrectIndex = Number.parseInt(correctIndex, 10);
+  const canSubmit =
+    prompt.trim().length >= 8 &&
+    options.length >= 2 &&
+    Number.isInteger(parsedCorrectIndex) &&
+    parsedCorrectIndex >= 0 &&
+    parsedCorrectIndex < options.length &&
+    !submitting;
+
+  const handleSubmit = async () => {
+    if (!canSubmit) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const payload = {
+        prompt: prompt.trim(),
+        options,
+        correctIndex: parsedCorrectIndex,
+        skill: skill.trim() || undefined,
+        difficulty: difficulty || null,
+      };
+      if (question) {
+        await updateEnglishMcqQuestionAction(question.id, payload);
+      } else {
+        await createEnglishMcqQuestionAction(payload);
+      }
+      router.refresh();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>
+            {isEdit ? "Edit English MCQ" : "New English MCQ"}
+          </DialogTitle>
+          <DialogDescription>
+            Written English questions are used after the required spoken step.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          <Field label="Prompt" htmlFor="english-prompt">
+            <Textarea
+              id="english-prompt"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              rows={3}
+              maxLength={2000}
+              placeholder="Choose the clearest way to explain a technical trade-off."
+            />
+          </Field>
+          <Field label="Options" htmlFor="english-options">
+            <Textarea
+              id="english-options"
+              value={optionsText}
+              onChange={(e) => setOptionsText(e.target.value)}
+              rows={6}
+              placeholder="One answer option per line."
+            />
+            <p className="text-xs text-muted-foreground">
+              Parsed options: {options.length}. The correct index is zero-based.
+            </p>
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Correct index" htmlFor="english-correct-index">
+              <Input
+                id="english-correct-index"
+                inputMode="numeric"
+                value={correctIndex}
+                onChange={(e) => setCorrectIndex(e.target.value)}
+              />
+            </Field>
+            <Field label="Skill" htmlFor="english-skill">
+              <Input
+                id="english-skill"
+                value={skill}
+                onChange={(e) => setSkill(e.target.value)}
+                placeholder="Technical vocabulary"
+              />
+            </Field>
+            <Field label="Seniority" htmlFor="english-difficulty">
+              <Select
+                value={difficulty || "none"}
+                onValueChange={(v) =>
+                  setDifficulty(v === "none" ? "" : (v as InterviewDifficulty))
+                }
+              >
+                <SelectTrigger id="english-difficulty">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Any</SelectItem>
+                  {DIFFICULTY_OPTIONS.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {INTERVIEW_DIFFICULTY_LABELS[option]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+          {error && (
+            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose} disabled={submitting}>
+              Cancel
+            </Button>
+            <Button
+              className="gap-2"
+              onClick={handleSubmit}
+              disabled={!canSubmit}
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isEdit ? "Save changes" : "Create question"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
     </Dialog>
   );
 }

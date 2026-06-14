@@ -822,6 +822,42 @@ const HR_SUBAREAS: SubArea[] = [
   },
 ];
 
+const AI_USAGE_SUBAREAS: SubArea[] = [
+  {
+    title: "Problem framing",
+    focus:
+      "Clarify the goal, constraints, audience, expected output format, and success criteria before asking a model to help.",
+  },
+  {
+    title: "Context packing",
+    focus:
+      "Provide enough domain, code, data, and failure context for a model to reason accurately without overloading it.",
+  },
+  {
+    title: "Iteration and validation",
+    focus:
+      "Ask targeted follow-ups, test model output, identify hallucinations, and turn suggestions into verifiable engineering work.",
+  },
+];
+
+const ENGLISH_PROFICIENCY_SUBAREAS: SubArea[] = [
+  {
+    title: "Technical comprehension",
+    focus:
+      "Understand the intent of engineering questions and identify the precise concept being tested.",
+  },
+  {
+    title: "Structured explanation",
+    focus:
+      "Explain technical decisions in clear English with correct sequencing, cause-effect language, and trade-off vocabulary.",
+  },
+  {
+    title: "Workplace communication",
+    focus:
+      "Use professional phrasing for collaboration, ambiguity, disagreement, and clarification in an engineering setting.",
+  },
+];
+
 const ARCHITECTURE_SUBAREAS: SubArea[] = [
   {
     title: "Domain modeling",
@@ -947,6 +983,18 @@ export function getInterviewPlan(
       // Same difficulty knob as the technical path — cover fewer
       // themes at junior levels, the full set at MID+.
       subareas: HR_SUBAREAS.slice(0, knobs.subareasCovered),
+      maxFollowupsPerSubarea: knobs.maxFollowupsPerSubarea,
+    };
+  }
+  if (category === "AI_USAGE") {
+    return {
+      subareas: AI_USAGE_SUBAREAS,
+      maxFollowupsPerSubarea: knobs.maxFollowupsPerSubarea,
+    };
+  }
+  if (category === "ENGLISH_PROFICIENCY") {
+    return {
+      subareas: ENGLISH_PROFICIENCY_SUBAREAS,
       maxFollowupsPerSubarea: knobs.maxFollowupsPerSubarea,
     };
   }

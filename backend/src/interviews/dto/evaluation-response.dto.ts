@@ -294,6 +294,15 @@ export class EvaluationResponseDto {
   visualAnalysis: VisualAnalysisDto | null;
 
   @ApiProperty({
+    nullable: true,
+    description:
+      'CEFR band for ENGLISH_PROFICIENCY interviews. Null for other categories.',
+    enum: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'],
+    example: 'B2',
+  })
+  proficiencyLevel: string | null;
+
+  @ApiProperty({
     type: [SkillRatingDto],
     nullable: true,
     description:

@@ -7,12 +7,14 @@ import { useUser, useAuth } from "@clerk/nextjs";
 import {
   ArrowLeft,
   ArrowRight,
+  Bot,
   Briefcase,
   Building2,
   Cloud,
   Code2,
   Database,
   GraduationCap,
+  Languages,
   Layers,
   Loader2,
   MessagesSquare,
@@ -118,6 +120,20 @@ const CATEGORY_CARDS: CategoryCard[] = [
       "Pair on a real coding problem with the AI. Write and run code in the browser.",
     Icon: Code2,
     accent: "from-sky-500/20 to-cyan-500/10 border-sky-500/40 text-sky-300",
+  },
+  {
+    category: "AI_USAGE",
+    blurb:
+      "Typed prompt-authoring assessment. Show how you brief, steer, and verify AI work.",
+    Icon: Bot,
+    accent: "border-border text-foreground",
+  },
+  {
+    category: "ENGLISH_PROFICIENCY",
+    blurb:
+      "Professional English check with technical communication and MCQ-backed accuracy.",
+    Icon: Languages,
+    accent: "border-border text-foreground",
   },
 ];
 
@@ -365,6 +381,14 @@ export default function NewInterviewPage() {
           straight into the coding room after assigning a problem. */}
       {category === "LIVE_CODING" && (
         <LiveCodingSetupScreen
+          suggestion={suggestion}
+          onBack={() => setCategory(null)}
+        />
+      )}
+
+      {(category === "AI_USAGE" || category === "ENGLISH_PROFICIENCY") && (
+        <TypedAssessmentSetupScreen
+          category={category}
           suggestion={suggestion}
           onBack={() => setCategory(null)}
         />
@@ -1208,6 +1232,116 @@ function LiveCodingSetupScreen({
           </div>
         </Card>
       </div>
+    </div>
+  );
+}
+
+function TypedAssessmentSetupScreen({
+  category,
+  suggestion,
+  onBack,
+}: {
+  category: "AI_USAGE" | "ENGLISH_PROFICIENCY";
+  suggestion: DifficultySuggestion | null;
+  onBack: () => void;
+}) {
+  const router = useRouter();
+  const { getToken } = useAuth();
+  const [difficulty, setDifficulty] = useState<InterviewDifficulty | null>(
+    null,
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (suggestion && difficulty === null) setDifficulty(suggestion.suggested);
+  }, [suggestion, difficulty]);
+
+  const handleStart = async () => {
+    if (!difficulty) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("Not authenticated");
+      const interviewId = await createInterview(token, {
+        category,
+        difficulty,
+      });
+      router.push(
+        category === "AI_USAGE"
+          ? `/interview/${interviewId}/ai-usage`
+          : `/interview/${interviewId}`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setSubmitting(false);
+    }
+  };
+
+  const isAiUsage = category === "AI_USAGE";
+  return (
+    <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8">
+      <Button variant="ghost" className="w-fit gap-2" onClick={onBack}>
+        <ArrowLeft className="h-4 w-4" />
+        Change category
+      </Button>
+
+      <Card className="border-border bg-card p-6">
+        <div className="mb-6 flex items-start justify-between gap-4">
+          <div>
+            <Badge variant="outline" className="mb-3 rounded-sm">
+              {INTERVIEW_CATEGORY_LABELS[category]}
+            </Badge>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              {isAiUsage
+                ? "Show how you work with AI."
+                : "Measure interview-ready English."}
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+              {isAiUsage
+                ? "You will receive a scenario, write the prompts and guidance you would give an AI assistant, then receive a scorecard on clarity, context, iteration, and validation."
+                : "You will answer a concise English MCQ section focused on professional technical communication. The scorecard includes a CEFR estimate."}
+            </p>
+          </div>
+          {isAiUsage ? (
+            <Bot className="h-8 w-8 text-muted-foreground" />
+          ) : (
+            <Languages className="h-8 w-8 text-muted-foreground" />
+          )}
+        </div>
+
+        <DifficultyGrid
+          difficulty={difficulty}
+          suggestion={suggestion}
+          onSelect={setDifficulty}
+        />
+
+        {error && (
+          <p className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>
+        )}
+
+        <div className="mt-6 flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-muted-foreground">
+            {isAiUsage
+              ? "No voice room. This assessment is typed and evidence-based."
+              : "This first version uses MCQ-backed evaluation; spoken evidence can be combined when available."}
+          </p>
+          <Button
+            size="lg"
+            className="gap-2"
+            disabled={!difficulty || submitting}
+            onClick={handleStart}
+          >
+            {submitting ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ArrowRight className="h-4 w-4" />
+            )}
+            {submitting ? "Opening..." : "Start assessment"}
+          </Button>
+        </div>
+      </Card>
     </div>
   );
 }

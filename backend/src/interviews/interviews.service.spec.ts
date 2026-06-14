@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { InterviewsService } from './interviews.service';
 import { PlanGeneratorService } from './plan-generator.service';
 import { EvaluationQueueService } from './evaluation-queue.service';
@@ -707,6 +711,33 @@ describe('InterviewsService', () => {
       ).not.toHaveBeenCalled();
     });
 
+    it('stores English spoken conversation without queueing until MCQ answers exist', async () => {
+      mockPrismaService.interview.findUnique.mockResolvedValue({
+        ...makeMockInterview({
+          category: InterviewCategory.ENGLISH_PROFICIENCY,
+          evaluationStatus: EvaluationStatus.NOT_STARTED,
+          englishMcqAttempt: null,
+        }),
+        evaluation: null,
+      });
+      mockPrismaService.interview.update.mockResolvedValue(makeMockInterview());
+
+      const result = await service.enqueueEvaluation(
+        MOCK_INTERVIEW_ID,
+        MOCK_CONVERSATION_ID,
+        MOCK_CANDIDATE_ID,
+      );
+
+      expect(result.status).toBe(EvaluationStatus.NOT_STARTED);
+      expect(
+        interviewUpdateCallWith({
+          conversationId: MOCK_CONVERSATION_ID,
+          evaluationStatus: EvaluationStatus.NOT_STARTED,
+        }),
+      ).toBeDefined();
+      expect(mockEvaluationQueueService.enqueue).not.toHaveBeenCalled();
+    });
+
     it('returns COMPLETED without enqueuing when an evaluation already exists', async () => {
       mockPrismaService.interview.findUnique.mockResolvedValue({
         ...makeMockInterview({ evaluationStatus: EvaluationStatus.COMPLETED }),
@@ -784,6 +815,29 @@ describe('InterviewsService', () => {
           MOCK_CANDIDATE_ID,
         ),
       ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('submitEnglishMcqAttempt', () => {
+    it('requires the spoken English step before accepting MCQ answers', async () => {
+      mockPrismaService.interview.findUnique.mockResolvedValue({
+        ...makeMockInterview({
+          category: InterviewCategory.ENGLISH_PROFICIENCY,
+          conversationId: null,
+        }),
+        evaluation: null,
+      });
+
+      await expect(
+        service.submitEnglishMcqAttempt(MOCK_INTERVIEW_ID, MOCK_CANDIDATE_ID, [
+          { questionId: 'english-q-1', selectedIndex: 0 },
+        ]),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(
+        mockPrismaService.englishMcqQuestion.findMany,
+      ).not.toHaveBeenCalled();
+      expect(mockEvaluationQueueService.enqueue).not.toHaveBeenCalled();
     });
   });
 

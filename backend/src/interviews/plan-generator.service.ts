@@ -272,6 +272,10 @@ export class PlanGeneratorService {
           return 'This is a behavioural interview. Subareas should be themes (collaboration, ambiguity, ownership), not technical topics.';
         case 'LIVE_CODING':
           return 'This is a live-coding interview. Subareas should be coding problems calibrated to seniority, not theory questions.';
+        case 'AI_USAGE':
+          return 'This is an AI usage assessment. Subareas should test prompt framing, context gathering, iteration strategy, verification, and responsible human review of AI-generated work.';
+        case 'ENGLISH_PROFICIENCY':
+          return 'This is an English proficiency assessment. Subareas should test spoken clarity, grammar, vocabulary, fluency, comprehension, and professional technical communication.';
         case 'TECHNICAL':
         default:
           return 'This is a technical screen. Subareas should be specific technical topics the candidate must demonstrate they understand.';

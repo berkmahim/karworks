@@ -49,6 +49,17 @@ function topicCellLabel(interview: InterviewListItem): string {
   return "—";
 }
 
+function resumeHref(interview: InterviewListItem): string {
+  if (interview.category === "LIVE_CODING")
+    return `/interview/${interview.id}/coding`;
+  if (interview.category === "AI_USAGE")
+    return `/interview/${interview.id}/ai-usage`;
+  if (interview.category === "ENGLISH_PROFICIENCY") {
+    return `/interview/${interview.id}`;
+  }
+  return `/interview/${interview.id}`;
+}
+
 /**
  * Full history table for the dashboard. Sorted newest-first by the backend.
  * Evaluated rows link to the scorecard; pending/failed rows render inline.
@@ -226,11 +237,7 @@ function Row({ interview }: { interview: InterviewListItem }) {
           // LIVE_CODING uses the editor page, not the voice room.
           <div className="flex items-center justify-end gap-3">
             <Link
-              href={
-                interview.category === "LIVE_CODING"
-                  ? `/interview/${interview.id}/coding`
-                  : `/interview/${interview.id}`
-              }
+              href={resumeHref(interview)}
               className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/15"
               aria-label="Resume interview"
             >

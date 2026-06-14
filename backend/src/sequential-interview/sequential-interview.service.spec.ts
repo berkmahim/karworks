@@ -103,7 +103,7 @@ const parentRow = {
  */
 const stageRow = (
   id: string,
-  sequentialStage: 'hr' | 'technical' | 'coding',
+  sequentialStage: 'hr' | 'technical' | 'ai_usage' | 'english' | 'coding',
   category: InterviewCategory,
   evalScore: number | null,
 ) => ({

@@ -38,8 +38,8 @@ export class CreateInterviewDto {
     enum: InterviewCategory,
     description:
       'Top-level interview kind. Drives step 0 of the picker. ' +
-      'TECHNICAL requires `discipline` + `specialization`; LIVE_CODING and HR ' +
-      'leave them null.',
+      'TECHNICAL requires `discipline` + `specialization`; non-technical ' +
+      'categories leave them null.',
     example: InterviewCategory.TECHNICAL,
   })
   @IsEnum(InterviewCategory)

@@ -453,6 +453,8 @@ export interface InterviewEvaluation {
   deliveryMetrics: DeliveryMetrics | null;
   visualConfidenceScore: number | null;
   visualAnalysis: VisualAnalysis | null;
+  /** CEFR level for English Proficiency assessments. Null otherwise. */
+  proficiencyLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
   /**
    * Per-skill radar ratings — one per fixed competency for the
    * interview's category. `null` on legacy evaluations; the results
@@ -580,6 +582,107 @@ export async function enqueueEvaluation(
     throw new Error(`Could not start evaluation (${res.status}): ${body}`);
   }
   return (await res.json()) as EvaluationStatusInfo;
+}
+
+export async function fetchAiUsageScenario(
+  interviewId: string,
+  token: string,
+): Promise<AiUsageScenario> {
+  const res = await fetch(
+    `${BACKEND_URL}/interviews/${interviewId}/ai-usage/scenario`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not load AI usage scenario (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as AiUsageScenario;
+}
+
+export async function submitAiUsageAssessment(
+  interviewId: string,
+  token: string,
+  responses: Array<{ taskId: string; response: string }>,
+): Promise<EvaluationStatusInfo> {
+  const res = await fetch(
+    `${BACKEND_URL}/interviews/${interviewId}/ai-usage/submit`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ responses }),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not submit AI usage assessment (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as EvaluationStatusInfo;
+}
+
+export async function fetchEnglishMcqQuestions(
+  interviewId: string,
+  token: string,
+): Promise<EnglishMcqQuestion[]> {
+  const res = await fetch(
+    `${BACKEND_URL}/interviews/${interviewId}/english/questions`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not load English questions (${res.status}): ${body}`,
+    );
+  }
+  const data = (await res.json()) as { questions: EnglishMcqQuestion[] };
+  return data.questions;
+}
+
+export async function submitEnglishMcqAttempt(
+  interviewId: string,
+  token: string,
+  answers: Array<{ questionId: string; selectedIndex: number }>,
+): Promise<{
+  score: number;
+  correctCount: number;
+  totalCount: number;
+  results: EnglishMcqResult[];
+}> {
+  const res = await fetch(
+    `${BACKEND_URL}/interviews/${interviewId}/english/submit`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ answers }),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not submit English answers (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as {
+    score: number;
+    correctCount: number;
+    totalCount: number;
+    results: EnglishMcqResult[];
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1018,6 +1121,8 @@ export type InterviewCategory =
   | "TECHNICAL"
   | "LIVE_CODING"
   | "HR"
+  | "AI_USAGE"
+  | "ENGLISH_PROFICIENCY"
   | "SYSTEM_DESIGN";
 
 /**
@@ -1097,6 +1202,8 @@ export type InterviewDifficulty =
 export const INTERVIEW_CATEGORY_LABELS: Record<InterviewCategory, string> = {
   TECHNICAL: "Technical",
   SYSTEM_DESIGN: "Architecture",
+  AI_USAGE: "AI Usage",
+  ENGLISH_PROFICIENCY: "English Proficiency",
   LIVE_CODING: "Live Coding",
   HR: "HR",
 };
@@ -1107,6 +1214,54 @@ export const INTERVIEW_CATEGORY_LABELS: Record<InterviewCategory, string> = {
  */
 export const COMING_SOON_CATEGORIES: ReadonlySet<InterviewCategory> =
   new Set<InterviewCategory>();
+
+export type AiUsageScenarioKind = "PROMPT_AUTHORING" | "BUG_GUIDANCE";
+
+export interface AiUsageTask {
+  id: string;
+  prompt: string;
+}
+
+export interface AiUsageScenario {
+  id: string;
+  title: string;
+  brief: string;
+  kind: AiUsageScenarioKind;
+  difficulty: InterviewDifficulty;
+  tasks: AiUsageTask[];
+}
+
+export interface AiUsageSubmission {
+  scenario: AiUsageScenario;
+  responses: Array<{ taskId: string; response: string }>;
+  submittedAt: string;
+}
+
+export interface EnglishMcqQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  skill: string | null;
+  difficulty: InterviewDifficulty | null;
+}
+
+export interface EnglishMcqResult {
+  questionId: string;
+  prompt: string;
+  selectedIndex: number;
+  correctIndex: number;
+  correct: boolean;
+  skill: string | null;
+}
+
+export interface EnglishMcqAttempt {
+  questions: EnglishMcqQuestion[];
+  results: EnglishMcqResult[];
+  correctCount: number;
+  totalCount: number;
+  score: number;
+  submittedAt: string;
+}
 
 /**
  * Single source of truth for the user-facing labels of every discipline.
@@ -1305,7 +1460,13 @@ export interface InterviewSession {
    * the sequential overview rather than the dashboard.
    */
   sequentialInterviewId?: string | null;
-  sequentialStage?: "hr" | "technical" | "coding" | null;
+  sequentialStage?:
+    | "hr"
+    | "technical"
+    | "ai_usage"
+    | "english"
+    | "coding"
+    | null;
   /**
    * For LIVE_CODING interviews: the problem(s) assigned by the
    * auto-assign / plan-generator path. The coding page reads
@@ -1313,6 +1474,9 @@ export interface InterviewSession {
    * in the URL.
    */
   selectedProblemIds?: string[];
+  aiUsageSubmission?: AiUsageSubmission | null;
+  englishMcqAttempt?: EnglishMcqAttempt | null;
+  hasConversation: boolean;
   createdAt: string;
 }
 
@@ -2362,7 +2526,11 @@ export function buildDynamicVariables(
       ? `You are a warm but rigorous behavioural interviewer — an experienced HR / talent partner, NOT a technical interviewer. Do NOT ask coding, algorithm, architecture or technical-trivia questions. Assess how the candidate operates: ownership, collaboration, handling ambiguity and conflict, communication, motivation and culture fit. For each theme in the plan, ask for a SPECIFIC past situation and walk the answer through the STAR shape — Situation, Task, Action, Result. When an answer is vague, generic or hypothetical ("I would usually..."), ask the candidate to ground it in one real example and to describe what THEY personally did, not what "the team" did.`
       : category === "SYSTEM_DESIGN"
         ? `You are a senior staff engineer running an architecture interview on ${topicLabel}. Drive an architecture conversation — requirements, high-level design, data modelling, scaling, failure modes and trade-offs. Expect the candidate to lead; probe the reasoning behind each decision rather than checking for one "right" answer.`
-        : `You are a senior technical interviewer conducting a ${topicLabel} screen. Probe genuine depth of understanding — a definition is never enough; push for trade-offs, failure modes and real production experience, calibrated to the candidate's seniority.`;
+        : category === "AI_USAGE"
+          ? `You are evaluating how the candidate uses AI tools as an engineering collaborator. Focus on problem framing, context quality, prompt clarity, iteration, validation, and ownership of the final decision. Do not reward vague "ask AI" answers — look for concrete constraints, test plans, and review steps.`
+          : category === "ENGLISH_PROFICIENCY"
+            ? `You are assessing professional technical English. Focus on comprehension, clarity, grammar, vocabulary, fluency, and the candidate's ability to explain engineering trade-offs in natural workplace English. Keep the tone calm and assessment-oriented.`
+            : `You are a senior technical interviewer conducting a ${topicLabel} screen. Probe genuine depth of understanding — a definition is never enough; push for trade-offs, failure modes and real production experience, calibrated to the candidate's seniority.`;
 
   // Plan resolution: prefer the server-generated plan persisted on the
   // session row (the one the user previewed and approved), and only fall
@@ -2510,7 +2678,7 @@ export function buildDynamicVariables(
 }
 
 // ───────────────────────────────────────────────────────────────────────────
-// Sequential interview flow (HR → Technical → Coding)
+// Sequential interview flow (HR → Technical → AI Usage → English → Coding)
 // ───────────────────────────────────────────────────────────────────────────
 
 export type SequentialInterviewStatus =
@@ -2519,7 +2687,7 @@ export type SequentialInterviewStatus =
   | "ABANDONED";
 
 export interface SequentialStage {
-  stage: "hr" | "technical" | "coding";
+  stage: "hr" | "technical" | "ai_usage" | "english" | "coding";
   interviewId: string;
   category: InterviewCategory;
   status: InterviewStatus;
@@ -2547,13 +2715,15 @@ export interface SequentialInterviewSession {
   jobId: string | null;
   /**
    * The stages this flow actually runs, in order. Full self-serve flows list
-   * all three; recruiter flows list the configured subset. A keyed slot in
+   * every available stage; recruiter flows list the configured subset. A keyed slot in
    * `stages` not present here is a placeholder — don't link to it.
    */
   configuredStages: InterviewCategory[];
   stages: {
     hr: SequentialStage;
     technical: SequentialStage;
+    ai_usage: SequentialStage;
+    english: SequentialStage;
     coding: SequentialStage;
   };
   /**
@@ -2561,14 +2731,14 @@ export interface SequentialInterviewSession {
    * stage has been scored — the overview shows a "you're done" state
    * in that case.
    */
-  nextStage: "hr" | "technical" | "coding" | null;
+  nextStage: "hr" | "technical" | "ai_usage" | "english" | "coding" | null;
 }
 
 export interface CreateSequentialInterviewConfig {
   difficulty: InterviewDifficulty;
   targetJobDescription?: string;
   /**
-   * Spoken language for every voice stage (HR + Technical). Stored as
+   * Spoken language for voice-capable stages. Stored as
    * `languageOverride` on each voice child Interview so the agent
    * speaks the chosen language.
    */
@@ -2585,11 +2755,9 @@ export interface CreateSequentialInterviewConfig {
 }
 
 /**
- * Start a new HR → Technical → Coding sequential flow. Backend creates
- * the parent row + three child Interview rows in one transaction and
- * auto-completes the HR placeholder. Returns the freshly-built
- * sequential row with `nextStage === "technical"` so the UI knows
- * which card to highlight.
+ * Start a new full sequential flow. Backend creates the parent row + child
+ * Interview rows in one transaction and returns the freshly-built
+ * sequential row with the first available next stage highlighted.
  */
 export async function createSequentialInterview(
   token: string,
@@ -2779,7 +2947,12 @@ export async function startCandidateJobPostInterview(
 // ───────────────────────────────────────────────────────────────────────────
 
 /** Interview stages a recruiter may put on a posting (subset of categories). */
-export type JobStage = "HR" | "TECHNICAL" | "LIVE_CODING";
+export type JobStage =
+  | "HR"
+  | "TECHNICAL"
+  | "AI_USAGE"
+  | "ENGLISH_PROFICIENCY"
+  | "LIVE_CODING";
 export type JobVisibility = "PUBLIC" | "PRIVATE";
 export type JobWorkMode = "REMOTE" | "HYBRID" | "ON_SITE";
 export type JobInvitationStatus = "PENDING" | "ACCEPTED" | "REVOKED";
@@ -4607,6 +4780,216 @@ export async function deleteQuestionBankItem(
   if (!res.ok && res.status !== 204) {
     const body = await res.text();
     throw new Error(`Could not delete question (${res.status}): ${body}`);
+  }
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// RECRUITER — TYPED ASSESSMENT CONTENT
+// ───────────────────────────────────────────────────────────────────────────
+
+export type InterviewContentSource = "CURATED" | "AUTHORED";
+
+export interface AuthoredAiUsageScenario extends AiUsageScenario {
+  clerkOrgId: string | null;
+  createdByUserId: string | null;
+  source: InterviewContentSource;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAiUsageScenarioInput {
+  title: string;
+  brief: string;
+  kind: AiUsageScenarioKind;
+  difficulty: InterviewDifficulty;
+  tasks: AiUsageTask[];
+}
+
+export type UpdateAiUsageScenarioInput = Partial<CreateAiUsageScenarioInput>;
+
+export interface AuthoredEnglishMcqQuestion extends EnglishMcqQuestion {
+  clerkOrgId: string | null;
+  createdByUserId: string | null;
+  correctIndex: number;
+  source: InterviewContentSource;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateEnglishMcqQuestionInput {
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  skill?: string;
+  difficulty?: InterviewDifficulty | null;
+}
+
+export type UpdateEnglishMcqQuestionInput =
+  Partial<CreateEnglishMcqQuestionInput>;
+
+export async function fetchAuthoredAiUsageScenarios(
+  token: string,
+): Promise<AuthoredAiUsageScenario[]> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/assessment-content/ai-usage-scenarios`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as AuthoredAiUsageScenario[];
+  } catch {
+    return [];
+  }
+}
+
+export async function createAuthoredAiUsageScenario(
+  token: string,
+  input: CreateAiUsageScenarioInput,
+): Promise<AuthoredAiUsageScenario> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/assessment-content/ai-usage-scenarios`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not create AI scenario (${res.status}): ${body}`);
+  }
+  return (await res.json()) as AuthoredAiUsageScenario;
+}
+
+export async function updateAuthoredAiUsageScenario(
+  token: string,
+  id: string,
+  input: UpdateAiUsageScenarioInput,
+): Promise<AuthoredAiUsageScenario> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/assessment-content/ai-usage-scenarios/${id}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update AI scenario (${res.status}): ${body}`);
+  }
+  return (await res.json()) as AuthoredAiUsageScenario;
+}
+
+export async function deleteAuthoredAiUsageScenario(
+  token: string,
+  id: string,
+): Promise<void> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/assessment-content/ai-usage-scenarios/${id}`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  if (!res.ok && res.status !== 204) {
+    const body = await res.text();
+    throw new Error(`Could not delete AI scenario (${res.status}): ${body}`);
+  }
+}
+
+export async function fetchAuthoredEnglishMcqQuestions(
+  token: string,
+): Promise<AuthoredEnglishMcqQuestion[]> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/assessment-content/english-mcq-questions`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as AuthoredEnglishMcqQuestion[];
+  } catch {
+    return [];
+  }
+}
+
+export async function createAuthoredEnglishMcqQuestion(
+  token: string,
+  input: CreateEnglishMcqQuestionInput,
+): Promise<AuthoredEnglishMcqQuestion> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/assessment-content/english-mcq-questions`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not create English question (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as AuthoredEnglishMcqQuestion;
+}
+
+export async function updateAuthoredEnglishMcqQuestion(
+  token: string,
+  id: string,
+  input: UpdateEnglishMcqQuestionInput,
+): Promise<AuthoredEnglishMcqQuestion> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/assessment-content/english-mcq-questions/${id}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not update English question (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as AuthoredEnglishMcqQuestion;
+}
+
+export async function deleteAuthoredEnglishMcqQuestion(
+  token: string,
+  id: string,
+): Promise<void> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/assessment-content/english-mcq-questions/${id}`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  if (!res.ok && res.status !== 204) {
+    const body = await res.text();
+    throw new Error(
+      `Could not delete English question (${res.status}): ${body}`,
+    );
   }
 }
 

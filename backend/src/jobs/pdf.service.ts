@@ -68,6 +68,8 @@ const styles = StyleSheet.create({
 const STAGE_LABELS: Record<string, string> = {
   HR: 'HR',
   TECHNICAL: 'Technical',
+  AI_USAGE: 'AI Usage',
+  ENGLISH_PROFICIENCY: 'English Proficiency',
   LIVE_CODING: 'Live Coding',
   SYSTEM_DESIGN: 'Architecture',
 };

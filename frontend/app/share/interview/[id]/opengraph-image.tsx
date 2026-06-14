@@ -34,6 +34,8 @@ const DISCIPLINE_TINT: Record<Discipline, string> = {
  */
 const CATEGORY_TINT: Partial<Record<InterviewCategory, string>> = {
   LIVE_CODING: "#0f766e",
+  AI_USAGE: "#404040",
+  ENGLISH_PROFICIENCY: "#525252",
   HR: "#404040",
 };
 const DEFAULT_TINT = "#404040";

@@ -63,6 +63,16 @@ enum CodingProblemSource {
   GENERATED
 }
 
+enum InterviewContentSource {
+  CURATED
+  AUTHORED
+}
+
+enum AiUsageScenarioKind {
+  PROMPT_AUTHORING
+  BUG_GUIDANCE
+}
+
 enum CandidatePipelineStatus {
   NEW
   SHORTLISTED
@@ -151,6 +161,8 @@ enum InterviewCategory {
   TECHNICAL
   LIVE_CODING
   HR
+  AI_USAGE
+  ENGLISH_PROFICIENCY
   /// Whiteboard-style architecture interview. Discipline + specialization
   /// stay null on these rows — the dynamic plan generator drives subarea
   /// selection based on the JD and candidate seniority instead.
@@ -713,6 +725,16 @@ model Interview {
   /// here. Empty array on non-coding sessions.
   selectedProblemIds String[] @default([])
 
+  /// For AI_USAGE sessions: selected scenario + candidate typed prompt
+  /// responses. The evaluator reads this JSON and builds a synthetic
+  /// transcript, so the normal InterviewEvaluation scorecard stack is reused.
+  aiUsageSubmission Json?
+
+  /// For ENGLISH_PROFICIENCY sessions: selected MCQ answers, auto-grading,
+  /// and optional spoken-conversation metadata. The evaluator combines this
+  /// with the spoken transcript when a conversationId exists.
+  englishMcqAttempt Json?
+
   /// Optional job description the candidate pasted on the entry picker.
   /// Drives JD-aware plan generation + per-turn probing in the live
   /// session. Stored verbatim — the agent prompt only sees the first 1500
@@ -760,6 +782,46 @@ model Interview {
   /// Candidate dashboard: "my interviews", newest-first. Without this the
   /// most-run candidate query seq-scans a table that grows platform-wide.
   @@index([candidateId, createdAt])
+}
+
+/// Built-in or recruiter-authored AI usage scenario. Candidates answer the
+/// scenario with typed prompts/explanations; Gemini evaluates prompt framing,
+/// context, iteration strategy and validation.
+model AiUsageScenario {
+  id              String                 @id @default(uuid())
+  title           String
+  brief           String                 @db.Text
+  kind            AiUsageScenarioKind
+  difficulty      InterviewDifficulty
+  tasks           Json
+  clerkOrgId      String?
+  source          InterviewContentSource @default(CURATED)
+  createdByUserId String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  @@index([clerkOrgId, difficulty])
+  @@index([source, difficulty])
+}
+
+/// Built-in or recruiter-authored English MCQ item. Candidate attempts are
+/// stored on the Interview row with grading metadata, while the question bank
+/// remains reusable across self-practice and recruiter pipelines.
+model EnglishMcqQuestion {
+  id              String                 @id @default(uuid())
+  prompt          String                 @db.Text
+  options         String[]
+  correctIndex    Int
+  skill           String?
+  difficulty      InterviewDifficulty?
+  clerkOrgId      String?
+  source          InterviewContentSource @default(CURATED)
+  createdByUserId String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  @@index([clerkOrgId, difficulty])
+  @@index([source, difficulty])
 }
 
 /// Browser-side camera affect telemetry for one compact time window. No raw
@@ -840,6 +902,10 @@ model InterviewEvaluation {
   /// signal.
   visualConfidenceScore Int?
   visualAnalysis        Json?
+
+  /// CEFR band (A1-C2) for ENGLISH_PROFICIENCY evaluations. Null for all
+  /// other categories and for legacy English rows evaluated before this field.
+  proficiencyLevel String?
 
   /// Per-skill radar ratings. Array of `{ skill, score (0-100), summary }`
   /// objects — one per fixed competency for the interview's category
@@ -1138,6 +1204,8 @@ model SequentialInterview {
   hrInterviewId        String? @unique
   technicalInterviewId String? @unique
   codingInterviewId    String? @unique
+  aiUsageInterviewId   String? @unique
+  englishInterviewId   String? @unique
 
   /// Recruiter magic-link context. Null on candidate self-serve flows.
   /// `jobId` links the flow (and its rolled-up score) to the posting;

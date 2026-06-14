@@ -40,6 +40,15 @@ import {
   SubmitVisualSignalsDto,
   VisualSignalsAcceptedDto,
 } from './dto/visual-signal.dto';
+import {
+  AiUsageScenarioDto,
+  SubmitAiUsageAssessmentDto,
+} from './dto/ai-usage-assessment.dto';
+import {
+  EnglishMcqAttemptResponseDto,
+  EnglishMcqQuestionSetDto,
+  SubmitEnglishMcqDto,
+} from './dto/english-proficiency.dto';
 import { VisualSignalsService } from './visual-signals.service';
 import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import type { Response } from 'express';
@@ -209,6 +218,100 @@ export class InterviewsController {
     return this.interviewsService.autoAssignCodingProblems(
       interviewId,
       req.auth.sub,
+    );
+  }
+
+  @Get(':id/ai-usage/scenario')
+  @ApiOperation({
+    summary: 'Fetch the AI Usage typed-assessment scenario',
+    description:
+      'Returns a deterministic AI Usage scenario for a caller-owned AI_USAGE interview. ' +
+      'Rows come from recruiter-authored content when available, with curated fallback content for empty databases.',
+  })
+  @ApiParam({ name: 'id', description: 'Interview UUID', required: true })
+  @ApiResponse({ status: 200, type: AiUsageScenarioDto })
+  @ApiResponse({ status: 400, description: 'Interview is not AI_USAGE' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 403, description: 'Interview not owned by caller' })
+  @ApiResponse({ status: 404, description: 'Interview not found' })
+  getAiUsageScenario(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) interviewId: string,
+  ): Promise<AiUsageScenarioDto> {
+    return this.interviewsService.getAiUsageScenario(interviewId, req.auth.sub);
+  }
+
+  @Post(':id/ai-usage/submit')
+  @HttpCode(202)
+  @ApiOperation({
+    summary: 'Submit AI Usage typed responses and queue evaluation',
+    description:
+      'Persists the candidate prompt-authoring responses, builds a synthetic transcript, ' +
+      'and queues the shared Deep Evaluation pipeline.',
+  })
+  @ApiParam({ name: 'id', description: 'Interview UUID', required: true })
+  @ApiResponse({ status: 202, type: EvaluationStatusDto })
+  @ApiResponse({ status: 400, description: 'Invalid submission or category' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 403, description: 'Interview not owned by caller' })
+  @ApiResponse({ status: 404, description: 'Interview not found' })
+  submitAiUsageAssessment(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) interviewId: string,
+    @Body() dto: SubmitAiUsageAssessmentDto,
+  ): Promise<EvaluationStatusDto> {
+    return this.interviewsService.submitAiUsageAssessment(
+      interviewId,
+      req.auth.sub,
+      dto.responses,
+    );
+  }
+
+  @Get(':id/english/questions')
+  @ApiOperation({
+    summary: 'Fetch English Proficiency MCQ questions',
+    description:
+      'Returns the deterministic MCQ set for a caller-owned ENGLISH_PROFICIENCY interview. Correct answers are withheld until submission.',
+  })
+  @ApiParam({ name: 'id', description: 'Interview UUID', required: true })
+  @ApiResponse({ status: 200, type: EnglishMcqQuestionSetDto })
+  @ApiResponse({ status: 400, description: 'Interview is not English' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 403, description: 'Interview not owned by caller' })
+  @ApiResponse({ status: 404, description: 'Interview not found' })
+  getEnglishQuestions(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) interviewId: string,
+  ): Promise<EnglishMcqQuestionSetDto> {
+    return this.interviewsService.getEnglishMcqQuestions(
+      interviewId,
+      req.auth.sub,
+    );
+  }
+
+  @Post(':id/english/submit')
+  @HttpCode(202)
+  @ApiOperation({
+    summary: 'Submit English MCQ answers and queue combined evaluation',
+    description:
+      'Auto-grades the MCQ answers, persists the attempt, and queues the shared evaluator. ' +
+      'If a spoken conversationId was previously captured, the evaluator combines spoken and MCQ evidence.',
+  })
+  @ApiParam({ name: 'id', description: 'Interview UUID', required: true })
+  @ApiResponse({ status: 202, type: EnglishMcqAttemptResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid answers or category' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 403, description: 'Interview not owned by caller' })
+  @ApiResponse({ status: 404, description: 'Interview not found' })
+  submitEnglishMcq(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) interviewId: string,
+    @Body() dto: SubmitEnglishMcqDto,
+  ): Promise<EnglishMcqAttemptResponseDto> {
+    return this.interviewsService.submitEnglishMcqAttempt(
+      interviewId,
+      req.auth.sub,
+      dto.answers,
     );
   }
 

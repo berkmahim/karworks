@@ -68,6 +68,25 @@ import {
 import { PlatformSettingsService } from '../admin/platform-settings.service';
 import { InterviewListItemDto } from './dto/interview-list-item.dto';
 import { PublicInterviewDto } from './dto/public-interview.dto';
+import { cefrLevelFromScore } from './cefr-level';
+import {
+  aiScenarioRowToView,
+  englishQuestionRowToView,
+  pickAiUsageScenario,
+  pickEnglishQuestions,
+} from './typed-assessment-content';
+import {
+  buildAiUsageConversationSummary,
+  buildEnglishMcqConversationSummary,
+  gradeEnglishMcqAttempt,
+  type AiUsageSubmissionPayload,
+  type EnglishMcqAttemptPayload,
+} from './typed-assessment';
+import type { AiUsageScenarioDto } from './dto/ai-usage-assessment.dto';
+import type {
+  EnglishMcqAttemptResponseDto,
+  EnglishMcqQuestionSetDto,
+} from './dto/english-proficiency.dto';
 
 /** How many times the background worker retries a single evaluation. */
 const MAX_EVALUATION_ATTEMPTS = 4;
@@ -94,6 +113,12 @@ function formatTaxonomyForPrompt(
   specialization: Interview['specialization'],
 ): string {
   if (category === InterviewCategory.LIVE_CODING) return 'live coding session';
+  if (category === InterviewCategory.AI_USAGE) {
+    return 'AI usage / prompt-authoring assessment';
+  }
+  if (category === InterviewCategory.ENGLISH_PROFICIENCY) {
+    return 'English proficiency assessment';
+  }
   if (category === InterviewCategory.HR) {
     return 'HR / behavioural interview';
   }
@@ -340,6 +365,66 @@ const SKILL_RUBRIC_BY_CATEGORY: Partial<
       description: 'anticipating failure, degradation and operational concerns',
     },
   ],
+  [InterviewCategory.AI_USAGE]: [
+    {
+      skill: 'Prompt Clarity',
+      description:
+        'clear instructions, role framing, success criteria and expected output format',
+    },
+    {
+      skill: 'Problem Framing',
+      description:
+        'ability to explain the product/code problem before asking for implementation',
+    },
+    {
+      skill: 'Context Completeness',
+      description:
+        'including constraints, existing architecture, edge cases and missing unknowns',
+    },
+    {
+      skill: 'Iteration Guidance',
+      description:
+        'how well the candidate would steer, critique and refine AI output',
+    },
+    {
+      skill: 'Output Validation',
+      description:
+        'asking for tests, verification, failure cases and review before shipping',
+    },
+    {
+      skill: 'Tool Awareness',
+      description:
+        'understanding what AI coding assistants are good at and where human ownership remains necessary',
+    },
+  ],
+  [InterviewCategory.ENGLISH_PROFICIENCY]: [
+    {
+      skill: 'Spoken Clarity',
+      description: 'clear pronunciation, pacing and intelligible explanation',
+    },
+    {
+      skill: 'Grammar',
+      description: 'correct sentence structure, tense and preposition use',
+    },
+    {
+      skill: 'Vocabulary',
+      description: 'range and precision of general and technical vocabulary',
+    },
+    {
+      skill: 'Fluency',
+      description: 'smooth expression with limited hesitation or repair loops',
+    },
+    {
+      skill: 'Comprehension',
+      description:
+        'understanding the question and answering what was actually asked',
+    },
+    {
+      skill: 'Written Accuracy',
+      description:
+        'MCQ-backed command of written grammar, phrasing and professional English',
+    },
+  ],
 };
 
 /** Resolve the skill rubric for a category, defaulting to TECHNICAL. */
@@ -349,6 +434,13 @@ function skillRubricFor(
   return (
     (category && SKILL_RUBRIC_BY_CATEGORY[category]) ??
     SKILL_RUBRIC_BY_CATEGORY[InterviewCategory.TECHNICAL]!
+  );
+}
+
+function isTypedEvaluationCategory(category: InterviewCategory): boolean {
+  return (
+    category === InterviewCategory.AI_USAGE ||
+    category === InterviewCategory.ENGLISH_PROFICIENCY
   );
 }
 
@@ -414,7 +506,6 @@ export class InterviewsService implements OnModuleInit {
           evaluationStatus: {
             in: [EvaluationStatus.QUEUED, EvaluationStatus.PROCESSING],
           },
-          conversationId: { not: null },
         },
         select: { id: true },
       });
@@ -1195,6 +1286,33 @@ export class InterviewsService implements OnModuleInit {
       );
     }
 
+    // English proficiency is intentionally two-step: first a spoken assessment
+    // in the live room, then a written MCQ. Persist the provider conversation id
+    // here, but do not queue scoring until the MCQ submit path has the second
+    // half of the evidence. This prevents CEFR/rubric scores being inferred
+    // from MCQ-only data.
+    const englishAttempt =
+      interview.englishMcqAttempt as EnglishMcqAttemptPayload | null;
+    if (
+      interview.category === InterviewCategory.ENGLISH_PROFICIENCY &&
+      !englishAttempt?.results?.length
+    ) {
+      await this.prisma.interview.update({
+        where: { id: interviewId },
+        data: {
+          conversationId: effectiveConversationId,
+          evaluationStatus: EvaluationStatus.NOT_STARTED,
+          evaluationError: null,
+        },
+      });
+
+      return {
+        status: EvaluationStatus.NOT_STARTED,
+        error: null,
+        attempts: interview.evaluationAttempts,
+      };
+    }
+
     // Fresh request or a retry after FAILED: persist the conversationId,
     // reset the error, mark QUEUED, and hand off to the worker.
     await this.prisma.interview.update({
@@ -1211,6 +1329,268 @@ export class InterviewsService implements OnModuleInit {
       status: EvaluationStatus.QUEUED,
       error: null,
       attempts: interview.evaluationAttempts,
+    };
+  }
+
+  /** Return the selected AI-usage scenario for a caller-owned interview. */
+  async getAiUsageScenario(
+    interviewId: string,
+    candidateId: string,
+  ): Promise<AiUsageScenarioDto> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+      select: {
+        id: true,
+        candidateId: true,
+        category: true,
+        difficulty: true,
+        clerkOrgId: true,
+        aiUsageSubmission: true,
+      },
+    });
+    if (!interview) {
+      throw new NotFoundException(`Interview ${interviewId} not found`);
+    }
+    if (interview.candidateId !== candidateId) {
+      throw new ForbiddenException(
+        'You may only view your own AI usage assessment',
+      );
+    }
+    if (interview.category !== InterviewCategory.AI_USAGE) {
+      throw new BadRequestException(
+        'AI usage scenarios are only available for AI_USAGE interviews',
+      );
+    }
+
+    const existing =
+      interview.aiUsageSubmission as AiUsageSubmissionPayload | null;
+    if (existing?.scenario) return existing.scenario;
+
+    const rows = await this.prisma.aiUsageScenario.findMany({
+      where: {
+        OR: [
+          { clerkOrgId: null },
+          ...(interview.clerkOrgId
+            ? [{ clerkOrgId: interview.clerkOrgId }]
+            : []),
+        ],
+      },
+      orderBy: [{ source: 'asc' }, { createdAt: 'asc' }],
+    });
+    const scenarios = rows
+      .map(aiScenarioRowToView)
+      .filter((scenario) => scenario.tasks.length > 0);
+    return pickAiUsageScenario(interview.id, interview.difficulty, scenarios);
+  }
+
+  /** Persist typed AI-usage responses and queue the shared evaluator. */
+  async submitAiUsageAssessment(
+    interviewId: string,
+    candidateId: string,
+    responses: Array<{ taskId: string; response: string }>,
+  ): Promise<EvaluationStatusDto> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+      include: { evaluation: true },
+    });
+    if (!interview) {
+      throw new NotFoundException(`Interview ${interviewId} not found`);
+    }
+    if (interview.candidateId !== candidateId) {
+      throw new ForbiddenException(
+        'You may only submit your own AI usage assessment',
+      );
+    }
+    if (interview.category !== InterviewCategory.AI_USAGE) {
+      throw new BadRequestException(
+        'This endpoint only accepts AI_USAGE interviews',
+      );
+    }
+    if (interview.evaluation) {
+      return {
+        status: EvaluationStatus.COMPLETED,
+        error: null,
+        attempts: interview.evaluationAttempts,
+      };
+    }
+
+    const scenario = await this.getAiUsageScenario(interviewId, candidateId);
+    const responseByTask = new Map(
+      responses.map((response) => [response.taskId, response.response.trim()]),
+    );
+    const normalizedResponses = scenario.tasks.map((task) => {
+      const response = responseByTask.get(task.id);
+      if (!response) {
+        throw new BadRequestException(`Missing response for task ${task.id}`);
+      }
+      return { taskId: task.id, response };
+    });
+
+    const payload: AiUsageSubmissionPayload = {
+      scenario,
+      responses: normalizedResponses,
+      submittedAt: new Date().toISOString(),
+    };
+
+    await this.prisma.interview.update({
+      where: { id: interviewId },
+      data: {
+        status: InterviewStatus.IN_PROGRESS,
+        aiUsageSubmission: payload as unknown as Prisma.InputJsonValue,
+        evaluationStatus: EvaluationStatus.QUEUED,
+        evaluationError: null,
+      },
+    });
+    this.evaluationQueue.enqueue(interviewId);
+    return {
+      status: EvaluationStatus.QUEUED,
+      error: null,
+      attempts: interview.evaluationAttempts,
+    };
+  }
+
+  /** Return the deterministic MCQ set for a caller-owned English interview. */
+  async getEnglishMcqQuestions(
+    interviewId: string,
+    candidateId: string,
+  ): Promise<EnglishMcqQuestionSetDto> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+      select: {
+        id: true,
+        candidateId: true,
+        category: true,
+        difficulty: true,
+        clerkOrgId: true,
+        conversationId: true,
+        englishMcqAttempt: true,
+      },
+    });
+    if (!interview) {
+      throw new NotFoundException(`Interview ${interviewId} not found`);
+    }
+    if (interview.candidateId !== candidateId) {
+      throw new ForbiddenException(
+        'You may only view your own English assessment',
+      );
+    }
+    if (interview.category !== InterviewCategory.ENGLISH_PROFICIENCY) {
+      throw new BadRequestException(
+        'English MCQs are only available for ENGLISH_PROFICIENCY interviews',
+      );
+    }
+    if (!interview.conversationId) {
+      throw new BadRequestException(
+        'Complete the spoken English assessment before opening the MCQ section',
+      );
+    }
+
+    const existing =
+      interview.englishMcqAttempt as EnglishMcqAttemptPayload | null;
+    if (existing?.questions?.length) {
+      return { questions: existing.questions };
+    }
+
+    const rows = await this.prisma.englishMcqQuestion.findMany({
+      where: {
+        OR: [
+          { clerkOrgId: null },
+          ...(interview.clerkOrgId
+            ? [{ clerkOrgId: interview.clerkOrgId }]
+            : []),
+        ],
+      },
+      orderBy: [{ source: 'asc' }, { createdAt: 'asc' }],
+    });
+    const questions = pickEnglishQuestions(
+      interview.id,
+      interview.difficulty,
+      rows.map(englishQuestionRowToView),
+    );
+    return {
+      questions: questions.map((question) => ({
+        id: question.id,
+        prompt: question.prompt,
+        options: question.options,
+        skill: question.skill,
+        difficulty: question.difficulty,
+      })),
+    };
+  }
+
+  /** Auto-grade the English MCQ attempt and queue the combined evaluator. */
+  async submitEnglishMcqAttempt(
+    interviewId: string,
+    candidateId: string,
+    answers: Array<{ questionId: string; selectedIndex: number }>,
+  ): Promise<EnglishMcqAttemptResponseDto> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+      include: { evaluation: true },
+    });
+    if (!interview) {
+      throw new NotFoundException(`Interview ${interviewId} not found`);
+    }
+    if (interview.candidateId !== candidateId) {
+      throw new ForbiddenException(
+        'You may only submit your own English assessment',
+      );
+    }
+    if (interview.category !== InterviewCategory.ENGLISH_PROFICIENCY) {
+      throw new BadRequestException(
+        'This endpoint only accepts ENGLISH_PROFICIENCY interviews',
+      );
+    }
+    if (!interview.conversationId) {
+      throw new BadRequestException(
+        'Complete the spoken English assessment before submitting the MCQ section',
+      );
+    }
+    if (interview.evaluation) {
+      const existing =
+        interview.englishMcqAttempt as EnglishMcqAttemptPayload | null;
+      return {
+        score: existing?.score ?? 0,
+        correctCount: existing?.correctCount ?? 0,
+        totalCount: existing?.totalCount ?? 0,
+        results: existing?.results ?? [],
+      };
+    }
+
+    const rows = await this.prisma.englishMcqQuestion.findMany({
+      where: {
+        OR: [
+          { clerkOrgId: null },
+          ...(interview.clerkOrgId
+            ? [{ clerkOrgId: interview.clerkOrgId }]
+            : []),
+        ],
+      },
+      orderBy: [{ source: 'asc' }, { createdAt: 'asc' }],
+    });
+    const questions = pickEnglishQuestions(
+      interview.id,
+      interview.difficulty,
+      rows.map(englishQuestionRowToView),
+    );
+    const attempt = gradeEnglishMcqAttempt(questions, answers);
+
+    await this.prisma.interview.update({
+      where: { id: interviewId },
+      data: {
+        status: InterviewStatus.IN_PROGRESS,
+        englishMcqAttempt: attempt as unknown as Prisma.InputJsonValue,
+        evaluationStatus: EvaluationStatus.QUEUED,
+        evaluationError: null,
+      },
+    });
+    this.evaluationQueue.enqueue(interviewId);
+
+    return {
+      score: attempt.score,
+      correctCount: attempt.correctCount,
+      totalCount: attempt.totalCount,
+      results: attempt.results,
     };
   }
 
@@ -1243,7 +1623,8 @@ export class InterviewsService implements OnModuleInit {
       }
       return;
     }
-    if (!interview.conversationId) {
+    const isTyped = isTypedEvaluationCategory(interview.category);
+    if (!isTyped && !interview.conversationId) {
       await this.markEvaluationFailed(
         interviewId,
         'No conversation id on record — cannot fetch the transcript.',
@@ -1257,7 +1638,14 @@ export class InterviewsService implements OnModuleInit {
     });
 
     try {
-      await this.runEvaluationWithRetries(interview, interview.conversationId);
+      if (isTyped) {
+        await this.runSyntheticEvaluationWithRetries(interview);
+      } else {
+        await this.runEvaluationWithRetries(
+          interview,
+          interview.conversationId as string,
+        );
+      }
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Unknown evaluation error';
@@ -1323,6 +1711,51 @@ export class InterviewsService implements OnModuleInit {
       : new Error('Evaluation failed');
   }
 
+  /**
+   * Retry wrapper for typed assessments. It mirrors the voice evaluation retry
+   * contract, but the transcript is synthesized from persisted candidate input
+   * instead of fetched from ElevenLabs.
+   */
+  private async runSyntheticEvaluationWithRetries(
+    interview: Interview,
+  ): Promise<void> {
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= MAX_EVALUATION_ATTEMPTS; attempt++) {
+      await this.prisma.interview.update({
+        where: { id: interview.id },
+        data: { evaluationAttempts: { increment: 1 } },
+      });
+      try {
+        await this.runAndPersistSyntheticEvaluation(interview);
+        return;
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          await this.prisma.interview.update({
+            where: { id: interview.id },
+            data: { evaluationStatus: EvaluationStatus.COMPLETED },
+          });
+          return;
+        }
+        lastError = error;
+        this.logger.warn(
+          `Typed evaluation attempt ${attempt}/${MAX_EVALUATION_ATTEMPTS} for ` +
+            `interview ${interview.id} failed: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+        );
+        if (attempt < MAX_EVALUATION_ATTEMPTS) {
+          await this.sleep(EVALUATION_RETRY_BASE_MS * 2 ** (attempt - 1));
+        }
+      }
+    }
+    throw lastError instanceof Error
+      ? lastError
+      : new Error('Typed evaluation failed');
+  }
+
   /** One evaluation attempt: poll transcript, call Gemini, persist scorecard. */
   private async runAndPersistEvaluation(
     interview: Interview,
@@ -1336,6 +1769,67 @@ export class InterviewsService implements OnModuleInit {
         ? fakeConversationSummary(conversationId)
         : await this.elevenlabs.waitForFinalTranscript(conversationId);
 
+    await this.runAndPersistConversationEvaluation(
+      interview,
+      conversation,
+      conversationId,
+    );
+  }
+
+  /** One typed evaluation attempt: build a synthetic transcript and persist. */
+  private async runAndPersistSyntheticEvaluation(
+    interview: Interview,
+  ): Promise<void> {
+    const conversation = await this.buildSyntheticConversation(interview);
+    await this.runAndPersistConversationEvaluation(
+      interview,
+      conversation,
+      conversation.conversation_id,
+    );
+  }
+
+  /** Build a transcript-compatible artifact for non-voice assessment types. */
+  private async buildSyntheticConversation(
+    interview: Interview,
+  ): Promise<ConversationSummary> {
+    if (interview.category === InterviewCategory.AI_USAGE) {
+      const submission =
+        interview.aiUsageSubmission as AiUsageSubmissionPayload | null;
+      if (!submission?.scenario || !submission.responses?.length) {
+        throw new Error('AI usage submission is missing candidate responses.');
+      }
+      return buildAiUsageConversationSummary(interview.id, submission);
+    }
+
+    if (interview.category === InterviewCategory.ENGLISH_PROFICIENCY) {
+      const attempt =
+        interview.englishMcqAttempt as EnglishMcqAttemptPayload | null;
+      if (!attempt?.results?.length) {
+        throw new Error('English MCQ attempt is missing candidate answers.');
+      }
+      const spokenConversation = interview.conversationId
+        ? process.env.EVAL_FAKE === '1'
+          ? fakeConversationSummary(interview.conversationId)
+          : await this.elevenlabs.waitForFinalTranscript(
+              interview.conversationId,
+            )
+        : null;
+      return buildEnglishMcqConversationSummary(
+        interview.id,
+        attempt,
+        spokenConversation,
+      );
+    }
+
+    throw new Error(`Unsupported typed category ${interview.category}`);
+  }
+
+  /** Shared evaluator + persistence path for real and synthetic transcripts. */
+  private async runAndPersistConversationEvaluation(
+    interview: Interview,
+    conversation: ConversationSummary,
+    conversationId: string,
+  ): Promise<void> {
     const candidate = await this.prisma.user.findUnique({
       where: { id: interview.candidateId },
       include: EVALUATOR_PROFILE_INCLUDE,
@@ -1359,6 +1853,16 @@ export class InterviewsService implements OnModuleInit {
     });
 
     const deliveryMetrics = computeDeliveryMetrics(conversation.transcript);
+    const englishAttempt =
+      interview.englishMcqAttempt as EnglishMcqAttemptPayload | null;
+    const proficiencyLevel =
+      interview.category === InterviewCategory.ENGLISH_PROFICIENCY
+        ? cefrLevelFromScore(
+            Math.round(
+              (result.interviewScore + (englishAttempt?.score ?? 0)) / 2,
+            ),
+          )
+        : null;
 
     const saved = await this.prisma.interviewEvaluation.create({
       data: {
@@ -1374,6 +1878,7 @@ export class InterviewsService implements OnModuleInit {
         skillRatings: result.skillRatings as unknown as Prisma.InputJsonValue,
         questionFeedback:
           result.questionFeedback as unknown as Prisma.InputJsonValue,
+        proficiencyLevel,
         deliveryScore: deliveryMetrics.score,
         deliveryMetrics: deliveryMetrics as unknown as Prisma.InputJsonValue,
         ...(visualAnalysis
@@ -1652,7 +2157,11 @@ export class InterviewsService implements OnModuleInit {
         ? '\nThis was a BEHAVIOURAL (HR) interview. Score interviewScore on communication clarity, structured storytelling (STAR), demonstrated ownership, collaboration, self-awareness and handling of conflict or ambiguity — NOT on technical depth. A candidate who tells specific, well-structured stories about real situations and is candid about what they would do differently should score highly.'
         : sessionContext.category === InterviewCategory.SYSTEM_DESIGN
           ? '\nThis was a SYSTEM-DESIGN interview. Score interviewScore on requirements gathering, architectural reasoning, trade-off analysis, and handling of scale and failure modes — not on coding minutiae or trivia recall.'
-          : '';
+          : sessionContext.category === InterviewCategory.AI_USAGE
+            ? '\nThis was an AI USAGE / PROMPT-AUTHORING assessment. Score interviewScore on how well the candidate framed the task for an AI assistant: clear problem context, constraints, expected output, decomposition, iteration strategy, validation/tests, and awareness of where human review is still required. Do NOT reward vague "write code for me" prompts that skip requirements, safety, review, or verification.'
+            : sessionContext.category === InterviewCategory.ENGLISH_PROFICIENCY
+              ? '\nThis was an ENGLISH PROFICIENCY assessment. Score interviewScore on spoken clarity, grammar, vocabulary, fluency, comprehension and professional technical communication. The transcript may include an MCQ section; treat MCQ correctness as supporting evidence for written accuracy. Do NOT score software-engineering depth except where it affects clarity of technical English.'
+              : '';
 
     // Per-category skill rubric — the fixed radar axes the evaluator
     // must score. Listed in the prompt so Gemini uses the exact labels.
@@ -1681,7 +2190,17 @@ ${skillRubric.map((r) => `  - ${r.skill}: ${r.description}`).join('\n')}`;
     - suggestedAnswer: an architectural rewrite — components, data flow, scaling boundaries, trade-offs, failure modes. Not code-level details.
     - exampleToStandOut: a system or design pattern from the candidate's CV projects that maps to the question.
     - feedback: comment on requirements framing, trade-off reasoning, and failure-mode anticipation.`
-          : '';
+          : sessionContext.category === InterviewCategory.AI_USAGE
+            ? `\n\nFOR THIS AI USAGE ASSESSMENT, reframe the per-question fields as follows:
+    - suggestedAnswer: an improved prompt or prompt sequence the candidate should have written, including role, context, constraints, expected output, iteration and validation.
+    - exampleToStandOut: a concrete project or debugging context from the candidate's CV they could have included to give the assistant better grounding.
+    - feedback: comment on prompt specificity, missing context, human review boundaries, test/verification requests and whether the candidate would guide the AI effectively.`
+            : sessionContext.category === InterviewCategory.ENGLISH_PROFICIENCY
+              ? `\n\nFOR THIS ENGLISH PROFICIENCY ASSESSMENT, reframe the per-question fields as follows:
+    - suggestedAnswer: a natural, professional English rewrite of the candidate's spoken or written answer.
+    - exampleToStandOut: a phrase, structure, or vocabulary choice that would make the answer clearer in a technical interview.
+    - feedback: comment on grammar, vocabulary, fluency, comprehension and clarity. Mention pronunciation only when the transcript/delivery evidence supports it.`
+              : '';
 
     const prompt = `You are a senior engineering hiring manager conducting a deep post-interview evaluation.
 
@@ -1815,9 +2334,23 @@ ${fenceUntrusted(
     // instead of /dashboard.
     dto.sequentialInterviewId = interview.sequentialInterviewId ?? null;
     dto.sequentialStage =
-      (interview.sequentialStage as 'hr' | 'technical' | 'coding' | null) ??
-      null;
+      (interview.sequentialStage as
+        | 'hr'
+        | 'technical'
+        | 'ai_usage'
+        | 'english'
+        | 'coding'
+        | null) ?? null;
     dto.selectedProblemIds = interview.selectedProblemIds;
+    dto.aiUsageSubmission = (interview.aiUsageSubmission ?? null) as Record<
+      string,
+      unknown
+    > | null;
+    dto.englishMcqAttempt = (interview.englishMcqAttempt ?? null) as Record<
+      string,
+      unknown
+    > | null;
+    dto.hasConversation = Boolean(interview.conversationId);
     dto.createdAt = interview.createdAt;
     return dto;
   }
@@ -1849,6 +2382,7 @@ ${fenceUntrusted(
     dto.visualConfidenceScore = evalRow.visualConfidenceScore ?? null;
     dto.visualAnalysis = (evalRow.visualAnalysis ??
       null) as VisualSignalSummary | null;
+    dto.proficiencyLevel = evalRow.proficiencyLevel ?? null;
     // Per-skill radar ratings — null on legacy rows; the frontend hides
     // the radar chart when this is null or empty.
     dto.skillRatings = (evalRow.skillRatings ?? null) as SkillRating[] | null;

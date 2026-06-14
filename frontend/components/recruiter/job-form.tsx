@@ -36,7 +36,13 @@ import {
   type ScorecardCriterion,
   type Specialization,
 } from "@/lib/api";
-const STAGE_OPTIONS: JobStage[] = ["HR", "TECHNICAL", "LIVE_CODING"];
+const STAGE_OPTIONS: JobStage[] = [
+  "HR",
+  "TECHNICAL",
+  "AI_USAGE",
+  "ENGLISH_PROFICIENCY",
+  "LIVE_CODING",
+];
 const DIFFICULTY_OPTIONS: InterviewDifficulty[] = [
   "INTERN",
   "JUNIOR",
@@ -422,8 +428,8 @@ export function JobForm({
         <Label>Interview stages</Label>{" "}
         <p className="text-xs text-muted-foreground">
           {" "}
-          Candidates run these stages in order (HR → Technical → Live Coding).
-          Pick at least one.{" "}
+          Candidates run these stages in order: HR, technical, AI usage, English
+          proficiency, then live coding when selected. Pick at least one.{" "}
         </p>{" "}
         <div className="flex flex-wrap gap-2">
           {" "}
@@ -464,7 +470,7 @@ export function JobForm({
         <Label htmlFor="language" className="flex items-center gap-1">
           {" "}
           Spoken language (voice stages){" "}
-          <InfoHint content="The language the AI interviewer speaks during voice stages (HR and Technical). Coding stages are unaffected." />{" "}
+          <InfoHint content="The language the AI interviewer speaks during voice stages. Typed AI Usage and Coding stages are unaffected." />{" "}
         </Label>{" "}
         <Select value={language} onValueChange={setLanguage}>
           {" "}
@@ -739,7 +745,8 @@ export function JobForm({
                 aria-label="Remove criterion"
               >
                 {" "}
-                <Trash2 className="h-4 w-4" /></Button>{" "}
+                <Trash2 className="h-4 w-4" />
+              </Button>{" "}
             </div>
           ))}{" "}
         </div>{" "}
@@ -766,7 +773,8 @@ export function JobForm({
             }
           >
             {" "}
-            <Plus className="h-4 w-4" /> Add signal</Button>{" "}
+            <Plus className="h-4 w-4" /> Add signal
+          </Button>{" "}
         </div>{" "}
       </div>{" "}
       {/* Submit */}{" "}
@@ -808,7 +816,8 @@ export function JobForm({
               : "Creating…"
             : isEdit
               ? "Save changes"
-              : "Create posting"}</Button>{" "}
+              : "Create posting"}
+        </Button>{" "}
       </Card>{" "}
     </div>
   );

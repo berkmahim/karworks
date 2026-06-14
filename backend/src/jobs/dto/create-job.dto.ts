@@ -32,12 +32,14 @@ import { SUPPORTED_LANGUAGES } from '../../coding-interview/executor.types';
 
 /**
  * The interview stages a recruiter may put on a posting. A subset of
- * `InterviewCategory` — SYSTEM_DESIGN is excluded because the sequential
- * pipeline only orchestrates HR / Technical / Live Coding stages.
+ * `InterviewCategory`; the legacy architecture enum is excluded because the
+ * sequential pipeline only orchestrates the recruiter-supported stages below.
  */
 export const SUPPORTED_JOB_STAGES: InterviewCategory[] = [
   InterviewCategory.HR,
   InterviewCategory.TECHNICAL,
+  InterviewCategory.AI_USAGE,
+  InterviewCategory.ENGLISH_PROFICIENCY,
   InterviewCategory.LIVE_CODING,
 ];
 
@@ -230,8 +232,12 @@ export class CreateJobDto {
     isArray: true,
     description:
       'Interview stages the candidate runs, in flow order. A non-empty ' +
-      'subset of { HR, TECHNICAL, LIVE_CODING }.',
-    example: [InterviewCategory.HR, InterviewCategory.TECHNICAL],
+      'subset of { HR, TECHNICAL, AI_USAGE, ENGLISH_PROFICIENCY, LIVE_CODING }.',
+    example: [
+      InterviewCategory.HR,
+      InterviewCategory.TECHNICAL,
+      InterviewCategory.AI_USAGE,
+    ],
   })
   @IsArray()
   @ArrayMinSize(1)

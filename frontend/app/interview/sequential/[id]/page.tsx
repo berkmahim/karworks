@@ -8,9 +8,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
+  Bot,
   CheckCircle2,
   Circle,
   Code2,
+  Languages,
   Loader2,
   MessagesSquare,
   Wrench,
@@ -32,13 +34,13 @@ import {
  * `/interview/sequential/[id]` — overview page for an in-flight
  * sequential interview.
  *
- * Renders the three stages as a vertical timeline. Each card shows:
+ * Renders the configured stages as a vertical timeline. Each card shows:
  *   - The stage status (locked / available / in progress / completed)
  *   - The stage score when available
  *   - A Continue button when this is `nextStage`
  *
  * Polled-on-mount only — there's nothing to subscribe to. The
- * candidate navigates AWAY (to /interview/[id] or /interview/[id]/coding)
+ * candidate navigates AWAY (to /interview/[id] or the relevant typed/coding room)
  * to actually progress; when they come back the next-stage hint is
  * recomputed by the backend. Cheap enough to just refetch.
  *
@@ -114,6 +116,8 @@ export default function SequentialOverviewPage() {
   const configuredStageCards = [
     session.stages.hr,
     session.stages.technical,
+    session.stages.ai_usage,
+    session.stages.english,
     session.stages.coding,
   ].filter((stage) => hasConfiguredStage(session.configuredStages, stage));
 
@@ -204,6 +208,9 @@ function hasConfiguredStage(
   if (stage.stage === "hr") return configuredStages.includes("HR");
   if (stage.stage === "technical")
     return configuredStages.includes("TECHNICAL");
+  if (stage.stage === "ai_usage") return configuredStages.includes("AI_USAGE");
+  if (stage.stage === "english")
+    return configuredStages.includes("ENGLISH_PROFICIENCY");
   return configuredStages.includes("LIVE_CODING");
 }
 
@@ -250,7 +257,7 @@ function CombinedScoreCard({
 // ─────────────────────────────────────────────────────────────────────────────
 
 const STAGE_PRESENTATION: Record<
-  "hr" | "technical" | "coding",
+  SequentialStage["stage"],
   { title: string; subtitle: string; Icon: typeof Wrench }
 > = {
   hr: {
@@ -262,6 +269,16 @@ const STAGE_PRESENTATION: Record<
     title: "Technical Interview",
     subtitle: "AI-driven voice interview",
     Icon: Wrench,
+  },
+  ai_usage: {
+    title: "AI Usage",
+    subtitle: "Typed prompt-authoring assessment",
+    Icon: Bot,
+  },
+  english: {
+    title: "English Proficiency",
+    subtitle: "Technical English check",
+    Icon: Languages,
   },
   coding: {
     title: "Live Coding",
@@ -327,6 +344,16 @@ function StageCard({
       router.push(`/interview/${stage.interviewId}`);
       return;
     }
+    if (stage.stage === "ai_usage") {
+      router.push(
+        `/interview/${stage.interviewId}/ai-usage?sequentialId=${sequentialId}`,
+      );
+      return;
+    }
+    if (stage.stage === "english") {
+      router.push(`/interview/${stage.interviewId}`);
+      return;
+    }
     if (stage.stage === "coding") {
       // The coding page requires a ?problemId= query param. The
       // sequential create transaction doesn't auto-assign (keeping it
@@ -361,8 +388,13 @@ function StageCard({
   };
 
   const handleViewResults = async () => {
-    if (stage.stage === "hr" || stage.stage === "technical") {
-      // HR and Technical both produce an InterviewEvaluation scorecard.
+    if (
+      stage.stage === "hr" ||
+      stage.stage === "technical" ||
+      stage.stage === "ai_usage" ||
+      stage.stage === "english"
+    ) {
+      // Voice and typed stages all produce an InterviewEvaluation scorecard.
       router.push(`/interview/${stage.interviewId}/results`);
       return;
     }
@@ -465,11 +497,7 @@ function StageCard({
               tells them exactly what gates this stage. */}
           {isLocked && (
             <p className="mt-1.5 text-[11px] text-muted-foreground">
-              {stage.stage === "coding"
-                ? "Available after the Technical interview is scored."
-                : stage.stage === "technical"
-                  ? "Available after the HR stage."
-                  : "Waiting for an earlier stage to complete."}
+              {lockedStageMessage(stage.stage)}
             </p>
           )}
         </div>
@@ -511,4 +539,14 @@ function StageCard({
       </div>
     </li>
   );
+}
+
+function lockedStageMessage(stage: SequentialStage["stage"]): string {
+  if (stage === "technical") return "Available after the HR stage.";
+  if (stage === "ai_usage")
+    return "Available after the Technical interview is scored.";
+  if (stage === "english") return "Available after the AI Usage stage.";
+  if (stage === "coding")
+    return "Available after the earlier assessment stages are scored.";
+  return "Waiting for an earlier stage to complete.";
 }

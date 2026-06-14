@@ -8,8 +8,10 @@ import {
   ArrowRight,
   Briefcase,
   Building2,
+  Bot,
   Code2,
   GraduationCap,
+  Languages,
   Layers,
   Loader2,
   MessagesSquare,
@@ -94,6 +96,18 @@ const CATEGORY_CARDS: CategoryCard[] = [
     blurb:
       "Pair on a real coding problem with the AI. Write + run code in the browser.",
     Icon: Code2,
+  },
+  {
+    category: "AI_USAGE",
+    blurb:
+      "Typed prompt-authoring assessment. Show how you brief, steer, and verify AI work.",
+    Icon: Bot,
+  },
+  {
+    category: "ENGLISH_PROFICIENCY",
+    blurb:
+      "Professional English check with technical communication and MCQ-backed accuracy.",
+    Icon: Languages,
   },
   {
     category: "HR",
@@ -312,6 +326,29 @@ export default function StartInterviewPage() {
       setSubmitting(false);
     }
   };
+  // Typed modalities: create row → straight into the dedicated assessment UI.
+  const handleStartTypedAssessment = async () => {
+    if (!category || !difficulty) return;
+    if (category !== "AI_USAGE" && category !== "ENGLISH_PROFICIENCY") return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("Not authenticated");
+      const interviewId = await createInterview(token, {
+        category,
+        difficulty,
+      });
+      router.push(
+        category === "AI_USAGE"
+          ? `/interview/${interviewId}/ai-usage`
+          : `/interview/${interviewId}`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setSubmitting(false);
+    }
+  };
   // ── Preview-screen handlers ──────────────────────────────────────
   const handleRegenerate = async () => {
     if (!preview) return;
@@ -342,6 +379,7 @@ export default function StartInterviewPage() {
   // ── Derived flags ────────────────────────────────────────────────
   const isTechnical = category === "TECHNICAL";
   const isCoding = category === "LIVE_CODING";
+  const isTyped = category === "AI_USAGE" || category === "ENGLISH_PROFICIENCY";
   const isVoice = category === "TECHNICAL" || category === "HR";
   const canSubmit = category !== null && difficulty !== null && !submitting;
   const categoryLabel = category ? INTERVIEW_CATEGORY_LABELS[category] : null;
@@ -599,7 +637,9 @@ export default function StartInterviewPage() {
                   {" "}
                   {isCoding
                     ? "Next: pick a problem + drop into the editor"
-                    : "Next: AI generates your tailored outline"}{" "}
+                    : isTyped
+                      ? "Next: open the assessment workspace"
+                      : "Next: AI generates your tailored outline"}{" "}
                 </p>{" "}
                 <p className="mt-1 text-lg font-semibold text-foreground">
                   {" "}
@@ -618,7 +658,13 @@ export default function StartInterviewPage() {
               <Button
                 size="lg"
                 className="gap-2"
-                onClick={isCoding ? handleStartCoding : handleGeneratePlan}
+                onClick={
+                  isCoding
+                    ? handleStartCoding
+                    : isTyped
+                      ? handleStartTypedAssessment
+                      : handleGeneratePlan
+                }
                 disabled={!canSubmit}
               >
                 {" "}
@@ -626,16 +672,22 @@ export default function StartInterviewPage() {
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : isCoding ? (
                   <Code2 className="h-4 w-4" />
+                ) : isTyped ? (
+                  <ArrowRight className="h-4 w-4" />
                 ) : (
                   <ListChecks className="h-4 w-4" />
                 )}{" "}
                 {submitting
                   ? isCoding
                     ? "Setting up…"
-                    : "Generating plan…"
+                    : isTyped
+                      ? "Opening…"
+                      : "Generating plan…"
                   : isCoding
                     ? "Start coding"
-                    : "Generate plan"}
+                    : isTyped
+                      ? "Start assessment"
+                      : "Generate plan"}
               </Button>{" "}
             </DataPanelBody>{" "}
           </DataPanel>{" "}
@@ -696,7 +748,7 @@ function HeroSection() {
             </p>{" "}
             <p className="text-xs text-muted-foreground">
               {" "}
-              HR → Technical → Coding in one flow{" "}
+              HR → Technical → AI Usage → English → Coding{" "}
             </p>{" "}
           </div>{" "}
           <ArrowRight className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-primary" />{" "}
@@ -788,7 +840,7 @@ function CategoryPicker({
             Full Pipeline
           </h3>
           <p className="mt-1 text-sm leading-5 text-muted-foreground">
-            Run HR, technical, and live coding in one guided flow.
+            Run the full evidence pipeline in one guided flow.
           </p>
           <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-primary">
             Set up pipeline <ArrowRight className="h-3.5 w-3.5" />

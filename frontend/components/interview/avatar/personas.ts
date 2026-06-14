@@ -94,6 +94,50 @@ export const PERSONAS: Record<InterviewCategory, PersonaConfig> = {
       blinkDelay: 2.4,
     },
   },
+  AI_USAGE: {
+    name: "Ece",
+    role: "AI Usage Reviewer",
+    bio: "Reviews how you frame prompts, constraints, and validation loops.",
+    palette: {
+      accent: "#f5f5f5",
+      glow: "rgba(245, 245, 245, 0.16)",
+      speakingRing: "rgba(245, 245, 245, 0.44)",
+      listeningRing: "rgba(245, 245, 245, 0.24)",
+      shirt: "#27272a",
+    },
+    features: {
+      skin: "#e7c39f",
+      skinShadow: "#c99a72",
+      hair: "#171717",
+      hairPath:
+        "M68 92 Q68 48 128 48 Q188 48 188 92 L190 122 Q160 102 128 100 Q96 102 66 122 Z",
+      glasses: true,
+      mouth: "#7c2a2a",
+      blinkDelay: 1.6,
+    },
+  },
+  ENGLISH_PROFICIENCY: {
+    name: "Nora",
+    role: "English Proficiency Assessor",
+    bio: "Checks technical English clarity, comprehension, and fluency.",
+    palette: {
+      accent: "#d4d4d8",
+      glow: "rgba(212, 212, 216, 0.16)",
+      speakingRing: "rgba(212, 212, 216, 0.48)",
+      listeningRing: "rgba(212, 212, 216, 0.25)",
+      shirt: "#18181b",
+    },
+    features: {
+      skin: "#f0c9a2",
+      skinShadow: "#d5a67c",
+      hair: "#2b1b13",
+      hairPath:
+        "M60 90 Q62 48 128 46 Q194 48 196 90 L198 206 Q176 194 170 170 Q174 130 128 126 Q82 130 86 170 Q80 194 58 206 Z",
+      glasses: false,
+      mouth: "#8a2d2d",
+      blinkDelay: 3.1,
+    },
+  },
   SYSTEM_DESIGN: {
     name: "Mira",
     role: "Staff Engineer",

@@ -136,13 +136,19 @@ export class InterviewResponseDto {
   sequentialInterviewId?: string | null;
 
   @ApiPropertyOptional({
-    enum: ['hr', 'technical', 'coding'],
+    enum: ['hr', 'technical', 'ai_usage', 'english', 'coding'],
     description:
       'Which stage of the sequential flow this row represents. Null on ' +
       'standalone interviews. Frontend uses this to swap completion ' +
       'CTAs to route back to the overview.',
   })
-  sequentialStage?: 'hr' | 'technical' | 'coding' | null;
+  sequentialStage?:
+    | 'hr'
+    | 'technical'
+    | 'ai_usage'
+    | 'english'
+    | 'coding'
+    | null;
 
   @ApiPropertyOptional({
     type: [String],
@@ -153,6 +159,30 @@ export class InterviewResponseDto {
       '?problemId= query param is present.',
   })
   selectedProblemIds?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'For AI_USAGE interviews: selected scenario and typed candidate responses.',
+    type: 'object',
+    additionalProperties: true,
+  })
+  aiUsageSubmission?: Record<string, unknown> | null;
+
+  @ApiPropertyOptional({
+    description:
+      'For ENGLISH_PROFICIENCY interviews: MCQ answers, grading, and question metadata.',
+    type: 'object',
+    additionalProperties: true,
+  })
+  englishMcqAttempt?: Record<string, unknown> | null;
+
+  @ApiProperty({
+    description:
+      'True when a live voice conversation has been captured for this interview. ' +
+      'The raw provider conversation id is intentionally not exposed to clients.',
+    example: true,
+  })
+  hasConversation: boolean;
 
   @ApiProperty({
     description: 'ISO timestamp of session creation',

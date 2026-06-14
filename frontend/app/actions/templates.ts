@@ -3,22 +3,34 @@
 import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import {
+  createAuthoredAiUsageScenario,
+  createAuthoredEnglishMcqQuestion,
   createEmailTemplate,
   createJobTemplate,
   createQuestionBankItem,
+  deleteAuthoredAiUsageScenario,
+  deleteAuthoredEnglishMcqQuestion,
   deleteEmailTemplate,
   deleteJobTemplate,
   deleteQuestionBankItem,
+  updateAuthoredAiUsageScenario,
+  updateAuthoredEnglishMcqQuestion,
   updateEmailTemplate,
   updateJobTemplate,
   updateQuestionBankItem,
+  type AuthoredAiUsageScenario,
+  type AuthoredEnglishMcqQuestion,
+  type CreateAiUsageScenarioInput,
   type CreateEmailTemplateInput,
+  type CreateEnglishMcqQuestionInput,
   type CreateJobTemplateInput,
   type CreateQuestionBankItemInput,
   type EmailTemplate,
   type JobTemplate,
   type QuestionBankItem,
+  type UpdateAiUsageScenarioInput,
   type UpdateEmailTemplateInput,
+  type UpdateEnglishMcqQuestionInput,
   type UpdateJobTemplateInput,
   type UpdateQuestionBankItemInput,
 } from "@/lib/api";
@@ -119,5 +131,59 @@ export async function updateQuestionBankItemAction(
 export async function deleteQuestionBankItemAction(id: string): Promise<void> {
   const token = await requireToken();
   await deleteQuestionBankItem(token, id);
+  revalidatePath(TEMPLATES_PATH);
+}
+
+// ── Typed assessment content ────────────────────────────────────────────────
+
+export async function createAiUsageScenarioAction(
+  input: CreateAiUsageScenarioInput,
+): Promise<AuthoredAiUsageScenario> {
+  const token = await requireToken();
+  const item = await createAuthoredAiUsageScenario(token, input);
+  revalidatePath(TEMPLATES_PATH);
+  return item;
+}
+
+export async function updateAiUsageScenarioAction(
+  id: string,
+  input: UpdateAiUsageScenarioInput,
+): Promise<AuthoredAiUsageScenario> {
+  const token = await requireToken();
+  const item = await updateAuthoredAiUsageScenario(token, id, input);
+  revalidatePath(TEMPLATES_PATH);
+  return item;
+}
+
+export async function deleteAiUsageScenarioAction(id: string): Promise<void> {
+  const token = await requireToken();
+  await deleteAuthoredAiUsageScenario(token, id);
+  revalidatePath(TEMPLATES_PATH);
+}
+
+export async function createEnglishMcqQuestionAction(
+  input: CreateEnglishMcqQuestionInput,
+): Promise<AuthoredEnglishMcqQuestion> {
+  const token = await requireToken();
+  const item = await createAuthoredEnglishMcqQuestion(token, input);
+  revalidatePath(TEMPLATES_PATH);
+  return item;
+}
+
+export async function updateEnglishMcqQuestionAction(
+  id: string,
+  input: UpdateEnglishMcqQuestionInput,
+): Promise<AuthoredEnglishMcqQuestion> {
+  const token = await requireToken();
+  const item = await updateAuthoredEnglishMcqQuestion(token, id, input);
+  revalidatePath(TEMPLATES_PATH);
+  return item;
+}
+
+export async function deleteEnglishMcqQuestionAction(
+  id: string,
+): Promise<void> {
+  const token = await requireToken();
+  await deleteAuthoredEnglishMcqQuestion(token, id);
   revalidatePath(TEMPLATES_PATH);
 }

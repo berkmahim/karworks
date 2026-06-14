@@ -2,6 +2,8 @@ import { auth } from "@clerk/nextjs/server";
 import { OrgRequired } from "@/components/recruiter/org-required";
 import { TemplatesManager } from "@/components/recruiter/templates-manager";
 import {
+  fetchAuthoredAiUsageScenarios,
+  fetchAuthoredEnglishMcqQuestions,
   fetchEmailTemplates,
   fetchJobTemplates,
   fetchQuestionBank,
@@ -12,13 +14,21 @@ export default async function RecruiterTemplatesPage() {
     return <OrgRequired />;
   }
   const token = await getToken();
-  const [templates, questions, emailTemplates] = token
+  const [
+    templates,
+    questions,
+    emailTemplates,
+    aiUsageScenarios,
+    englishQuestions,
+  ] = token
     ? await Promise.all([
         fetchJobTemplates(token),
         fetchQuestionBank(token),
         fetchEmailTemplates(token),
+        fetchAuthoredAiUsageScenarios(token),
+        fetchAuthoredEnglishMcqQuestions(token),
       ])
-    : [[], [], []];
+    : [[], [], [], [], []];
   return (
     <div className="flex flex-col gap-8">
       {" "}
@@ -44,6 +54,8 @@ export default async function RecruiterTemplatesPage() {
         templates={templates}
         questions={questions}
         emailTemplates={emailTemplates}
+        aiUsageScenarios={aiUsageScenarios}
+        englishQuestions={englishQuestions}
       />{" "}
     </div>
   );

@@ -8,6 +8,10 @@
 
 ## ✅ Done
 
+- [x] English spoken assessment + recruiter typed-content authoring gap closure — English Proficiency now runs as spoken live assessment first, then MCQ, then combined detached evaluation; `/evaluate` stores the spoken `conversationId` without queueing until MCQ evidence exists, and MCQ fetch/submit requires the spoken step. Added org-scoped recruiter CRUD for authored `AiUsageScenario` and `EnglishMcqQuestion` rows under `/recruiter/assessment-content/*`, validation/audit coverage, an Assessments tab on `/recruiter/templates`, and documentation in `docs/interview-categories-ai-usage-and-english.md`.
+
+- [x] AI Usage + English Proficiency interview categories — added `AI_USAGE` and `ENGLISH_PROFICIENCY` as first-class interview categories with additive schema/migration, curated typed content tables, typed submission storage, shared detached-evaluation support via transcript-shaped evidence, English CEFR-style `proficiencyLevel`, standalone candidate workspaces, sequential-pipeline routing/stage slots, recruiter job/template stage selectors, dashboard resume links, result-page evidence sections, focused helper tests, and `docs/interview-categories-ai-usage-and-english.md`.
+
 - [x] Dark-mode refresh flash fixed — added a pre-paint root theme bootstrap that reads the existing `localStorage.theme` value before the body renders, mirrors theme changes into a `karworks_theme` cookie for server-side class selection, and documented the storage/cookie contract in `docs/theme-prepaint-bootstrap.md`.
 
 - [x] Start Interview category cleanup — removed the visible legacy architecture option from `/start` and `/interview/new`, replaced that slot with a Full Pipeline entry that routes to `/interview/sequential/new`, removed the category from recruiter question-template/profile preference options, and renamed remaining legacy labels/examples to Architecture so the old phrase no longer appears in application source.
@@ -20,8 +24,8 @@
 
 - [x] Extend the editorial design language to the legal + auth pages — applied the landing's editorial language (bone paper `#F4F1E8`, ink `#1A1714`, terracotta `#BE4A24`, Instrument Serif display, Geist Mono labels, hairline rules) to all five public pages. Extracted the display serif into a shared `lib/fonts.ts` (declared once, `next/font`-deduped) and refactored the landing to use it. **Legal** (`/legal/*`): rewrote `app/legal/layout.tsx` so its article selectors restyle the plain semantic HTML of privacy/terms/ai-disclosure at once — serif title + ruled serif `h2` section breaks, terracotta list markers/links, mono masthead + colophon (page content files untouched). **Auth**: converted `sign-in` and `sign-up` from the dark-zinc/emerald split to a light editorial two-column (editorial copy + ruled proof points on paper, form in a bordered `#FBFAF4` card); rewrote `password-sign-in-form.tsx` to the light palette (also clearing the reformatter's stray `{" "}` nodes) and re-themed the Clerk `<SignUp>` appearance (variables + ~25 element classes) to paper/ink/terracotta. Verified with real Playwright screenshots of `/sign-in`, `/sign-up`, `/legal/privacy` — no console/page errors; build + 146 tests + lint (0 errors) + stray-space scanner (0) all pass.
 
-- [x] Redesign the marketing landing page (editorial "type specimen" direction) — replaced the AI-slop landing (gradient blobs, glass cards, fake dashboard mockup, sparkle/brain icons, audience toggle) with a self-contained editorial design that deliberately diverges from the app UI: warm bone paper (`#F4F1E8`) + ink (`#1A1714`) + a single terracotta accent (`#BE4A24`), a high-contrast display serif (Instrument Serif via `next/font`, loaded only on this route) against Geist grotesk body + Geist Mono labels, hairline rules, a numbered three-part narrative (candidates → recruiters → defensibility), a hand-built scorecard *specimen* (ruled rows + transcript waveform, not a screenshot), a CSS marquee disciplines ticker, a ruled stats band, and an editorial colophon footer (keeps the legal links + sign-in/up CTAs). Now a pure server component (dropped `use client`, the audience-toggle state, and the theme toggle — fixed light palette, theme-independent); motion is CSS-only (`animate-fade-in`/`slide-up` + a `kw-marquee` keyframe). `app/page.tsx` loads the serif and passes its font var down. Verified with real Playwright screenshots at 1440px and 390px — renders clean with no console/page errors; build + 146 tests + lint (0 errors) + stray-space scanner (0) all pass.
-- [x] Close the stray-space scanner gap (table hydration crash regressed on `/admin/audit`) — the scanner only flagged `{" "}` expression nodes, but JSX *also* preserves same-line whitespace **text** between elements (`</TableHead> <TableHead>` → a `" "` text node child of `<tr>` → React hydration error), which a reformatter reintroduced and CI's gate missed. Fixed `frontend/scripts/find-stray-space-nodes.js`: new `isPreservedWhitespaceText` (whitespace-only JsxText with no newline) detection inside table-structural parents (`table-text` kind), with `--fix` deleting them via the node's full span. The upgraded scanner found **10 occurrences across 6 files** (`/admin/audit`, `/admin/orgs`, `/admin/orgs/[id]`, admin-coupons-panel, admin-roster, talent-comparison) — the same latent crash sitting in five other tables — and `--fix` removed them all. Scanner now 0, frontend build + 146 tests + lint clean. The gate exits non-zero, so CI now catches both classes. (Root cause is still an external reformatter reintroducing these — a pre-commit hook running the scanner `--fix` is the durable fix.)
+- [x] Redesign the marketing landing page (editorial "type specimen" direction) — replaced the AI-slop landing (gradient blobs, glass cards, fake dashboard mockup, sparkle/brain icons, audience toggle) with a self-contained editorial design that deliberately diverges from the app UI: warm bone paper (`#F4F1E8`) + ink (`#1A1714`) + a single terracotta accent (`#BE4A24`), a high-contrast display serif (Instrument Serif via `next/font`, loaded only on this route) against Geist grotesk body + Geist Mono labels, hairline rules, a numbered three-part narrative (candidates → recruiters → defensibility), a hand-built scorecard _specimen_ (ruled rows + transcript waveform, not a screenshot), a CSS marquee disciplines ticker, a ruled stats band, and an editorial colophon footer (keeps the legal links + sign-in/up CTAs). Now a pure server component (dropped `use client`, the audience-toggle state, and the theme toggle — fixed light palette, theme-independent); motion is CSS-only (`animate-fade-in`/`slide-up` + a `kw-marquee` keyframe). `app/page.tsx` loads the serif and passes its font var down. Verified with real Playwright screenshots at 1440px and 390px — renders clean with no console/page errors; build + 146 tests + lint (0 errors) + stray-space scanner (0) all pass.
+- [x] Close the stray-space scanner gap (table hydration crash regressed on `/admin/audit`) — the scanner only flagged `{" "}` expression nodes, but JSX _also_ preserves same-line whitespace **text** between elements (`</TableHead> <TableHead>` → a `" "` text node child of `<tr>` → React hydration error), which a reformatter reintroduced and CI's gate missed. Fixed `frontend/scripts/find-stray-space-nodes.js`: new `isPreservedWhitespaceText` (whitespace-only JsxText with no newline) detection inside table-structural parents (`table-text` kind), with `--fix` deleting them via the node's full span. The upgraded scanner found **10 occurrences across 6 files** (`/admin/audit`, `/admin/orgs`, `/admin/orgs/[id]`, admin-coupons-panel, admin-roster, talent-comparison) — the same latent crash sitting in five other tables — and `--fix` removed them all. Scanner now 0, frontend build + 146 tests + lint clean. The gate exits non-zero, so CI now catches both classes. (Root cause is still an external reformatter reintroducing these — a pre-commit hook running the scanner `--fix` is the durable fix.)
 - [x] Defensible-hiring analytics (P2) — org-scoped recruiter analytics proving decisions track the interview evidence (turns the EU AI Act / NYC LL144 burden into a feature). New pure, fully-unit-tested stats module `backend/src/jobs/hiring-defensibility.ts` (kept out of the jobs.service god-file): buckets candidates by decision (advanced = ADVANCED+HIRED, rejected, pending = NEW+SHORTLISTED), computes per-group score stats, **separation** = median(advanced) − median(rejected) with a strong/moderate/weak/inverted/insufficient label, **evidence coverage** (share of decisions backed by a score), and **inversions** (rejected-high / advanced-low decisions that contradict the scores and need a documented rationale). `JobsService.getHiringDefensibility(orgId, jobId?)` reuses the leaderboard's `shapeCandidateRows` so scores match the candidates page, then re-attaches identity to each inversion; exposed at `GET /recruiter/analytics/hiring-defensibility` (Clerk+Recruiter guarded, org-scoped). Frontend `/recruiter/analytics` page + `HiringDefensibilityView` (separation headline, coverage, per-decision score tiles, inversions-to-document table, native per-job `<select>` filter), new `nav.analytics` item (EN/TR parity). 7-case pure spec; backend **58 suites / 540 tests**, frontend build + 146 tests + stray-space scanner 0 + lint clean. Documented in `docs/defensible-hiring-analytics.md`.
 - [x] Launch-line batch: deployment pipeline (dev/test/prod) + legal/AI pages + security fixes + admin ops — (1) **Deployment pipeline**: multi-stage Dockerfiles for backend (node:22-slim, Prisma re-generate in runner, non-root, /health HEALTHCHECK — image verified building) and frontend (`output: "standalone"` enabled, per-env `NEXT_PUBLIC_*` build args since they're bundle-inlined — verified building); `deploy/docker-compose.dev.yml` (infra-only dev: postgres/redis + opt-in piston profile), parameterized `deploy/docker-compose.deploy.yml` for test+prod with healthchecked services and one gitignored env file per environment (`deploy/env/{test,prod}.env.example`); `.github/workflows/deploy.yml` — backend image built once and promoted (`:main`/`:vX.Y.Z`), frontend rebuilt per environment from GitHub Environment vars, main→test automatic, tag `v*`→prod behind the `production` environment's required-reviewer gate, migrations (`prisma migrate deploy`) run as a one-shot before container swap, post-deploy `GET /health/ready` assertion, optional SSH host deploy (enabled via `DEPLOY_VIA_SSH=true` + secrets). Operating manual in `docs/deployment.md`. (2) **Security fixes**: ElevenLabs webhook now verifies the real `t=<ts>,v0=<hex>` HMAC scheme over the RAW body with a configurable replay window (`ELEVENLABS_WEBHOOK_TOLERANCE_SECONDS`, default 30 min) — previously a custom re-serialised HMAC with no replay protection that real deliveries would fail; dev test endpoint signs the same scheme; new controller spec (9 tests). `EVAL_FAKE=1` now refuses production boot (`production-env.ts` + spec). (3) **Legal/AI compliance pages** (`/legal/privacy`, `/legal/terms`, `/legal/ai-disclosure`): accurate to actual data flows (sub-processor list, default-off camera signals, GDPR self-service) with explicit no-automated-rejection/human-review positioning for EU AI Act / NYC LL144 contexts; linked from the landing footer and the sign-up consent line; **flagged as templates pending counsel + legal entity**. (4) **Admin ops**: new `GET /admin/system` (BullMQ/in-process queue depth via new `EvaluationQueueService.stats()`, interview counts by evaluation state, 20 most recent FAILED evaluations) + SUPER_ADMIN `POST /admin/system/evaluations/:id/requeue` (delegates to `enqueueEvaluation` on the candidate's behalf, audited) with `/admin/system` UI; moderation queue UI at `/admin/moderation` over new `GET /admin/moderation/interviews` (flag/unflag with reason); both in the admin nav. (5) **P1 hygiene**: stray-space scanner is now a CI gate (exits non-zero; wired into ci.yml), `next-themes` removed (replaced earlier by the custom provider), ATS Greenhouse score-note confirmed already implemented. Stripe deliberately paused (no legal entity yet). Backend **57 suites / 533 tests**, frontend **146 tests**, 0 lint errors both sides, both Docker images build.
 - [x] Fix runtime crashes from the Swiss-redesign reformat — the redesign's reformatter injected ~6,000 `{" "}` JSX space nodes across the frontend; 341 of them sat in positions that pass build/typecheck/lint but break React at runtime: a space node inside `SelectContent`'s `<SelectPrimitive.Portal>` threw `React.Children.only expected to receive a single React element child` (crashed `/recruiter/candidates`, `/recruiter/templates`, and every select-bearing page — confirmed against `.next/dev/logs/next-development.log`), one inside a `<Button asChild>` on `/admin/users`, and 300 whitespace text nodes directly inside `<table>/<thead>/<tbody>/<tr>` (React 19 hydration errors) across admin/recruiter/interviews/reports tables. Built an AST scanner (`frontend/scripts/find-stray-space-nodes.js`, kept as a regression guard — flags space nodes in table-structural parents and `asChild`/Slot parents, `--fix` deletes them) and stripped all structural space nodes from `components/ui/*` (dialog/select/dropdown/tooltip/table/data-display/evidence-layout — they also created phantom grid/flex items). Benign prose-spacing `{" "}` left untouched. Scanner reports 0; build ✓, 146 tests ✓, lint ✓; dev server recompiled clean with no new errors.
@@ -113,6 +117,7 @@
 - [x] Backend build verified ✓
 
 ### Phase 1 — Auth & User Foundation ✅
+
 - [x] Install & configure Clerk in frontend (`@clerk/nextjs`)
 - [x] Install & configure Clerk backend SDK (`@clerk/backend`) in NestJS
 - [x] Implement `ClerkAuthGuard` (NestJS Guard validating JWT via `verifyToken`)
@@ -126,6 +131,7 @@
 - [x] Both builds verified clean ✓
 
 ### Auth UX Fix — Onboarding & Routing ✅
+
 - [x] `app/onboarding/page.tsx` — role selection UI (Candidate / Recruiter cards)
 - [x] `app/onboarding/layout.tsx` — server-side redirect if role already set
 - [x] `app/actions/onboarding.ts` — Server Action: writes Clerk publicMetadata + upserts DB record
@@ -137,6 +143,7 @@
 - [x] Both backend + frontend builds verified clean ✓
 
 ### Phase 4 — Real-time AI Interview Engine ✅
+
 - [x] Install WebSocket deps: `@nestjs/websockets`, `@nestjs/platform-socket.io`, `socket.io`, `ws`, `@types/ws`
 - [x] `WsAuthGuard` — Clerk JWT verification for Socket.IO connections (handshake auth)
 - [x] `InterviewStreamModule` — Socket.IO gateway on `/interview-stream` namespace
@@ -155,13 +162,16 @@
 ## 🔲 Up Next
 
 ### Tech-debt backlog — god-file decomposition (incremental, from code review)
+
 God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as the first slice (see Done); the rest are tracked here to land incrementally — each is mechanical and behavior-preserving, so do one per PR with full build/test verification:
+
 - [ ] `frontend/lib/api.ts` (~4,900 LOC) — split per domain (`api/interviews.ts`, `api/recruiter.ts`, `api/admin.ts`, `api/credits.ts`, …) behind a barrel re-export so call sites don't churn.
 - [ ] `backend/src/interviews/interviews.service.ts` (~2,000 LOC, 10 deps) — extract cohesive seams: evaluation pipeline (transcript fetch + Gemini call + persistence), coding-stage assignment, and the DTO mappers (`toResponseDto`/`toEvaluationDto`) into focused collaborators.
 - [ ] `backend/src/jobs/jobs.service.ts` (~1,560 LOC) — separate job CRUD from the recruiter-candidate read models.
 - [ ] Large React pages (`interview/new` ~1,590, `profile-setup-form` ~1,320, `templates-manager` ~1,280, `results` ~1,160) — extract sub-components/hooks to make them testable.
 
 ### Phase 4 — ElevenLabs Conversational AI ✅
+
 - [x] `ELEVENLABS_API_KEY` written to `backend/.env` (never in code)
 - [x] `ElevenlabsModule` — service + controller + module scaffold
 - [x] `ElevenlabsService.getSignedUrl(agentId)` — fetches signed WebSocket URL via `xi-api-key` header; guards missing env var; wraps all errors as `InternalServerErrorException`
@@ -178,11 +188,13 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 ### Testing Foundation ✅
 
 **Backend (Jest 30 + ts-jest + @nestjs/testing)**
+
 - [x] `users.service.spec.ts` — 13 tests covering `create` (conflict), `findOne` (not found), `updateRole`, `updateProfile` (partial update, invalid input, not found), `upsertForOnboarding`
 - [x] `interviews.service.spec.ts` — 6 tests covering `create` (candidateId isolation, jobId passthrough, null jobId, UUID returned, DB error propagation, PENDING status enforcement)
 - [x] All 19 backend tests passing ✓
 
 **Frontend (Jest 30 + ts-jest + Testing Library + jsdom)**
+
 - [x] Jest + React Testing Library configured (`jest.config.ts`, `tsconfig.test.json`)
 - [x] `__tests__/lib/user.test.ts` — 23 tests for `getDisplayName` (null, empty, email formats, firstName priority) and `getUserRole` (valid roles, unrecognised, null, type-guard) and RBAC routing logic
 - [x] `__tests__/lib/api.test.ts` — 6 tests for `fetchUserProfile` (200, 404, 401, network error, cache header, URL construction)
@@ -191,6 +203,7 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 **Total: 48 tests, 5 test suites, 0 failures**
 
 ### Progressive Profiling ✅
+
 - [x] Prisma schema: `bio`, `targetRole`, `techStack[]`, `experienceLevel`, `githubUrl`, `resumeUrl` added to `User`
 - [x] Migration `20260415101612_add_candidate_profile_fields` applied ✓
 - [x] `UpdateProfileDto` — all optional, full `class-validator` + Swagger decorators
@@ -205,6 +218,7 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] Frontend build verified clean ✓
 
 ### Phase 5 — Deep Evaluation Scorecard ✅
+
 - [x] Prisma: `cvText` (String?) added to `User`; new `InterviewEvaluation` model (cvScore, interviewScore, overallScore, pros[], cons[], cvDiscrepancies[], hiddenStrengths[], detailedFeedback); migration `20260416204937_add_evaluation_scorecard` applied ✓
 - [x] `pdf-parse` installed — `POST /users/resume` (`FileInterceptor`, 10 MB cap, PDF-only) parses uploaded resumes into `cvText`
 - [x] `UserResponseDto.hasResume` flag — drives the upload-status UI without leaking raw CV text
@@ -220,6 +234,7 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] Frontend: 29 tests passing, build verified clean ✓
 
 ### Track A — Interview Data Flow ✅
+
 - [x] `backend/src/interviews/` — InterviewsModule, InterviewsController, InterviewsService
 - [x] `CreateInterviewDto` (optional `jobId`) + `InterviewResponseDto` with full Swagger decorators
 - [x] `POST /interviews` — creates PENDING record, candidateId sourced from `request.auth.sub`
@@ -231,12 +246,14 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] Frontend build verified clean ✓
 
 ### Phase 5 — Audio Pipeline (PCM16 + OpenAI Session Config)
+
 - [ ] AudioWorklet processor for PCM16 mic capture in browser
 - [ ] OpenAI session config event (voice, instructions, turn detection)
 - [ ] Transcript persistence — write `response.audio_transcript.done` to `Interview.transcript`
 - [ ] `end_interview` → commit_audio_buffer + response.create flow
 
 ### Phase 6 — Job Postings Module ✅
+
 - [x] Define structured job DTOs (`CreateJobDto`, `UpdateJobDto`, `JobResponseDto`, `PublicJobResponseDto`) with validation + Swagger
 - [x] Implement `JobsModule` (recruiter controller, public controller, service)
 - [x] Wire redesigned Prisma `JobPosting` model into org-scoped service queries
@@ -244,17 +261,20 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] Public magic-link flow starts a tagged sequential interview from a job posting
 
 ### Phase 7 — AI Analysis & Scorecard
+
 - [ ] Define `ScorecardDto` (structured JSON output)
 - [ ] Implement `AIService.analyzeTranscript()` (Gemini / OpenAI)
 - [ ] Save scorecard to DB
 - [ ] Notify candidate via WebSocket on completion
 
 ### Phase 8 — Talent Pool & Company Features
+
 - [ ] Implement `CandidatesModule` (filtered queries by score, role)
 - [ ] Highlight video generation (Cloudflare R2 integration)
 - [ ] Company invite flow
 
 ### Phase 3 — Frontend Foundation ✅
+
 - [x] shadcn v4 initialized — Radix + Nova preset, Tailwind v4 compatible
 - [x] Components added: button, card, input, label, dialog, dropdown-menu, avatar, table
 - [x] `next-themes` installed, `ThemeProvider` created (dark mode enforced by default)
@@ -270,6 +290,7 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] Build verified clean (0 errors, 0 warnings) ✓
 
 ### Code Review Refactor ✅
+
 - [x] `proxy.ts` — confirmed correct for Next.js 16 (middleware.ts is deprecated in v16)
 - [x] RBAC guards in `dashboard/layout.tsx` + `recruiter/layout.tsx` via `getUserRole()` + `redirect()`
 - [x] `lib/user.ts` — `getDisplayName()` (firstName → email prefix → "User") + `getUserRole()`
@@ -278,6 +299,7 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] `frontend/.env.example` + `backend/.env.example` created with all required keys
 
 ### Frontend UX Gaps Fix ✅
+
 - [x] `GET /interviews` backend endpoint — lists candidate's interviews with evaluation summary (newest first)
 - [x] `InterviewListItemDto` — `id`, `status`, `createdAt`, `hasEvaluation`, `overallScore`, `cvScore`, `interviewScore`
 - [x] `listByCandidate` service method + 2 unit tests (with evaluations, empty list)
@@ -294,6 +316,7 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] Frontend: 29 tests passing, build verified clean ✓
 
 ### UI Overhaul — Theme, Motion & Navigation ✅
+
 - [x] Light/dark theme support — `ThemeProvider` now respects system preference; `defaultTheme: "system"`, `enableSystem: true`
 - [x] `ThemeToggle` component — sun/moon button in TopNav, switches between light and dark
 - [x] `globals.css` — dual light/dark colour palettes with blue accent (oklch-based), custom keyframes (`float`, `glow-pulse`, `slide-up`, `fade-in`, `gradient-x`), utility classes (`.gradient-text`, `.glass`)
@@ -309,6 +332,7 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] Frontend 29 tests passing ✓
 
 ### Seamless End-to-End Candidate Flow ✅
+
 - [x] Dashboard refactor — `ProcessTracker` stepper (5 steps: Profile → CV → CV Review → Interview → Career Report) with progress bar, `CvReviewCard` gradient CTA, `GlobalReport` link when report exists
 - [x] Backend Composite Analysis Engine — `CompositeService.generateGlobalReport(userId)` fuses profile + CV + all evaluated interviews via OpenAI Structured Outputs; `GlobalReport` Prisma model with `skillMatrix Json`, `growthGap Json`, `roadmap String[]`, `executiveSummary`; migration `20260417161444_add_global_report` applied
 - [x] `ReportsModule` — `GET /reports/global` (fetch existing) + `POST /reports/global/generate` (trigger generation), full Swagger decorators, `ClerkAuthGuard`
@@ -319,6 +343,7 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] Frontend: build verified clean ✓
 
 ### Interactive Deep CV Analysis Report ✅
+
 - [x] Onboarding black-screen fix — `app/onboarding/loading.tsx` fallback + `ThemeProvider` mounted-gate guards against hydration mismatch after Clerk `afterSignUpUrl` redirect
 - [x] Prisma: `CvAnalysis` model (overallScore, strengths[], weaknesses[], growthAreas[], projectFeedback, marketFit); one-to-one with `User`, cascade delete; migration `20260422220037_add_cv_analysis_model` applied
 - [x] `UsersService.analyzeCvWithAi(cvText, userId)` — structured mock pipeline upserted on every resume upload; TODO to wire real LLM behind `AI_EVALUATOR_API_KEY`
@@ -334,6 +359,7 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] Frontend: 36 tests passing (7 new), build verified clean ✓
 
 ### SOLID Storage + Real Google Gemini CV Analysis Engine ✅
+
 - [x] `GOOGLE_GEMINI_API_KEY` stored in `backend/.env`; `.env` and `uploads/` in `.gitignore`; `.env.example` updated with Gemini/storage placeholders
 - [x] `backend/src/storage/` — `IStorageProvider` interface + `STORAGE_PROVIDER` DI symbol, `LocalStorageProvider` (UUID filenames, path-traversal guard, `openStream` for local-only use), `FilesController` serving `GET /files/:name`, `@Global()` `StorageModule` registered in `AppModule`
 - [x] Cloud-swap ready: binding is a one-line `useExisting: LocalStorageProvider` — replacing with S3/GCS needs zero consumer changes
@@ -345,6 +371,7 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] Frontend: 36 tests passing, build verified clean ✓
 
 ### App Shell Architecture — SaaS Dashboard Overhaul ✅
+
 - [x] Route group `(app)` encapsulating all authenticated candidate routes (dashboard, profile, reports, interviews, billing)
 - [x] `AppShell` client component — `SidebarProvider` context + `AppSidebar` + `TopHeader` + responsive content area
 - [x] `AppSidebar` — collapsible sidebar with nav links (Overview, My Resumes, Interview History, AI Career Coach, Billing), Clerk `<UserButton />` and `<ThemeToggle />` pinned at bottom, collapse/expand toggle
@@ -358,6 +385,7 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] Frontend build verified clean ✓
 
 ### Per-Question Coaching + Zero-Score Bug Fix ✅
+
 - [x] Diagnosis: dashboard rows showed `interviewScore: 0` because `evaluate()` called `getConversationTranscript` immediately after the WebRTC session ended, before ElevenLabs finished STT — Gemini received an empty transcript and scored zero
 - [x] `ElevenlabsService.waitForFinalTranscript(conversationId)` — polls the conversations endpoint until the status is in `FINAL_STATUSES` and the transcript array is non-empty; throws on `FAILED_STATUSES` or timeout; tolerates an early 404 for up to 5 attempts; tunable via `ELEVENLABS_TRANSCRIPT_POLL_INTERVAL_MS` (default 2000) and `ELEVENLABS_TRANSCRIPT_POLL_MAX_ATTEMPTS` (default 45)
 - [x] `InterviewsService.evaluate()` switched from `getConversationTranscript` → `waitForFinalTranscript` so the evaluator never receives an empty transcript
@@ -371,6 +399,7 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] Frontend build verified clean ✓
 
 ### Topic + Difficulty + Progress Tracking + LinkedIn Share ✅
+
 - [x] Prisma schema: `InterviewTopic` and `InterviewDifficulty` enums (REACT, JAVASCRIPT, FRONTEND, BACKEND, ARCHITECTURE, JAVA_BACKEND × BEGINNER, INTERMEDIATE, ADVANCED) added to `Interview` model
 - [x] Migration `20260424225526_add_interview_topic_difficulty` applied ✓
 - [x] DTOs updated: `CreateInterviewDto` (required), `InterviewResponseDto`, `InterviewListItemDto`, `PublicInterviewDto`
@@ -387,34 +416,36 @@ God-files hurt review/test velocity. The `EVAL_FAKE` fixtures were extracted as 
 - [x] Frontend: typecheck + production build clean ✓
 
 ### Frontend UI (remaining)
+
 - [x] Interview room skeleton — `/interview/[id]` with pulsing orb, mic mute, end button
 - [x] Scorecard results page — `/interview/[id]/results` with radial gauges + pros/cons/discrepancies cards
 - [ ] Wire AudioWorklet PCM16 capture into `sendAudioChunk` (obsolete — ElevenLabs SDK handles audio)
 
 ### Infrastructure
+
 - [x] Run `prisma migrate dev --name init` — migration `20260414171124_init` applied ✓
 - [x] Set real Clerk keys in `.env.local` and backend `.env` ✓
 
 ## 📌 Pending follow-ups
 
 - [x] **Typed-mock migration for spec files (reviewer's 3A).** DONE — added
-  `jest-mock-extended`; migrated the Prisma-backed specs that mock cleanly
-  (jobs, interviews, composite) to `mockDeep<PrismaService>()` / `mock<T>()`,
-  typed the `@google/generative-ai` `requireActual` factories, and fixed the
-  `require-await` cases. Added a spec-only eslint override: `unbound-method`
-  off (the `expect(mock.method)` idiom) and the `no-unsafe-*` family →
-  `warn` (matching the repo's existing `no-unsafe-argument: warn`) so the
-  residual jest-matcher `any` (`expect.objectContaining`) and the bespoke
-  `$transaction`/tx-client mocks in users/sequential don't error. Result:
-  **0 eslint errors across all spec files** (down from ~79), all 217 tests
-  green, no inline casts or per-line disables. Note: the non-spec source has
-  pre-existing repo-wide `prettier/prettier` debt (no lint script/CI ever
-  enforced it) — a separate "format the codebase" pass, untouched here.
+      `jest-mock-extended`; migrated the Prisma-backed specs that mock cleanly
+      (jobs, interviews, composite) to `mockDeep<PrismaService>()` / `mock<T>()`,
+      typed the `@google/generative-ai` `requireActual` factories, and fixed the
+      `require-await` cases. Added a spec-only eslint override: `unbound-method`
+      off (the `expect(mock.method)` idiom) and the `no-unsafe-*` family →
+      `warn` (matching the repo's existing `no-unsafe-argument: warn`) so the
+      residual jest-matcher `any` (`expect.objectContaining`) and the bespoke
+      `$transaction`/tx-client mocks in users/sequential don't error. Result:
+      **0 eslint errors across all spec files** (down from ~79), all 217 tests
+      green, no inline casts or per-line disables. Note: the non-spec source has
+      pre-existing repo-wide `prettier/prettier` debt (no lint script/CI ever
+      enforced it) — a separate "format the codebase" pass, untouched here.
 
 - [x] **Resilient evaluation pipeline (Gemini 503 retry path).** DONE —
-  implemented as the detached evaluation pipeline (see Done above +
-  docs/detached-evaluation.md). conversationId is persisted on enqueue, the
-  evaluation runs in a background queue with bounded retries + exponential
-  backoff, and the results page polls a status endpoint and shows queued /
-  processing / failed (with Retry) states. Single-instance in-process queue;
-  multi-instance would swap in BullMQ on the existing Redis.
+      implemented as the detached evaluation pipeline (see Done above +
+      docs/detached-evaluation.md). conversationId is persisted on enqueue, the
+      evaluation runs in a background queue with bounded retries + exponential
+      backoff, and the results page polls a status endpoint and shows queued /
+      processing / failed (with Retry) states. Single-instance in-process queue;
+      multi-instance would swap in BullMQ on the existing Redis.

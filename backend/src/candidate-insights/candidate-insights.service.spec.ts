@@ -48,7 +48,13 @@ describe('CandidateInsightsService', () => {
         difficulty: InterviewDifficulty.MID,
         targetRole: 'Frontend Engineer',
       });
-      expect(result.categories).toHaveLength(4);
+      expect(result.categories).toHaveLength(6);
+      expect(result.categories.map((category) => category.value)).toEqual(
+        expect.arrayContaining([
+          InterviewCategory.AI_USAGE,
+          InterviewCategory.ENGLISH_PROFICIENCY,
+        ]),
+      );
       expect(result.rationale[0]).toContain('average 76');
     });
 

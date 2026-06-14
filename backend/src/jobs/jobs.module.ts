@@ -11,6 +11,7 @@ import { RecruiterIntegrationsController } from './recruiter-integrations.contro
 import { JobTemplatesController } from './job-templates.controller';
 import { QuestionBankController } from './question-bank.controller';
 import { EmailTemplatesController } from './email-templates.controller';
+import { AssessmentContentController } from './assessment-content.controller';
 import { InterviewScheduleController } from './interview-schedule.controller';
 import { CodingInterviewModule } from '../coding-interview/coding-interview.module';
 import { AuditModule } from '../audit/audit.module';
@@ -22,6 +23,7 @@ import { PdfService } from './pdf.service';
 import { JobTemplatesService } from './job-templates.service';
 import { QuestionBankService } from './question-bank.service';
 import { EmailTemplatesService } from './email-templates.service';
+import { AssessmentContentService } from './assessment-content.service';
 import { InterviewScheduleService } from './interview-schedule.service';
 import { RecruiterCopilotService } from './recruiter-copilot.service';
 
@@ -52,6 +54,7 @@ import { RecruiterCopilotService } from './recruiter-copilot.service';
     JobTemplatesController,
     QuestionBankController,
     EmailTemplatesController,
+    AssessmentContentController,
     InterviewScheduleController,
   ],
   providers: [
@@ -60,6 +63,7 @@ import { RecruiterCopilotService } from './recruiter-copilot.service';
     JobTemplatesService,
     QuestionBankService,
     EmailTemplatesService,
+    AssessmentContentService,
     InterviewScheduleService,
     RecruiterCopilotService,
   ],

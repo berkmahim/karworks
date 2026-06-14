@@ -7,9 +7,11 @@ import { useUser, useAuth } from "@clerk/nextjs";
 import {
   ArrowLeft,
   ArrowRight,
+  Bot,
   Briefcase,
   Building2,
   GraduationCap,
+  Languages,
   Layers,
   Loader2,
   MessagesSquare,
@@ -46,14 +48,13 @@ import {
 } from "@/lib/api";
 
 /**
- * `/interview/sequential/new` — setup page for the HR → Technical →
- * Coding sequential flow.
+ * `/interview/sequential/new` — setup page for the full interview pipeline.
  *
  * Three required things to collect:
- *   1. Job description (recommended — sharpens all three stages)
+ *   1. Job description (recommended — sharpens every configured stage)
  *   2. Seniority (drives the bar for every stage)
  *
- * After submit we POST one request that creates the parent + three
+ * After submit we POST one request that creates the parent + child
  * child Interview rows in a single transaction, then redirect to the
  * overview page where the candidate picks which stage to start with.
  *
@@ -80,6 +81,22 @@ const STAGES_PREVIEW = [
     Icon: Wrench,
     accent: "border-emerald-500/40 text-emerald-700 dark:text-emerald-300",
     badge: "AI voice",
+  },
+  {
+    title: "AI Usage",
+    blurb:
+      "Typed scenario that measures prompt framing, context quality, validation, and judgment when using AI tools.",
+    Icon: Bot,
+    accent: "border-border text-muted-foreground",
+    badge: "Typed",
+  },
+  {
+    title: "English Proficiency",
+    blurb:
+      "Technical-English check covering comprehension, workplace phrasing, grammar, and concise explanations.",
+    Icon: Languages,
+    accent: "border-border text-muted-foreground",
+    badge: "MCQ",
   },
   {
     title: "Live Coding",
@@ -284,13 +301,13 @@ export default function NewSequentialInterviewPage() {
             Run a complete interview pipeline.
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
-            HR → Technical → Live Coding, all in order. The AI handles every
-            stage; you only pick the role and seniority once.
+            HR → Technical → AI Usage → English → Live Coding, all in order. You
+            only pick the role and seniority once.
           </p>
         </div>
 
         {/* Stage preview cards — purely informational, not interactive */}
-        <section className="mb-10 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <section className="mb-10 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {STAGES_PREVIEW.map(({ title, blurb, Icon, accent, badge }, i) => (
             <Card
               key={title}
@@ -586,7 +603,7 @@ export default function NewSequentialInterviewPage() {
                 You're about to start a full pipeline
               </p>
               <p className="mt-1 text-lg font-semibold text-foreground">
-                HR · Technical · Coding ·{" "}
+                HR · Technical · AI Usage · English · Coding ·{" "}
                 {difficulty ? INTERVIEW_DIFFICULTY_LABELS[difficulty] : "—"}
               </p>
               {error && (

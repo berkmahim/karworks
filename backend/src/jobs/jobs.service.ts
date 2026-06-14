@@ -1867,8 +1867,10 @@ export class JobsService {
   private categoryOrder(category: InterviewCategory): number {
     if (category === InterviewCategory.HR) return 0;
     if (category === InterviewCategory.TECHNICAL) return 1;
-    if (category === InterviewCategory.LIVE_CODING) return 2;
-    return 3;
+    if (category === InterviewCategory.AI_USAGE) return 2;
+    if (category === InterviewCategory.ENGLISH_PROFICIENCY) return 3;
+    if (category === InterviewCategory.LIVE_CODING) return 4;
+    return 5;
   }
 
   private pipelineCounts(
@@ -1891,6 +1893,8 @@ export class JobsService {
     const categories = [
       InterviewCategory.HR,
       InterviewCategory.TECHNICAL,
+      InterviewCategory.AI_USAGE,
+      InterviewCategory.ENGLISH_PROFICIENCY,
       InterviewCategory.LIVE_CODING,
     ];
     return categories.map((category) => {

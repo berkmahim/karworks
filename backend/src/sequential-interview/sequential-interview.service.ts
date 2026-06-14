@@ -27,17 +27,25 @@ import {
 } from './dto/sequential-interview-response.dto';
 
 /**
- * The three stages of a sequential flow, in execution order. Keeping
+ * The stages of a sequential flow, in execution order. Keeping
  * this as a tuple (not just any string[]) lets us index into it for
  * "what's the next stage?" math without if/else.
  */
-const STAGE_ORDER = ['hr', 'technical', 'coding'] as const;
+const STAGE_ORDER = [
+  'hr',
+  'technical',
+  'ai_usage',
+  'english',
+  'coding',
+] as const;
 type SequentialStage = (typeof STAGE_ORDER)[number];
 
 /** Map a stage slot to the InterviewCategory it runs. */
 const CATEGORY_BY_STAGE: Record<SequentialStage, InterviewCategory> = {
   hr: InterviewCategory.HR,
   technical: InterviewCategory.TECHNICAL,
+  ai_usage: InterviewCategory.AI_USAGE,
+  english: InterviewCategory.ENGLISH_PROFICIENCY,
   coding: InterviewCategory.LIVE_CODING,
 };
 
@@ -45,19 +53,24 @@ const CATEGORY_BY_STAGE: Record<SequentialStage, InterviewCategory> = {
 const STAGE_BY_CATEGORY: Partial<Record<InterviewCategory, SequentialStage>> = {
   [InterviewCategory.HR]: 'hr',
   [InterviewCategory.TECHNICAL]: 'technical',
+  [InterviewCategory.AI_USAGE]: 'ai_usage',
+  [InterviewCategory.ENGLISH_PROFICIENCY]: 'english',
   [InterviewCategory.LIVE_CODING]: 'coding',
 };
 
-/** The full self-serve pipeline: all three stages, in canonical order. */
+/** The full self-serve pipeline: every supported stage, in canonical order. */
 const ALL_STAGES: InterviewCategory[] = [
   InterviewCategory.HR,
   InterviewCategory.TECHNICAL,
+  InterviewCategory.AI_USAGE,
+  InterviewCategory.ENGLISH_PROFICIENCY,
   InterviewCategory.LIVE_CODING,
 ];
 
 /**
  * Normalize an arbitrary set of categories to the canonical execution order
- * (HR → Technical → Coding), dropping anything unsupported and de-duping.
+ * (HR → Technical → AI Usage → English → Coding), dropping anything
+ * unsupported and de-duping.
  */
 function orderStages(stages: InterviewCategory[]): SequentialStage[] {
   return STAGE_ORDER.filter((slot) =>
@@ -256,7 +269,8 @@ export class SequentialInterviewService {
       const ids: Partial<Record<SequentialStage, string>> = {};
 
       for (const slot of stages) {
-        const isVoice = slot === 'hr' || slot === 'technical';
+        const isVoice =
+          slot === 'hr' || slot === 'technical' || slot === 'english';
         const row = await tx.interview.create({
           data: {
             candidateId,
@@ -283,6 +297,8 @@ export class SequentialInterviewService {
           stages: stages.map((slot) => CATEGORY_BY_STAGE[slot]),
           hrInterviewId: ids.hr ?? null,
           technicalInterviewId: ids.technical ?? null,
+          aiUsageInterviewId: ids.ai_usage ?? null,
+          englishInterviewId: ids.english ?? null,
           codingInterviewId: ids.coding ?? null,
           targetJobDescription,
           difficulty,
@@ -387,9 +403,11 @@ export class SequentialInterviewService {
     const slotId: Record<SequentialStage, string | null> = {
       hr: parent.hrInterviewId,
       technical: parent.technicalInterviewId,
+      ai_usage: parent.aiUsageInterviewId,
+      english: parent.englishInterviewId,
       coding: parent.codingInterviewId,
     };
-    const activeSlots = STAGE_ORDER.filter((slot) => slotId[slot] !== null);
+    const activeSlots = STAGE_ORDER.filter((slot) => slotId[slot] != null);
     const activeIds = activeSlots.map((slot) => slotId[slot] as string);
 
     // One query for whichever stages exist — saves per-stage round-trips.
@@ -433,10 +451,22 @@ export class SequentialInterviewService {
       'coding',
       codingScore,
     );
+    const aiUsageStage = this.shapeStage(
+      byStage.get('ai_usage'),
+      'ai_usage',
+      byStage.get('ai_usage')?.evaluation?.overallScore ?? null,
+    );
+    const englishStage = this.shapeStage(
+      byStage.get('english'),
+      'english',
+      byStage.get('english')?.evaluation?.overallScore ?? null,
+    );
 
     const scoreBySlot: Record<SequentialStage, number | null> = {
       hr: hrStage.score,
       technical: technicalStage.score,
+      ai_usage: aiUsageStage.score,
+      english: englishStage.score,
       coding: codingStage.score,
     };
 
@@ -497,6 +527,8 @@ export class SequentialInterviewService {
       stages: {
         hr: hrStage,
         technical: technicalStage,
+        ai_usage: aiUsageStage,
+        english: englishStage,
         coding: codingStage,
       },
       nextStage,
@@ -512,9 +544,8 @@ export class SequentialInterviewService {
     score: number | null,
   ): SequentialStageDto {
     if (!interview) {
-      // Defensive — should never hit because we created all three
-      // stages in the transaction. Surface a clear shape so the UI
-      // doesn't crash on undefined.
+      // Defensive — should never hit because configured stages are created in
+      // the transaction. Surface a clear shape so the UI doesn't crash.
       return {
         stage,
         interviewId: '',
@@ -533,9 +564,7 @@ export class SequentialInterviewService {
   }
 
   private categoryForStage(stage: SequentialStage): InterviewCategory {
-    if (stage === 'hr') return InterviewCategory.HR;
-    if (stage === 'technical') return InterviewCategory.TECHNICAL;
-    return InterviewCategory.LIVE_CODING;
+    return CATEGORY_BY_STAGE[stage];
   }
 
   /**

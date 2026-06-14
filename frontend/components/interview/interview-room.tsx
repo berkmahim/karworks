@@ -95,6 +95,7 @@ export function InterviewRoom({
   // accidentally land here).
   const avatarCategory: InterviewCategory = category ?? "TECHNICAL";
   const persona = PERSONAS[avatarCategory];
+  const isEnglishProficiency = category === "ENGLISH_PROFICIENCY";
   const router = useRouter();
   const { getToken } = useAuth();
 
@@ -504,7 +505,11 @@ export function InterviewRoom({
           throw new Error(`Evaluation failed (${res.status}): ${body}`);
         }
 
-        router.push(`/interview/${interviewId}/results`);
+        router.push(
+          isEnglishProficiency
+            ? `/interview/${interviewId}/english?spoken=1`
+            : `/interview/${interviewId}/results`,
+        );
       } catch (err) {
         // Allow a retry on transient failure.
         evaluationStartedRef.current = false;
@@ -514,7 +519,14 @@ export function InterviewRoom({
         setIsEvaluating(false);
       }
     },
-    [flushVisualSignals, getToken, interviewId, router, stopCamera],
+    [
+      flushVisualSignals,
+      getToken,
+      interviewId,
+      isEnglishProficiency,
+      router,
+      stopCamera,
+    ],
   );
 
   // Re-bind the auto-end handler whenever runEvaluation's identity changes so
@@ -701,7 +713,9 @@ export function InterviewRoom({
           {isEvaluating && (
             <div className="flex items-center gap-2 text-xs text-blue-300 bg-blue-950/30 border border-blue-900/40 rounded-lg px-3 py-2">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              Generating your deep evaluation scorecard…
+              {isEnglishProficiency
+                ? "Saving your spoken English assessment…"
+                : "Generating your deep evaluation scorecard…"}
             </div>
           )}
 
@@ -746,7 +760,7 @@ export function InterviewRoom({
                 disabled
               >
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Evaluating…
+                {isEnglishProficiency ? "Saving…" : "Evaluating…"}
               </Button>
             ) : !isSessionActive ? (
               <Button

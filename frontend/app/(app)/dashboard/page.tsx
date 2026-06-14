@@ -32,6 +32,18 @@ import {
   INTERVIEW_CATEGORY_LABELS,
   type InterviewListItem,
 } from "@/lib/api";
+
+function resumeInterviewHref(interview: InterviewListItem): string {
+  if (interview.category === "LIVE_CODING")
+    return `/interview/${interview.id}/coding`;
+  if (interview.category === "AI_USAGE")
+    return `/interview/${interview.id}/ai-usage`;
+  if (interview.category === "ENGLISH_PROFICIENCY") {
+    return `/interview/${interview.id}`;
+  }
+  return `/interview/${interview.id}`;
+}
+
 export default async function CandidateDashboardPage() {
   const [user, { getToken }] = await Promise.all([currentUser(), auth()]);
   const displayName = getDisplayName(user);
@@ -320,11 +332,7 @@ function ResumeInterviewBanner({
           </div>{" "}
         </div>{" "}
         <Link
-          href={
-            interview.category === "LIVE_CODING"
-              ? `/interview/${interview.id}/coding`
-              : `/interview/${interview.id}`
-          }
+          href={resumeInterviewHref(interview)}
           className="inline-flex items-center justify-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
         >
           {" "}

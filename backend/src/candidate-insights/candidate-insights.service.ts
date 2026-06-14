@@ -867,6 +867,18 @@ export class CandidateInsightsService {
           'Communication, ownership, conflict, collaboration, and career narrative.',
       },
       {
+        label: 'AI usage',
+        value: InterviewCategory.AI_USAGE,
+        description:
+          'Prompt framing, context quality, iteration, validation, and AI-assisted workflow judgment.',
+      },
+      {
+        label: 'English proficiency',
+        value: InterviewCategory.ENGLISH_PROFICIENCY,
+        description:
+          'Spoken clarity, fluency, grammar, vocabulary, comprehension, and written accuracy.',
+      },
+      {
         label: 'Architecture',
         value: InterviewCategory.SYSTEM_DESIGN,
         description:
@@ -970,6 +982,10 @@ export class CandidateInsightsService {
   }
 
   private formatCategory(category: InterviewCategory): string {
+    if (category === InterviewCategory.AI_USAGE) return 'AI Usage';
+    if (category === InterviewCategory.ENGLISH_PROFICIENCY) {
+      return 'English Proficiency';
+    }
     return category
       .toLowerCase()
       .split('_')

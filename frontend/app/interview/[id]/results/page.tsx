@@ -403,6 +403,25 @@ export default function InterviewResultsPage() {
           />
         </div>
 
+        {evaluation.proficiencyLevel && (
+          <Card className="border-border bg-card">
+            <CardContent className="flex flex-col gap-2 pt-6 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="text-sm font-medium text-foreground">
+                  English proficiency level
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Combined from the written MCQ assessment and the spoken
+                  interview signal when available.
+                </p>
+              </div>
+              <div className="text-3xl font-semibold tabular-nums text-foreground">
+                {evaluation.proficiencyLevel}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* ── Skill radar ──
             Renders nothing for legacy evaluations with no skillRatings. */}
         <SkillRadarChart
@@ -471,6 +490,10 @@ export default function InterviewResultsPage() {
             sourceInterviewId={interviewId}
           />
         ) : null}
+
+        {(session?.aiUsageSubmission || session?.englishMcqAttempt) && (
+          <TypedAssessmentEvidence session={session} />
+        )}
 
         {learningPlan && <LearningPlanCard plan={learningPlan} />}
 
@@ -577,6 +600,116 @@ export default function InterviewResultsPage() {
 // ---------------------------------------------------------------------------
 // Sub-components
 // ---------------------------------------------------------------------------
+
+function TypedAssessmentEvidence({
+  session,
+}: {
+  session: InterviewSession | null;
+}) {
+  const aiSubmission = session?.aiUsageSubmission;
+  const englishAttempt = session?.englishMcqAttempt;
+
+  return (
+    <Card className="border-border bg-card">
+      <CardContent className="pt-6">
+        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <ListChecks className="h-4 w-4 text-primary" />
+          Assessment evidence
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Raw typed work that fed the evaluation. Scores stay explainable by
+          keeping the candidate submission close to the final report.
+        </p>
+
+        {aiSubmission && (
+          <div className="mt-5 border-t border-border pt-5">
+            <div className="text-sm font-semibold text-foreground">
+              {aiSubmission.scenario.title}
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {aiSubmission.scenario.brief}
+            </p>
+            <div className="mt-4 grid gap-3">
+              {aiSubmission.responses.map((response, index) => {
+                const task = aiSubmission.scenario.tasks.find(
+                  (item) => item.id === response.taskId,
+                );
+                return (
+                  <div
+                    key={`${response.taskId}-${index}`}
+                    className="rounded-sm border border-border bg-muted/20 p-4"
+                  >
+                    <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Task {index + 1}
+                    </div>
+                    <p className="mt-2 text-sm text-foreground">
+                      {task?.prompt ?? "Prompt response"}
+                    </p>
+                    <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+                      {response.response}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {englishAttempt && (
+          <div className="mt-5 border-t border-border pt-5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <div className="text-sm font-semibold text-foreground">
+                  English MCQ result
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {englishAttempt.correctCount} correct answers across{" "}
+                  {englishAttempt.totalCount} technical-English questions.
+                </p>
+              </div>
+              <div className="text-2xl font-semibold tabular-nums text-foreground">
+                {englishAttempt.score}
+                <span className="text-sm font-normal text-muted-foreground">
+                  {" "}
+                  / 100
+                </span>
+              </div>
+            </div>
+            <div className="mt-4 divide-y divide-border rounded-sm border border-border">
+              {englishAttempt.results.map((result, index) => (
+                <div
+                  key={result.questionId}
+                  className="grid gap-2 p-4 sm:grid-cols-[2rem_1fr_auto]"
+                >
+                  <div className="text-xs font-semibold text-muted-foreground">
+                    {index + 1}
+                  </div>
+                  <div>
+                    <p className="text-sm text-foreground">{result.prompt}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Selected:{" "}
+                      {englishAttempt.questions.find(
+                        (question) => question.id === result.questionId,
+                      )?.options[result.selectedIndex] ?? "No answer"}
+                    </p>
+                  </div>
+                  <div
+                    className={cn(
+                      "text-xs font-semibold",
+                      result.correct ? "text-emerald-500" : "text-red-500",
+                    )}
+                  >
+                    {result.correct ? "Correct" : "Needs review"}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 function ScoreRadial({
   label,
