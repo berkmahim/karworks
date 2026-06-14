@@ -831,18 +831,18 @@ function CategoryPicker({
         })}{" "}
         <Link
           href="/interview/sequential/new"
-          className="group relative overflow-hidden rounded-sm border border-border bg-card/60 p-5 text-left transition-colors hover:border-primary/30 hover:bg-primary/[0.04]"
+          className="group relative overflow-hidden rounded-sm border border-foreground bg-foreground p-5 text-left text-background transition-colors hover:bg-foreground/90"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-md border border-border bg-muted/50 text-primary">
+          <div className="flex h-10 w-10 items-center justify-center rounded-md border border-background/30 bg-background/10 text-background">
             <ListChecks className="h-5 w-5" />
           </div>
-          <h3 className="mt-4 text-base font-semibold text-foreground">
+          <h3 className="mt-4 text-base font-semibold text-background">
             Full Pipeline
           </h3>
-          <p className="mt-1 text-sm leading-5 text-muted-foreground">
+          <p className="mt-1 text-sm leading-5 text-background/75">
             Run the full evidence pipeline in one guided flow.
           </p>
-          <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-primary">
+          <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-background/70 transition-colors group-hover:text-background">
             Set up pipeline <ArrowRight className="h-3.5 w-3.5" />
           </span>
         </Link>
