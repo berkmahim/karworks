@@ -78,7 +78,7 @@ describe('GeminiAnalysisService', () => {
             JSON.stringify({
               overallScore: 83,
               strengths: ['Full-stack polyglot', 'Cloud-native'],
-              weaknesses: ['Thin system design signal'],
+              weaknesses: ['Thin architecture signal'],
               growthAreas: ['Distributed systems'],
               projectFeedback: 'Solid projects, trade-offs underdocumented.',
               marketFit:

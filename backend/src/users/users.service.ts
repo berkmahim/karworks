@@ -1136,7 +1136,7 @@ export class UsersService {
           'Technical writing',
         ],
         whyItHelps:
-          'Turns "system design" and "technical writing" into a single visible artefact — staff+ interviewers scan for exactly this kind of depth project.',
+          'Turns "architecture" and "technical writing" into a single visible artefact — staff+ interviewers scan for exactly this kind of depth project.',
       },
     ];
 
@@ -1163,7 +1163,7 @@ export class UsersService {
         'Clear product-minded framing of work — outcomes and user impact are mentioned, not just technologies.',
       ],
       weaknesses: [
-        'System design signal is thin — nothing on the CV describes cross-service boundaries, consistency trade-offs or load profiles.',
+        'Architecture signal is thin — nothing on the CV describes cross-service boundaries, consistency trade-offs or load profiles.',
         'No explicit measurable performance or reliability wins (latency cut by X, error-rate reduced by Y) — achievements read qualitatively.',
         'Testing culture is underclaimed — no mention of integration tests, CI gates or coverage expectations on shipped code.',
         'Leadership / mentoring signal missing for the declared seniority — suggests IC-only experience which will show in behavioural rounds.',

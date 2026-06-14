@@ -69,7 +69,7 @@ const STAGE_LABELS: Record<string, string> = {
   HR: 'HR',
   TECHNICAL: 'Technical',
   LIVE_CODING: 'Live Coding',
-  SYSTEM_DESIGN: 'System Design',
+  SYSTEM_DESIGN: 'Architecture',
 };
 
 /**

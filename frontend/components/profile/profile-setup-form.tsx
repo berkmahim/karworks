@@ -46,12 +46,8 @@ const EXPERIENCE_LEVELS = [
   "Staff",
   "Principal",
 ] as const;
-const INTERVIEW_TYPES = [
-  "Technical",
-  "Behavioral",
-  "System Design",
-  "Mixed",
-] as const;
+const INTERVIEW_TYPES = ["Technical", "Behavioral", "Mixed"] as const;
+type InterviewTypeOption = (typeof INTERVIEW_TYPES)[number];
 const LANGUAGES = [
   "English",
   "Turkish",
@@ -268,7 +264,11 @@ export function ProfileSetupForm() {
     setTargetRole(profile.targetRole ?? "");
     setExperienceLevel(profile.experienceLevel ?? "Junior");
     setTechStack(profile.techStack ?? []);
-    setInterviewType(profile.interviewType ?? "Technical");
+    setInterviewType(
+      INTERVIEW_TYPES.includes(profile.interviewType as InterviewTypeOption)
+        ? (profile.interviewType as InterviewTypeOption)
+        : "Technical",
+    );
     setInterviewLanguage(profile.interviewLanguage ?? "English");
     setBio(profile.bio ?? "");
     setGithubUrl(profile.githubUrl ?? "");
@@ -687,7 +687,7 @@ export function ProfileSetupForm() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FieldGroup
                 label="Interview Type"
-                hint="The default focus for practice sessions: Technical (coding/concepts), Behavioral (past experience, soft skills), System Design (architecture), or Mixed (a blend)."
+                hint="The default focus for practice sessions: Technical (coding/concepts), Behavioral (past experience, soft skills), or Mixed (a blend)."
               >
                 <Select value={interviewType} onValueChange={setInterviewType}>
                   <SelectTrigger className={selectTriggerCls}>

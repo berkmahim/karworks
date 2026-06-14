@@ -32,7 +32,7 @@ export class SkillRadarHistoryService {
 
   async getHistory(candidateId: string): Promise<SkillRadarHistoryResponseDto> {
     const [evals, codingSubs] = await Promise.all([
-      // Voice categories: HR, Technical, System Design.
+      // Voice categories: HR, Technical, Architecture.
       this.prisma.interviewEvaluation.findMany({
         where: { interview: { candidateId } },
         select: {

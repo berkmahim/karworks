@@ -264,11 +264,8 @@ export default function GlobalReportPage() {
           <div className="overflow-x-auto">
             {" "}
             <table className="w-full text-sm">
-              
               <thead>
-                
                 <tr className="border-b border-border bg-muted/30">
-                  
                   <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">
                     Skill
                   </th>
@@ -299,14 +296,12 @@ export default function GlobalReportPage() {
                 </tr>
               </thead>
               <tbody>
-                
                 {report.skillMatrix.map(
                   (entry: SkillMatrixEntry, i: number) => (
                     <tr
                       key={i}
                       className="border-b border-border/50 last:border-0 hover:bg-muted/20 transition-colors"
                     >
-                      
                       <td className="px-4 py-2.5 font-medium text-foreground flex items-center gap-2">
                         {" "}
                         {statusIcon(entry.status)} {entry.skill}{" "}
@@ -372,7 +367,7 @@ export default function GlobalReportPage() {
             {radarHistory.systemDesign.length >= 3 && (
               <SkillRadarChart
                 skills={toRadarDatums(radarHistory.systemDesign)}
-                title="System Design interviews"
+                title="Architecture interviews"
                 description={`Average across ${maxSessions(radarHistory.systemDesign)} design session${maxSessions(radarHistory.systemDesign) === 1 ? "" : "s"}.`}
                 accentColor="#a78bfa"
               />

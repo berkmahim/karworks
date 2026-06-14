@@ -327,7 +327,7 @@ You have two categories of evidence:
   2. DYNAMIC PERFORMANCE — scores, feedback, discrepancies, and hidden strengths from every AI interview the candidate has completed.
 
 Your output must include:
-  - technicalIdentity: A one-sentence label that captures WHO this candidate is (e.g., "Pragmatic .NET Expert with a focus on System Design").
+  - technicalIdentity: A one-sentence label that captures WHO this candidate is (e.g., "Pragmatic .NET Expert with a focus on architecture").
   - skillMatrix: For each skill from the CV/profile, rate their claimed level vs verified level (from interview evidence). Status is one of: VERIFIED, PARTIALLY_VERIFIED, NOT_VERIFIED, EXCEEDS_CLAIM.
   - growthGap: Areas where the candidate's self-assessment diverges from observed performance. Include specific, actionable recommendations.
   - roadmap: 5-8 concrete action items to close the gaps identified. Be specific — name courses, projects, or exercises.

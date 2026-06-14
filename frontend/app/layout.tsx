@@ -6,6 +6,11 @@ import { ThemeProvider } from "@/components/providers/theme-provider";
 import { LanguageProvider } from "@/components/providers/language-provider";
 import { RealtimeProvider } from "@/components/providers/realtime-provider";
 import { getFallbackLocale, LOCALE_COOKIE_NAME } from "@/lib/i18n";
+import {
+  isThemeChoice,
+  THEME_BOOTSTRAP_SCRIPT,
+  THEME_COOKIE_NAME,
+} from "@/lib/theme";
 import "./globals.css";
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({
@@ -23,13 +28,23 @@ export default async function RootLayout({
   const initialLocale = getFallbackLocale(
     cookieStore.get(LOCALE_COOKIE_NAME)?.value,
   );
+  const cookieTheme = cookieStore.get(THEME_COOKIE_NAME)?.value;
+  const initialTheme = isThemeChoice(cookieTheme) ? cookieTheme : "system";
+  const initialResolvedClass = initialTheme === "dark" ? " dark" : "";
+
   return (
     <ClerkProvider>
       <html
         lang={initialLocale}
-        className={`${geistSans.variable} ${geistMono.variable}`}
+        className={`${geistSans.variable} ${geistMono.variable}${initialResolvedClass}`}
+        data-theme={initialTheme}
         suppressHydrationWarning
       >
+        <head>
+          <script
+            dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }}
+          />
+        </head>
         <body
           className="min-h-screen bg-background font-sans antialiased"
           suppressHydrationWarning

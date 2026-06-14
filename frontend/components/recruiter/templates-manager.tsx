@@ -95,7 +95,6 @@ const QUESTION_CATEGORIES: InterviewCategory[] = [
   "HR",
   "TECHNICAL",
   "LIVE_CODING",
-  "SYSTEM_DESIGN",
 ];
 const EMAIL_TEMPLATE_TYPES: RecruiterCommunicationType[] = [
   "INVITE",
@@ -218,7 +217,8 @@ function JobTemplatesPanel({ templates }: { templates: JobTemplate[] }) {
         />{" "}
         <Button className="gap-2" onClick={() => setCreating(true)}>
           {" "}
-          <Plus className="h-4 w-4" /> New template</Button>{" "}
+          <Plus className="h-4 w-4" /> New template
+        </Button>{" "}
       </DataPanelHeader>{" "}
       {templates.length === 0 ? (
         <EmptyState
@@ -273,7 +273,8 @@ function JobTemplatesPanel({ templates }: { templates: JobTemplate[] }) {
                   onClick={() => setEditing(template)}
                 >
                   {" "}
-                  <Pencil className="h-4 w-4" /></Button>{" "}
+                  <Pencil className="h-4 w-4" />
+                </Button>{" "}
                 <DeleteButton
                   label={`Delete ${template.name}`}
                   onConfirm={() => deleteJobTemplateAction(template.id)}
@@ -550,7 +551,8 @@ function JobTemplateDialog({
             {" "}
             <Button variant="outline" onClick={onClose} disabled={submitting}>
               {" "}
-              Cancel</Button>{" "}
+              Cancel
+            </Button>{" "}
             <Button
               className="gap-2"
               onClick={handleSubmit}
@@ -558,7 +560,8 @@ function JobTemplateDialog({
             >
               {" "}
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}{" "}
-              {isEdit ? "Save changes" : "Create template"}</Button>{" "}
+              {isEdit ? "Save changes" : "Create template"}
+            </Button>{" "}
           </div>{" "}
         </div>{" "}
       </DialogContent>{" "}
@@ -582,7 +585,8 @@ function EmailTemplatesPanel({ templates }: { templates: EmailTemplate[] }) {
         />{" "}
         <Button className="gap-2" onClick={() => setCreating(true)}>
           {" "}
-          <Plus className="h-4 w-4" /> New email</Button>{" "}
+          <Plus className="h-4 w-4" /> New email
+        </Button>{" "}
       </DataPanelHeader>{" "}
       <div className="border-t border-border px-6 py-4">
         {" "}
@@ -649,7 +653,8 @@ function EmailTemplatesPanel({ templates }: { templates: EmailTemplate[] }) {
                   onClick={() => setEditing(template)}
                 >
                   {" "}
-                  <Pencil className="h-4 w-4" /></Button>{" "}
+                  <Pencil className="h-4 w-4" />
+                </Button>{" "}
                 <DeleteButton
                   label={`Delete ${template.name}`}
                   onConfirm={() => deleteEmailTemplateAction(template.id)}
@@ -831,7 +836,8 @@ function EmailTemplateDialog({
               {" "}
               <Button variant="outline" onClick={onClose} disabled={submitting}>
                 {" "}
-                Cancel</Button>{" "}
+                Cancel
+              </Button>{" "}
               <Button
                 className="gap-2"
                 onClick={handleSubmit}
@@ -841,7 +847,8 @@ function EmailTemplateDialog({
                 {submitting && (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 )}{" "}
-                {isEdit ? "Save changes" : "Create email"}</Button>{" "}
+                {isEdit ? "Save changes" : "Create email"}
+              </Button>{" "}
             </div>{" "}
           </div>{" "}
           <aside className="rounded-sm border border-border bg-muted/30 p-4">
@@ -906,7 +913,8 @@ function QuestionBankPanel({ questions }: { questions: QuestionBankItem[] }) {
         />{" "}
         <Button className="gap-2" onClick={() => setCreating(true)}>
           {" "}
-          <Plus className="h-4 w-4" /> New question</Button>{" "}
+          <Plus className="h-4 w-4" /> New question
+        </Button>{" "}
       </DataPanelHeader>{" "}
       <div className="flex flex-col gap-3 border-t border-border px-6 py-4 sm:flex-row sm:items-center">
         {" "}
@@ -999,7 +1007,8 @@ function QuestionBankPanel({ questions }: { questions: QuestionBankItem[] }) {
                   onClick={() => setEditing(q)}
                 >
                   {" "}
-                  <Pencil className="h-4 w-4" /></Button>{" "}
+                  <Pencil className="h-4 w-4" />
+                </Button>{" "}
                 <DeleteButton
                   label="Delete question"
                   onConfirm={() => deleteQuestionBankItemAction(q.id)}
@@ -1185,7 +1194,8 @@ function QuestionDialog({
             {" "}
             <Button variant="outline" onClick={onClose} disabled={submitting}>
               {" "}
-              Cancel</Button>{" "}
+              Cancel
+            </Button>{" "}
             <Button
               className="gap-2"
               onClick={handleSubmit}
@@ -1193,7 +1203,8 @@ function QuestionDialog({
             >
               {" "}
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}{" "}
-              {isEdit ? "Save changes" : "Create question"}</Button>{" "}
+              {isEdit ? "Save changes" : "Create question"}
+            </Button>{" "}
           </div>{" "}
         </div>{" "}
       </DialogContent>{" "}
@@ -1306,7 +1317,8 @@ function DeleteButton({
           disabled={busy}
         >
           {" "}
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}</Button>{" "}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
+        </Button>{" "}
         <Button
           variant="ghost"
           size="sm"
@@ -1314,7 +1326,8 @@ function DeleteButton({
           disabled={busy}
         >
           {" "}
-          Cancel</Button>{" "}
+          Cancel
+        </Button>{" "}
       </div>
     );
   }
@@ -1327,6 +1340,7 @@ function DeleteButton({
       onClick={() => setConfirming(true)}
     >
       {" "}
-      <Trash2 className="h-4 w-4" /></Button>
+      <Trash2 className="h-4 w-4" />
+    </Button>
   );
 }

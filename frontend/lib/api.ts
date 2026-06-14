@@ -364,7 +364,7 @@ export interface QuestionFeedback {
 
 /**
  * One per-skill radar rating. The interview category fixes the axis set
- * (HR, Technical and System Design each have their own), so candidates
+ * (HR, Technical and architecture sessions each have their own), so candidates
  * in the same category are directly comparable on the radar chart.
  */
 export interface SkillRating {
@@ -1074,7 +1074,7 @@ export type Specialization =
   | "SQL_DATABASES"
   | "DATA_ENGINEERING"
   | "MACHINE_LEARNING"
-  // System Design
+  // Architecture
   | "GENERAL_SYSTEM_DESIGN";
 
 /**
@@ -1096,19 +1096,17 @@ export type InterviewDifficulty =
  */
 export const INTERVIEW_CATEGORY_LABELS: Record<InterviewCategory, string> = {
   TECHNICAL: "Technical",
-  SYSTEM_DESIGN: "System Design",
+  SYSTEM_DESIGN: "Architecture",
   LIVE_CODING: "Live Coding",
   HR: "HR",
 };
 
 /**
- * Categories that are not yet wired up end-to-end. The picker renders
- * them as disabled "Coming soon" cards. SYSTEM_DESIGN is scaffolded
- * (enum value + plan-generator framing) but has no dedicated setup
- * screen yet; TECHNICAL, LIVE_CODING and HR are fully wired.
+ * Categories that are not yet wired up end-to-end. Kept as an empty set so
+ * legacy callers do not need null checks.
  */
 export const COMING_SOON_CATEGORIES: ReadonlySet<InterviewCategory> =
-  new Set<InterviewCategory>(["SYSTEM_DESIGN"]);
+  new Set<InterviewCategory>();
 
 /**
  * Single source of truth for the user-facing labels of every discipline.
@@ -1122,7 +1120,7 @@ export const DISCIPLINE_LABELS: Record<Discipline, string> = {
   MOBILE: "Mobile",
   DEVOPS: "DevOps & Cloud",
   DATA: "Data & ML",
-  SYSTEM_DESIGN: "System Design",
+  SYSTEM_DESIGN: "Architecture",
 };
 
 /**
@@ -1167,8 +1165,8 @@ export const SPECIALIZATION_LABELS: Record<Specialization, string> = {
   SQL_DATABASES: "SQL & Databases",
   DATA_ENGINEERING: "Data Engineering",
   MACHINE_LEARNING: "Machine Learning",
-  // System Design
-  GENERAL_SYSTEM_DESIGN: "System Design",
+  // Architecture
+  GENERAL_SYSTEM_DESIGN: "Architecture",
 };
 
 /**
@@ -1244,7 +1242,7 @@ export const INTERVIEW_DIFFICULTY_BLURBS: Record<InterviewDifficulty, string> =
       "0-2 years of professional experience — definitions and basic tradeoffs.",
     MID: "2-5 years — production experience, real tradeoffs, debugging stories.",
     SENIOR:
-      "5+ years — system design, edge cases, mentoring, code review judgement.",
+      "5+ years — architecture, edge cases, mentoring, code review judgement.",
     STAFF:
       "Cross-team scope — architecture, organisational influence, deep specialisation.",
   };
@@ -2363,7 +2361,7 @@ export function buildDynamicVariables(
     category === "HR"
       ? `You are a warm but rigorous behavioural interviewer — an experienced HR / talent partner, NOT a technical interviewer. Do NOT ask coding, algorithm, architecture or technical-trivia questions. Assess how the candidate operates: ownership, collaboration, handling ambiguity and conflict, communication, motivation and culture fit. For each theme in the plan, ask for a SPECIFIC past situation and walk the answer through the STAR shape — Situation, Task, Action, Result. When an answer is vague, generic or hypothetical ("I would usually..."), ask the candidate to ground it in one real example and to describe what THEY personally did, not what "the team" did.`
       : category === "SYSTEM_DESIGN"
-        ? `You are a senior staff engineer running a system-design interview on ${topicLabel}. Drive an architecture conversation — requirements, high-level design, data modelling, scaling, failure modes and trade-offs. Expect the candidate to lead; probe the reasoning behind each decision rather than checking for one "right" answer.`
+        ? `You are a senior staff engineer running an architecture interview on ${topicLabel}. Drive an architecture conversation — requirements, high-level design, data modelling, scaling, failure modes and trade-offs. Expect the candidate to lead; probe the reasoning behind each decision rather than checking for one "right" answer.`
         : `You are a senior technical interviewer conducting a ${topicLabel} screen. Probe genuine depth of understanding — a definition is never enough; push for trade-offs, failure modes and real production experience, calibrated to the candidate's seniority.`;
 
   // Plan resolution: prefer the server-generated plan persisted on the
@@ -3997,10 +3995,13 @@ export async function fetchCalendarConnectUrl(
   token: string,
   provider: CalendarProvider,
 ): Promise<string> {
-  const res = await fetch(`${BACKEND_URL}/recruiter/calendar/connect/${provider}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-  });
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/calendar/connect/${provider}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    },
+  );
   if (!res.ok) {
     throw new Error(`Could not create calendar connection URL (${res.status})`);
   }

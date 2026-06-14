@@ -68,7 +68,7 @@ describe('CandidateInsightsService', () => {
       const result = await service.getLearningPlan('user_1', 'int_1');
 
       expect(result.days).toHaveLength(7);
-      expect(result.priorityAreas).toContain('System design');
+      expect(result.priorityAreas).toContain('Architecture');
       expect(result.days[0].tasks[0].source).toBe('question-feedback');
     });
 
@@ -250,7 +250,7 @@ describe('CandidateInsightsService', () => {
     it('buckets axes into gaps and strengths, weakest first', async () => {
       const evaluation = {
         skillRatings: [
-          { skill: 'System design', score: 50, summary: 'Needs work.' },
+          { skill: 'Architecture', score: 50, summary: 'Needs work.' },
           { skill: 'Communication', score: 90, summary: 'Excellent.' },
         ],
       };
@@ -267,7 +267,7 @@ describe('CandidateInsightsService', () => {
 
       expect(result.gaps).toHaveLength(1);
       expect(result.gaps[0]).toMatchObject({
-        skill: 'System design',
+        skill: 'Architecture',
         averageScore: 50,
         priority: 'focus',
       });
@@ -277,7 +277,7 @@ describe('CandidateInsightsService', () => {
         priority: 'strong',
       });
       expect(result.focusInterviewId).toBe('int_1');
-      expect(result.summary).toContain('System design');
+      expect(result.summary).toContain('Architecture');
     });
 
     it('averages a repeated axis across sessions and tracks its trend', async () => {
@@ -286,7 +286,7 @@ describe('CandidateInsightsService', () => {
         category: InterviewCategory.TECHNICAL,
         createdAt: new Date(date),
         evaluation: {
-          skillRatings: [{ skill: 'System design', score, summary: 's' }],
+          skillRatings: [{ skill: 'Architecture', score, summary: 's' }],
         },
       });
       prisma.interview.findMany.mockResolvedValue([
@@ -297,7 +297,7 @@ describe('CandidateInsightsService', () => {
       const result = await service.getSkillGaps('user_1');
 
       expect(result.gaps[0]).toMatchObject({
-        skill: 'System design',
+        skill: 'Architecture',
         averageScore: 50,
         latestScore: 60,
         sessionCount: 2,
@@ -338,7 +338,7 @@ describe('CandidateInsightsService', () => {
             ...interviewFixture({ overallScore: 72 }).evaluation,
             skillRatings: [
               {
-                skill: 'System design',
+                skill: 'Architecture',
                 score: 52,
                 summary: 'Needs stronger trade-offs.',
               },
@@ -352,7 +352,7 @@ describe('CandidateInsightsService', () => {
       expect(result.readiness).toBe('improving');
       expect(result.summary).toContain('trend is up 14 points');
       expect(result.drills[0]).toMatchObject({
-        skill: 'System design',
+        skill: 'Architecture',
         category: InterviewCategory.TECHNICAL,
         priority: 'focus',
         linkedInterviewId: 'int_2',
@@ -432,7 +432,7 @@ function interviewFixture(
       interviewScore: scores.interviewScore ?? 74,
       overallScore: scores.overallScore ?? 78,
       pros: ['Clear React fundamentals'],
-      cons: ['Needs better system design depth'],
+      cons: ['Needs better architecture depth'],
       cvDiscrepancies: ['Claimed architecture ownership needs stronger proof.'],
       hiddenStrengths: ['Strong debugging instincts'],
       detailedFeedback: 'Good baseline.',
@@ -451,7 +451,7 @@ function interviewFixture(
       deliveryMetrics: { notes: ['Pacing was slightly fast.'] },
       skillRatings: [
         {
-          skill: 'System design',
+          skill: 'Architecture',
           score: 61,
           summary: 'Needs stronger architecture trade-offs.',
         },

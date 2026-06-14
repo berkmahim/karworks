@@ -62,7 +62,7 @@ const mockEvaluation = {
 };
 
 const SAMPLE_REPORT_JSON = {
-  technicalIdentity: 'Pragmatic .NET Expert with System Design focus',
+  technicalIdentity: 'Pragmatic .NET Expert with Architecture focus',
   skillMatrix: [
     {
       skill: 'C#',

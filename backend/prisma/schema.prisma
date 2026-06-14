@@ -224,12 +224,12 @@ enum Specialization {
   DATA_ENGINEERING
   MACHINE_LEARNING
 
-  // ── System Design ────────────────────────────────────────────────────
+  // ── Architecture ────────────────────────────────────────────────────
   GENERAL_SYSTEM_DESIGN
 }
 
 /// Calibrates question depth + tolerance. Beginner = warm-up patterns;
-/// advanced = staff-level system design and trade-off probes.
+/// advanced = staff-level architecture and trade-off probes.
 /// Industry-standard seniority ladder used to calibrate question depth.
 /// We renamed from BEGINNER/INTERMEDIATE/ADVANCED → INTERN/JUNIOR/MID/SENIOR/STAFF
 /// because hiring managers think in job levels, not academic ones, and the
@@ -273,7 +273,7 @@ model User {
 
   // Interview preferences
   interviewLanguage String @default("English")
-  interviewType     String @default("Technical") // "Technical" | "Behavioral" | "System Design"
+  interviewType     String @default("Technical") // "Technical" | "Behavioral" | "Architecture"
 
   /// First-run onboarding tour state. JSON `{ completedAt?, dismissedAt? }`
   /// (ISO strings). Null/absent ⇒ never seen ⇒ the spotlight tour auto-runs.
@@ -861,7 +861,7 @@ model InterviewEvaluation {
 model GlobalReport {
   id                    String   @id @default(uuid())
   userId                String   @unique // one active report per user
-  technicalIdentity     String   @db.Text // e.g. "Pragmatic .NET Expert focused on System Design"
+  technicalIdentity     String   @db.Text // e.g. "Pragmatic .NET Expert focused on Architecture"
   skillMatrix           Json // [{ skill, claimedLevel, verifiedLevel, status }]
   growthGap             Json // [{ area, selfAssessment, observed, recommendation }]
   roadmap               String[] @db.Text // AI-generated action items

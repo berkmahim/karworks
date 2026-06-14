@@ -17,7 +17,7 @@ export class SkillMatrixEntry {
 }
 
 export class GrowthGapEntry {
-  @ApiProperty({ example: 'System Design' })
+  @ApiProperty({ example: 'Architecture' })
   area: string;
 
   @ApiProperty({ example: 'Strong' })
@@ -39,7 +39,7 @@ export class GlobalReportResponseDto {
 
   @ApiProperty({
     description: 'AI-generated technical identity label',
-    example: 'Pragmatic .NET Expert with a focus on System Design',
+    example: 'Pragmatic .NET Expert with a focus on architecture',
   })
   technicalIdentity: string;
 

@@ -219,7 +219,7 @@ export class UpdateProfileDto {
   @ApiPropertyOptional({
     description: 'Preferred interview type',
     example: 'Technical',
-    enum: ['Technical', 'Behavioral', 'System Design', 'Mixed'],
+    enum: ['Technical', 'Behavioral', 'Mixed'],
   })
   @IsOptional()
   @IsString()

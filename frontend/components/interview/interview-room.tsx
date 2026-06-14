@@ -57,7 +57,7 @@ interface InterviewRoomProps {
   interviewId: string;
   /**
    * Interview category — drives which persona renders on the avatar
-   * (HR → Layla, Technical → Aydın, System Design → Mira). Defaults
+   * (HR → Layla, Technical → Aydın, Architecture → Mira). Defaults
    * to TECHNICAL if absent.
    */
   category?: InterviewCategory;

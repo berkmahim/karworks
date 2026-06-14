@@ -12,10 +12,8 @@ import {
   GraduationCap,
   Layers,
   Loader2,
-  Lock,
   MessagesSquare,
   Mic,
-  Network,
   SlidersHorizontal,
   ListChecks,
   Target,
@@ -41,7 +39,6 @@ import { getUserRole } from "@/lib/user";
 import {
   autoAssignCodingProblems,
   CODING_LANGUAGE_LABELS,
-  COMING_SOON_CATEGORIES,
   createInterview,
   DISCIPLINE_LABELS,
   fetchSuggestedDifficulty,
@@ -83,9 +80,8 @@ interface CategoryCard {
   blurb: string;
   Icon: typeof Wrench;
 }
-// Four top-level interview categories. SYSTEM_DESIGN is currently the
-// only one gated behind COMING_SOON_CATEGORIES; the rest each have a
-// full setup form below the picker.
+// Standalone interview categories. The full multi-stage flow is offered
+// beside these as a dedicated pipeline entry.
 const CATEGORY_CARDS: CategoryCard[] = [
   {
     category: "TECHNICAL",
@@ -104,11 +100,6 @@ const CATEGORY_CARDS: CategoryCard[] = [
     blurb:
       "Behavioural / culture-fit interview. STAR-shaped questions probe motivation and ownership.",
     Icon: MessagesSquare,
-  },
-  {
-    category: "SYSTEM_DESIGN",
-    blurb: "Architecture interview. Scaling, trade-offs, failure modes.",
-    Icon: Network,
   },
 ];
 interface DifficultyOption {
@@ -134,7 +125,7 @@ const DIFFICULTY_OPTIONS: DifficultyOption[] = [
   },
   {
     level: "SENIOR",
-    blurb: "5+ yrs — system design, code-review judgement.",
+    blurb: "5+ yrs — architecture, code-review judgement.",
     Icon: Target,
   },
   {
@@ -160,7 +151,7 @@ interface PreviewState {
   difficulty: InterviewDifficulty;
   timeBudget: number;
 }
-// ─── Page ─────────────────────────────────────────────────────────────── /** * `/start` — the dedicated Interview Start page (Evidence UI design). * * Single page, three phases: * 1. Category picker — four tiles, three enabled, SYSTEM_DESIGN gated * via `COMING_SOON_CATEGORIES`. * 2. Setup form — appears below the picker once a category is chosen. * Fields show/hide by category (JD + Advanced track are TECHNICAL * only, programming-language picker is LIVE_CODING only, etc.). * 3. Plan preview (TECHNICAL / HR) — replaces the setup panel after * "Generate plan". LIVE_CODING skips this step and routes straight * into the coding room after auto-assigning a problem. */
+// ─── Page ─────────────────────────────────────────────────────────────── /** * `/start` — the dedicated Interview Start page (Evidence UI design). * * Single page, three phases: * 1. Category picker — standalone interview tiles plus a Full Pipeline entry. * 2. Setup form — appears below the picker once a category is chosen. * Fields show/hide by category (JD + Advanced track are TECHNICAL * only, programming-language picker is LIVE_CODING only, etc.). * 3. Plan preview (TECHNICAL / HR) — replaces the setup panel after * "Generate plan". LIVE_CODING skips this step and routes straight * into the coding room after auto-assigning a problem. */
 export default function StartInterviewPage() {
   const router = useRouter();
   const { user, isLoaded } = useUser();
@@ -232,7 +223,6 @@ export default function StartInterviewPage() {
   }, [suggestion, difficulty]);
   // Switching category invalidates any plan preview for the prior one.
   const handlePickCategory = (c: InterviewCategory) => {
-    if (COMING_SOON_CATEGORIES.has(c)) return;
     setCategory(c);
     setPreview(null);
     setError(null);
@@ -742,21 +732,17 @@ function CategoryPicker({
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {" "}
         {CATEGORY_CARDS.map(({ category: c, blurb, Icon }) => {
-          const comingSoon = COMING_SOON_CATEGORIES.has(c);
           const active = selected === c;
           return (
             <button
               key={c}
               type="button"
-              disabled={comingSoon}
               onClick={() => onPick(c)}
               className={cn(
                 "group relative overflow-hidden rounded-sm border p-5 text-left transition-colors",
-                comingSoon
-                  ? "cursor-not-allowed border-border bg-card/40 opacity-60"
-                  : active
-                    ? "border-primary/40 bg-primary/[0.08] "
-                    : "border-border bg-card/60 hover:border-primary/30 hover:bg-primary/[0.04]",
+                active
+                  ? "border-primary/40 bg-primary/[0.08] "
+                  : "border-border bg-card/60 hover:border-primary/30 hover:bg-primary/[0.04]",
               )}
             >
               {" "}
@@ -773,12 +759,6 @@ function CategoryPicker({
                   {" "}
                   <Icon className="h-5 w-5" />{" "}
                 </div>{" "}
-                {comingSoon && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                    {" "}
-                    <Lock className="h-2.5 w-2.5" /> Coming soon{" "}
-                  </span>
-                )}{" "}
               </div>{" "}
               <h3 className="mt-4 text-base font-semibold text-foreground">
                 {" "}
@@ -788,7 +768,7 @@ function CategoryPicker({
                 {" "}
                 {blurb}{" "}
               </p>{" "}
-              {!comingSoon && !active && (
+              {!active && (
                 <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-primary">
                   {" "}
                   Configure <ArrowRight className="h-3.5 w-3.5" />{" "}
@@ -797,6 +777,23 @@ function CategoryPicker({
             </button>
           );
         })}{" "}
+        <Link
+          href="/interview/sequential/new"
+          className="group relative overflow-hidden rounded-sm border border-border bg-card/60 p-5 text-left transition-colors hover:border-primary/30 hover:bg-primary/[0.04]"
+        >
+          <div className="flex h-10 w-10 items-center justify-center rounded-md border border-border bg-muted/50 text-primary">
+            <ListChecks className="h-5 w-5" />
+          </div>
+          <h3 className="mt-4 text-base font-semibold text-foreground">
+            Full Pipeline
+          </h3>
+          <p className="mt-1 text-sm leading-5 text-muted-foreground">
+            Run HR, technical, and live coding in one guided flow.
+          </p>
+          <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-primary">
+            Set up pipeline <ArrowRight className="h-3.5 w-3.5" />
+          </span>
+        </Link>
       </div>{" "}
     </section>
   );

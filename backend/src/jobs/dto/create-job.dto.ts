@@ -46,7 +46,7 @@ export const JOB_EXPIRATION_PRESETS = ['14d', '30d', '60d', '90d'] as const;
 export class ScorecardCriterionDto {
   @ApiProperty({
     description: 'Competency or signal name.',
-    example: 'System design fundamentals',
+    example: 'Architecture fundamentals',
     maxLength: 80,
   })
   @IsString()

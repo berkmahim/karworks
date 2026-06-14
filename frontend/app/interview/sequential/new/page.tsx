@@ -121,7 +121,7 @@ const DIFFICULTY_OPTIONS: DifficultyOption[] = [
   },
   {
     level: "SENIOR",
-    blurb: "5+ years — system design, edge cases.",
+    blurb: "5+ years — architecture, edge cases.",
     Icon: Target,
     accent: "border-rose-500/40 text-rose-300",
   },

@@ -8,6 +8,10 @@
 
 ## ✅ Done
 
+- [x] Dark-mode refresh flash fixed — added a pre-paint root theme bootstrap that reads the existing `localStorage.theme` value before the body renders, mirrors theme changes into a `karworks_theme` cookie for server-side class selection, and documented the storage/cookie contract in `docs/theme-prepaint-bootstrap.md`.
+
+- [x] Start Interview category cleanup — removed the visible legacy architecture option from `/start` and `/interview/new`, replaced that slot with a Full Pipeline entry that routes to `/interview/sequential/new`, removed the category from recruiter question-template/profile preference options, and renamed remaining legacy labels/examples to Architecture so the old phrase no longer appears in application source.
+
 - [x] Candidate job metadata and flexible search — added recruiter-authored location, work mode (`REMOTE`/`HYBRID`/`ON_SITE`), and skills to `JobPosting` with migration `20260614143000_add_job_location_work_mode`; exposed the fields on recruiter create/edit, recruiter job lists/details, candidate public job cards, private invitations, and shared-link setup; expanded `GET /public/jobs` with location/work-mode filters and tokenized multi-field search across title, company, location, description, skills, technical hints, and role type; documented the behavior in `docs/public-private-jobs.md`.
 
 - [x] Public/private job postings + candidate job browser — added `JobVisibility`, `JobInvitation`, migration `20260614130000_add_public_private_jobs`, public job directory API, private invitation allowlist/inbox APIs, private-job start enforcement in the sequential pipeline, recruiter visibility/invitation UI, protected candidate `/jobs` browser, sidebar/i18n entries, and `docs/public-private-jobs.md`.

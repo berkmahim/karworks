@@ -9,9 +9,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-
-type ThemeChoice = "light" | "dark" | "system";
-type ResolvedTheme = "light" | "dark";
+import {
+  SYSTEM_DARK_QUERY,
+  THEME_COOKIE_NAME,
+  THEME_STORAGE_KEY,
+  isThemeChoice,
+  type ResolvedTheme,
+  type ThemeChoice,
+} from "@/lib/theme";
 
 interface ThemeContextValue {
   theme: ThemeChoice;
@@ -19,8 +24,6 @@ interface ThemeContextValue {
   setTheme: (theme: ThemeChoice) => void;
 }
 
-const STORAGE_KEY = "theme";
-const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function getSystemTheme(): ResolvedTheme {
@@ -28,12 +31,28 @@ function getSystemTheme(): ResolvedTheme {
   return window.matchMedia(SYSTEM_DARK_QUERY).matches ? "dark" : "light";
 }
 
+function resolveTheme(theme: ThemeChoice): ResolvedTheme {
+  return theme === "system" ? getSystemTheme() : theme;
+}
+
 function readStoredTheme(): ThemeChoice {
   if (typeof window === "undefined") return "system";
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  return stored === "light" || stored === "dark" || stored === "system"
-    ? stored
-    : "system";
+  const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+  const storedTheme = stored ?? undefined;
+  return isThemeChoice(storedTheme) ? storedTheme : "system";
+}
+
+function readInitialThemeState(): {
+  theme: ThemeChoice;
+  resolvedTheme: ResolvedTheme;
+} {
+  const theme = readStoredTheme();
+  return { theme, resolvedTheme: resolveTheme(theme) };
+}
+
+function persistTheme(theme: ThemeChoice) {
+  window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+  document.cookie = `${THEME_COOKIE_NAME}=${theme}; path=/; max-age=31536000; SameSite=Lax`;
 }
 
 function applyTheme(theme: ThemeChoice, resolvedTheme: ResolvedTheme) {
@@ -47,22 +66,26 @@ function applyTheme(theme: ThemeChoice, resolvedTheme: ResolvedTheme) {
  * Script-free application theme provider.
  *
  * `next-themes@0.4.x` renders an inline script from its client provider, which
- * React 19/Next 16 reports as a client-rendered script tag. This provider keeps
- * the small API surface Karworks uses while applying the class on `<html>` from
- * effects only, so it does not emit script tags or extra text nodes.
+ * React 19/Next 16 reports as a client-rendered script tag. The pre-paint
+ * bootstrap lives in the server root layout; this client provider keeps the
+ * small API surface Karworks uses and never emits script tags or extra text
+ * nodes.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeChoice>("system");
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("light");
+  const [theme, setThemeState] = useState<ThemeChoice>(
+    () => readInitialThemeState().theme,
+  );
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(
+    () => readInitialThemeState().resolvedTheme,
+  );
 
   useEffect(() => {
-    const storedTheme = readStoredTheme();
-    const systemTheme = getSystemTheme();
-    const nextResolvedTheme =
-      storedTheme === "system" ? systemTheme : storedTheme;
+    const { theme: storedTheme, resolvedTheme: nextResolvedTheme } =
+      readInitialThemeState();
 
     setThemeState(storedTheme);
     setResolvedTheme(nextResolvedTheme);
+    persistTheme(storedTheme);
     applyTheme(storedTheme, nextResolvedTheme);
   }, []);
 
@@ -82,9 +105,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   const setTheme = useCallback((nextTheme: ThemeChoice) => {
-    window.localStorage.setItem(STORAGE_KEY, nextTheme);
-    const nextResolvedTheme =
-      nextTheme === "system" ? getSystemTheme() : nextTheme;
+    persistTheme(nextTheme);
+    const nextResolvedTheme = resolveTheme(nextTheme);
 
     setThemeState(nextTheme);
     setResolvedTheme(nextResolvedTheme);

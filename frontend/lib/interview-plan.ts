@@ -822,7 +822,7 @@ const HR_SUBAREAS: SubArea[] = [
   },
 ];
 
-const SYSTEM_DESIGN_SUBAREAS: SubArea[] = [
+const ARCHITECTURE_SUBAREAS: SubArea[] = [
   {
     title: "Domain modeling",
     focus:
@@ -890,7 +890,7 @@ const SUBAREAS_BY_DISCIPLINE: Record<Discipline, SubArea[]> = {
   MOBILE: MOBILE_SUBAREAS,
   DEVOPS: DEVOPS_SUBAREAS,
   DATA: DATA_SUBAREAS,
-  SYSTEM_DESIGN: SYSTEM_DESIGN_SUBAREAS,
+  SYSTEM_DESIGN: ARCHITECTURE_SUBAREAS,
 };
 
 /**
@@ -909,7 +909,7 @@ const DIFFICULTY_KNOBS: Record<
   MID: { subareasCovered: 5, maxFollowupsPerSubarea: 2 },
   // Senior: full breadth, deeper followups including tradeoffs.
   SENIOR: { subareasCovered: 5, maxFollowupsPerSubarea: 3 },
-  // Staff: full breadth, deepest probing, system-design-level follow-ups.
+  // Staff: full breadth, deepest architecture follow-ups.
   STAFF: { subareasCovered: 5, maxFollowupsPerSubarea: 4 },
 };
 
@@ -917,7 +917,7 @@ const DIFFICULTY_KNOBS: Record<
  * Returns the deterministic interview plan for a (category, discipline,
  * specialization, difficulty) tuple. Resolution order:
  *   1. Non-TECHNICAL category → its own outline (HR, LIVE_CODING,
- *      SYSTEM_DESIGN).
+ *      architecture).
  *   2. TECHNICAL: specialization-specific outline (e.g. REACT → REACT_SUBAREAS)
  *   3. TECHNICAL: discipline outline (e.g. FRONTEND → FRONTEND_SUBAREAS)
  *   4. TECHNICAL: Backend / Intermediate fallback when both are missing
@@ -952,7 +952,7 @@ export function getInterviewPlan(
   }
   if (category === "SYSTEM_DESIGN") {
     return {
-      subareas: SYSTEM_DESIGN_SUBAREAS,
+      subareas: ARCHITECTURE_SUBAREAS,
       maxFollowupsPerSubarea: knobs.maxFollowupsPerSubarea,
     };
   }
@@ -1016,18 +1016,33 @@ export function getJobDescriptionFallbackPlan(
     { pattern: /\bangular\b/, subareas: ANGULAR_SUBAREAS },
     { pattern: /\btypescript\b|\bts\b/, subareas: TYPESCRIPT_SUBAREAS },
     { pattern: /\bjavascript\b|\bjs\b/, subareas: JAVASCRIPT_SUBAREAS },
-    { pattern: /\bnode(\.js|js)?\b|\bnest(js)?\b|\bexpress\b/, subareas: NODEJS_SUBAREAS },
+    {
+      pattern: /\bnode(\.js|js)?\b|\bnest(js)?\b|\bexpress\b/,
+      subareas: NODEJS_SUBAREAS,
+    },
     { pattern: /\bjava\b|\bspring\b/, subareas: JAVA_SPRING_SUBAREAS },
     { pattern: /\bdjango\b/, subareas: PYTHON_DJANGO_SUBAREAS },
     { pattern: /\bfastapi\b/, subareas: PYTHON_FASTAPI_SUBAREAS },
     { pattern: /\bgolang\b|\bgo\b/, subareas: GO_BACKEND_SUBAREAS },
     { pattern: /\b\.net\b|\bdotnet\b|\bc#\b/, subareas: DOTNET_SUBAREAS },
-    { pattern: /\bsql\b|\bpostgres\b|\bmysql\b|\bdatabase\b/, subareas: SQL_DATABASES_SUBAREAS },
+    {
+      pattern: /\bsql\b|\bpostgres\b|\bmysql\b|\bdatabase\b/,
+      subareas: SQL_DATABASES_SUBAREAS,
+    },
     { pattern: /\bkubernetes\b|\bk8s\b/, subareas: KUBERNETES_SUBAREAS },
     { pattern: /\baws\b|\bcloud\b/, subareas: AWS_CLOUD_SUBAREAS },
-    { pattern: /\bci\/?cd\b|\bdeployment\b|\bpipeline\b/, subareas: CI_CD_SUBAREAS },
-    { pattern: /\bmachine learning\b|\bml\b|\bmodel\b/, subareas: MACHINE_LEARNING_SUBAREAS },
-    { pattern: /\bdata engineering\b|\betl\b|\bwarehouse\b/, subareas: DATA_ENGINEERING_SUBAREAS },
+    {
+      pattern: /\bci\/?cd\b|\bdeployment\b|\bpipeline\b/,
+      subareas: CI_CD_SUBAREAS,
+    },
+    {
+      pattern: /\bmachine learning\b|\bml\b|\bmodel\b/,
+      subareas: MACHINE_LEARNING_SUBAREAS,
+    },
+    {
+      pattern: /\bdata engineering\b|\betl\b|\bwarehouse\b/,
+      subareas: DATA_ENGINEERING_SUBAREAS,
+    },
   ];
 
   const matched = keywordPlans.find((entry) => entry.pattern.test(normalized));

@@ -17,7 +17,7 @@ const ACCENT = "#BE4A24";
 const DISCIPLINES = [
   "Frontend",
   "Backend",
-  "System Design",
+  "Architecture",
   "Behavioral",
   "Live Coding",
   "Data",
@@ -106,13 +106,12 @@ function Hero() {
         >
           Where every
           <br />
-          interview becomes{" "}
-          <em className="italic text-[#BE4A24]">evidence.</em>
+          interview becomes <em className="italic text-[#BE4A24]">evidence.</em>
         </h1>
         <p className="mt-7 max-w-xl text-[1.05rem] leading-7 text-[#3A332C]">
           Candidates rehearse real voice and coding interviews with an AI that
-          waits for the whole answer. Recruiters get scored, replayable
-          evidence — and proof that their decisions actually track it.
+          waits for the whole answer. Recruiters get scored, replayable evidence
+          — and proof that their decisions actually track it.
         </p>
         <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4">
           <Link
@@ -127,7 +126,10 @@ function Hero() {
             className="group inline-flex items-center gap-2 border-b border-[#1A1714]/30 pb-1 text-sm font-medium text-[#1A1714] transition-colors hover:border-[#BE4A24] hover:text-[#BE4A24]"
           >
             I’m hiring
-            <span aria-hidden className="transition-transform group-hover:translate-x-0.5">
+            <span
+              aria-hidden
+              className="transition-transform group-hover:translate-x-0.5"
+            >
               →
             </span>
           </a>
@@ -144,7 +146,7 @@ function Hero() {
 
 function Specimen() {
   const skills: Array<[string, number, boolean]> = [
-    ["System design", 86, true],
+    ["Architecture", 86, true],
     ["Communication", 71, false],
     ["Code quality", 79, false],
     ["Problem solving", 83, false],
@@ -163,15 +165,20 @@ function Specimen() {
           <span>No. 0428</span>
         </div>
         <div className="mt-2 border-t border-[#1A1714]/15 pt-3 font-mono text-[11px] tracking-wide text-[#1A1714]/70">
-          Senior Backend · System Design track
+          Senior Backend · Architecture track
         </div>
 
         <div className="mt-6 flex items-end gap-3">
-          <span style={serif} className="text-[5rem] leading-[0.8] tracking-tight">
+          <span
+            style={serif}
+            className="text-[5rem] leading-[0.8] tracking-tight"
+          >
             84
           </span>
           <div className="pb-2">
-            <span className="font-mono text-[11px] text-[#1A1714]/55">/ 100</span>
+            <span className="font-mono text-[11px] text-[#1A1714]/55">
+              / 100
+            </span>
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#1A1714]/55">
               overall
             </p>
@@ -261,7 +268,7 @@ function Sections() {
         no="01"
         kicker="For candidates"
         title="A rehearsal room that talks back."
-        body="Run real voice interviews — technical, behavioural, system design — with an AI interviewer that follows a structured plan and waits for your complete answer instead of cutting you off. Solve live coding problems against real tests. Upload a CV and watch your claims become questions."
+        body="Run real voice interviews — technical, behavioural, architecture — with an AI interviewer that follows a structured plan and waits for your complete answer instead of cutting you off. Solve live coding problems against real tests. Upload a CV and watch your claims become questions."
         notes={[
           "Voice & live coding",
           "Turkish or English",
@@ -411,7 +418,10 @@ function ListSpecimen({
       </div>
       <dl className="divide-y divide-[#1A1714]/10">
         {rows.map(([k, v]) => (
-          <div key={k} className="flex items-center justify-between px-5 py-3.5">
+          <div
+            key={k}
+            className="flex items-center justify-between px-5 py-3.5"
+          >
             <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#1A1714]/60">
               {k}
             </dt>
@@ -435,7 +445,10 @@ function Stats() {
     <section className="grid gap-px border border-[#1A1714]/15 bg-[#1A1714]/15 sm:grid-cols-3">
       {stats.map(([value, label]) => (
         <div key={label} className="bg-[#F4F1E8] px-7 py-10">
-          <p style={serif} className="text-[3.2rem] leading-none tracking-tight">
+          <p
+            style={serif}
+            className="text-[3.2rem] leading-none tracking-tight"
+          >
             {value}
           </p>
           <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.16em] text-[#1A1714]/55">
@@ -460,7 +473,8 @@ function ClosingCta() {
         className="mx-auto mt-6 max-w-3xl text-[clamp(2.4rem,5.5vw,4.4rem)] font-normal leading-[1.02] tracking-[-0.01em]"
       >
         The interview is already
-        <br className="hidden sm:block" /> happening. <em className="italic text-[#BE4A24]">Be ready.</em>
+        <br className="hidden sm:block" /> happening.{" "}
+        <em className="italic text-[#BE4A24]">Be ready.</em>
       </h2>
       <div className="mt-10 flex flex-wrap items-center justify-center gap-x-7 gap-y-4">
         <Link
@@ -497,10 +511,16 @@ function Colophon() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[#1A1714]/60">
-          <Link href="/legal/privacy" className="transition-colors hover:text-[#1A1714]">
+          <Link
+            href="/legal/privacy"
+            className="transition-colors hover:text-[#1A1714]"
+          >
             Privacy
           </Link>
-          <Link href="/legal/terms" className="transition-colors hover:text-[#1A1714]">
+          <Link
+            href="/legal/terms"
+            className="transition-colors hover:text-[#1A1714]"
+          >
             Terms
           </Link>
           <Link

@@ -348,7 +348,7 @@ function seniorityGuidance(level: InterviewDifficulty): string {
     case 'MID':
       return 'production tradeoffs, real debugging stories, "why did you choose X over Y" with at least one example from their work.';
     case 'SENIOR':
-      return 'system design, edge cases, code-review judgement, mentoring, "what would break this at 10x scale" — expect them to lead the conversation.';
+      return 'architecture, edge cases, code-review judgement, mentoring, "what would break this at 10x scale" — expect them to lead the conversation.';
     case 'STAFF':
       return 'cross-system reasoning, organisational influence, deep specialisation, multi-quarter projects, "convince me your decision was right vs the obvious alternative".';
   }

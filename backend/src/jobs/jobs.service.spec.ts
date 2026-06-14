@@ -959,7 +959,7 @@ describe('JobsService', () => {
         sequentialInterviewId: 'seq_1',
         clerkOrgId: ORG_A,
         type: CandidateCollaborationType.TASK,
-        body: 'Review system design answer',
+        body: 'Review architecture answer',
         assignedToUserId: 'user_teammate',
         resolved: false,
         createdByUserId: RECRUITER,
@@ -973,7 +973,7 @@ describe('JobsService', () => {
         RECRUITER,
         {
           type: CandidateCollaborationType.TASK,
-          body: ' Review system design answer ',
+          body: ' Review architecture answer ',
           assignedToUserId: 'user_teammate',
         },
       );
@@ -984,7 +984,7 @@ describe('JobsService', () => {
         data: expect.objectContaining({
           clerkOrgId: ORG_A,
           sequentialInterviewId: 'seq_1',
-          body: 'Review system design answer',
+          body: 'Review architecture answer',
           assignedToUserId: 'user_teammate',
         }),
       });

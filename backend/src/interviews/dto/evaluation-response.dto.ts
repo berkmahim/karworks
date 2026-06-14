@@ -170,7 +170,7 @@ export class QuestionFeedbackDto {
 
 /**
  * One per-skill radar rating. The interview category fixes the set of
- * skills (HR, Technical and System Design each have their own axes), so
+ * skills (HR, Technical and Architecture each have their own axes), so
  * candidates who sat the same category are directly comparable — which
  * is what makes the radar chart and the future recruiter-side
  * comparison meaningful.

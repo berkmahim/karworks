@@ -43,7 +43,7 @@ const rubricRows = [
   ],
 ];
 const preparationRows = [
-  ["System design examples", "Prepare one incident with measured impact."],
+  ["Architecture examples", "Prepare one incident with measured impact."],
   ["Data modeling", "Practice explaining indexes, joins, and read paths."],
   ["Answer closure", "End each answer with tradeoff, risk, and outcome."],
 ];
@@ -372,21 +372,16 @@ function RubricTable() {
       <div className="overflow-x-auto">
         {" "}
         <table className="w-full min-w-[520px] border-collapse text-left">
-          
           <thead>
-            
             <tr className="border-b border-border font-mono text-xs uppercase text-muted-foreground">
-              
               <th className="py-3 pr-4 font-medium">Signal</th>
               <th className="py-3 pr-4 font-medium">Score</th>
               <th className="py-3 font-medium">Observed evidence</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border text-sm">
-            
             {rubricRows.map(([signal, score, evidence]) => (
               <tr key={signal}>
-                
                 <td className="py-3 pr-4 font-medium">{signal}</td>
                 <td className="py-3 pr-4 font-mono">{score}</td>
                 <td className="py-3 text-muted-foreground">{evidence}</td>
@@ -511,20 +506,15 @@ function PreparationPanel() {
       <div className="mt-6 overflow-x-auto">
         {" "}
         <table className="w-full min-w-[480px] text-left text-sm">
-          
           <thead>
-            
             <tr className="border-b border-border font-mono text-xs uppercase text-muted-foreground">
-              
               <th className="py-3 pr-4 font-medium">Focus area</th>
               <th className="py-3 font-medium">Next action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            
             {preparationRows.map(([area, action]) => (
               <tr key={area}>
-                
                 <td className="py-3 pr-4 font-medium">{area}</td>
                 <td className="py-3 text-muted-foreground">{action}</td>
               </tr>

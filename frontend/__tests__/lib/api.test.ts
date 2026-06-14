@@ -305,7 +305,7 @@ describe("candidate insight fetchers", () => {
       interviewId: "int_1",
       title: "Technical improvement sprint",
       summary: "Seven-day plan.",
-      priorityAreas: ["System design"],
+      priorityAreas: ["Architecture"],
       days: [],
     };
     mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
@@ -431,11 +431,11 @@ describe("candidate insight fetchers", () => {
 
   it("fetches the next candidate learning loop", async () => {
     const payload = {
-      summary: "Focus on system design next.",
+      summary: "Focus on architecture next.",
       readiness: "improving",
       drills: [
         {
-          skill: "System design",
+          skill: "Architecture",
           category: "TECHNICAL",
           priority: "focus",
           prompt: "Rebuild the answer.",
@@ -444,11 +444,11 @@ describe("candidate insight fetchers", () => {
           linkedInterviewId: "int_1",
         },
       ],
-      weeklyRoadmap: ["Day 1: Drill system design."],
+      weeklyRoadmap: ["Day 1: Drill architecture."],
       repeatInterview: {
         category: "TECHNICAL",
         difficulty: "MID",
-        target: "Retest system design.",
+        target: "Retest architecture.",
         reason: "It is the weakest tracked axis.",
         sourceInterviewId: "int_1",
       },

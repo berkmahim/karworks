@@ -42,7 +42,7 @@ export class SkillRadarHistoryResponseDto {
 
   @ApiProperty({
     type: [SkillRadarAxisDto],
-    description: 'System Design interviews.',
+    description: 'Architecture interviews.',
   })
   systemDesign: SkillRadarAxisDto[];
 

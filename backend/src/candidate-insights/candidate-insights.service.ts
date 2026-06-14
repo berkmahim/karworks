@@ -867,7 +867,7 @@ export class CandidateInsightsService {
           'Communication, ownership, conflict, collaboration, and career narrative.',
       },
       {
-        label: 'System design',
+        label: 'Architecture',
         value: InterviewCategory.SYSTEM_DESIGN,
         description:
           'Architecture, scalability, reliability, constraints, and trade-off depth.',
