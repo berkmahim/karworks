@@ -1,11 +1,19 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   AtsIntegration,
   CandidatePipelineStatus,
   CandidateCollaborationType,
   InterviewCategory,
   InterviewStatus,
+  JobInvitation,
+  JobInvitationStatus,
   JobPosting,
+  JobVisibility,
   Prisma,
   RecruiterCandidateCollaborationItem,
   RecruiterCommunication,
@@ -23,7 +31,16 @@ import { EmailService } from '../email/email.service';
 import { OrgMembersService } from '../org/org-members.service';
 import { CreateJobDto } from './dto/create-job.dto';
 import { UpdateJobDto } from './dto/update-job.dto';
-import { JobResponseDto, PublicJobResponseDto } from './dto/job-response.dto';
+import {
+  JobResponseDto,
+  PublicJobListResponseDto,
+  PublicJobResponseDto,
+} from './dto/job-response.dto';
+import {
+  CandidateInvitationDto,
+  JobInvitationResponseDto,
+  PublicJobListQueryDto,
+} from './dto/job-invitation.dto';
 import {
   RecruiterCandidateRowDto,
   RecruiterCandidateStageDto,
@@ -92,6 +109,23 @@ type CandidateFlow = Prisma.SequentialInterviewGetPayload<{
   };
 }>;
 
+type JobWithInvitationCount = JobPosting & {
+  _count?: { invitations: number };
+};
+
+type CandidateInvitationWithJob = JobInvitation & {
+  job: Pick<
+    JobPosting,
+    | 'id'
+    | 'title'
+    | 'companyName'
+    | 'seniority'
+    | 'stages'
+    | 'status'
+    | 'expiresAt'
+  >;
+};
+
 interface SkillRatingShape {
   skill: string;
   score: number;
@@ -129,6 +163,7 @@ export class JobsService {
         clerkOrgId,
         createdByUserId,
         title: dto.title.trim(),
+        companyName: dto.companyName?.trim() || null,
         description: dto.description.trim(),
         seniority: dto.seniority,
         stages: dto.stages,
@@ -136,6 +171,7 @@ export class JobsService {
         specialization: dto.specialization ?? null,
         codingLanguage: dto.codingLanguage ?? null,
         language: dto.language?.trim() || null,
+        visibility: dto.visibility ?? JobVisibility.PUBLIC,
         status: 'ACTIVE',
         expiresAt: this.resolveExpiresAt(dto.expiresAt, dto.expirationPreset),
         scorecardTemplate:
@@ -144,6 +180,17 @@ export class JobsService {
             : Prisma.JsonNull,
       },
     });
+    const invitationCount =
+      dto.visibility === JobVisibility.PRIVATE && dto.invitedEmails?.length
+        ? (
+            await this.inviteToJob(
+              clerkOrgId,
+              createdByUserId,
+              job.id,
+              dto.invitedEmails,
+            )
+          ).length
+        : 0;
     this.problemGenerationQueue.enqueue(job.id);
     void this.audit.record({
       clerkOrgId,
@@ -154,19 +201,24 @@ export class JobsService {
       metadata: { title: job.title },
     });
     this.logger.log(`Job ${job.id} created in org ${clerkOrgId}`);
-    return this.toResponse(job);
+    return this.toResponse(job, invitationCount);
   }
 
   async findAllForOrg(clerkOrgId: string): Promise<JobResponseDto[]> {
     const jobs = await this.prisma.jobPosting.findMany({
       where: { clerkOrgId },
+      include: { _count: { select: { invitations: true } } },
       orderBy: { createdAt: 'desc' },
     });
     return jobs.map((j) => this.toResponse(j));
   }
 
   async findOneForOrg(id: string, clerkOrgId: string): Promise<JobResponseDto> {
-    return this.toResponse(await this.getOwnedOrThrow(id, clerkOrgId));
+    const job = await this.getOwnedOrThrow(id, clerkOrgId);
+    const invitationCount = await this.prisma.jobInvitation.count({
+      where: { jobId: job.id },
+    });
+    return this.toResponse(job, invitationCount);
   }
 
   async update(
@@ -178,6 +230,8 @@ export class JobsService {
 
     const data: Prisma.JobPostingUpdateInput = {};
     if (dto.title !== undefined) data.title = dto.title.trim();
+    if (dto.companyName !== undefined)
+      data.companyName = dto.companyName?.trim() || null;
     if (dto.description !== undefined)
       data.description = dto.description.trim();
     if (dto.seniority !== undefined) data.seniority = dto.seniority;
@@ -189,6 +243,7 @@ export class JobsService {
       data.codingLanguage = dto.codingLanguage;
     if (dto.language !== undefined)
       data.language = dto.language?.trim() || null;
+    if (dto.visibility !== undefined) data.visibility = dto.visibility;
     if (dto.status !== undefined) data.status = dto.status;
     if (dto.expiresAt !== undefined) {
       data.expiresAt = dto.expiresAt === null ? null : new Date(dto.expiresAt);
@@ -206,6 +261,14 @@ export class JobsService {
       where: { id },
       data,
     });
+    if (dto.invitedEmails?.length) {
+      await this.inviteToJob(
+        clerkOrgId,
+        updated.createdByUserId,
+        updated.id,
+        dto.invitedEmails,
+      );
+    }
     if (
       dto.description !== undefined ||
       dto.seniority !== undefined ||
@@ -222,7 +285,10 @@ export class JobsService {
       targetId: updated.id,
       metadata: { status: updated.status },
     });
-    return this.toResponse(updated);
+    const invitationCount = await this.prisma.jobInvitation.count({
+      where: { jobId: updated.id },
+    });
+    return this.toResponse(updated, invitationCount);
   }
 
   async remove(id: string, clerkOrgId: string): Promise<void> {
@@ -252,8 +318,10 @@ export class JobsService {
     return {
       id: job.id,
       title: job.title,
+      companyName: job.companyName,
       description: job.description,
       seniority: job.seniority,
+      visibility: job.visibility,
       stages: job.stages,
       language: job.language,
       codingLanguage: job.codingLanguage,
@@ -261,6 +329,224 @@ export class JobsService {
       open: isJobOpen(job),
       isExpired: isJobExpired(job),
     };
+  }
+
+  async listPublicJobs(
+    query: PublicJobListQueryDto = {},
+  ): Promise<PublicJobListResponseDto> {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+    const search = query.search?.trim();
+    const where: Prisma.JobPostingWhereInput = {
+      visibility: JobVisibility.PUBLIC,
+      status: 'ACTIVE',
+      OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      ...(search
+        ? {
+            AND: [
+              {
+                OR: [
+                  { title: { contains: search, mode: 'insensitive' } },
+                  { companyName: { contains: search, mode: 'insensitive' } },
+                ],
+              },
+            ],
+          }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.jobPosting.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.jobPosting.count({ where }),
+    ]);
+    return {
+      rows: rows.map((job) => ({
+        id: job.id,
+        title: job.title,
+        companyName: job.companyName,
+        seniority: job.seniority,
+        stages: job.stages,
+        expiresAt: job.expiresAt,
+        open: isJobOpen(job),
+        createdAt: job.createdAt,
+      })),
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  async inviteToJob(
+    clerkOrgId: string,
+    actorUserId: string,
+    jobId: string,
+    emails: string[],
+  ): Promise<JobInvitationResponseDto[]> {
+    const job = await this.getOwnedOrThrow(jobId, clerkOrgId);
+    const normalizedEmails = this.normalizeEmails(emails);
+    if (normalizedEmails.length === 0) return [];
+
+    const rows = await Promise.all(
+      normalizedEmails.map((email) =>
+        this.prisma.jobInvitation.upsert({
+          where: { jobId_email: { jobId: job.id, email } },
+          create: {
+            jobId: job.id,
+            clerkOrgId,
+            email,
+            invitedByUserId: actorUserId,
+            status: JobInvitationStatus.PENDING,
+          },
+          update: {
+            status: JobInvitationStatus.PENDING,
+            invitedByUserId: actorUserId,
+          },
+        }),
+      ),
+    );
+
+    await Promise.all(
+      normalizedEmails.map((email) => this.sendJobInvitationEmail(job, email)),
+    );
+
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId,
+      action: 'job.invitation.send',
+      targetType: 'JobPosting',
+      targetId: job.id,
+      metadata: { count: normalizedEmails.length },
+    });
+
+    return rows.map((row) => this.toInvitationResponse(row));
+  }
+
+  async listJobInvitations(
+    clerkOrgId: string,
+    jobId: string,
+  ): Promise<JobInvitationResponseDto[]> {
+    await this.getOwnedOrThrow(jobId, clerkOrgId);
+    const rows = await this.prisma.jobInvitation.findMany({
+      where: { clerkOrgId, jobId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map((row) => this.toInvitationResponse(row));
+  }
+
+  async revokeInvitation(
+    clerkOrgId: string,
+    actorUserId: string,
+    jobId: string,
+    invitationId: string,
+  ): Promise<JobInvitationResponseDto> {
+    await this.getOwnedOrThrow(jobId, clerkOrgId);
+    const existing = await this.prisma.jobInvitation.findFirst({
+      where: { id: invitationId, clerkOrgId, jobId },
+    });
+    if (!existing) {
+      throw new NotFoundException('Job invitation not found');
+    }
+    const updated = await this.prisma.jobInvitation.update({
+      where: { id: invitationId },
+      data: { status: JobInvitationStatus.REVOKED },
+    });
+    void this.audit.record({
+      clerkOrgId,
+      actorUserId,
+      action: 'job.invitation.revoke',
+      targetType: 'JobInvitation',
+      targetId: invitationId,
+      metadata: { jobId },
+    });
+    return this.toInvitationResponse(updated);
+  }
+
+  async listCandidateInvitations(
+    candidateId: string,
+  ): Promise<CandidateInvitationDto[]> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: candidateId },
+      select: { email: true },
+    });
+    if (!user) return [];
+    const email = this.normalizeEmail(user.email);
+    const rows = await this.prisma.jobInvitation.findMany({
+      where: {
+        email,
+        status: { not: JobInvitationStatus.REVOKED },
+      },
+      include: {
+        job: {
+          select: {
+            id: true,
+            title: true,
+            companyName: true,
+            seniority: true,
+            stages: true,
+            status: true,
+            expiresAt: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map((row) => this.toCandidateInvitation(row));
+  }
+
+  async assertJobApplicationAllowed(
+    jobId: string,
+    candidateId: string,
+  ): Promise<{ job: JobPosting; invitation: JobInvitation | null }> {
+    const job = await this.prisma.jobPosting.findUnique({
+      where: { id: jobId },
+    });
+    if (!job) {
+      throw new NotFoundException(`Job posting ${jobId} not found`);
+    }
+    if (!isJobOpen(job)) {
+      throw new ForbiddenException('This job posting has expired or is closed');
+    }
+    if (job.visibility === JobVisibility.PUBLIC) {
+      return { job, invitation: null };
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: candidateId },
+      select: { email: true },
+    });
+    if (!user) {
+      throw new ForbiddenException('Candidate account is not ready yet');
+    }
+    const invitation = await this.prisma.jobInvitation.findUnique({
+      where: {
+        jobId_email: { jobId, email: this.normalizeEmail(user.email) },
+      },
+    });
+    if (!invitation || invitation.status === JobInvitationStatus.REVOKED) {
+      throw new ForbiddenException(
+        "This posting is invitation-only and this account's email is not on the invite list.",
+      );
+    }
+    return { job, invitation };
+  }
+
+  async markInvitationAccepted(
+    invitationId: string,
+    candidateId: string,
+    sequentialInterviewId: string,
+  ): Promise<void> {
+    await this.prisma.jobInvitation.update({
+      where: { id: invitationId },
+      data: {
+        status: JobInvitationStatus.ACCEPTED,
+        candidateId,
+        sequentialInterviewId,
+      },
+    });
   }
 
   /**
@@ -1122,14 +1408,19 @@ export class JobsService {
     return flow;
   }
 
-  private toResponse(job: JobPosting): JobResponseDto {
+  private toResponse(
+    job: JobWithInvitationCount,
+    invitationCount = job._count?.invitations ?? 0,
+  ): JobResponseDto {
     return {
       id: job.id,
       clerkOrgId: job.clerkOrgId,
       createdByUserId: job.createdByUserId,
       title: job.title,
+      companyName: job.companyName,
       description: job.description,
       seniority: job.seniority,
+      visibility: job.visibility,
       stages: job.stages,
       discipline: job.discipline,
       specialization: job.specialization,
@@ -1142,7 +1433,73 @@ export class JobsService {
       isExpired: isJobExpired(job),
       createdAt: job.createdAt,
       updatedAt: job.updatedAt,
+      invitationCount,
     };
+  }
+
+  private toInvitationResponse(
+    invitation: JobInvitation,
+  ): JobInvitationResponseDto {
+    return {
+      id: invitation.id,
+      jobId: invitation.jobId,
+      clerkOrgId: invitation.clerkOrgId,
+      email: invitation.email,
+      invitedByUserId: invitation.invitedByUserId,
+      candidateId: invitation.candidateId,
+      sequentialInterviewId: invitation.sequentialInterviewId,
+      status: invitation.status,
+      createdAt: invitation.createdAt,
+      updatedAt: invitation.updatedAt,
+    };
+  }
+
+  private toCandidateInvitation(
+    invitation: CandidateInvitationWithJob,
+  ): CandidateInvitationDto {
+    return {
+      id: invitation.id,
+      jobId: invitation.job.id,
+      title: invitation.job.title,
+      companyName: invitation.job.companyName,
+      seniority: invitation.job.seniority,
+      stages: invitation.job.stages,
+      status: invitation.status,
+      expiresAt: invitation.job.expiresAt,
+      open: isJobOpen(invitation.job),
+      invitedAt: invitation.createdAt,
+    };
+  }
+
+  private normalizeEmails(emails: string[]): string[] {
+    return Array.from(
+      new Set(
+        emails
+          .map((email) => this.normalizeEmail(email))
+          .filter((email) => email.length > 0),
+      ),
+    );
+  }
+
+  private normalizeEmail(email: string): string {
+    return email.trim().toLowerCase();
+  }
+
+  private async sendJobInvitationEmail(
+    job: JobPosting,
+    candidateEmail: string,
+  ): Promise<void> {
+    const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3001';
+    const link = `${frontendUrl}/interview/sequential/setup?jobId=${job.id}`;
+    const company = job.companyName?.trim() || 'Karworks recruiter';
+    await this.email.send({
+      to: candidateEmail,
+      subject: `Interview invitation: ${job.title}`,
+      text:
+        `${company} invited you to complete a Karworks interview for ${job.title}.\n\n` +
+        `Start here: ${link}\n\n` +
+        'This posting is invitation-only. Sign in with this email address to begin.',
+    });
   }
 
   private resolveExpiresAt(

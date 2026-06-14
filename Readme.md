@@ -32,7 +32,7 @@ The project is built on a modern, strictly-typed infrastructure designed for max
 * **Framework:** Next.js 14+ (App Router)
 * **Language:** TypeScript (Strict Mode)
 * **Styling:** Tailwind CSS & Shadcn UI
-* **Theme:** Karworks Evidence UI — light/dark semantic token system with dark command-center styling and light executive workspace styling.
+* **Theme:** Karworks Evidence UI — light/dark semantic token system with a monochrome app accent by default and an optional green preset.
 
 ### Backend (Server & Business Logic)
 * **Framework:** Nest.js
@@ -57,7 +57,7 @@ The product UI follows the `Login.html` visual system: an evidence-led SaaS inte
 
 ### Core Principles
 * **Theme-aware executive workspace:** Use semantic tokens as the baseline (`bg-background`, `bg-card`, `text-foreground`, `border-border`). Dark mode uses near-black zinc command-center surfaces; light mode uses clean graphite-on-white workspace surfaces.
-* **Emerald is the brand action color:** Primary actions, active navigation, focus states, badges, and key progress states should use the semantic `primary` token or emerald classes. Avoid purple/violet as a brand accent.
+* **Monochrome is the active app accent:** Primary actions, active navigation, focus states, badges, charts, and key progress states should use semantic tokens (`primary`, `success`, `warning`, `danger`, `chart-*`). Do not use raw emerald/green utilities in dashboard or shared app components. The previous green direction is preserved as a centralized preset via `data-accent="green"` on `<html>`.
 * **Glass panels, not heavy cards:** Main surfaces should look like translucent panels with 10-12px radius, thin borders, and quiet depth. Do not nest cards inside cards unless a component is genuinely repeated or framed.
 * **Blue and amber are semantic only:** Blue is reserved for secondary intelligence/data accents; amber is reserved for warnings, credits, incomplete setup, and caution states. Red remains destructive/error.
 * **Compact product UI:** App screens are work surfaces. Prefer dense, scannable layouts, icon-led controls, and short labels over hero-scale marketing composition.
@@ -65,7 +65,7 @@ The product UI follows the `Login.html` visual system: an evidence-led SaaS inte
 ### Implementation Rules
 * Start from shared primitives in `frontend/components/ui/` and the shell in `frontend/components/layout/`; do not restyle every page from scratch.
 * Global tokens live in `frontend/app/globals.css`. Use `bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-muted`, and `text-primary` before reaching for raw colors. Avoid hard-coded `bg-zinc-950`, `text-white`, `border-white/10`, and `bg-black/*` in reusable app-shell components unless a page is intentionally dark-only.
-* Public/auth pages use the split-screen `Login.html` pattern: brand proof on the left, focused auth/action panel on the right, subtle grid background, and low-opacity emerald/blue glows.
+* Public/auth pages use the split-screen `Login.html` pattern: brand proof on the left, focused auth/action panel on the right, subtle grid background, and token-controlled action accents.
 * Auth and onboarding flows should be two-column decision surfaces on desktop: narrative/proof on the left, one focused action panel on the right. On mobile, stack the action panel first enough that the primary task is never buried.
 * App dashboards should be command-center layouts: a large status hero, a compact readiness/status rail, a KPI strip, an action cockpit, and a performance/history region. Avoid returning to a simple list of unrelated cards.
 * Primary actions should be full action tiles when they start a workflow, not small isolated buttons. Reserve small buttons for local commands inside an already focused panel.

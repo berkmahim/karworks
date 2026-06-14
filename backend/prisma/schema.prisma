@@ -71,6 +71,17 @@ enum CandidatePipelineStatus {
   HIRED
 }
 
+enum JobVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum JobInvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
 enum RecruiterCommunicationType {
   INVITE
   REMINDER
@@ -382,6 +393,9 @@ model JobPosting {
   /// Clerk userId of the recruiter who created the posting (FK to User).
   createdByUserId   String
   title             String
+  /// Candidate-facing hiring company label. Kept on the posting so public
+  /// directory cards do not depend on Clerk organization name resolution.
+  companyName       String?
   /// Free-text job description. Propagated to every interview stage's
   /// dynamic variables (the agent prompt reads the first ~1500 chars).
   description       String              @db.Text
@@ -398,6 +412,9 @@ model JobPosting {
   codingLanguage    String?
   /// Spoken language for the voice stages (HR + Technical).
   language          String?
+  /// PUBLIC postings appear in the candidate job directory. PRIVATE postings
+  /// are only startable by candidate emails on JobInvitation.
+  visibility        JobVisibility       @default(PUBLIC)
   status            String              @default("ACTIVE") // ACTIVE | CLOSED | DRAFT
   /// Null means no expiry. Expired ACTIVE postings remain stored as ACTIVE
   /// but are treated as closed by `isJobOpen` on public reads and start gates.
@@ -416,9 +433,31 @@ model JobPosting {
   generatedCodingProblems CodingProblem[]
   recruiterCommunications RecruiterCommunication[]
   schedules               InterviewSchedule[]
+  invitations             JobInvitation[]
 
   /// Hot path: list a company's postings, newest-active first.
   @@index([clerkOrgId, status])
+  /// Candidate directory: active, public postings ordered by freshness.
+  @@index([visibility, status])
+}
+
+model JobInvitation {
+  id                    String              @id @default(uuid())
+  jobId                 String
+  clerkOrgId            String
+  email                 String
+  invitedByUserId       String
+  candidateId           String?
+  sequentialInterviewId String?
+  status                JobInvitationStatus @default(PENDING)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  job JobPosting @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, email])
+  @@index([email, status])
+  @@index([clerkOrgId, jobId])
 }
 
 model RecruiterCommunication {

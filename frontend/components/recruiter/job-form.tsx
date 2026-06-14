@@ -30,6 +30,7 @@ import {
   type JobPosting,
   type JobStage,
   type JobTemplate,
+  type JobVisibility,
   type ScorecardCriterion,
   type Specialization,
 } from "@/lib/api";
@@ -96,10 +97,15 @@ export function JobForm({
   const router = useRouter();
   const isEdit = job !== undefined;
   const [title, setTitle] = useState(job?.title ?? "");
+  const [companyName, setCompanyName] = useState(job?.companyName ?? "");
   const [description, setDescription] = useState(job?.description ?? "");
   const [seniority, setSeniority] = useState<InterviewDifficulty>(
     job?.seniority ?? "MID",
   );
+  const [visibility, setVisibility] = useState<JobVisibility>(
+    job?.visibility ?? "PUBLIC",
+  );
+  const [invitedEmails, setInvitedEmails] = useState("");
   const [stages, setStages] = useState<JobStage[]>(
     job?.stages ?? ["HR", "TECHNICAL"],
   );
@@ -188,10 +194,15 @@ export function JobForm({
       // Technical stage ever reads discipline/specialization.
       const payload = {
         title: title.trim(),
+        companyName: companyName.trim() || undefined,
         description: description.trim(),
         seniority,
+        visibility,
         stages,
         language: language.trim() || undefined,
+        ...(!isEdit && visibility === "PRIVATE"
+          ? { invitedEmails: parseEmailList(invitedEmails) }
+          : {}),
         ...expirationPayload(expirationOption, customExpiryDate),
         scorecardTemplate: {
           name: rubricName.trim() || `${title.trim()} scorecard`,
@@ -264,6 +275,62 @@ export function JobForm({
           maxLength={200}
         />{" "}
       </div>{" "}
+      <div className="grid gap-4 md:grid-cols-[1fr_0.75fr]">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="company-name">Company name</Label>
+          <Input
+            id="company-name"
+            value={companyName}
+            onChange={(e) => setCompanyName(e.target.value)}
+            placeholder="Supernova Labs"
+            maxLength={160}
+          />
+          <p className="text-xs text-muted-foreground">
+            Shown on candidate job cards. Leave blank to show only the role.
+          </p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label>Posting visibility</Label>
+          <div className="grid grid-cols-2 gap-2">
+            {(["PUBLIC", "PRIVATE"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setVisibility(option)}
+                className={cn(
+                  "rounded-sm border px-3 py-2 text-left text-sm font-medium transition",
+                  visibility === option
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-muted-foreground hover:border-foreground/30",
+                )}
+              >
+                {option === "PUBLIC" ? "Public" : "Private"}
+                <span className="mt-1 block text-xs font-normal opacity-80">
+                  {option === "PUBLIC"
+                    ? "Listed for candidates"
+                    : "Invite-only apply"}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      {!isEdit && visibility === "PRIVATE" && (
+        <div className="flex flex-col gap-2 rounded-sm border border-border bg-muted/25 p-4">
+          <Label htmlFor="invited-emails">Initial invited candidates</Label>
+          <Textarea
+            id="invited-emails"
+            value={invitedEmails}
+            onChange={(e) => setInvitedEmails(e.target.value)}
+            placeholder="candidate@example.com, another@example.com"
+            rows={3}
+          />
+          <p className="text-xs text-muted-foreground">
+            Separate emails with commas, spaces, or new lines. Candidates must
+            sign in with one of these emails to start a private posting.
+          </p>
+        </div>
+      )}{" "}
       {/* Seniority */}{" "}
       <div className="flex flex-col gap-2">
         {" "}
@@ -722,4 +789,15 @@ function normalizedCriteria(criteria: ScorecardCriterion[]) {
       knockout: Boolean(criterion.knockout),
     }))
     .filter((criterion) => criterion.name.length >= 2 && criterion.description);
+}
+
+function parseEmailList(value: string): string[] {
+  return Array.from(
+    new Set(
+      value
+        .split(/[\s,;]+/)
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  );
 }

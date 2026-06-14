@@ -9,7 +9,7 @@ import {
   fetchDailyChallenge,
   startDailyChallenge,
   type DailyChallengeStatus,
-} from "@/lib/api"; /** * Dashboard widget for the Daily Challenge. * * State machine: * - Loading → spinner placeholder. * - No data (null from API) → render nothing. The dashboard layout handles * the absence gracefully and we never want to show a broken-looking * placeholder if the backend is down. * - Not attempted → primary "Start" CTA. * - Attempted but not completed → secondary "Resume" CTA, deep-links into * the existing attempt instead of creating a new one. * - Completed → green "Done for today" state with a link to the scorecard. * * The fetch is deliberately client-side. If we did it server-side via the * dashboard's await chain, every page navigation would hit the API; here * the browser cache + the no-store header keeps things fresh on real * navigation but instant on tab-back. */
+} from "@/lib/api"; /** * Dashboard widget for the Daily Challenge. * * State machine: * - Loading → spinner placeholder. * - No data (null from API) → render nothing. The dashboard layout handles * the absence gracefully and we never want to show a broken-looking * placeholder if the backend is down. * - Not attempted → primary "Start" CTA. * - Attempted but not completed → secondary "Resume" CTA, deep-links into * the existing attempt instead of creating a new one. * - Completed → tokenized "Done for today" state with a link to the scorecard. * * The fetch is deliberately client-side. If we did it server-side via the * dashboard's await chain, every page navigation would hit the API; here * the browser cache + the no-store header keeps things fresh on real * navigation but instant on tab-back. */
 export function DailyChallengeCard() {
   const { getToken, isLoaded } = useAuth();
   const router = useRouter();
@@ -79,7 +79,7 @@ export function DailyChallengeCard() {
             {status.date}{" "}
           </div>{" "}
           {status.completed && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-600 dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1 rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success">
               {" "}
               <CheckCircle2 className="h-3 w-3" /> Done{" "}
             </span>

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JobsService } from './jobs.service';
 import { JobsController } from './jobs.controller';
 import { PublicJobsController } from './public-jobs.controller';
+import { CandidateInvitationsController } from './candidate-invitations.controller';
 import { RecruiterCandidatesController } from './recruiter-candidates.controller';
 import { RecruiterAnalyticsController } from './recruiter-analytics.controller';
 import { RecruiterCommunicationsController } from './recruiter-communications.controller';
@@ -42,6 +43,7 @@ import { RecruiterCopilotService } from './recruiter-copilot.service';
   controllers: [
     JobsController,
     PublicJobsController,
+    CandidateInvitationsController,
     RecruiterCandidatesController,
     RecruiterAnalyticsController,
     RecruiterCommunicationsController,

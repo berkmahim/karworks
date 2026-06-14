@@ -19,7 +19,7 @@ import { CodingSubmissionService } from '../coding-interview/coding-submission.s
 import { CreditsService } from '../credits/credits.service';
 import { CREDIT_COSTS } from '../credits/credit-costs';
 import { EmailService } from '../email/email.service';
-import { isJobOpen } from '../jobs/job-expiration';
+import { JobsService } from '../jobs/jobs.service';
 import { CreateSequentialInterviewDto } from './dto/create-sequential-interview.dto';
 import {
   SequentialInterviewResponseDto,
@@ -120,6 +120,7 @@ export class SequentialInterviewService {
     private readonly codingSubmissions: CodingSubmissionService,
     private readonly email: EmailService,
     private readonly credits: CreditsService,
+    private readonly jobs: JobsService,
   ) {}
 
   /**
@@ -163,15 +164,10 @@ export class SequentialInterviewService {
     candidateId: string,
     jobId: string,
   ): Promise<SequentialInterviewResponseDto> {
-    const job = await this.prisma.jobPosting.findUnique({
-      where: { id: jobId },
-    });
-    if (!job) {
-      throw new NotFoundException(`Job posting ${jobId} not found`);
-    }
-    if (!isJobOpen(job)) {
-      throw new ForbiddenException('This job posting has expired or is closed');
-    }
+    const { job, invitation } = await this.jobs.assertJobApplicationAllowed(
+      jobId,
+      candidateId,
+    );
 
     const stages = orderStages(job.stages);
     if (stages.length === 0) {
@@ -180,7 +176,7 @@ export class SequentialInterviewService {
       );
     }
 
-    return this.createFlow({
+    const flow = await this.createFlow({
       candidateId,
       stages,
       difficulty: job.seniority,
@@ -193,6 +189,14 @@ export class SequentialInterviewService {
       clerkOrgId: job.clerkOrgId,
       customJobPostId: null,
     });
+    if (invitation) {
+      await this.jobs.markInvitationAccepted(
+        invitation.id,
+        candidateId,
+        flow.id,
+      );
+    }
+    return flow;
   }
 
   /**

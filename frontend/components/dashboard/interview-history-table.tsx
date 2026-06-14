@@ -254,20 +254,20 @@ function StatusBadge({
 }) {
   if (hasEvaluation) {
     return (
-      <Badge className="gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] text-emerald-600 dark:text-emerald-400">
+      <Badge className="gap-1 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-[10px] text-success">
         <CheckCircle2 className="h-3 w-3" /> Evaluated
       </Badge>
     );
   }
   if (status === "PENDING" || status === "IN_PROGRESS") {
     return (
-      <Badge className="gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] text-amber-600 dark:text-amber-400">
+      <Badge className="gap-1 rounded-full border border-warning/30 bg-warning/10 px-2.5 py-1 text-[10px] text-warning">
         <Clock className="h-3 w-3" /> In progress
       </Badge>
     );
   }
   return (
-    <Badge className="gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[10px] text-red-600 dark:text-red-400">
+    <Badge className="gap-1 rounded-full border border-danger/30 bg-danger/10 px-2.5 py-1 text-[10px] text-danger">
       <AlertCircle className="h-3 w-3" /> {status}
     </Badge>
   );

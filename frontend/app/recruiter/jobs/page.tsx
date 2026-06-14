@@ -269,6 +269,8 @@ function JobRow({ job }: { job: JobPosting }) {
         </Link>{" "}
         <div className="mt-1 max-w-md truncate text-xs text-muted-foreground">
           {" "}
+          {job.companyName ? `${job.companyName} · ` : ""}
+          {job.visibility === "PRIVATE" ? "Invite-only" : "Public listing"} ·{" "}
           {job.description}{" "}
         </div>{" "}
       </TableCell>
@@ -300,7 +302,11 @@ function JobRow({ job }: { job: JobPosting }) {
       <TableCell>{formatExpiry(job.expiresAt)}</TableCell>
       <TableCell className="text-right">
         {" "}
-        <CopyLinkButton jobId={job.id} />{" "}
+        {job.visibility === "PUBLIC" ? (
+          <CopyLinkButton jobId={job.id} />
+        ) : (
+          <span className="text-xs text-muted-foreground">Invite-only</span>
+        )}{" "}
       </TableCell>
       <TableCell>
         {" "}

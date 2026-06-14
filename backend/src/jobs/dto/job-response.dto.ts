@@ -3,6 +3,7 @@ import {
   Discipline,
   InterviewCategory,
   InterviewDifficulty,
+  JobVisibility,
   Prisma,
   Specialization,
 } from '@prisma/client';
@@ -18,8 +19,10 @@ export class JobResponseDto {
   @ApiProperty({ description: 'Clerk userId of the authoring recruiter.' })
   createdByUserId: string;
   @ApiProperty() title: string;
+  @ApiPropertyOptional({ nullable: true }) companyName: string | null;
   @ApiProperty() description: string;
   @ApiProperty({ enum: InterviewDifficulty }) seniority: InterviewDifficulty;
+  @ApiProperty({ enum: JobVisibility }) visibility: JobVisibility;
   @ApiProperty({ enum: InterviewCategory, isArray: true })
   stages: InterviewCategory[];
   @ApiPropertyOptional({ enum: Discipline, nullable: true })
@@ -47,6 +50,11 @@ export class JobResponseDto {
   isExpired: boolean;
   @ApiProperty() createdAt: Date;
   @ApiProperty() updatedAt: Date;
+  @ApiProperty({
+    description: 'Number of email invitations attached to this posting.',
+    example: 4,
+  })
+  invitationCount: number;
 }
 
 /**
@@ -57,8 +65,10 @@ export class JobResponseDto {
 export class PublicJobResponseDto {
   @ApiProperty() id: string;
   @ApiProperty() title: string;
+  @ApiPropertyOptional({ nullable: true }) companyName: string | null;
   @ApiProperty() description: string;
   @ApiProperty({ enum: InterviewDifficulty }) seniority: InterviewDifficulty;
+  @ApiProperty({ enum: JobVisibility }) visibility: JobVisibility;
   @ApiProperty({ enum: InterviewCategory, isArray: true })
   stages: InterviewCategory[];
   @ApiPropertyOptional({ nullable: true }) language: string | null;
@@ -72,4 +82,33 @@ export class PublicJobResponseDto {
     description: 'Whether the posting expiration time has passed.',
   })
   isExpired: boolean;
+}
+
+export class PublicJobListItemDto {
+  @ApiProperty() id: string;
+  @ApiProperty() title: string;
+  @ApiPropertyOptional({ nullable: true }) companyName: string | null;
+  @ApiProperty({ enum: InterviewDifficulty }) seniority: InterviewDifficulty;
+  @ApiProperty({ enum: InterviewCategory, isArray: true })
+  stages: InterviewCategory[];
+  @ApiPropertyOptional({ nullable: true }) expiresAt: Date | null;
+  @ApiProperty({
+    description: 'Whether the posting is still accepting candidates.',
+  })
+  open: boolean;
+  @ApiProperty() createdAt: Date;
+}
+
+export class PublicJobListResponseDto {
+  @ApiProperty({ type: [PublicJobListItemDto] })
+  rows: PublicJobListItemDto[];
+
+  @ApiProperty({ example: 42 })
+  total: number;
+
+  @ApiProperty({ example: 1 })
+  page: number;
+
+  @ApiProperty({ example: 20 })
+  pageSize: number;
 }

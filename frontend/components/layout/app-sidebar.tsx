@@ -48,6 +48,12 @@ const NAV_ITEMS: NavItem[] = [
     tourId: "start-interview",
   },
   {
+    labelKey: "nav.browseJobs",
+    href: "/jobs",
+    icon: <BriefcaseBusiness className="h-[18px] w-[18px]" />,
+    matchPrefix: "/jobs",
+  },
+  {
     labelKey: "nav.profile",
     href: "/profile/setup",
     icon: <UserCog className="h-[18px] w-[18px]" />,

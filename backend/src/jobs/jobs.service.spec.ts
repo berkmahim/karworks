@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   CandidatePipelineStatus,
   CandidateCollaborationType,
@@ -9,7 +9,9 @@ import {
   InterviewCategory,
   InterviewDifficulty,
   InterviewStatus,
+  JobInvitationStatus,
   JobPosting,
+  JobVisibility,
   Prisma,
   RecruiterCommunicationType,
   SequentialInterviewStatus,
@@ -45,8 +47,10 @@ function makeJob(overrides: Partial<JobPosting> = {}): JobPosting {
     clerkOrgId: ORG_A,
     createdByUserId: RECRUITER,
     title: 'Senior Frontend Engineer',
+    companyName: 'Karworks',
     description: 'Build the product UI.',
     seniority: InterviewDifficulty.SENIOR,
+    visibility: JobVisibility.PUBLIC,
     stages: [InterviewCategory.HR, InterviewCategory.TECHNICAL],
     discipline: null,
     specialization: null,
@@ -313,8 +317,10 @@ describe('JobsService', () => {
       expect(result).toEqual({
         id: 'job_1',
         title: 'Senior Frontend Engineer',
+        companyName: 'Karworks',
         description: 'Build the product UI.',
         seniority: InterviewDifficulty.SENIOR,
+        visibility: JobVisibility.PUBLIC,
         stages: [InterviewCategory.HR, InterviewCategory.TECHNICAL],
         language: 'English',
         codingLanguage: null,
@@ -340,6 +346,156 @@ describe('JobsService', () => {
       await expect(service.findPublic('missing')).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+
+  describe('public directory and invitations', () => {
+    it('lists only open public jobs with pagination metadata', async () => {
+      prisma.jobPosting.findMany.mockResolvedValue([makeJob()]);
+      prisma.jobPosting.count.mockResolvedValue(1);
+
+      const result = await service.listPublicJobs({
+        search: 'frontend',
+        page: 1,
+        pageSize: 20,
+      });
+
+      expect(prisma.jobPosting.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            visibility: JobVisibility.PUBLIC,
+            status: 'ACTIVE',
+          }),
+          take: 20,
+        }),
+      );
+      expect(result.rows).toEqual([
+        expect.objectContaining({
+          id: 'job_1',
+          title: 'Senior Frontend Engineer',
+          companyName: 'Karworks',
+          open: true,
+        }),
+      ]);
+      expect(result.total).toBe(1);
+    });
+
+    it('creates normalized invitations and sends private apply emails', async () => {
+      const job = makeJob({ visibility: JobVisibility.PRIVATE });
+      prisma.jobPosting.findUnique.mockResolvedValue(job);
+      prisma.jobInvitation.upsert
+        .mockResolvedValueOnce({
+          id: 'inv_1',
+          jobId: 'job_1',
+          clerkOrgId: ORG_A,
+          email: 'candidate@example.com',
+          invitedByUserId: RECRUITER,
+          candidateId: null,
+          sequentialInterviewId: null,
+          status: JobInvitationStatus.PENDING,
+          createdAt: new Date('2026-06-14T00:00:00Z'),
+          updatedAt: new Date('2026-06-14T00:00:00Z'),
+        })
+        .mockResolvedValueOnce({
+          id: 'inv_2',
+          jobId: 'job_1',
+          clerkOrgId: ORG_A,
+          email: 'other@example.com',
+          invitedByUserId: RECRUITER,
+          candidateId: null,
+          sequentialInterviewId: null,
+          status: JobInvitationStatus.PENDING,
+          createdAt: new Date('2026-06-14T00:00:00Z'),
+          updatedAt: new Date('2026-06-14T00:00:00Z'),
+        });
+
+      const result = await service.inviteToJob(ORG_A, RECRUITER, 'job_1', [
+        ' Candidate@Example.com ',
+        'other@example.com',
+        'candidate@example.com',
+      ]);
+
+      expect(result.map((row) => row.email)).toEqual([
+        'candidate@example.com',
+        'other@example.com',
+      ]);
+      expect(prisma.jobInvitation.upsert).toHaveBeenCalledTimes(2);
+      expect(email.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'candidate@example.com',
+          subject: 'Interview invitation: Senior Frontend Engineer',
+        }),
+      );
+    });
+
+    it('allows public job applications without an invitation', async () => {
+      prisma.jobPosting.findUnique.mockResolvedValue(makeJob());
+
+      const result = await service.assertJobApplicationAllowed(
+        'job_1',
+        'user_1',
+      );
+
+      expect(result.invitation).toBeNull();
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('requires a non-revoked invitation for private job applications', async () => {
+      prisma.jobPosting.findUnique.mockResolvedValue(
+        makeJob({ visibility: JobVisibility.PRIVATE }),
+      );
+      prisma.user.findUnique.mockResolvedValue({
+        email: 'Candidate@Example.com',
+      } as never);
+      prisma.jobInvitation.findUnique.mockResolvedValue({
+        id: 'inv_1',
+        jobId: 'job_1',
+        clerkOrgId: ORG_A,
+        email: 'candidate@example.com',
+        invitedByUserId: RECRUITER,
+        candidateId: null,
+        sequentialInterviewId: null,
+        status: JobInvitationStatus.PENDING,
+        createdAt: new Date('2026-06-14T00:00:00Z'),
+        updatedAt: new Date('2026-06-14T00:00:00Z'),
+      });
+
+      const result = await service.assertJobApplicationAllowed(
+        'job_1',
+        'user_1',
+      );
+
+      expect(result.invitation?.id).toBe('inv_1');
+      expect(prisma.jobInvitation.findUnique).toHaveBeenCalledWith({
+        where: {
+          jobId_email: { jobId: 'job_1', email: 'candidate@example.com' },
+        },
+      });
+    });
+
+    it('blocks revoked or missing private invitations', async () => {
+      prisma.jobPosting.findUnique.mockResolvedValue(
+        makeJob({ visibility: JobVisibility.PRIVATE }),
+      );
+      prisma.user.findUnique.mockResolvedValue({
+        email: 'candidate@example.com',
+      } as never);
+      prisma.jobInvitation.findUnique.mockResolvedValue({
+        id: 'inv_1',
+        jobId: 'job_1',
+        clerkOrgId: ORG_A,
+        email: 'candidate@example.com',
+        invitedByUserId: RECRUITER,
+        candidateId: null,
+        sequentialInterviewId: null,
+        status: JobInvitationStatus.REVOKED,
+        createdAt: new Date('2026-06-14T00:00:00Z'),
+        updatedAt: new Date('2026-06-14T00:00:00Z'),
+      });
+
+      await expect(
+        service.assertJobApplicationAllowed('job_1', 'user_1'),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 

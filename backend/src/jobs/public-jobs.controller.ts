@@ -1,8 +1,12 @@
-import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { JobsService } from './jobs.service';
-import { PublicJobResponseDto } from './dto/job-response.dto';
+import {
+  PublicJobListResponseDto,
+  PublicJobResponseDto,
+} from './dto/job-response.dto';
+import { PublicJobListQueryDto } from './dto/job-invitation.dto';
 
 /**
  * Unauthenticated read surface for the magic-link landing. A candidate who
@@ -14,6 +18,18 @@ import { PublicJobResponseDto } from './dto/job-response.dto';
 @Controller('public/jobs')
 export class PublicJobsController {
   constructor(private readonly jobs: JobsService) {}
+
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get()
+  @ApiOperation({
+    summary: 'List public, open job postings for the candidate directory',
+  })
+  @ApiResponse({ status: 200, type: PublicJobListResponseDto })
+  listPublicJobs(
+    @Query() query: PublicJobListQueryDto,
+  ): Promise<PublicJobListResponseDto> {
+    return this.jobs.listPublicJobs(query);
+  }
 
   // Unauthenticated + IP-keyed: tighter than the global 60/min so a scraper
   // can't enumerate postings, but generous enough for a real candidate landing

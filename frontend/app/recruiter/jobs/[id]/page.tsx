@@ -11,12 +11,14 @@ import {
 import { CopyLinkButton } from "@/components/recruiter/copy-link-button";
 import { BulkInvitePanel } from "@/components/recruiter/bulk-invite-panel";
 import { ExportCandidatesPdfButton } from "@/components/recruiter/export-candidates-pdf-button";
+import { JobInvitationsPanel } from "@/components/recruiter/job-invitations-panel";
 import { JobShortlistCard } from "@/components/recruiter/job-shortlist-card";
 import { OrgRequired } from "@/components/recruiter/org-required";
 import { TalentComparison } from "@/components/recruiter/talent-comparison";
 import { RecruiterAnalyticsPanel } from "@/components/recruiter/recruiter-analytics-panel";
 import {
   fetchJob,
+  fetchJobInvitations,
   fetchRecruiterAnalytics,
   fetchRecruiterCandidates,
   fetchRecruiterRadarComparison,
@@ -34,13 +36,14 @@ export default async function RecruiterJobDetailPage({
     return <OrgRequired />;
   }
   const token = await getToken();
-  const [job, candidates, analytics] = token
+  const [job, candidates, analytics, invitations] = token
     ? await Promise.all([
         fetchJob(id, token),
         fetchRecruiterCandidates(token, id),
         fetchRecruiterAnalytics(token, id),
+        fetchJobInvitations(token, id),
       ])
-    : [null, [], null];
+    : [null, [], null, []];
   if (!job) {
     notFound();
   }
@@ -114,6 +117,11 @@ export default async function RecruiterJobDetailPage({
             {" "}
             {job.title}{" "}
           </h1>{" "}
+          {job.companyName && (
+            <p className="mt-2 text-sm font-medium text-foreground">
+              {job.companyName}
+            </p>
+          )}
           <p className="mt-5 max-w-4xl whitespace-pre-line text-sm leading-6 text-muted-foreground">
             {" "}
             {job.description}{" "}
@@ -124,6 +132,9 @@ export default async function RecruiterJobDetailPage({
               {" "}
               {INTERVIEW_DIFFICULTY_LABELS[job.seniority]}{" "}
             </span>{" "}
+            <span className="border border-border px-2.5 py-1 font-mono text-[11px] uppercase text-muted-foreground">
+              {job.visibility === "PUBLIC" ? "Public listing" : "Private invite-only"}
+            </span>
             {job.stages.map((stage) => (
               <span
                 key={stage}
@@ -138,7 +149,13 @@ export default async function RecruiterJobDetailPage({
         <div className="flex items-center gap-2 lg:justify-end">
           {" "}
           <ExportCandidatesPdfButton jobId={job.id} />{" "}
-          <CopyLinkButton jobId={job.id} />{" "}
+          {job.visibility === "PUBLIC" ? (
+            <CopyLinkButton jobId={job.id} />
+          ) : (
+            <span className="border border-border px-3 py-2 text-xs text-muted-foreground">
+              Only invited candidates can apply
+            </span>
+          )}{" "}
         </div>{" "}
       </section>{" "}
       <SupportModeBanner description="This recruiter view is a decision-support workspace. Scores summarize evidence; hiring decisions remain human-reviewed and auditable." />{" "}
@@ -197,7 +214,11 @@ export default async function RecruiterJobDetailPage({
         </header>{" "}
         <RecruiterAnalyticsPanel analytics={analytics} />{" "}
       </section>{" "}
-      <BulkInvitePanel jobId={job.id} jobTitle={job.title} />{" "}
+      {job.visibility === "PRIVATE" ? (
+        <JobInvitationsPanel jobId={job.id} invitations={invitations} />
+      ) : (
+        <BulkInvitePanel jobId={job.id} jobTitle={job.title} />
+      )}{" "}
       <JobShortlistCard jobId={job.id} />{" "}
       <TalentComparison
         candidates={candidates}

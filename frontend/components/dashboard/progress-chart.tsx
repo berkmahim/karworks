@@ -98,7 +98,7 @@ export function ProgressChart({
   const delta = last - first;
   const trendIcon =
     delta > 0 ? (
-      <ArrowUpRight className="h-4 w-4 text-emerald-500" />
+      <ArrowUpRight className="h-4 w-4 text-success" />
     ) : delta < 0 ? (
       <ArrowDownRight className="h-4 w-4 text-red-500" />
     ) : (
@@ -177,12 +177,12 @@ export function ProgressChart({
                 >
                   <stop
                     offset="0%"
-                    stopColor="rgb(52 211 153)"
+                    stopColor="var(--chart-1)"
                     stopOpacity={0.26}
                   />
                   <stop
                     offset="72%"
-                    stopColor="rgb(52 211 153)"
+                    stopColor="var(--chart-1)"
                     stopOpacity={0.04}
                   />
                 </linearGradient>
@@ -197,7 +197,7 @@ export function ProgressChart({
                 dataKey="label"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fontSize: 11, fill: "rgb(161 161 170)" }}
+                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
                 stroke="currentColor"
                 className="text-transparent"
                 dy={8}
@@ -206,7 +206,7 @@ export function ProgressChart({
                 domain={[0, 100]}
                 axisLine={false}
                 tickLine={false}
-                tick={{ fontSize: 11, fill: "rgb(161 161 170)" }}
+                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
                 stroke="currentColor"
                 className="text-transparent"
               />
@@ -214,19 +214,19 @@ export function ProgressChart({
               <Area
                 type="monotone"
                 dataKey="overall"
-                stroke="rgb(52 211 153)"
+                stroke="var(--chart-1)"
                 strokeWidth={3}
                 fill="url(#scoreProgressFill)"
                 dot={{
                   r: 5,
-                  fill: "rgb(9 9 11)",
-                  stroke: "rgb(52 211 153)",
+                  fill: "var(--background)",
+                  stroke: "var(--chart-1)",
                   strokeWidth: 2,
                 }}
                 activeDot={{
                   r: 7,
-                  fill: "rgb(52 211 153)",
-                  stroke: "rgb(9 9 11)",
+                  fill: "var(--chart-1)",
+                  stroke: "var(--background)",
                   strokeWidth: 3,
                 }}
                 isAnimationActive={false}

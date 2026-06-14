@@ -99,9 +99,9 @@ function DataMetric({
   const toneClass = {
     default: "text-foreground",
     primary: "text-primary",
-    success: "text-emerald-600 dark:text-emerald-400",
-    warning: "text-amber-600 dark:text-amber-400",
-    danger: "text-red-600 dark:text-red-400",
+    success: "text-success",
+    warning: "text-warning",
+    danger: "text-danger",
   }[tone];
   return (
     <div className="rounded-sm border border-border bg-background px-3 py-2 text-right">
@@ -157,12 +157,12 @@ function ScoreToken({
     value == null
       ? "border-border bg-muted/35 text-muted-foreground"
       : value >= 80
-        ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300"
+        ? "border-success/25 bg-success/10 text-success"
         : value >= 60
           ? "border-foreground/20 bg-muted/35 text-foreground"
-          : value >= 40
-            ? "border-amber-400/20 bg-amber-400/10 text-amber-700 dark:text-amber-300"
-            : "border-red-400/20 bg-red-400/10 text-red-700 dark:text-red-300";
+        : value >= 40
+            ? "border-warning/25 bg-warning/10 text-warning"
+            : "border-danger/25 bg-danger/10 text-danger";
   return (
     <span
       className={cn(

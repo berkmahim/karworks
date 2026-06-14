@@ -2627,10 +2627,20 @@ export async function createSequentialInterviewFromJob(
     body: JSON.stringify({ jobId }),
   });
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(
-      `Could not start interview for this job (${res.status}): ${body}`,
-    );
+    // Surface the backend's human message (e.g. the invitation-only rejection
+    // for private postings) instead of a raw JSON blob.
+    let detail = `Could not start interview for this job (${res.status}).`;
+    try {
+      const parsed = (await res.json()) as { message?: string | string[] };
+      if (parsed?.message) {
+        detail = Array.isArray(parsed.message)
+          ? parsed.message.join(", ")
+          : parsed.message;
+      }
+    } catch {
+      // Non-JSON body — keep the generic message.
+    }
+    throw new Error(detail);
   }
   return (await res.json()) as SequentialInterviewSession;
 }
@@ -2766,6 +2776,8 @@ export async function startCandidateJobPostInterview(
 
 /** Interview stages a recruiter may put on a posting (subset of categories). */
 export type JobStage = "HR" | "TECHNICAL" | "LIVE_CODING";
+export type JobVisibility = "PUBLIC" | "PRIVATE";
+export type JobInvitationStatus = "PENDING" | "ACCEPTED" | "REVOKED";
 
 export interface ScorecardCriterion {
   name: string;
@@ -2787,8 +2799,10 @@ export interface JobPosting {
   clerkOrgId: string;
   createdByUserId: string;
   title: string;
+  companyName: string | null;
   description: string;
   seniority: InterviewDifficulty;
+  visibility: JobVisibility;
   stages: JobStage[];
   discipline: Discipline | null;
   specialization: Specialization | null;
@@ -2801,20 +2815,67 @@ export interface JobPosting {
   isExpired: boolean;
   createdAt: string;
   updatedAt: string;
+  invitationCount: number;
 }
 
 /** Candidate-facing projection returned by the public magic-link endpoint. */
 export interface PublicJob {
   id: string;
   title: string;
+  companyName: string | null;
   description: string;
   seniority: InterviewDifficulty;
+  visibility: JobVisibility;
   stages: JobStage[];
   language: string | null;
   codingLanguage: string | null;
   expiresAt: string | null;
   open: boolean;
   isExpired: boolean;
+}
+
+export interface PublicJobListItem {
+  id: string;
+  title: string;
+  companyName: string | null;
+  seniority: InterviewDifficulty;
+  stages: JobStage[];
+  expiresAt: string | null;
+  open: boolean;
+  createdAt: string;
+}
+
+export interface PublicJobListPage {
+  rows: PublicJobListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface JobInvitation {
+  id: string;
+  jobId: string;
+  clerkOrgId: string;
+  email: string;
+  invitedByUserId: string;
+  candidateId: string | null;
+  sequentialInterviewId: string | null;
+  status: JobInvitationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CandidateJobInvitation {
+  id: string;
+  jobId: string;
+  title: string;
+  companyName: string | null;
+  seniority: InterviewDifficulty;
+  stages: JobStage[];
+  status: JobInvitationStatus;
+  expiresAt: string | null;
+  open: boolean;
+  invitedAt: string;
 }
 
 export interface RecruiterCandidateStage {
@@ -3039,8 +3100,10 @@ export interface CalendarFreeBusy {
 
 export interface CreateJobInput {
   title: string;
+  companyName?: string;
   description: string;
   seniority: InterviewDifficulty;
+  visibility?: JobVisibility;
   stages: JobStage[];
   discipline?: Discipline;
   specialization?: Specialization;
@@ -3049,6 +3112,7 @@ export interface CreateJobInput {
   expiresAt?: string | null;
   expirationPreset?: "14d" | "30d" | "60d" | "90d";
   scorecardTemplate?: ScorecardTemplate;
+  invitedEmails?: string[];
 }
 
 /** List the active organization's job postings (recruiter, newest first). */
@@ -3149,6 +3213,95 @@ export async function fetchPublicJob(id: string): Promise<PublicJob | null> {
   } catch {
     return null;
   }
+}
+
+export async function fetchPublicJobsList(
+  params: { search?: string; page?: number; pageSize?: number } = {},
+): Promise<PublicJobListPage> {
+  const query = new URLSearchParams();
+  if (params.search) query.set("search", params.search);
+  if (params.page) query.set("page", String(params.page));
+  if (params.pageSize) query.set("pageSize", String(params.pageSize));
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  try {
+    const res = await fetch(`${BACKEND_URL}/public/jobs${suffix}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return { rows: [], total: 0, page: 1, pageSize: 20 };
+    return (await res.json()) as PublicJobListPage;
+  } catch {
+    return { rows: [], total: 0, page: 1, pageSize: 20 };
+  }
+}
+
+export async function fetchCandidateInvitations(
+  token: string,
+): Promise<CandidateJobInvitation[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/candidate/invitations`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as CandidateJobInvitation[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchJobInvitations(
+  token: string,
+  jobId: string,
+): Promise<JobInvitation[]> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/jobs/${jobId}/invitations`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as JobInvitation[];
+  } catch {
+    return [];
+  }
+}
+
+export async function inviteToJob(
+  token: string,
+  jobId: string,
+  emails: string[],
+): Promise<JobInvitation[]> {
+  const res = await fetch(`${BACKEND_URL}/jobs/${jobId}/invitations`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ emails }),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not invite candidates (${res.status}): ${body}`);
+  }
+  return (await res.json()) as JobInvitation[];
+}
+
+export async function revokeJobInvitation(
+  token: string,
+  jobId: string,
+  invitationId: string,
+): Promise<JobInvitation> {
+  const res = await fetch(
+    `${BACKEND_URL}/jobs/${jobId}/invitations/${invitationId}`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not revoke invitation (${res.status}): ${body}`);
+  }
+  return (await res.json()) as JobInvitation;
 }
 
 /** Org-scoped recruiter leaderboard, optionally filtered to one posting. */

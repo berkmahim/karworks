@@ -182,7 +182,7 @@ export default async function CandidateDashboardPage() {
         />{" "}
         <KpiCard
           icon={<BarChart3 className="h-4 w-4" />}
-          iconBg="bg-emerald-500/10 text-emerald-500"
+          iconBg="bg-success/10 text-success"
           label="Average Score"
           value={averageScore != null ? String(averageScore) : "—"}
           sub={averageScore != null ? "out of 100" : "No evaluations yet"}
@@ -190,7 +190,7 @@ export default async function CandidateDashboardPage() {
         />{" "}
         <KpiCard
           icon={<Activity className="h-4 w-4" />}
-          iconBg="bg-amber-500/10 text-amber-500"
+          iconBg="bg-muted/50 text-foreground"
           label="Benchmark"
           value={benchmark ? `${benchmark.percentile}%` : "—"}
           sub={

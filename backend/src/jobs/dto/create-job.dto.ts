@@ -3,14 +3,17 @@ import {
   Discipline,
   InterviewCategory,
   InterviewDifficulty,
+  JobVisibility,
   Specialization,
 } from '@prisma/client';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsBoolean,
   IsDateString,
+  IsEmail,
   IsEnum,
   IsIn,
   IsInt,
@@ -146,6 +149,17 @@ export class CreateJobDto {
   @MaxLength(200)
   title: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Candidate-facing company label shown in the public jobs directory.',
+    example: 'Supernova Labs',
+    maxLength: 160,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  companyName?: string;
+
   @ApiProperty({
     description:
       'Job description. Propagated to every stage; the agent prompt reads ' +
@@ -164,6 +178,16 @@ export class CreateJobDto {
   })
   @IsEnum(InterviewDifficulty)
   seniority: InterviewDifficulty;
+
+  @ApiPropertyOptional({
+    enum: JobVisibility,
+    description:
+      'PUBLIC jobs appear in the candidate job browser. PRIVATE jobs require an email invitation before starting.',
+    example: JobVisibility.PUBLIC,
+  })
+  @IsOptional()
+  @IsEnum(JobVisibility)
+  visibility?: JobVisibility;
 
   @ApiProperty({
     enum: SUPPORTED_JOB_STAGES,
@@ -247,4 +271,18 @@ export class CreateJobDto {
   @ValidateNested()
   @Type(() => ScorecardTemplateDto)
   scorecardTemplate?: ScorecardTemplateDto;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Initial allowlist for PRIVATE jobs. Emails are lowercased by the backend and receive the apply link.',
+    example: ['candidate@example.com'],
+    maxItems: 100,
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsEmail({}, { each: true })
+  invitedEmails?: string[];
 }

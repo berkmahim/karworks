@@ -32,6 +32,10 @@ import {
   RecruiterJobShortlistQueryDto,
   RecruiterJobShortlistResponseDto,
 } from './dto/recruiter-copilot.dto';
+import {
+  InviteJobCandidatesDto,
+  JobInvitationResponseDto,
+} from './dto/job-invitation.dto';
 
 /**
  * Recruiter-only job posting management. Every route is gated by
@@ -66,6 +70,52 @@ export class JobsController {
   @ApiResponse({ status: 200, type: [JobResponseDto] })
   list(@Req() req: AuthenticatedRequest): Promise<JobResponseDto[]> {
     return this.jobs.findAllForOrg(req.auth.orgId!);
+  }
+
+  @Post(':id/invitations')
+  @ApiOperation({
+    summary: 'Invite candidate emails to a private job posting',
+  })
+  @ApiParam({ name: 'id', description: 'JobPosting UUID' })
+  @ApiResponse({ status: 201, type: [JobInvitationResponseDto] })
+  @ApiResponse({ status: 404, description: 'Not found in this organization' })
+  inviteCandidates(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: InviteJobCandidatesDto,
+  ): Promise<JobInvitationResponseDto[]> {
+    return this.jobs.inviteToJob(req.auth.orgId!, req.auth.sub, id, dto.emails);
+  }
+
+  @Get(':id/invitations')
+  @ApiOperation({ summary: 'List invitations for one job posting' })
+  @ApiParam({ name: 'id', description: 'JobPosting UUID' })
+  @ApiResponse({ status: 200, type: [JobInvitationResponseDto] })
+  @ApiResponse({ status: 404, description: 'Not found in this organization' })
+  listInvitations(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<JobInvitationResponseDto[]> {
+    return this.jobs.listJobInvitations(req.auth.orgId!, id);
+  }
+
+  @Delete(':id/invitations/:invitationId')
+  @ApiOperation({ summary: 'Revoke a job invitation' })
+  @ApiParam({ name: 'id', description: 'JobPosting UUID' })
+  @ApiParam({ name: 'invitationId', description: 'JobInvitation UUID' })
+  @ApiResponse({ status: 200, type: JobInvitationResponseDto })
+  @ApiResponse({ status: 404, description: 'Not found in this organization' })
+  revokeInvitation(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('invitationId', new ParseUUIDPipe()) invitationId: string,
+  ): Promise<JobInvitationResponseDto> {
+    return this.jobs.revokeInvitation(
+      req.auth.orgId!,
+      req.auth.sub,
+      id,
+      invitationId,
+    );
   }
 
   @Get(':id/shortlist')

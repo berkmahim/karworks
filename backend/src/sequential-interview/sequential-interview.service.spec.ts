@@ -4,6 +4,7 @@ import {
   InterviewCategory,
   InterviewDifficulty,
   InterviewStatus,
+  JobVisibility,
   SequentialInterviewStatus,
 } from '@prisma/client';
 import { SequentialInterviewService } from './sequential-interview.service';
@@ -11,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
 import { EmailService } from '../email/email.service';
 import { CreditsService } from '../credits/credits.service';
+import { JobsService } from '../jobs/jobs.service';
 
 /**
  * Tests for the sequential-pipeline orchestrator, focused on the change
@@ -49,6 +51,11 @@ const mockCredits = {
   grant: jest.fn(),
   getBalance: jest.fn(),
   getOrCreateAccount: jest.fn(),
+};
+
+const mockJobs = {
+  assertJobApplicationAllowed: jest.fn(),
+  markInvitationAccepted: jest.fn(),
 };
 
 // The client the $transaction callback receives. Kept module-level so a
@@ -120,6 +127,7 @@ describe('SequentialInterviewService', () => {
         { provide: CodingSubmissionService, useValue: mockCodingSubmissions },
         { provide: EmailService, useValue: mockEmail },
         { provide: CreditsService, useValue: mockCredits },
+        { provide: JobsService, useValue: mockJobs },
       ],
     }).compile();
 
@@ -127,6 +135,8 @@ describe('SequentialInterviewService', () => {
       SequentialInterviewService,
     );
     jest.clearAllMocks();
+    mockJobs.assertJobApplicationAllowed.mockReset();
+    mockJobs.markInvitationAccepted.mockReset();
   });
 
   // ── findOne ────────────────────────────────────────────────────────────────
@@ -391,13 +401,20 @@ describe('SequentialInterviewService', () => {
       specialization: null,
       codingLanguage: null,
       language: 'English',
+      visibility: JobVisibility.PUBLIC,
       status: 'ACTIVE',
+      expiresAt: null,
+      companyName: null,
+      scorecardTemplate: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
 
     it('creates only the configured stages, tagged with job + org', async () => {
-      mockPrisma.jobPosting.findUnique.mockResolvedValue(job);
+      mockJobs.assertJobApplicationAllowed.mockResolvedValue({
+        job,
+        invitation: null,
+      });
       txClient.interview.create.mockImplementation(
         ({ data }: { data: { sequentialStage: string } }) =>
           Promise.resolve({
@@ -442,20 +459,66 @@ describe('SequentialInterviewService', () => {
         expect(data.clerkOrgId).toBe('org_a');
       }
       expect(result.jobId).toBe('job_1');
+      expect(mockJobs.markInvitationAccepted).not.toHaveBeenCalled();
+    });
+
+    it('marks a private invitation accepted after creating the flow', async () => {
+      mockJobs.assertJobApplicationAllowed.mockResolvedValue({
+        job: { ...job, visibility: JobVisibility.PRIVATE },
+        invitation: { id: 'inv_1' },
+      });
+      txClient.interview.create.mockImplementation(
+        ({ data }: { data: { sequentialStage: string } }) =>
+          Promise.resolve({
+            id: `iv_${data.sequentialStage}`,
+            ...data,
+          }),
+      );
+      txClient.sequentialInterview.create.mockResolvedValue({
+        ...parentRow,
+        stages: job.stages,
+        codingInterviewId: null,
+        jobId: 'job_1',
+        clerkOrgId: 'org_a',
+      });
+      txClient.interview.updateMany.mockResolvedValue({ count: 2 });
+      mockPrisma.$transaction.mockImplementation(
+        async (cb: (tx: typeof txClient) => Promise<unknown>) => cb(txClient),
+      );
+      mockPrisma.sequentialInterview.findUnique.mockResolvedValue({
+        ...parentRow,
+        stages: job.stages,
+        codingInterviewId: null,
+        jobId: 'job_1',
+        clerkOrgId: 'org_a',
+      });
+      mockPrisma.interview.findMany.mockResolvedValue([
+        stageRow('iv_hr', 'hr', InterviewCategory.HR, null),
+        stageRow('iv_tech', 'technical', InterviewCategory.TECHNICAL, null),
+      ]);
+
+      const result = await service.createFromJob(CANDIDATE, 'job_1');
+
+      expect(mockJobs.markInvitationAccepted).toHaveBeenCalledWith(
+        'inv_1',
+        CANDIDATE,
+        result.id,
+      );
     });
 
     it('404s when the posting is missing', async () => {
-      mockPrisma.jobPosting.findUnique.mockResolvedValue(null);
+      mockJobs.assertJobApplicationAllowed.mockRejectedValue(
+        new NotFoundException('Job posting missing'),
+      );
       await expect(service.createFromJob(CANDIDATE, 'missing')).rejects.toThrow(
         NotFoundException,
       );
     });
 
     it('refuses a closed posting', async () => {
-      mockPrisma.jobPosting.findUnique.mockResolvedValue({
-        ...job,
-        status: 'CLOSED',
-      });
+      mockJobs.assertJobApplicationAllowed.mockRejectedValue(
+        new ForbiddenException('This job posting has expired or is closed'),
+      );
       await expect(service.createFromJob(CANDIDATE, 'job_1')).rejects.toThrow(
         ForbiddenException,
       );

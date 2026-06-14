@@ -1,1031 +1,517 @@
-"use client";
-import { useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BarChart3,
-  BrainCircuit,
-  BriefcaseBusiness,
-  CalendarClock,
-  CheckCircle2,
-  ChevronRight,
-  ClipboardCheck,
-  Code2,
-  FileText,
-  Gauge,
-  Languages,
-  LineChart,
-  Mic,
-  Moon,
-  PlayCircle,
-  Radar,
-  ShieldCheck,
-  ListChecks,
-  Sun,
-  Target,
-  Timer,
-  Users,
-  Workflow,
-} from "lucide-react";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
-type Audience =
-  | "candidate"
-  | "recruiter"; /** * The marketing landing UI. Client component (audience toggle state); only * rendered for signed-out visitors — app/page.tsx redirects authenticated * users to /auth/redirect before this mounts. */
-export function LandingContent() {
-  const [audience, setAudience] = useState<Audience>("candidate");
+
+/**
+ * Marketing landing — an editorial "type specimen" direction, deliberately
+ * unlike the app UI: warm bone paper, ink, one terracotta accent, a display
+ * serif against grotesk body + mono labels, hairline rules and numbered
+ * sections. Self-contained palette (hard-coded, theme-independent) and a pure
+ * server component — no client state, only CSS motion. Signed-out visitors
+ * only; `app/page.tsx` routes authenticated users away first.
+ */
+
+const serif = { fontFamily: "var(--font-display-serif)" } as const;
+
+const INK = "#1A1714";
+const ACCENT = "#BE4A24";
+
+const DISCIPLINES = [
+  "Frontend",
+  "Backend",
+  "System Design",
+  "Behavioral",
+  "Live Coding",
+  "Data",
+  "DevOps",
+  "Mobile",
+  "Fullstack",
+  "Machine Learning",
+];
+
+export function LandingContent({ fontClass }: { fontClass?: string }) {
   return (
-    <main className="min-h-screen overflow-hidden bg-background text-foreground">
-      {" "}
-      <div className="pointer-events-none fixed inset-0 kw-grid-bg opacity-35" />{" "}
-      <div className="relative mx-auto flex min-h-screen w-full max-w-[1540px] flex-col px-4 py-6 sm:px-6 lg:px-8">
-        {" "}
-        <LandingHeader audience={audience} setAudience={setAudience} />{" "}
-        {audience === "candidate" ? (
-          <CandidateHomepage />
-        ) : (
-          <RecruiterHomepage />
-        )}{" "}
-        <LandingFooter audience={audience} setAudience={setAudience} />{" "}
-      </div>{" "}
+    <main
+      className={`min-h-screen bg-[#F4F1E8] text-[#1A1714] antialiased ${fontClass ?? ""}`}
+      style={{ colorScheme: "light" }}
+    >
+      <div className="mx-auto w-full max-w-[1180px] px-5 sm:px-8">
+        <Masthead />
+        <Hero />
+      </div>
+      <Ticker />
+      <div className="mx-auto w-full max-w-[1180px] px-5 sm:px-8">
+        <Sections />
+        <Stats />
+        <ClosingCta />
+      </div>
+      <Colophon />
     </main>
   );
 }
-function LandingHeader({
-  audience,
-  setAudience,
-}: {
-  audience: Audience;
-  setAudience: (audience: Audience) => void;
-}) {
+
+/* ── Masthead ─────────────────────────────────────────────────────────── */
+
+function Masthead() {
   return (
-    <header className="sticky top-4 z-30 grid gap-3 rounded-sm border border-border bg-background/85 px-4 py-3  md:grid-cols-[1fr_auto_1fr] md:items-center">
-      {" "}
-      <div className="flex items-center justify-between gap-3 md:justify-start">
-        {" "}
-        <Link href="/" className="flex items-center gap-3">
-          {" "}
-          <div className="flex h-9 w-9 items-center justify-center rounded-sm border border-border bg-muted text-primary">
-            {" "}
-            <BrainCircuit className="h-5 w-5" />{" "}
-          </div>{" "}
-          <span className="text-base font-semibold tracking-tight">
-            karworks
-          </span>{" "}
-        </Link>{" "}
-        <div className="md:hidden">
-          {" "}
-          <ThemeToggle />{" "}
-        </div>{" "}
-      </div>{" "}
-      <div
-        className="grid rounded-sm border border-border bg-muted/50 p-1 text-sm font-semibold sm:w-fit sm:grid-cols-2 md:justify-self-center"
-        aria-label="Homepage audience selector"
-      >
-        {" "}
-        {(["candidate", "recruiter"] as const).map((item) => (
-          <button
-            key={item}
-            type="button"
-            onClick={() => setAudience(item)}
-            className={[
-              "rounded-sm px-4 py-2 text-center capitalize transition-colors",
-              audience === item
-                ? "bg-background text-foreground "
-                : "text-muted-foreground hover:text-foreground",
-            ].join(" ")}
-            aria-pressed={audience === item}
-          >
-            {" "}
-            {item}{" "}
-          </button>
-        ))}{" "}
-      </div>{" "}
-      <div className="flex items-center justify-between gap-2 md:justify-end">
-        {" "}
-        <nav className="hidden items-center gap-5 text-sm text-muted-foreground lg:flex">
-          {" "}
-          <a
-            href="#experience"
-            className="transition-colors hover:text-foreground"
-          >
-            {" "}
-            Experience{" "}
-          </a>{" "}
-          <a
-            href="#outcomes"
-            className="transition-colors hover:text-foreground"
-          >
-            {" "}
-            Outcomes{" "}
-          </a>{" "}
-          <a href="#flow" className="transition-colors hover:text-foreground">
-            {" "}
-            Flow{" "}
-          </a>{" "}
-        </nav>{" "}
-        <div className="hidden md:block">
-          {" "}
-          <ThemeToggle />{" "}
-        </div>{" "}
+    <header className="flex items-center justify-between border-b border-[#1A1714]/15 py-5">
+      <Link href="/" className="group flex items-baseline gap-2.5">
+        <span className="font-mono text-[13px] font-semibold uppercase tracking-[0.32em] text-[#1A1714]">
+          Karworks
+        </span>
+        <span className="hidden font-mono text-[10px] uppercase tracking-[0.22em] text-[#1A1714]/45 sm:inline">
+          Est. 2026
+        </span>
+      </Link>
+      <nav className="flex items-center gap-6 font-mono text-[11px] uppercase tracking-[0.18em]">
+        <a
+          href="#candidates"
+          className="hidden text-[#1A1714]/65 transition-colors hover:text-[#1A1714] sm:inline"
+        >
+          Candidates
+        </a>
+        <a
+          href="#recruiters"
+          className="hidden text-[#1A1714]/65 transition-colors hover:text-[#1A1714] sm:inline"
+        >
+          Recruiters
+        </a>
         <Link
           href="/sign-in"
-          className="rounded-sm px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="text-[#1A1714]/65 transition-colors hover:text-[#1A1714]"
         >
-          {" "}
-          Sign in{" "}
-        </Link>{" "}
+          Sign in
+        </Link>
         <Link
           href="/sign-up"
-          className="hidden rounded-sm bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 sm:inline-flex"
+          className="rounded-[2px] bg-[#BE4A24] px-3.5 py-2 text-[#F8F5EC] transition-colors hover:bg-[#A23F1F]"
         >
-          {" "}
-          Get started{" "}
-        </Link>{" "}
-      </div>{" "}
+          Start free
+        </Link>
+      </nav>
     </header>
   );
 }
-function CandidateHomepage() {
+
+/* ── Hero ─────────────────────────────────────────────────────────────── */
+
+function Hero() {
   return (
-    <div className="flex-1">
-      {" "}
-      <section className="grid gap-8 py-10 lg:grid-cols-[0.92fr_1.08fr] lg:items-stretch lg:py-14">
-        {" "}
-        <div className="flex min-h-[620px] flex-col justify-between rounded-sm border border-border bg-card/70 p-6  sm:p-8 lg:p-10">
-          {" "}
-          <div>
-            {" "}
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
-              {" "}
-              <ListChecks className="h-3.5 w-3.5" /> Candidate practice
-              studio{" "}
-            </div>{" "}
-            <h1 className="mt-8 max-w-4xl text-5xl font-semibold leading-[0.95] tracking-tight sm:text-6xl lg:text-7xl">
-              {" "}
-              Train like the interview already started.{" "}
-            </h1>{" "}
-            <p className="mt-7 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-              {" "}
-              Karworks gives candidates a guided rehearsal space: profile-aware
-              interviews, live coding, replay intelligence, CV evidence checks,
-              and a learning plan after every session.{" "}
-            </p>{" "}
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              {" "}
-              <Link
-                href="/sign-up"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-sm bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
-              >
-                {" "}
-                Start practicing <ArrowRight className="h-4 w-4" />{" "}
-              </Link>{" "}
-              <Link
-                href="/sign-in"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-sm border border-border bg-background px-5 text-sm font-semibold transition hover:bg-muted"
-              >
-                {" "}
-                <PlayCircle className="h-4 w-4" /> Continue session{" "}
-              </Link>{" "}
-            </div>{" "}
-          </div>{" "}
-          <div className="mt-12 grid gap-3 sm:grid-cols-3">
-            {" "}
-            {[
-              ["18 min", "typical practice loop"],
-              ["TR / EN", "spoken interview modes"],
-              ["12+", "score dimensions"],
-            ].map(([value, label]) => (
-              <div key={label} className="border-t border-border pt-4">
-                {" "}
-                <p className="text-3xl font-semibold tracking-tight">
-                  {value}
-                </p>{" "}
-                <p className="mt-1 text-xs uppercase tracking-[0.16em] text-muted-foreground">
-                  {" "}
-                  {label}{" "}
-                </p>{" "}
-              </div>
-            ))}{" "}
-          </div>{" "}
-        </div>{" "}
-        <CandidateSessionBoard />{" "}
-      </section>{" "}
-      <section id="experience" className="py-12">
-        {" "}
-        <div className="grid gap-5 lg:grid-cols-[0.65fr_1.35fr] lg:items-start">
-          {" "}
-          <SectionIntro
-            eyebrow="Practice path"
-            title="A candidate-first journey, not a recruiter dashboard in disguise."
-            text="The candidate surface is organized around personal confidence: what to prepare, how the interview is going, and what to improve next."
-          />{" "}
-          <div className="grid gap-4 md:grid-cols-3">
-            {" "}
-            <JourneyCard
-              icon={FileText}
-              step="01"
-              title="Profile evidence"
-              text="Upload a CV, define target roles, and turn claims into interview-ready proof."
-            />{" "}
-            <JourneyCard
-              icon={Mic}
-              step="02"
-              title="Live rehearsal"
-              text="Run voice interviews that follow a structured plan and wait for complete answers."
-            />{" "}
-            <JourneyCard
-              icon={LineChart}
-              step="03"
-              title="Learning loop"
-              text="Review replay notes, skill gaps, benchmarks, and a practical plan for the next attempt."
-            />{" "}
-          </div>{" "}
-        </div>{" "}
-      </section>{" "}
-      <section id="outcomes" className="py-12">
-        {" "}
-        <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr] lg:items-stretch">
-          {" "}
-          <div className="rounded-sm border border-border bg-card/70 p-5 sm:p-7">
-            {" "}
-            <div className="mb-6 flex items-center justify-between gap-4">
-              {" "}
-              <div>
-                {" "}
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-                  {" "}
-                  Personal learning plan{" "}
-                </p>{" "}
-                <h2 className="mt-2 text-3xl font-semibold tracking-tight">
-                  {" "}
-                  What the candidate sees after an interview{" "}
-                </h2>{" "}
-              </div>{" "}
-              <Gauge className="hidden h-6 w-6 text-primary sm:block" />{" "}
-            </div>{" "}
-            <div className="grid gap-4 md:grid-cols-[0.85fr_1.15fr]">
-              {" "}
-              <div className="rounded-sm border border-border bg-background/70 p-5">
-                {" "}
-                <p className="text-sm font-semibold">Readiness score</p>{" "}
-                <div className="mt-6 flex aspect-square items-center justify-center rounded-full border border-primary/20 bg-primary/10">
-                  {" "}
-                  <div className="text-center">
-                    {" "}
-                    <p className="text-6xl font-semibold tracking-tight">
-                      79
-                    </p>{" "}
-                    <p className="mt-1 text-xs uppercase tracking-[0.18em] text-primary">
-                      {" "}
-                      hireable{" "}
-                    </p>{" "}
-                  </div>{" "}
-                </div>{" "}
-              </div>{" "}
-              <div className="space-y-3">
-                {" "}
-                {[
-                  [
-                    "Strengthen architecture examples",
-                    "Use one production incident and one scaling decision.",
-                  ],
-                  [
-                    "Improve answer endings",
-                    "Close technical answers with tradeoffs and impact.",
-                  ],
-                  [
-                    "Repeat live coding",
-                    "Focus on edge cases before optimizing.",
-                  ],
-                ].map(([title, text]) => (
-                  <div
-                    key={title}
-                    className="rounded-sm border border-border bg-background/70 p-4"
-                  >
-                    {" "}
-                    <p className="flex items-center gap-2 text-sm font-semibold">
-                      {" "}
-                      <CheckCircle2 className="h-4 w-4 text-primary" />{" "}
-                      {title}{" "}
-                    </p>{" "}
-                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                      {" "}
-                      {text}{" "}
-                    </p>{" "}
-                  </div>
-                ))}{" "}
-              </div>{" "}
-            </div>{" "}
-          </div>{" "}
-          <div className="grid gap-4">
-            {" "}
-            <FeatureStrip
-              icon={Languages}
-              title="Turkish interviews"
-              text="Speak naturally in Turkish while technical terms stay precise."
-            />{" "}
-            <FeatureStrip
-              icon={Code2}
-              title="Coding practice"
-              text="Run problems with tests, harnesses, and score feedback."
-            />{" "}
-            <FeatureStrip
-              icon={Radar}
-              title="Benchmarking"
-              text="Compare progression against similar target roles."
-            />{" "}
-          </div>{" "}
-        </div>{" "}
-      </section>{" "}
-      <CandidateFlow />{" "}
-    </div>
-  );
-}
-function CandidateSessionBoard() {
-  return (
-    <div className="grid gap-5 lg:grid-cols-[0.72fr_1fr]">
-      {" "}
-      <div className="rounded-sm border border-border bg-card/80 p-5 ">
-        {" "}
-        <div className="flex items-center justify-between">
-          {" "}
-          <p className="text-sm font-semibold">Today&apos;s rehearsal</p>{" "}
-          <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-            {" "}
-            Live{" "}
-          </span>{" "}
-        </div>{" "}
-        <div className="mt-8 flex justify-center">
-          {" "}
-          <div className="relative flex h-56 w-56 items-center justify-center rounded-full border border-primary/20 bg-primary/10">
-            {" "}
-            <div className="absolute inset-8 rounded-full border border-primary/20" />{" "}
-            <Mic className="h-16 w-16 text-primary" />{" "}
-          </div>{" "}
-        </div>{" "}
-        <div className="mt-8 rounded-sm border border-border bg-background/70 p-4">
-          {" "}
-          <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-            {" "}
-            Current prompt{" "}
-          </p>{" "}
-          <p className="mt-2 text-lg font-semibold leading-snug">
-            {" "}
-            Explain one tradeoff you made while designing a backend
-            service.{" "}
-          </p>{" "}
-          <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
-            {" "}
-            <span className="rounded-sm bg-muted px-3 py-2">
-              Answer window: open
-            </span>{" "}
-            <span className="rounded-sm bg-muted px-3 py-2">
-              Follow-up: paused
-            </span>{" "}
-          </div>{" "}
-        </div>{" "}
-      </div>{" "}
-      <div className="grid gap-5">
-        {" "}
-        <div className="rounded-sm border border-border bg-card/80 p-5 ">
-          {" "}
-          <div className="flex items-center justify-between">
-            {" "}
-            <div>
-              {" "}
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-                {" "}
-                Session timeline{" "}
-              </p>{" "}
-              <p className="mt-2 text-2xl font-semibold tracking-tight">
-                {" "}
-                Structured rounds, visible progress{" "}
-              </p>{" "}
-            </div>{" "}
-            <Timer className="h-6 w-6 text-primary" />{" "}
-          </div>{" "}
-          <div className="mt-6 space-y-4">
-            {" "}
-            {[
-              ["Intro", "Complete", "100%"],
-              ["Architecture", "In progress", "64%"],
-              ["Data layer", "Next", "0%"],
-              ["Live coding", "Queued", "0%"],
-            ].map(([round, status, width]) => (
-              <div key={round}>
-                {" "}
-                <div className="mb-2 flex items-center justify-between text-sm">
-                  {" "}
-                  <span className="font-medium">{round}</span>{" "}
-                  <span className="text-muted-foreground">{status}</span>{" "}
-                </div>{" "}
-                <div className="h-2 overflow-hidden rounded-full bg-muted">
-                  {" "}
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width }}
-                  />{" "}
-                </div>{" "}
-              </div>
-            ))}{" "}
-          </div>{" "}
-        </div>{" "}
-        <div className="grid gap-5 md:grid-cols-2">
-          {" "}
-          <MiniPanel
-            icon={ClipboardCheck}
-            title="CV claim check"
-            value="6 verified"
-          />{" "}
-          <MiniPanel
-            icon={Moon}
-            title="Practice mode"
-            value="Quiet room"
-          />{" "}
-        </div>{" "}
-      </div>{" "}
-    </div>
-  );
-}
-function CandidateFlow() {
-  return (
-    <section id="flow" className="py-12">
-      {" "}
-      <div className="rounded-sm border border-border bg-card/70 p-6 sm:p-8">
-        {" "}
-        <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
-          {" "}
-          <SectionIntro
-            eyebrow="Flow"
-            title="The page feels like a personal training product because the workflow is personal."
-            text="Candidate pages avoid hiring operations language and focus on preparation, confidence, and repeatable improvement."
-          />{" "}
-          <div className="grid gap-3 sm:grid-cols-2">
-            {" "}
-            {[
-              "Pick target role and seniority",
-              "Connect CV evidence to questions",
-              "Practice voice and coding rounds",
-              "Replay weak answer moments",
-              "Receive a learning plan",
-              "Track benchmark movement",
-            ].map((item) => (
-              <div
-                key={item}
-                className="flex items-center gap-3 rounded-sm border border-border bg-background/70 p-4 text-sm font-medium"
-              >
-                {" "}
-                <CheckCircle2 className="h-4 w-4 text-primary" /> {item}{" "}
-              </div>
-            ))}{" "}
-          </div>{" "}
-        </div>{" "}
-      </div>{" "}
+    <section className="grid gap-12 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-10 lg:py-20">
+      <div className="animate-fade-in">
+        <p className="font-mono text-[11px] uppercase tracking-[0.26em] text-[#BE4A24]">
+          Interview practice &amp; hiring evidence
+        </p>
+        <h1
+          style={serif}
+          className="mt-7 text-[clamp(2.9rem,7vw,5.6rem)] font-normal leading-[0.98] tracking-[-0.01em]"
+        >
+          Where every
+          <br />
+          interview becomes{" "}
+          <em className="italic text-[#BE4A24]">evidence.</em>
+        </h1>
+        <p className="mt-7 max-w-xl text-[1.05rem] leading-7 text-[#3A332C]">
+          Candidates rehearse real voice and coding interviews with an AI that
+          waits for the whole answer. Recruiters get scored, replayable
+          evidence — and proof that their decisions actually track it.
+        </p>
+        <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4">
+          <Link
+            href="/sign-up"
+            className="inline-flex items-center gap-2 rounded-[2px] bg-[#1A1714] px-6 py-3.5 text-sm font-medium text-[#F4F1E8] transition-colors hover:bg-[#BE4A24]"
+          >
+            Start practicing
+            <span aria-hidden>→</span>
+          </Link>
+          <a
+            href="#recruiters"
+            className="group inline-flex items-center gap-2 border-b border-[#1A1714]/30 pb-1 text-sm font-medium text-[#1A1714] transition-colors hover:border-[#BE4A24] hover:text-[#BE4A24]"
+          >
+            I’m hiring
+            <span aria-hidden className="transition-transform group-hover:translate-x-0.5">
+              →
+            </span>
+          </a>
+        </div>
+      </div>
+      <div className="animate-slide-up-delay lg:justify-self-end">
+        <Specimen />
+      </div>
     </section>
   );
 }
-function RecruiterHomepage() {
-  return (
-    <div className="flex-1">
-      {" "}
-      <section className="py-10 lg:py-14">
-        {" "}
-        <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
-          {" "}
-          <div className="rounded-sm border border-border bg-card/70 p-6  sm:p-8 lg:p-10">
-            {" "}
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
-              {" "}
-              <BriefcaseBusiness className="h-3.5 w-3.5" /> Recruiter operating
-              system{" "}
-            </div>{" "}
-            <h1 className="mt-8 max-w-4xl text-5xl font-semibold leading-[0.95] tracking-tight sm:text-6xl lg:text-7xl">
-              {" "}
-              Run job-specific interview pipelines with evidence.{" "}
-            </h1>{" "}
-            <p className="mt-7 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-              {" "}
-              Karworks helps recruiting teams create structured interviews,
-              invite candidates, compare stage evidence, collaborate on
-              decisions, and export branded scorecards for stakeholders.{" "}
-            </p>{" "}
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              {" "}
-              <Link
-                href="/sign-up"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-sm bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
-              >
-                {" "}
-                Create recruiter workspace{" "}
-                <ArrowRight className="h-4 w-4" />{" "}
-              </Link>{" "}
-              <Link
-                href="/sign-in"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-sm border border-border bg-background px-5 text-sm font-semibold transition hover:bg-muted"
-              >
-                {" "}
-                <Users className="h-4 w-4" /> Sign in to team{" "}
-              </Link>{" "}
-            </div>{" "}
-          </div>{" "}
-          <RecruiterOpsBoard />{" "}
-        </div>{" "}
-      </section>{" "}
-      <section id="experience" className="py-12">
-        {" "}
-        <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr] lg:items-stretch">
-          {" "}
-          <RecruiterPipelineBoard />{" "}
-          <div className="rounded-sm border border-border bg-card/70 p-6 sm:p-8">
-            {" "}
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-              {" "}
-              Enterprise controls{" "}
-            </p>{" "}
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight">
-              {" "}
-              Built for repeatable team decisions{" "}
-            </h2>{" "}
-            <div className="mt-8 space-y-4">
-              {" "}
-              <FeatureStrip
-                icon={ShieldCheck}
-                title="Tenant isolation"
-                text="Jobs, candidates, scorecards, exports, and audit logs are scoped by organization."
-              />{" "}
-              <FeatureStrip
-                icon={CalendarClock}
-                title="Job expiry"
-                text="Shared links can close automatically or be extended from the posting table."
-              />{" "}
-              <FeatureStrip
-                icon={FileText}
-                title="Branded exports"
-                text="Single and bulk scorecards are ready for hiring packets."
-              />{" "}
-            </div>{" "}
-          </div>{" "}
-        </div>{" "}
-      </section>{" "}
-      <section id="outcomes" className="py-12">
-        {" "}
-        <div className="grid gap-5 lg:grid-cols-[0.72fr_1.28fr]">
-          {" "}
-          <SectionIntro
-            eyebrow="Review surface"
-            title="A recruiting homepage should feel like an operations command center."
-            text="The recruiter experience uses pipeline language, team controls, governance, and side-by-side evidence instead of personal practice content."
-          />{" "}
-          <div className="grid gap-4 md:grid-cols-2">
-            {" "}
-            <RecruiterMetric
-              title="Candidates reviewed"
-              value="128"
-              trend="+18% this month"
-            />{" "}
-            <RecruiterMetric
-              title="Avg. review time"
-              value="9m"
-              trend="42% faster shortlist"
-            />{" "}
-            <RecruiterMetric
-              title="Exported scorecards"
-              value="36"
-              trend="stakeholder-ready PDFs"
-            />{" "}
-            <RecruiterMetric
-              title="Active postings"
-              value="12"
-              trend="4 close this week"
-            />{" "}
-          </div>{" "}
-        </div>{" "}
-      </section>{" "}
-      <RecruiterFlow />{" "}
-    </div>
-  );
-}
-function RecruiterOpsBoard() {
-  return (
-    <div className="grid gap-5">
-      {" "}
-      <div className="rounded-sm border border-border bg-card/80 p-5 ">
-        {" "}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          {" "}
-          <div>
-            {" "}
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-              {" "}
-              Senior frontend engineer{" "}
-            </p>{" "}
-            <p className="mt-2 text-2xl font-semibold tracking-tight">
-              {" "}
-              Hiring pipeline snapshot{" "}
-            </p>{" "}
-          </div>{" "}
-          <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-            {" "}
-            3 ready for panel{" "}
-          </span>{" "}
-        </div>{" "}
-        <div className="mt-6 grid gap-3 md:grid-cols-4">
-          {" "}
-          {[
-            ["Applied", "42"],
-            ["Completed", "18"],
-            ["Shortlist", "6"],
-            ["Advanced", "3"],
-          ].map(([label, value]) => (
-            <div
-              key={label}
-              className="rounded-sm border border-border bg-background/70 p-4"
-            >
-              {" "}
-              <p className="text-3xl font-semibold tracking-tight">
-                {value}
-              </p>{" "}
-              <p className="mt-1 text-xs uppercase tracking-[0.16em] text-muted-foreground">
-                {" "}
-                {label}{" "}
-              </p>{" "}
-            </div>
-          ))}{" "}
-        </div>{" "}
-      </div>{" "}
-      <div className="grid gap-5 md:grid-cols-[1.05fr_0.95fr]">
-        {" "}
-        <div className="rounded-sm border border-border bg-card/80 p-5">
-          {" "}
-          <p className="text-sm font-semibold">Candidate comparison</p>{" "}
-          <div className="mt-6 space-y-4">
-            {" "}
-            {[
-              ["Aylin K.", "91", "Shortlisted"],
-              ["Berk M.", "84", "Advanced"],
-              ["Can D.", "78", "New"],
-            ].map(([name, score, status]) => (
-              <div key={name} className="flex items-center gap-4">
-                {" "}
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                  {" "}
-                  {name.slice(0, 1)}{" "}
-                </div>{" "}
-                <div className="min-w-0 flex-1">
-                  {" "}
-                  <div className="flex items-center justify-between gap-3">
-                    {" "}
-                    <p className="truncate text-sm font-semibold">
-                      {name}
-                    </p>{" "}
-                    <span className="text-sm font-semibold">{score}</span>{" "}
-                  </div>{" "}
-                  <p className="text-xs text-muted-foreground">{status}</p>{" "}
-                </div>{" "}
-              </div>
-            ))}{" "}
-          </div>{" "}
-        </div>{" "}
-        <div className="rounded-sm border border-border bg-card/80 p-5">
-          {" "}
-          <p className="text-sm font-semibold">Signal mix</p>{" "}
-          <div className="mt-6 space-y-5">
-            {" "}
-            {[
-              ["Technical", "88%"],
-              ["Communication", "74%"],
-              ["Coding", "82%"],
-              ["CV evidence", "91%"],
-            ].map(([label, width]) => (
-              <div key={label}>
-                {" "}
-                <div className="mb-2 flex justify-between text-sm">
-                  {" "}
-                  <span>{label}</span>{" "}
-                  <span className="text-muted-foreground">{width}</span>{" "}
-                </div>{" "}
-                <div className="h-2 overflow-hidden rounded-full bg-muted">
-                  {" "}
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width }}
-                  />{" "}
-                </div>{" "}
-              </div>
-            ))}{" "}
-          </div>{" "}
-        </div>{" "}
-      </div>{" "}
-    </div>
-  );
-}
-function RecruiterPipelineBoard() {
-  const columns = [
-    { title: "New", items: ["Nehir A.", "Kaan T.", "Selin G."] },
-    { title: "Shortlisted", items: ["Aylin K.", "Mert Y."] },
-    { title: "Advanced", items: ["Berk M."] },
+
+/* ── The scorecard "specimen" — an editorial artifact, not a fake dashboard ─ */
+
+function Specimen() {
+  const skills: Array<[string, number, boolean]> = [
+    ["System design", 86, true],
+    ["Communication", 71, false],
+    ["Code quality", 79, false],
+    ["Problem solving", 83, false],
+  ];
+  // Deterministic transcript waveform.
+  const bars = [
+    5, 9, 6, 12, 8, 14, 7, 11, 16, 9, 6, 13, 10, 18, 8, 12, 7, 15, 9, 11, 6, 14,
+    10, 8, 13, 17, 9, 7, 12, 10, 15, 8, 11, 6, 13, 9,
   ];
   return (
-    <div className="rounded-sm border border-border bg-card/70 p-5 sm:p-7">
-      {" "}
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        {" "}
-        <div>
-          {" "}
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-            {" "}
-            Review board{" "}
-          </p>{" "}
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight">
-            {" "}
-            Candidate pipeline, scorecards, and team decisions in one place{" "}
-          </h2>{" "}
-        </div>{" "}
-        <Workflow className="h-6 w-6 text-primary" />{" "}
-      </div>{" "}
-      <div className="grid gap-4 md:grid-cols-3">
-        {" "}
-        {columns.map((column) => (
-          <div
-            key={column.title}
-            className="rounded-sm border border-border bg-background/70 p-4"
-          >
-            {" "}
-            <div className="mb-4 flex items-center justify-between">
-              {" "}
-              <p className="text-sm font-semibold">{column.title}</p>{" "}
-              <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
-                {" "}
-                {column.items.length}{" "}
-              </span>{" "}
-            </div>{" "}
-            <div className="space-y-3">
-              {" "}
-              {column.items.map((item, index) => (
-                <div
-                  key={item}
-                  className="rounded-sm border border-border bg-card p-3"
-                >
-                  {" "}
-                  <div className="flex items-center justify-between gap-3">
-                    {" "}
-                    <p className="text-sm font-semibold">{item}</p>{" "}
-                    <ChevronRight className="h-4 w-4 text-muted-foreground" />{" "}
-                  </div>{" "}
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {" "}
-                    Score {91 - index * 7} · {index + 2} notes{" "}
-                  </p>{" "}
-                </div>
-              ))}{" "}
-            </div>{" "}
+    <figure className="relative w-full max-w-[420px]">
+      <div className="absolute -right-2 -top-2 h-full w-full border border-[#1A1714]/20" />
+      <div className="relative border border-[#1A1714] bg-[#FBFAF4] p-6 sm:p-7">
+        <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.2em] text-[#1A1714]/55">
+          <span>Scorecard</span>
+          <span>No. 0428</span>
+        </div>
+        <div className="mt-2 border-t border-[#1A1714]/15 pt-3 font-mono text-[11px] tracking-wide text-[#1A1714]/70">
+          Senior Backend · System Design track
+        </div>
+
+        <div className="mt-6 flex items-end gap-3">
+          <span style={serif} className="text-[5rem] leading-[0.8] tracking-tight">
+            84
+          </span>
+          <div className="pb-2">
+            <span className="font-mono text-[11px] text-[#1A1714]/55">/ 100</span>
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#1A1714]/55">
+              overall
+            </p>
           </div>
-        ))}{" "}
-      </div>{" "}
+          <span className="mb-1 ml-auto rounded-[2px] bg-[#BE4A24]/12 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-[#BE4A24]">
+            Advance
+          </span>
+        </div>
+
+        <dl className="mt-6 space-y-3 border-t border-[#1A1714]/15 pt-5">
+          {skills.map(([label, value, strong]) => (
+            <div key={label} className="flex items-center gap-3">
+              <dt className="w-32 shrink-0 font-mono text-[11px] text-[#1A1714]/70">
+                {label}
+              </dt>
+              <dd className="flex flex-1 items-center gap-3">
+                <span className="h-[3px] flex-1 bg-[#1A1714]/10">
+                  <span
+                    className="block h-full"
+                    style={{
+                      width: `${value}%`,
+                      backgroundColor: strong ? ACCENT : INK,
+                    }}
+                  />
+                </span>
+                <span className="w-6 text-right font-mono text-[11px] tabular-nums text-[#1A1714]">
+                  {value}
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="mt-6 border-t border-[#1A1714]/15 pt-4">
+          <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-[#1A1714]/55">
+            <span>Transcript</span>
+            <span>14 min · replayable</span>
+          </div>
+          <div className="mt-3 flex h-10 items-end gap-[3px]">
+            {bars.map((h, i) => (
+              <span
+                key={i}
+                className="w-full flex-1"
+                style={{
+                  height: `${h * 5}%`,
+                  backgroundColor: i % 7 === 0 ? ACCENT : "rgba(26,23,20,0.45)",
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+/* ── Disciplines ticker ───────────────────────────────────────────────── */
+
+function Ticker() {
+  const items = [...DISCIPLINES, ...DISCIPLINES];
+  return (
+    <div className="my-2 overflow-hidden border-y border-[#1A1714]/15 bg-[#EFEBDF] py-3">
+      <div className="kw-marquee-track">
+        {items.map((d, i) => (
+          <span
+            key={i}
+            className="mx-7 shrink-0 whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.22em] text-[#1A1714]/55"
+          >
+            {d}
+            <span className="ml-7 text-[#BE4A24]" aria-hidden>
+              ✳
+            </span>
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
-function RecruiterFlow() {
+
+/* ── Numbered narrative sections ──────────────────────────────────────── */
+
+function Sections() {
   return (
-    <section id="flow" className="py-12">
-      {" "}
-      <div className="rounded-sm border border-border bg-card/70 p-6 sm:p-8">
-        {" "}
-        <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
-          {" "}
-          <SectionIntro
-            eyebrow="Flow"
-            title="From job description to defensible hiring packet."
-            text="Recruiter pages are built around shared links, org-scoped evidence, collaboration, export, and auditability."
-          />{" "}
-          <div className="grid gap-4 md:grid-cols-4">
-            {" "}
-            <OpsStep
-              icon={BriefcaseBusiness}
-              title="Post"
-              text="Create job-linked stages."
-            />{" "}
-            <OpsStep
-              icon={Users}
-              title="Invite"
-              text="Share links or bulk send."
-            />{" "}
-            <OpsStep
-              icon={BarChart3}
-              title="Compare"
-              text="Rank with stage evidence."
-            />{" "}
-            <OpsStep
-              icon={ShieldCheck}
-              title="Decide"
-              text="Export and audit."
-            />{" "}
-          </div>{" "}
-        </div>{" "}
-      </div>{" "}
+    <div className="divide-y divide-[#1A1714]/15">
+      <Section
+        id="candidates"
+        no="01"
+        kicker="For candidates"
+        title="A rehearsal room that talks back."
+        body="Run real voice interviews — technical, behavioural, system design — with an AI interviewer that follows a structured plan and waits for your complete answer instead of cutting you off. Solve live coding problems against real tests. Upload a CV and watch your claims become questions."
+        notes={[
+          "Voice & live coding",
+          "Turkish or English",
+          "Replay every answer",
+        ]}
+        figure={
+          <ListSpecimen
+            heading="After every session"
+            rows={[
+              ["Readiness score", "79 — hireable"],
+              ["Strengthen", "Architecture trade-offs"],
+              ["Improve", "Close answers with impact"],
+              ["Next", "Repeat live coding"],
+            ]}
+          />
+        }
+      />
+      <Section
+        id="recruiters"
+        no="02"
+        kicker="For recruiters"
+        title="Pipelines built on evidence, not vibes."
+        body="Share a single job link. Candidates interview themselves into your pipeline, and you get structured, scored evidence — transcripts, per-skill ratings, side-by-side comparisons, branded exports. Every stage is org-scoped and audit-logged, so the trail is always there."
+        notes={[
+          "One link, scored pipeline",
+          "Side-by-side evidence",
+          "Branded scorecards",
+        ]}
+        reverse
+        figure={
+          <ListSpecimen
+            heading="Senior frontend · pipeline"
+            rows={[
+              ["Aylin K.", "91 — shortlisted"],
+              ["Berk M.", "84 — advanced"],
+              ["Can D.", "78 — new"],
+              ["Ready for panel", "3 candidates"],
+            ]}
+          />
+        }
+      />
+      <Section
+        id="difference"
+        no="03"
+        kicker="The difference"
+        title="Decisions that survive scrutiny."
+        body="Karworks never rejects anyone — people do. But it shows whether your decisions track the evidence: do the candidates you advance actually outscore the ones you pass on, and which calls run against the scores. That, plus a full audit trail and candidate data rights, is what makes a hire defensible."
+        notes={[
+          "No automated rejection",
+          "Decision ↔ score alignment",
+          "GDPR export & erase",
+        ]}
+        figure={
+          <ListSpecimen
+            heading="Hiring defensibility"
+            rows={[
+              ["Advanced median", "82"],
+              ["Rejected median", "54"],
+              ["Separation", "+28 · strong"],
+              ["Evidence coverage", "96%"],
+            ]}
+          />
+        }
+      />
+    </div>
+  );
+}
+
+function Section({
+  id,
+  no,
+  kicker,
+  title,
+  body,
+  notes,
+  figure,
+  reverse,
+}: {
+  id: string;
+  no: string;
+  kicker: string;
+  title: string;
+  body: string;
+  notes: string[];
+  figure: React.ReactNode;
+  reverse?: boolean;
+}) {
+  return (
+    <section id={id} className="scroll-mt-20 py-16 lg:py-20">
+      <div
+        className={`grid gap-10 lg:grid-cols-[0.55fr_0.45fr] lg:gap-14 ${
+          reverse ? "lg:[&>*:first-child]:order-2" : ""
+        }`}
+      >
+        <div>
+          <div className="flex items-baseline gap-4">
+            <span
+              style={serif}
+              className="text-[2.5rem] leading-none text-[#BE4A24]"
+            >
+              {no}
+            </span>
+            <span className="font-mono text-[11px] uppercase tracking-[0.24em] text-[#1A1714]/55">
+              {kicker}
+            </span>
+          </div>
+          <h2
+            style={serif}
+            className="mt-6 max-w-xl text-[clamp(2rem,4vw,3.1rem)] font-normal leading-[1.02] tracking-[-0.01em]"
+          >
+            {title}
+          </h2>
+          <p className="mt-6 max-w-xl text-[1.02rem] leading-7 text-[#3A332C]">
+            {body}
+          </p>
+          <ul className="mt-7 flex flex-wrap gap-x-6 gap-y-2">
+            {notes.map((n) => (
+              <li
+                key={n}
+                className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#1A1714]/60"
+              >
+                <span className="mr-2 text-[#BE4A24]" aria-hidden>
+                  ↳
+                </span>
+                {n}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="lg:pt-2">{figure}</div>
+      </div>
     </section>
   );
 }
-function LandingFooter({
-  audience,
-  setAudience,
+
+function ListSpecimen({
+  heading,
+  rows,
 }: {
-  audience: Audience;
-  setAudience: (audience: Audience) => void;
+  heading: string;
+  rows: Array<[string, string]>;
 }) {
   return (
-    <footer className="border-t border-border py-6 text-xs text-muted-foreground">
-      {" "}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {" "}
-        <span>© 2026 Karworks Labs</span>{" "}
-        <div className="flex flex-wrap items-center gap-4">
-          {" "}
-          {(["candidate", "recruiter"] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => setAudience(item)}
-              className={
-                audience === item ? "text-foreground" : "hover:text-foreground"
-              }
-            >
-              {" "}
-              {item === "candidate" ? "Candidate" : "Recruiter"}{" "}
-            </button>
-          ))}{" "}
-          <Link href="/sign-up" className="hover:text-foreground">
-            {" "}
-            Get started{" "}
-          </Link>{" "}
-          <Link href="/sign-in" className="hover:text-foreground">
-            {" "}
-            Sign in{" "}
-          </Link>{" "}
-          <Link href="/legal/privacy" className="hover:text-foreground">
-            Privacy
-          </Link>{" "}
-          <Link href="/legal/terms" className="hover:text-foreground">
-            Terms
-          </Link>{" "}
-          <Link href="/legal/ai-disclosure" className="hover:text-foreground">
-            AI disclosure
-          </Link>{" "}
-          <span className="inline-flex items-center gap-1.5 text-primary">
-            {" "}
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" /> All systems
-            operational{" "}
-          </span>{" "}
-        </div>{" "}
-      </div>{" "}
-    </footer>
-  );
-}
-function SectionIntro({
-  eyebrow,
-  title,
-  text,
-}: {
-  eyebrow: string;
-  title: string;
-  text: string;
-}) {
-  return (
-    <div>
-      {" "}
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-        {" "}
-        {eyebrow}{" "}
-      </p>{" "}
-      <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
-        {" "}
-        {title}{" "}
-      </h2>{" "}
-      <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">
-        {" "}
-        {text}{" "}
-      </p>{" "}
+    <div className="border border-[#1A1714]/25 bg-[#FBFAF4]">
+      <div className="border-b border-[#1A1714]/15 px-5 py-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[#1A1714]/55">
+        {heading}
+      </div>
+      <dl className="divide-y divide-[#1A1714]/10">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex items-center justify-between px-5 py-3.5">
+            <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#1A1714]/60">
+              {k}
+            </dt>
+            <dd className="text-sm font-medium text-[#1A1714]">{v}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
-function JourneyCard({
-  icon: Icon,
-  step,
-  title,
-  text,
-}: {
-  icon: typeof Target;
-  step: string;
-  title: string;
-  text: string;
-}) {
+
+/* ── Stats band ───────────────────────────────────────────────────────── */
+
+function Stats() {
+  const stats: Array<[string, string]> = [
+    ["18 min", "Typical practice loop"],
+    ["TR / EN", "Spoken interview modes"],
+    ["12+", "Scored dimensions per interview"],
+  ];
   return (
-    <div className="rounded-[1.5rem] border border-border bg-card/70 p-5">
-      {" "}
-      <div className="flex items-center justify-between">
-        {" "}
-        <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-primary/10 text-primary">
-          {" "}
-          <Icon className="h-5 w-5" />{" "}
-        </div>{" "}
-        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          {" "}
-          {step}{" "}
-        </span>{" "}
-      </div>{" "}
-      <p className="mt-6 text-lg font-semibold">{title}</p>{" "}
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">
-        {text}
-      </p>{" "}
-    </div>
+    <section className="grid gap-px border border-[#1A1714]/15 bg-[#1A1714]/15 sm:grid-cols-3">
+      {stats.map(([value, label]) => (
+        <div key={label} className="bg-[#F4F1E8] px-7 py-10">
+          <p style={serif} className="text-[3.2rem] leading-none tracking-tight">
+            {value}
+          </p>
+          <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.16em] text-[#1A1714]/55">
+            {label}
+          </p>
+        </div>
+      ))}
+    </section>
   );
 }
-function FeatureStrip({
-  icon: Icon,
-  title,
-  text,
-}: {
-  icon: typeof Target;
-  title: string;
-  text: string;
-}) {
+
+/* ── Closing CTA ──────────────────────────────────────────────────────── */
+
+function ClosingCta() {
   return (
-    <div className="rounded-sm border border-border bg-card/70 p-5">
-      {" "}
-      <div className="flex gap-4">
-        {" "}
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-primary/10 text-primary">
-          {" "}
-          <Icon className="h-5 w-5" />{" "}
-        </div>{" "}
+    <section className="py-20 text-center sm:py-28">
+      <p className="font-mono text-[11px] uppercase tracking-[0.26em] text-[#BE4A24]">
+        Start with one interview
+      </p>
+      <h2
+        style={serif}
+        className="mx-auto mt-6 max-w-3xl text-[clamp(2.4rem,5.5vw,4.4rem)] font-normal leading-[1.02] tracking-[-0.01em]"
+      >
+        The interview is already
+        <br className="hidden sm:block" /> happening. <em className="italic text-[#BE4A24]">Be ready.</em>
+      </h2>
+      <div className="mt-10 flex flex-wrap items-center justify-center gap-x-7 gap-y-4">
+        <Link
+          href="/sign-up"
+          className="inline-flex items-center gap-2 rounded-[2px] bg-[#1A1714] px-7 py-3.5 text-sm font-medium text-[#F4F1E8] transition-colors hover:bg-[#BE4A24]"
+        >
+          Create your account
+          <span aria-hidden>→</span>
+        </Link>
+        <Link
+          href="/sign-in"
+          className="border-b border-[#1A1714]/30 pb-1 text-sm font-medium transition-colors hover:border-[#BE4A24] hover:text-[#BE4A24]"
+        >
+          Sign in
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/* ── Colophon / footer ────────────────────────────────────────────────── */
+
+function Colophon() {
+  return (
+    <footer className="border-t border-[#1A1714]/15 bg-[#EFEBDF]">
+      <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-6 px-5 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div>
-          {" "}
-          <p className="text-sm font-semibold">{title}</p>{" "}
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            {text}
-          </p>{" "}
-        </div>{" "}
-      </div>{" "}
-    </div>
-  );
-}
-function MiniPanel({
-  icon: Icon,
-  title,
-  value,
-}: {
-  icon: typeof Target;
-  title: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-[1.5rem] border border-border bg-card/80 p-5">
-      {" "}
-      <Icon className="h-5 w-5 text-primary" />{" "}
-      <p className="mt-5 text-sm text-muted-foreground">{title}</p>{" "}
-      <p className="mt-1 text-2xl font-semibold tracking-tight">{value}</p>{" "}
-    </div>
-  );
-}
-function RecruiterMetric({
-  title,
-  value,
-  trend,
-}: {
-  title: string;
-  value: string;
-  trend: string;
-}) {
-  return (
-    <div className="rounded-[1.5rem] border border-border bg-card/70 p-5">
-      {" "}
-      <div className="flex items-center justify-between gap-4">
-        {" "}
-        <p className="text-sm font-semibold">{title}</p>{" "}
-        <Sun className="h-4 w-4 text-primary" />{" "}
-      </div>{" "}
-      <p className="mt-6 text-4xl font-semibold tracking-tight">{value}</p>{" "}
-      <p className="mt-2 text-sm text-muted-foreground">{trend}</p>{" "}
-    </div>
-  );
-}
-function OpsStep({
-  icon: Icon,
-  title,
-  text,
-}: {
-  icon: typeof Target;
-  title: string;
-  text: string;
-}) {
-  return (
-    <div className="rounded-sm border border-border bg-background/70 p-4">
-      {" "}
-      <Icon className="h-5 w-5 text-primary" />{" "}
-      <p className="mt-5 text-base font-semibold">{title}</p>{" "}
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">
-        {text}
-      </p>{" "}
-    </div>
+          <p className="font-mono text-[13px] font-semibold uppercase tracking-[0.32em]">
+            Karworks
+          </p>
+          <p className="mt-2 max-w-sm text-xs leading-5 text-[#1A1714]/55">
+            AI-assisted interviews for candidates, and defensible hiring
+            evidence for teams.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[#1A1714]/60">
+          <Link href="/legal/privacy" className="transition-colors hover:text-[#1A1714]">
+            Privacy
+          </Link>
+          <Link href="/legal/terms" className="transition-colors hover:text-[#1A1714]">
+            Terms
+          </Link>
+          <Link
+            href="/legal/ai-disclosure"
+            className="transition-colors hover:text-[#1A1714]"
+          >
+            AI disclosure
+          </Link>
+          <span className="text-[#1A1714]/40">© 2026</span>
+        </div>
+      </div>
+    </footer>
   );
 }

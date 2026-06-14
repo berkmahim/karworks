@@ -6,6 +6,8 @@ import {
   bulkInviteCandidates,
   createJob,
   deleteJob,
+  inviteToJob,
+  revokeJobInvitation,
   updateJob,
   type CreateJobInput,
   type JobPosting,
@@ -61,5 +63,25 @@ export async function bulkInviteCandidatesAction(input: {
   const token = await requireToken();
   const result = await bulkInviteCandidates(token, input);
   revalidatePath(`/recruiter/jobs/${input.jobId}`);
+  return result;
+}
+
+export async function inviteToJobAction(
+  jobId: string,
+  emails: string[],
+) {
+  const token = await requireToken();
+  const result = await inviteToJob(token, jobId, emails);
+  revalidatePath(`/recruiter/jobs/${jobId}`);
+  return result;
+}
+
+export async function revokeJobInvitationAction(
+  jobId: string,
+  invitationId: string,
+) {
+  const token = await requireToken();
+  const result = await revokeJobInvitation(token, jobId, invitationId);
+  revalidatePath(`/recruiter/jobs/${jobId}`);
   return result;
 }

@@ -78,6 +78,18 @@ export default async function SequentialJobSetupPage({
                 {" "}
                 Seniority bar: {INTERVIEW_DIFFICULTY_LABELS[job.seniority]}{" "}
               </p>{" "}
+              {job.companyName && (
+                <p className="mt-2 text-sm font-medium text-foreground">
+                  {job.companyName}
+                </p>
+              )}
+              {job.visibility === "PRIVATE" && (
+                <p className="mt-4 border border-border bg-muted/30 p-3 text-sm leading-6 text-muted-foreground">
+                  This posting is invitation-only. You can read the role
+                  context here, but starting the interview requires signing in
+                  with an email address invited by the recruiter.
+                </p>
+              )}
             </div>{" "}
             <div className="grid gap-6 p-6 sm:p-8">
               {" "}
@@ -152,7 +164,9 @@ export default async function SequentialJobSetupPage({
                   <p className="mt-2 text-sm leading-6 text-muted-foreground">
                     {" "}
                     {job.open
-                      ? "Sign in as a candidate, then we will create the configured pipeline and attach it to this job."
+                      ? job.visibility === "PRIVATE"
+                        ? "Sign in with your invited email, then we will verify access and create the configured pipeline."
+                        : "Sign in as a candidate, then we will create the configured pipeline and attach it to this job."
                       : "This job is no longer accepting interview submissions."}{" "}
                   </p>{" "}
                 </div>{" "}

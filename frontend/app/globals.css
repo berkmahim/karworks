@@ -27,6 +27,9 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -56,11 +59,12 @@
 
 /* ── Karworks design language ─────────────────────────────────────────────
  *
- * Login.html established the product language: executive SaaS, compact
- * surfaces, emerald evidence/accent states, thin borders, and restrained
- * depth. Theme tokens now support both light and dark while preserving that
- * same language: light mode is clean graphite on white, dark mode is the
- * original near-black command-center surface.
+ * The app accent is controlled entirely through semantic tokens. The active
+ * preset is monochrome: black/white actions, focus rings, charts, active
+ * navigation, and success states. To restore the previous green direction,
+ * set `data-accent="green"` on <html>; the component layer should keep using
+ * `primary`, `success`, `chart-*`, and sidebar tokens instead of hard-coded
+ * color utilities.
  */
 
 :root {
@@ -75,32 +79,35 @@
   --card-foreground: oklch(0.18 0.012 264);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.18 0.012 264);
-  --primary: oklch(0.58 0.16 160);
+  --primary: oklch(0.18 0.012 264);
   --primary-foreground: oklch(0.985 0.003 264);
   --secondary: oklch(0.94 0.006 264);
   --secondary-foreground: oklch(0.22 0.012 264);
   --muted: oklch(0.94 0.006 264);
   --muted-foreground: oklch(0.48 0.012 264);
-  --accent: oklch(0.93 0.035 160);
-  --accent-foreground: oklch(0.32 0.11 160);
+  --accent: oklch(0.93 0.006 264);
+  --accent-foreground: oklch(0.2 0.012 264);
   --destructive: oklch(0.56 0.19 22);
+  --success: oklch(0.18 0.012 264);
+  --warning: oklch(0.38 0.012 264);
+  --danger: oklch(0.56 0.19 22);
   --border: oklch(0.86 0.008 264);
   --input: oklch(0.9 0.008 264);
-  --ring: oklch(0.58 0.16 160);
-  --chart-1: oklch(0.58 0.16 160);
-  --chart-2: oklch(0.55 0.14 220);
-  --chart-3: oklch(0.62 0.14 80);
-  --chart-4: oklch(0.58 0.16 25);
-  --chart-5: oklch(0.58 0.13 300);
+  --ring: oklch(0.18 0.012 264);
+  --chart-1: oklch(0.18 0.012 264);
+  --chart-2: oklch(0.36 0.01 264);
+  --chart-3: oklch(0.52 0.008 264);
+  --chart-4: oklch(0.68 0.006 264);
+  --chart-5: oklch(0.8 0.004 264);
   --radius: 0.25rem;
   --sidebar: oklch(0.97 0.004 264);
   --sidebar-foreground: oklch(0.22 0.012 264);
-  --sidebar-primary: oklch(0.58 0.16 160);
+  --sidebar-primary: oklch(0.18 0.012 264);
   --sidebar-primary-foreground: oklch(0.985 0.003 264);
   --sidebar-accent: oklch(0.92 0.01 264);
   --sidebar-accent-foreground: oklch(0.24 0.012 264);
   --sidebar-border: oklch(0.86 0.008 264);
-  --sidebar-ring: oklch(0.58 0.16 160);
+  --sidebar-ring: oklch(0.18 0.012 264);
 }
 
 .dark {
@@ -112,30 +119,67 @@
   --card-foreground: oklch(0.96 0 0);
   --popover: oklch(0.18 0.008 264);
   --popover-foreground: oklch(0.96 0 0);
-  --primary: oklch(0.78 0.18 160);
+  --primary: oklch(0.96 0 0);
   --primary-foreground: oklch(0.13 0.005 264);
   --secondary: oklch(0.23 0.012 264);
   --secondary-foreground: oklch(0.92 0 0);
   --muted: oklch(0.23 0.01 264);
   --muted-foreground: oklch(0.67 0 0);
-  --accent: oklch(0.24 0.035 160);
-  --accent-foreground: oklch(0.88 0.09 160);
+  --accent: oklch(0.26 0.006 264);
+  --accent-foreground: oklch(0.96 0 0);
   --destructive: oklch(0.7 0.19 22);
+  --success: oklch(0.96 0 0);
+  --warning: oklch(0.76 0 0);
+  --danger: oklch(0.7 0.19 22);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.96 0 0);
+  --chart-1: oklch(0.96 0 0);
+  --chart-2: oklch(0.78 0 0);
+  --chart-3: oklch(0.62 0 0);
+  --chart-4: oklch(0.46 0 0);
+  --chart-5: oklch(0.32 0 0);
+  --sidebar: oklch(0.155 0.008 264);
+  --sidebar-foreground: oklch(0.92 0 0);
+  --sidebar-primary: oklch(0.96 0 0);
+  --sidebar-primary-foreground: oklch(0.13 0.005 264);
+  --sidebar-accent: oklch(0.23 0.012 264);
+  --sidebar-accent-foreground: oklch(0.9 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.96 0 0);
+}
+
+:root[data-accent="green"] {
+  --primary: oklch(0.58 0.16 160);
+  --primary-foreground: oklch(0.985 0.003 264);
+  --accent: oklch(0.93 0.035 160);
+  --accent-foreground: oklch(0.32 0.11 160);
+  --success: oklch(0.48 0.14 160);
+  --ring: oklch(0.58 0.16 160);
+  --chart-1: oklch(0.58 0.16 160);
+  --chart-2: oklch(0.55 0.14 220);
+  --chart-3: oklch(0.62 0.14 80);
+  --chart-4: oklch(0.58 0.16 25);
+  --chart-5: oklch(0.58 0.13 300);
+  --sidebar-primary: oklch(0.58 0.16 160);
+  --sidebar-primary-foreground: oklch(0.985 0.003 264);
+  --sidebar-ring: oklch(0.58 0.16 160);
+}
+
+.dark[data-accent="green"] {
+  --primary: oklch(0.78 0.18 160);
+  --primary-foreground: oklch(0.13 0.005 264);
+  --accent: oklch(0.24 0.035 160);
+  --accent-foreground: oklch(0.88 0.09 160);
+  --success: oklch(0.78 0.18 160);
   --ring: oklch(0.78 0.18 160);
   --chart-1: oklch(0.78 0.18 160);
   --chart-2: oklch(0.68 0.16 220);
   --chart-3: oklch(0.72 0.16 80);
   --chart-4: oklch(0.66 0.17 25);
   --chart-5: oklch(0.72 0.14 300);
-  --sidebar: oklch(0.155 0.008 264);
-  --sidebar-foreground: oklch(0.92 0 0);
   --sidebar-primary: oklch(0.78 0.18 160);
   --sidebar-primary-foreground: oklch(0.13 0.005 264);
-  --sidebar-accent: oklch(0.23 0.012 264);
-  --sidebar-accent-foreground: oklch(0.9 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.78 0.18 160);
 }
 
@@ -172,6 +216,34 @@
   }
   to {
     opacity: 1;
+  }
+}
+
+/* ── Landing page (self-contained editorial palette) ──────────────────────
+ * The marketing landing deliberately diverges from the app's design language:
+ * warm bone paper, ink, a single terracotta accent, and a display serif. These
+ * helpers (marquee + a fine ruled-paper grid) are scoped to that page only.
+ */
+@keyframes kw-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.kw-marquee-track {
+  display: flex;
+  width: max-content;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  animation: kw-marquee 38s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kw-marquee-track {
+    animation: none;
   }
 }
 
@@ -229,6 +301,20 @@
  * sign-up stay readable on the dark Karworks surface without affecting Clerk
  * widgets elsewhere in the app.
  */
+.kw-auth-card {
+  --kw-auth-action: rgb(244 244 245);
+  --kw-auth-action-hover: rgb(255 255 255);
+  --kw-auth-action-foreground: rgb(9 9 11);
+  --kw-auth-action-ring: rgb(244 244 245 / 0.18);
+}
+
+:root[data-accent="green"] .kw-auth-card {
+  --kw-auth-action: rgb(52 211 153);
+  --kw-auth-action-hover: rgb(110 231 183);
+  --kw-auth-action-foreground: rgb(9 9 11);
+  --kw-auth-action-ring: rgb(52 211 153 / 0.18);
+}
+
 .kw-auth-card .cl-rootBox,
 .kw-auth-card .cl-cardBox,
 .kw-auth-card .cl-card {
@@ -330,8 +416,8 @@
 
 .kw-auth-card .cl-formFieldInput:focus,
 .kw-auth-card .cl-otpCodeFieldInput:focus {
-  border-color: rgb(110 231 183 / 0.55);
-  box-shadow: 0 0 0 2px rgb(52 211 153 / 0.18);
+  border-color: var(--kw-auth-action);
+  box-shadow: 0 0 0 2px var(--kw-auth-action-ring);
 }
 
 .kw-auth-card .cl-formFieldInputShowPasswordButton,
@@ -339,7 +425,7 @@
 .kw-auth-card .cl-identityPreviewEditButton,
 .kw-auth-card .cl-formResendCodeLink,
 .kw-auth-card .cl-footerActionLink {
-  color: rgb(110 231 183);
+  color: var(--kw-auth-action);
 }
 
 .kw-auth-card .cl-formFieldInputShowPasswordButton:hover,
@@ -347,21 +433,21 @@
 .kw-auth-card .cl-identityPreviewEditButton:hover,
 .kw-auth-card .cl-formResendCodeLink:hover,
 .kw-auth-card .cl-footerActionLink:hover {
-  color: rgb(167 243 208);
+  color: var(--kw-auth-action-hover);
 }
 
 .kw-auth-card .cl-formButtonPrimary {
   min-height: 2.75rem;
   border-radius: 0.75rem;
-  background: rgb(52 211 153);
-  color: rgb(9 9 11);
+  background: var(--kw-auth-action);
+  color: var(--kw-auth-action-foreground);
   font-size: 0.875rem;
   font-weight: 700;
   box-shadow: none;
 }
 
 .kw-auth-card .cl-formButtonPrimary:hover {
-  background: rgb(110 231 183);
+  background: var(--kw-auth-action-hover);
 }
 
 .kw-auth-card .cl-footer {

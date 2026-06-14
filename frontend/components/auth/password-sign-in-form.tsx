@@ -4,9 +4,15 @@ import { useRouter } from "next/navigation";
 import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import { useSignIn } from "@clerk/react/legacy";
 import { Loader2, LockKeyhole, Mail } from "lucide-react";
+
 const OAUTH_COMPLETE_URL = "/auth/redirect";
-const OAUTH_CALLBACK_URL =
-  "/sso-callback"; /** * PasswordSignInForm signs users in with email + password in a single submit. * * The mounted Clerk <SignIn /> component uses path-based internal steps such * as `/sign-in/factor-one` for password auth. That is technically correct, but * it looked like the app was asking for the password twice. This component * uses Clerk's headless `useSignIn()` API so the password factor is submitted * immediately with the identifier. */
+const OAUTH_CALLBACK_URL = "/sso-callback";
+
+/**
+ * Signs users in with email + password in a single submit via Clerk's headless
+ * `useSignIn()` (avoids the mounted <SignIn /> two-step password screen).
+ * Styled in the editorial marketing language: bone paper, ink, terracotta.
+ */
 export function PasswordSignInForm() {
   const router = useRouter();
   const { isLoaded, signIn, setActive } = useSignIn();
@@ -15,6 +21,7 @@ export function PasswordSignInForm() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<string | null>(null);
+
   const handlePasswordSignIn = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!isLoaded || !signIn || !setActive) return;
@@ -40,6 +47,7 @@ export function PasswordSignInForm() {
       setIsSubmitting(false);
     }
   };
+
   const handleOAuth = async (strategy: "oauth_google" | "oauth_linkedin") => {
     if (!isLoaded || !signIn) return;
     setError(null);
@@ -55,112 +63,109 @@ export function PasswordSignInForm() {
       setOauthLoading(null);
     }
   };
+
   const disabled = !isLoaded || isSubmitting || Boolean(oauthLoading);
+  const oauthClass =
+    "inline-flex h-11 items-center justify-center gap-2.5 rounded-[2px] border border-[#1A1714]/20 bg-[#FBFAF4] px-4 text-sm font-medium text-[#1A1714] transition hover:border-[#1A1714]/40 hover:bg-[#EFEBDF] disabled:cursor-not-allowed disabled:opacity-55";
+  const fieldClass =
+    "flex h-11 items-center gap-2 rounded-[2px] border border-[#1A1714]/25 bg-white px-3 transition focus-within:border-[#BE4A24] focus-within:ring-2 focus-within:ring-[#BE4A24]/20";
+
   return (
     <div className="space-y-5">
-      {" "}
       <div className="grid gap-3">
-        {" "}
         <button
           type="button"
           onClick={() => handleOAuth("oauth_google")}
           disabled={disabled}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-sm border border-white/10 bg-white/[0.04] px-4 text-sm font-medium text-zinc-100 transition hover:border-white/20 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-60"
+          className={oauthClass}
         >
-          {" "}
           {oauthLoading === "oauth_google" ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
-            <span className="text-sm font-semibold" aria-hidden>
-              {" "}
-              G{" "}
+            <span className="font-mono text-sm font-semibold" aria-hidden>
+              G
             </span>
-          )}{" "}
-          Sign in with Google{" "}
-        </button>{" "}
+          )}
+          Continue with Google
+        </button>
         <button
           type="button"
           onClick={() => handleOAuth("oauth_linkedin")}
           disabled={disabled}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-sm border border-white/10 bg-white/[0.04] px-4 text-sm font-medium text-zinc-100 transition hover:border-white/20 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-60"
+          className={oauthClass}
         >
-          {" "}
           {oauthLoading === "oauth_linkedin" ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
-            <span className="text-sm font-semibold" aria-hidden>
-              {" "}
-              in{" "}
+            <span className="font-mono text-sm font-semibold" aria-hidden>
+              in
             </span>
-          )}{" "}
-          Sign in with LinkedIn{" "}
-        </button>{" "}
-      </div>{" "}
+          )}
+          Continue with LinkedIn
+        </button>
+      </div>
+
       <div className="flex items-center gap-3">
-        {" "}
-        <div className="h-px flex-1 bg-white/10" />{" "}
-        <span className="text-xs font-medium text-zinc-400">or</span>{" "}
-        <div className="h-px flex-1 bg-white/10" />{" "}
-      </div>{" "}
+        <div className="h-px flex-1 bg-[#1A1714]/15" />
+        <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#1A1714]/45">
+          or
+        </span>
+        <div className="h-px flex-1 bg-[#1A1714]/15" />
+      </div>
+
       <form className="space-y-4" onSubmit={handlePasswordSignIn}>
-        {" "}
         <label className="block space-y-2">
-          {" "}
-          <span className="text-xs font-medium text-zinc-300">Email</span>{" "}
-          <span className="flex h-11 items-center gap-2 rounded-sm border border-white/10 bg-zinc-950/80 px-3 transition focus-within:border-emerald-300/50 focus-within:ring-2 focus-within:ring-emerald-400/20">
-            {" "}
-            <Mail className="h-4 w-4 text-zinc-500" />{" "}
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#1A1714]/60">
+            Email
+          </span>
+          <span className={fieldClass}>
+            <Mail className="h-4 w-4 text-[#1A1714]/40" />
             <input
               type="email"
               autoComplete="email"
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="min-w-0 flex-1 bg-transparent text-sm text-zinc-50 outline-none placeholder:text-zinc-500"
+              className="min-w-0 flex-1 bg-transparent text-sm text-[#1A1714] outline-none placeholder:text-[#1A1714]/35"
               placeholder="you@example.com"
-            />{" "}
-          </span>{" "}
-        </label>{" "}
+            />
+          </span>
+        </label>
         <label className="block space-y-2">
-          {" "}
-          <span className="text-xs font-medium text-zinc-300">
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#1A1714]/60">
             Password
-          </span>{" "}
-          <span className="flex h-11 items-center gap-2 rounded-sm border border-white/10 bg-zinc-950/80 px-3 transition focus-within:border-emerald-300/50 focus-within:ring-2 focus-within:ring-emerald-400/20">
-            {" "}
-            <LockKeyhole className="h-4 w-4 text-zinc-500" />{" "}
+          </span>
+          <span className={fieldClass}>
+            <LockKeyhole className="h-4 w-4 text-[#1A1714]/40" />
             <input
               type="password"
               autoComplete="current-password"
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="min-w-0 flex-1 bg-transparent text-sm text-zinc-50 outline-none placeholder:text-zinc-500"
+              className="min-w-0 flex-1 bg-transparent text-sm text-[#1A1714] outline-none placeholder:text-[#1A1714]/35"
               placeholder="Enter your password"
-            />{" "}
-          </span>{" "}
-        </label>{" "}
+            />
+          </span>
+        </label>
         {error ? (
-          <div className="rounded-sm border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm leading-5 text-red-100">
-            {" "}
-            {error}{" "}
+          <div className="rounded-[2px] border border-[#BE4A24]/30 bg-[#BE4A24]/8 px-3 py-2 text-sm leading-5 text-[#9A3A1C]">
+            {error}
           </div>
-        ) : null}{" "}
+        ) : null}
         <button
           type="submit"
           disabled={disabled}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-emerald-400 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[2px] bg-[#1A1714] text-sm font-medium text-[#F4F1E8] transition hover:bg-[#BE4A24] disabled:cursor-not-allowed disabled:opacity-55"
         >
-          {" "}
-          {isSubmitting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : null}{" "}
-          Sign in{" "}
-        </button>{" "}
-      </form>{" "}
+          {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          Sign in
+        </button>
+      </form>
     </div>
   );
 }
+
 function readClerkError(error: unknown): string {
   if (isClerkAPIResponseError(error)) {
     return (
