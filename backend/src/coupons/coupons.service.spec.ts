@@ -4,15 +4,24 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { PlatformAdminRole, PlatformAdminStatus, Prisma } from '@prisma/client';
 import { mock, mockDeep, mockReset, DeepMockProxy } from 'jest-mock-extended';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreditsService } from '../credits/credits.service';
 import { CouponsService } from './coupons.service';
+import { type PlatformAdminActor } from '../admin/admin-actor';
 
 const USER = 'user_1';
 const ADMIN = 'user_admin';
+const adminActor: PlatformAdminActor = {
+  adminId: 'adm_1',
+  email: 'admin@karworks.ai',
+  clerkUserId: ADMIN,
+  role: PlatformAdminRole.SUPER_ADMIN,
+  status: PlatformAdminStatus.ACTIVE,
+  source: 'db',
+};
 
 const coupon = (over: Partial<Record<string, unknown>> = {}) => ({
   id: 'c1',
@@ -115,14 +124,23 @@ describe('CouponsService', () => {
         coupon({ code: 'LAUNCH' }) as never,
       );
 
-      const result = await service.create(ADMIN, {
+      const result = await service.create(adminActor, {
         code: 'launch',
         credits: 50,
       });
 
       expect(result.code).toBe('LAUNCH');
+      expect(prisma.coupon.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ createdBy: adminActor.adminId }),
+        }),
+      );
       expect(audit.record).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'coupon.create' }),
+        expect.objectContaining({
+          actorAdminId: adminActor.adminId,
+          actorEmail: adminActor.email,
+          action: 'coupon.create',
+        }),
       );
     });
 
@@ -131,7 +149,7 @@ describe('CouponsService', () => {
         coupon({ code: 'ABCDEFGH2345' }) as never,
       );
 
-      const result = await service.create(ADMIN, { credits: 25 });
+      const result = await service.create(adminActor, { credits: 25 });
 
       const created = (prisma.coupon.create as unknown as jest.Mock).mock
         .calls[0][0].data.code as string;
@@ -143,8 +161,50 @@ describe('CouponsService', () => {
       prisma.coupon.create.mockRejectedValue(p2002());
 
       await expect(
-        service.create(ADMIN, { code: 'DUP', credits: 10 }),
+        service.create(adminActor, { code: 'DUP', credits: 10 }),
       ).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
+  describe('update', () => {
+    it('updates mutable coupon metadata and audits the admin actor', async () => {
+      prisma.coupon.findUnique.mockResolvedValue(coupon() as never);
+      prisma.coupon.update.mockResolvedValue(
+        coupon({ maxRedemptions: 20, active: false }) as never,
+      );
+
+      const result = await service.update(adminActor, 'c1', {
+        maxRedemptions: 20,
+        active: false,
+        note: 'Renewal correction',
+      });
+
+      expect(result.maxRedemptions).toBe(20);
+      expect(prisma.coupon.update).toHaveBeenCalledWith({
+        where: { id: 'c1' },
+        data: expect.objectContaining({
+          maxRedemptions: 20,
+          active: false,
+          note: 'Renewal correction',
+        }),
+      });
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorAdminId: adminActor.adminId,
+          action: 'coupon.update',
+        }),
+      );
+    });
+
+    it('rejects lowering max redemptions below existing redemption count', async () => {
+      prisma.coupon.findUnique.mockResolvedValue(
+        coupon({ redemptionCount: 3 }) as never,
+      );
+
+      await expect(
+        service.update(adminActor, 'c1', { maxRedemptions: 2 }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.coupon.update).not.toHaveBeenCalled();
     });
   });
 
@@ -152,8 +212,24 @@ describe('CouponsService', () => {
     it('404s an unknown coupon', async () => {
       prisma.coupon.findUnique.mockResolvedValue(null);
 
-      await expect(service.deactivate(ADMIN, 'missing')).rejects.toBeInstanceOf(
-        NotFoundException,
+      await expect(
+        service.deactivate(adminActor, 'missing'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('deactivates an existing coupon and audits the admin actor', async () => {
+      prisma.coupon.findUnique.mockResolvedValue(coupon() as never);
+      prisma.coupon.update.mockResolvedValue(
+        coupon({ active: false }) as never,
+      );
+
+      await service.deactivate(adminActor, 'c1');
+
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorAdminId: adminActor.adminId,
+          action: 'coupon.deactivate',
+        }),
       );
     });
   });

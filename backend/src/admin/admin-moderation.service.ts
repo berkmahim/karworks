@@ -2,6 +2,11 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  adminAuditActor,
+  adminReferenceId,
+  type PlatformAdminActor,
+} from './admin-actor';
+import {
   FlaggedInterviewDto,
   ModerationResultDto,
 } from './dto/moderate-interview.dto';
@@ -59,7 +64,7 @@ export class AdminModerationService {
     interviewId: string,
     flagged: boolean,
     reason: string | undefined,
-    actorUserId: string,
+    actor: PlatformAdminActor,
   ): Promise<ModerationResultDto> {
     const existing = await this.prisma.interview.findUnique({
       where: { id: interviewId },
@@ -79,12 +84,12 @@ export class AdminModerationService {
     });
 
     this.logger.log(
-      `Interview ${interviewId} ${flagged ? 'flagged' : 'unflagged'} by ${actorUserId}`,
+      `Interview ${interviewId} ${flagged ? 'flagged' : 'unflagged'} by ${adminReferenceId(actor)}`,
     );
 
     void this.audit.record({
       clerkOrgId: PLATFORM_TENANT,
-      actorUserId,
+      ...adminAuditActor(actor),
       action: flagged ? 'admin.moderation.flag' : 'admin.moderation.unflag',
       targetType: 'Interview',
       targetId: interviewId,

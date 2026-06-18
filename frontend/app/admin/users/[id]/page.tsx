@@ -54,6 +54,11 @@ export default async function AdminUserDetailPage({ params }: PageProps) {
         items={[
           { label: "Role", value: user.role, detail: "Current platform role." },
           {
+            label: "Status",
+            value: user.status,
+            detail: user.suspensionReason ?? "Product account access state.",
+          },
+          {
             label: "Credits",
             value: user.creditBalance,
             detail: "Cached balance backed by the append-only credit ledger.",
@@ -62,11 +67,6 @@ export default async function AdminUserDetailPage({ params }: PageProps) {
             label: "Interviews",
             value: user.interviewCount,
             detail: "Interview records tied to this platform user.",
-          },
-          {
-            label: "Jobs",
-            value: user.jobPostingCount,
-            detail: "Recruiter job postings created by this account.",
           },
         ]}
       />{" "}
@@ -124,11 +124,8 @@ export default async function AdminUserDetailPage({ params }: PageProps) {
         <div className="overflow-x-auto">
           {" "}
           <table className="w-full min-w-[720px] border-collapse text-sm">
-            
             <thead>
-              
               <tr className="border-b border-border text-left text-[11px] font-medium uppercase text-muted-foreground">
-                
                 <th className="px-5 py-3">Amount</th>
                 <th className="px-5 py-3">Reason</th>
                 <th className="px-5 py-3">Balance</th>
@@ -136,10 +133,8 @@ export default async function AdminUserDetailPage({ params }: PageProps) {
               </tr>
             </thead>
             <tbody>
-              
               {user.recentCreditTransactions.map((txn) => (
                 <tr key={txn.id} className="border-b border-border">
-                  
                   <td className="px-5 py-4 font-mono tabular-nums">
                     {" "}
                     {txn.amount}{" "}
@@ -157,7 +152,6 @@ export default async function AdminUserDetailPage({ params }: PageProps) {
               ))}
               {user.recentCreditTransactions.length === 0 ? (
                 <tr>
-                  
                   <td
                     colSpan={4}
                     className="px-5 py-10 text-center text-muted-foreground"

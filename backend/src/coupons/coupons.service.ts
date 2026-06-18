@@ -14,7 +14,13 @@ import {
   CouponResponseDto,
   CreateCouponDto,
   RedeemResultDto,
+  UpdateCouponDto,
 } from './dto/coupon.dto';
+import {
+  adminAuditActor,
+  adminReferenceId,
+  type PlatformAdminActor,
+} from '../admin/admin-actor';
 
 // base32 without ambiguous chars (no 0/O/1/I). 32 divides 256 evenly ⇒ no
 // modulo bias when mapping random bytes.
@@ -109,7 +115,7 @@ export class CouponsService {
   }
 
   async create(
-    adminUserId: string,
+    actor: PlatformAdminActor,
     dto: CreateCouponDto,
   ): Promise<CouponResponseDto> {
     const data = (code: string): Prisma.CouponCreateInput => ({
@@ -118,7 +124,7 @@ export class CouponsService {
       maxRedemptions: dto.maxRedemptions ?? null,
       expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
       note: dto.note ?? null,
-      createdBy: adminUserId,
+      createdBy: adminReferenceId(actor),
     });
 
     let coupon: Coupon;
@@ -143,7 +149,7 @@ export class CouponsService {
 
     void this.audit.record({
       clerkOrgId: PLATFORM_TENANT,
-      actorUserId: adminUserId,
+      ...adminAuditActor(actor),
       action: 'coupon.create',
       targetType: 'Coupon',
       targetId: coupon.id,
@@ -160,7 +166,7 @@ export class CouponsService {
   }
 
   async deactivate(
-    adminUserId: string,
+    actor: PlatformAdminActor,
     id: string,
   ): Promise<CouponResponseDto> {
     const existing = await this.prisma.coupon.findUnique({ where: { id } });
@@ -173,10 +179,55 @@ export class CouponsService {
     });
     void this.audit.record({
       clerkOrgId: PLATFORM_TENANT,
-      actorUserId: adminUserId,
+      ...adminAuditActor(actor),
       action: 'coupon.deactivate',
       targetType: 'Coupon',
       targetId: id,
+    });
+    return this.toDto(coupon);
+  }
+
+  async update(
+    actor: PlatformAdminActor,
+    id: string,
+    dto: UpdateCouponDto,
+  ): Promise<CouponResponseDto> {
+    const existing = await this.prisma.coupon.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException('Coupon not found');
+    }
+    if (
+      dto.maxRedemptions !== undefined &&
+      dto.maxRedemptions < existing.redemptionCount
+    ) {
+      throw new BadRequestException(
+        'maxRedemptions cannot be lower than the current redemption count',
+      );
+    }
+    const coupon = await this.prisma.coupon.update({
+      where: { id },
+      data: {
+        ...(dto.maxRedemptions !== undefined
+          ? { maxRedemptions: dto.maxRedemptions }
+          : {}),
+        ...(dto.expiresAt !== undefined
+          ? { expiresAt: new Date(dto.expiresAt) }
+          : {}),
+        ...(dto.note !== undefined ? { note: dto.note.trim() || null } : {}),
+        ...(dto.active !== undefined ? { active: dto.active } : {}),
+      },
+    });
+    void this.audit.record({
+      clerkOrgId: PLATFORM_TENANT,
+      ...adminAuditActor(actor),
+      action: 'coupon.update',
+      targetType: 'Coupon',
+      targetId: id,
+      metadata: {
+        maxRedemptions: coupon.maxRedemptions,
+        expiresAt: coupon.expiresAt?.toISOString() ?? null,
+        active: coupon.active,
+      },
     });
     return this.toDto(coupon);
   }

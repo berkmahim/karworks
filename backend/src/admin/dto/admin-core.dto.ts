@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { CreditTxnReason, UserRole } from '@prisma/client';
+import {
+  CreditTxnReason,
+  OrganizationAccountStatus,
+  TranscriptVisibility,
+  UserAccountStatus,
+  UserRole,
+} from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsEnum,
@@ -52,6 +58,12 @@ export class AdminUserRowDto {
 
   @ApiProperty({ enum: UserRole })
   role: UserRole;
+
+  @ApiProperty({ enum: UserAccountStatus })
+  status: UserAccountStatus;
+
+  @ApiPropertyOptional({ nullable: true })
+  suspensionReason: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   anonymizedAt: Date | null;
@@ -168,6 +180,25 @@ export class AdminAdjustCreditsResponseDto {
   balance: number;
 }
 
+export class AdminUpdateUserStatusDto {
+  @ApiProperty({
+    enum: UserAccountStatus,
+    description:
+      'ACTIVE restores access. SUSPENDED blocks user-facing authenticated APIs.',
+  })
+  @IsEnum(UserAccountStatus)
+  status: UserAccountStatus;
+
+  @ApiPropertyOptional({
+    description: 'Internal reason stored when suspending the product user.',
+    maxLength: 500,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
+
 export class AdminOrgRowDto {
   @ApiProperty({ example: 'org_2abc123' })
   clerkOrgId: string;
@@ -186,6 +217,21 @@ export class AdminOrgRowDto {
 
   @ApiPropertyOptional({ nullable: true, example: 365 })
   retentionDays: number | null;
+
+  @ApiProperty({ enum: TranscriptVisibility })
+  transcriptVisibility: TranscriptVisibility;
+
+  @ApiProperty()
+  exportEnabled: boolean;
+
+  @ApiProperty()
+  requireScorecard: boolean;
+
+  @ApiProperty({ enum: OrganizationAccountStatus })
+  status: OrganizationAccountStatus;
+
+  @ApiPropertyOptional({ nullable: true })
+  suspensionReason: string | null;
 }
 
 export class AdminOrgMemberDto {

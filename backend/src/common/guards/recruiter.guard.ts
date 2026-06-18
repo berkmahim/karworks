@@ -5,7 +5,10 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import {
+  OrganizationAccountStatus,
+  UserRole,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthenticatedRequest } from '../types/authenticated-request';
 
@@ -51,6 +54,14 @@ export class RecruiterGuard implements CanActivate {
       throw new ForbiddenException(
         'Select or create an organization before managing job postings',
       );
+    }
+
+    const settings = await this.prisma.recruiterOrgSettings.findUnique({
+      where: { clerkOrgId: req.auth.orgId },
+      select: { status: true },
+    });
+    if (settings?.status === OrganizationAccountStatus.SUSPENDED) {
+      throw new ForbiddenException('This organization has been suspended');
     }
 
     return true;

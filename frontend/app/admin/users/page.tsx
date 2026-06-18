@@ -43,6 +43,9 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
   const recruiters = data.rows.filter(
     (user) => user.role === "RECRUITER",
   ).length;
+  const suspended = data.rows.filter(
+    (user) => user.status === "SUSPENDED",
+  ).length;
   return (
     <div className="flex flex-col gap-8">
       {" "}
@@ -78,9 +81,9 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
               "Candidate accounts with no completed interview evidence yet.",
           },
           {
-            label: "Disparate-impact ratio",
-            value: "N/A",
-            detail: "Not collected here; no demographic proxy is inferred.",
+            label: "Suspended",
+            value: suspended,
+            detail: "Accounts paused by platform administrators.",
           },
           {
             label: "Recruiter seats",
@@ -119,13 +122,11 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
       <section className="overflow-x-auto border-y border-border">
         {" "}
         <table className="w-full min-w-[920px] border-collapse text-sm">
-          
           <thead>
-            
             <tr className="border-b border-border text-left text-[11px] font-medium uppercase text-muted-foreground">
-              
               <th className="px-5 py-3">User</th>
               <th className="px-5 py-3">Role</th>
+              <th className="px-5 py-3">Status</th>
               <th className="px-5 py-3">Credits</th>
               <th className="px-5 py-3">Interviews</th>
               <th className="px-5 py-3">Jobs</th>
@@ -134,10 +135,8 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
             </tr>
           </thead>
           <tbody>
-            
             {data.rows.map((user) => (
               <tr key={user.id} className="border-b border-border">
-                
                 <td className="px-5 py-4">
                   {" "}
                   <p className="font-medium text-foreground">
@@ -151,6 +150,10 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
                 <td className="px-5 py-4 font-mono text-xs uppercase">
                   {" "}
                   {user.role}{" "}
+                </td>
+                <td className="px-5 py-4 font-mono text-xs uppercase">
+                  {" "}
+                  {user.status}{" "}
                 </td>
                 <td className="px-5 py-4 tabular-nums">
                   {" "}
@@ -181,9 +184,8 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
             ))}
             {data.rows.length === 0 ? (
               <tr>
-                
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="px-5 py-12 text-center text-muted-foreground"
                 >
                   {" "}
@@ -216,7 +218,6 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
             disabled={data.page >= totalPages}
             asChild
           >
-            
             <Link
               href={`/admin/users?search=${encodeURIComponent(search)}&role=${role ?? ""}&page=${data.page + 1}`}
             >

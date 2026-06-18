@@ -8,16 +8,26 @@ import {
   CreditTxnReason,
   CreditTransaction,
   InterviewStatus,
+  OrganizationAccountStatus,
   PlatformAdmin,
   PlatformAdminRole,
+  PlatformAdminStatus,
   Prisma,
   RecruiterOrgSettings,
+  TranscriptVisibility,
   User,
+  UserAccountStatus,
   UserRole,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AdminAuthService } from './admin-auth.service';
+import { AdminClerkService } from './admin-clerk.service';
+import {
+  adminAuditActor,
+  adminReferenceId,
+  type PlatformAdminActor,
+} from './admin-actor';
 import { CreditsService } from '../credits/credits.service';
 import { ListAuditLogDto } from '../audit/dto/list-audit-log.dto';
 import {
@@ -42,6 +52,7 @@ import {
   AdminUserListResponseDto,
   AdminUserRowDto,
   AdminListUsersQueryDto,
+  AdminUpdateUserStatusDto,
 } from './dto/admin-core.dto';
 
 const PLATFORM_TENANT = 'platform';
@@ -59,14 +70,17 @@ export class AdminService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly adminAuth: AdminAuthService,
+    private readonly adminClerk: AdminClerkService,
     private readonly credits: CreditsService,
   ) {}
 
-  getMe(
-    clerkUserId: string,
-    admin: { role: PlatformAdminRole; source: 'db' | 'env' },
-  ): AdminMeResponseDto {
-    return { clerkUserId, role: admin.role, source: admin.source };
+  getMe(admin: PlatformAdminActor): AdminMeResponseDto {
+    return {
+      adminId: admin.adminId,
+      email: admin.email,
+      role: admin.role,
+      source: admin.source,
+    };
   }
 
   async overview(): Promise<AdminOverviewResponseDto> {
@@ -114,7 +128,7 @@ export class AdminService {
     const rows = await this.prisma.platformAdmin.findMany({
       orderBy: [{ role: 'asc' }, { updatedAt: 'desc' }],
     });
-    const dbIds = new Set(rows.map((row) => row.clerkUserId));
+    const dbIds = new Set(rows.map((row) => row.clerkUserId).filter(Boolean));
     const dbAdmins = rows.map((row) => this.toResponse(row, 'db'));
     // Surface break-glass env admins (read-only) so operators see the full
     // access list. Env ids are blocked from getting a DB row at create time,
@@ -127,8 +141,15 @@ export class AdminService {
         clerkUserId,
         source: 'env' as const,
         role: PlatformAdminRole.SUPER_ADMIN,
+        status: PlatformAdminStatus.ACTIVE,
         email: null,
-        createdBy: null,
+        authLinked: true,
+        invitationId: null,
+        invitationSentAt: null,
+        invitationAcceptedAt: null,
+        suspensionReason: null,
+        createdByAdminId: null,
+        updatedByAdminId: null,
         createdAt: null,
         updatedAt: null,
       }));
@@ -136,88 +157,112 @@ export class AdminService {
   }
 
   async createAdmin(
-    actorUserId: string,
+    actor: PlatformAdminActor,
     dto: CreatePlatformAdminDto,
   ): Promise<PlatformAdminResponseDto> {
-    const clerkUserId = dto.clerkUserId.trim();
-    // An env-bootstrap admin is already a SUPER_ADMIN via ADMIN_USER_IDS; a DB
-    // row would be silently shadowed by the env check in the resolver.
-    if (this.adminAuth.isEnvAdmin(clerkUserId)) {
-      throw new ConflictException(
-        'That user is a bootstrap admin managed via ADMIN_USER_IDS.',
-      );
+    const email = this.adminClerk.normalizeEmail(dto.email);
+    const existing = await this.prisma.platformAdmin.findUnique({
+      where: { email },
+    });
+    if (existing) {
+      throw new ConflictException('That email is already on the admin roster');
     }
+    const invitation = await this.adminClerk.createApplicationInvitation({
+      email,
+      role: dto.role,
+      notify: dto.notify ?? true,
+    });
     try {
       const row = await this.prisma.platformAdmin.create({
         data: {
-          clerkUserId,
           role: dto.role,
-          email: dto.email?.trim() ?? null,
-          createdBy: actorUserId,
+          status: PlatformAdminStatus.INVITED,
+          email,
+          invitationId: invitation.id,
+          invitationSentAt: new Date(),
+          createdByAdminId: adminReferenceId(actor),
+          updatedByAdminId: adminReferenceId(actor),
         },
       });
       void this.audit.record({
         clerkOrgId: PLATFORM_TENANT,
-        actorUserId,
+        ...adminAuditActor(actor),
         action: 'admin.roster.create',
         targetType: 'PlatformAdmin',
-        targetId: row.clerkUserId,
+        targetId: row.id,
         metadata: { role: row.role, email: row.email },
       });
       return this.toResponse(row);
     } catch (error) {
       if (this.isPrismaCode(error, 'P2002')) {
-        throw new ConflictException('That Clerk user is already an admin');
+        throw new ConflictException(
+          'That email is already on the admin roster',
+        );
       }
       throw error;
     }
   }
 
   async updateAdmin(
-    clerkUserId: string,
-    actorUserId: string,
+    adminId: string,
+    actor: PlatformAdminActor,
     dto: UpdatePlatformAdminDto,
   ): Promise<PlatformAdminResponseDto> {
-    const existing = await this.getOwnedOrThrow(clerkUserId);
+    const existing = await this.getOwnedOrThrow(adminId);
     // Block demoting away the last super admin (lockout protection).
     if (
-      dto.role !== undefined &&
-      dto.role !== PlatformAdminRole.SUPER_ADMIN &&
+      this.removesActiveSuperAdmin(existing, dto) &&
       existing.role === PlatformAdminRole.SUPER_ADMIN
     ) {
-      await this.assertNotLastSuperAdmin(clerkUserId);
+      await this.assertNotLastSuperAdmin(adminId);
     }
     const data: Prisma.PlatformAdminUpdateInput = {};
     if (dto.role !== undefined) data.role = dto.role;
-    if (dto.email !== undefined) data.email = dto.email?.trim() || null;
+    if (dto.email !== undefined) {
+      data.email = dto.email ? this.adminClerk.normalizeEmail(dto.email) : null;
+    }
+    if (dto.status !== undefined) {
+      data.status = dto.status;
+      if (dto.status === PlatformAdminStatus.SUSPENDED) {
+        data.suspendedAt = new Date();
+        data.suspensionReason = dto.suspensionReason?.trim() || null;
+      } else if (existing.status === PlatformAdminStatus.SUSPENDED) {
+        data.suspendedAt = null;
+        data.suspensionReason = null;
+      }
+    }
+    data.updatedByAdminId = adminReferenceId(actor);
 
     const row = await this.prisma.platformAdmin.update({
-      where: { clerkUserId },
+      where: { id: adminId },
       data,
     });
     void this.audit.record({
       clerkOrgId: PLATFORM_TENANT,
-      actorUserId,
+      ...adminAuditActor(actor),
       action: 'admin.roster.update',
       targetType: 'PlatformAdmin',
-      targetId: row.clerkUserId,
+      targetId: row.id,
       metadata: data as Prisma.InputJsonObject,
     });
     return this.toResponse(row);
   }
 
-  async removeAdmin(clerkUserId: string, actorUserId: string): Promise<void> {
-    const row = await this.getOwnedOrThrow(clerkUserId);
-    if (row.role === PlatformAdminRole.SUPER_ADMIN) {
-      await this.assertNotLastSuperAdmin(clerkUserId);
+  async removeAdmin(adminId: string, actor: PlatformAdminActor): Promise<void> {
+    const row = await this.getOwnedOrThrow(adminId);
+    if (
+      row.role === PlatformAdminRole.SUPER_ADMIN &&
+      row.status === PlatformAdminStatus.ACTIVE
+    ) {
+      await this.assertNotLastSuperAdmin(adminId);
     }
-    await this.prisma.platformAdmin.delete({ where: { clerkUserId } });
+    await this.prisma.platformAdmin.delete({ where: { id: adminId } });
     void this.audit.record({
       clerkOrgId: PLATFORM_TENANT,
-      actorUserId,
+      ...adminAuditActor(actor),
       action: 'admin.roster.delete',
       targetType: 'PlatformAdmin',
-      targetId: row.clerkUserId,
+      targetId: row.id,
       metadata: { role: row.role, email: row.email },
     });
   }
@@ -296,32 +341,34 @@ export class AdminService {
 
   async adjustUserCredits(
     userId: string,
-    actorUserId: string,
+    actor: PlatformAdminActor,
     dto: AdminAdjustCreditsDto,
   ): Promise<AdminAdjustCreditsResponseDto> {
     await this.assertUserExists(userId);
     const metadata = {
       note: dto.note?.trim() || null,
-      actorUserId,
+      actorAdminId: actor.adminId,
+      actorEmail: actor.email,
     };
+    const actorRef = adminReferenceId(actor);
     const balance =
       dto.amount > 0
         ? await this.credits.grant(userId, dto.amount, {
             reason: CreditTxnReason.ADMIN_ADJUSTMENT,
             referenceType: 'platform-admin',
-            referenceId: actorUserId,
+            referenceId: actorRef,
             metadata,
           })
         : await this.credits.spend(userId, Math.abs(dto.amount), {
             reason: CreditTxnReason.ADMIN_ADJUSTMENT,
             referenceType: 'platform-admin',
-            referenceId: actorUserId,
+            referenceId: actorRef,
             metadata,
           });
 
     void this.audit.record({
       clerkOrgId: PLATFORM_TENANT,
-      actorUserId,
+      ...adminAuditActor(actor),
       action: 'admin.credits.adjust',
       targetType: 'User',
       targetId: userId,
@@ -337,17 +384,47 @@ export class AdminService {
   async updateUserRole(
     userId: string,
     role: UserRole,
-    actorUserId: string,
+    actor: PlatformAdminActor,
   ): Promise<AdminUserDetailDto> {
     await this.assertUserExists(userId);
     await this.prisma.user.update({ where: { id: userId }, data: { role } });
     void this.audit.record({
       clerkOrgId: PLATFORM_TENANT,
-      actorUserId,
+      ...adminAuditActor(actor),
       action: 'admin.user.role.update',
       targetType: 'User',
       targetId: userId,
       metadata: { role },
+    });
+    return this.getUserDetail(userId);
+  }
+
+  async updateUserStatus(
+    userId: string,
+    actor: PlatformAdminActor,
+    dto: AdminUpdateUserStatusDto,
+  ): Promise<AdminUserDetailDto> {
+    await this.assertUserExists(userId);
+    const suspending = dto.status === UserAccountStatus.SUSPENDED;
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        status: dto.status,
+        suspendedAt: suspending ? new Date() : null,
+        suspensionReason: suspending ? dto.reason?.trim() || null : null,
+        suspendedByAdminId: suspending ? adminReferenceId(actor) : null,
+      },
+    });
+    void this.audit.record({
+      clerkOrgId: PLATFORM_TENANT,
+      ...adminAuditActor(actor),
+      action: 'admin.user.status.update',
+      targetType: 'User',
+      targetId: userId,
+      metadata: {
+        status: dto.status,
+        reason: suspending ? dto.reason?.trim() || null : null,
+      },
     });
     return this.getUserDetail(userId);
   }
@@ -427,7 +504,8 @@ export class AdminService {
         (row): AuditLogRowDto => ({
           id: row.id,
           actorUserId: row.actorUserId,
-          actorEmail: null,
+          actorAdminId: row.actorAdminId,
+          actorEmail: row.actorEmail,
           action: row.action,
           targetType: row.targetType,
           targetId: row.targetId,
@@ -503,6 +581,8 @@ export class AdminService {
       id: row.id,
       email: row.email,
       role: row.role,
+      status: row.status,
+      suspensionReason: row.suspensionReason,
       anonymizedAt: row.anonymizedAt,
       creditBalance: row.creditAccount?.balance ?? 0,
       interviewCount: row._count.interviews,
@@ -563,6 +643,12 @@ export class AdminService {
       jobPostingCount,
       seatLimit: settings?.seatLimit ?? null,
       retentionDays: settings?.retentionDays ?? null,
+      transcriptVisibility:
+        settings?.transcriptVisibility ?? TranscriptVisibility.RECRUITERS,
+      exportEnabled: settings?.exportEnabled ?? true,
+      requireScorecard: settings?.requireScorecard ?? false,
+      status: settings?.status ?? OrganizationAccountStatus.ACTIVE,
+      suspensionReason: settings?.suspensionReason ?? null,
     };
   }
 
@@ -581,9 +667,9 @@ export class AdminService {
     );
   }
 
-  private async getOwnedOrThrow(clerkUserId: string): Promise<PlatformAdmin> {
+  private async getOwnedOrThrow(adminId: string): Promise<PlatformAdmin> {
     const row = await this.prisma.platformAdmin.findUnique({
-      where: { clerkUserId },
+      where: { id: adminId },
     });
     if (!row) {
       throw new NotFoundException('Platform admin not found');
@@ -596,14 +682,13 @@ export class AdminService {
    * `ADMIN_USER_IDS` bootstrap exists (those are always SUPER_ADMIN); otherwise
    * at least one OTHER DB super admin must remain.
    */
-  private async assertNotLastSuperAdmin(
-    excludeClerkUserId: string,
-  ): Promise<void> {
+  private async assertNotLastSuperAdmin(excludeAdminId: string): Promise<void> {
     if (this.adminAuth.envAdminIds().length > 0) return;
     const otherSuperAdmins = await this.prisma.platformAdmin.count({
       where: {
         role: PlatformAdminRole.SUPER_ADMIN,
-        NOT: { clerkUserId: excludeClerkUserId },
+        status: PlatformAdminStatus.ACTIVE,
+        NOT: { id: excludeAdminId },
       },
     });
     if (otherSuperAdmins === 0) {
@@ -612,6 +697,22 @@ export class AdminService {
           'admin first, or set ADMIN_USER_IDS.',
       );
     }
+  }
+
+  private removesActiveSuperAdmin(
+    existing: PlatformAdmin,
+    dto: UpdatePlatformAdminDto,
+  ): boolean {
+    if (
+      existing.role !== PlatformAdminRole.SUPER_ADMIN ||
+      existing.status !== PlatformAdminStatus.ACTIVE
+    ) {
+      return false;
+    }
+    return (
+      (dto.role !== undefined && dto.role !== PlatformAdminRole.SUPER_ADMIN) ||
+      dto.status === PlatformAdminStatus.SUSPENDED
+    );
   }
 
   private toResponse(
@@ -623,8 +724,15 @@ export class AdminService {
       clerkUserId: row.clerkUserId,
       source,
       role: row.role,
+      status: row.status,
       email: row.email,
-      createdBy: row.createdBy,
+      authLinked: Boolean(row.clerkUserId),
+      invitationId: row.invitationId,
+      invitationSentAt: row.invitationSentAt,
+      invitationAcceptedAt: row.invitationAcceptedAt,
+      suspensionReason: row.suspensionReason,
+      createdByAdminId: row.createdByAdminId,
+      updatedByAdminId: row.updatedByAdminId,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };

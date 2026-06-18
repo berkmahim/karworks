@@ -22,6 +22,7 @@ import { AdminRolesGuard } from '../common/guards/admin-roles.guard';
 import { AdminRoles } from '../common/guards/admin-roles.decorator';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { AuditService } from '../audit/audit.service';
+import { adminAuditActor, adminReferenceId } from './admin-actor';
 import { PlatformSettingsService } from './platform-settings.service';
 import {
   PlatformSettingViewDto,
@@ -65,10 +66,14 @@ export class AdminSettingsController {
     if (!this.settings.isKnownKey(key)) {
       throw new BadRequestException(`Unknown setting key: ${key}`);
     }
-    const view = await this.settings.set(key, dto.value, req.auth.sub);
+    const view = await this.settings.set(
+      key,
+      dto.value,
+      adminReferenceId(req.admin!),
+    );
     void this.audit.record({
       clerkOrgId: 'platform',
-      actorUserId: req.auth.sub,
+      ...adminAuditActor(req.admin!),
       action: 'admin.settings.update',
       targetType: 'PlatformSetting',
       targetId: key,

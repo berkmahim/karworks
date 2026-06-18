@@ -7,6 +7,7 @@ import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { GdprService } from './gdpr.service';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
+import { PrismaService } from '../prisma/prisma.service';
 import { UserResponseDto } from './dto/user-response.dto';
 import {
   AnonymizeAccountResponseDto,
@@ -36,6 +37,10 @@ describe('UsersController (authorization)', () => {
       providers: [
         { provide: UsersService, useValue: service },
         { provide: GdprService, useValue: gdpr },
+        {
+          provide: PrismaService,
+          useValue: { user: { findUnique: jest.fn() } },
+        },
       ],
     }).compile();
     controller = moduleRef.get(UsersController);

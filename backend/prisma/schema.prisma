@@ -19,9 +19,65 @@ enum UserRole {
   RECRUITER
 }
 
+enum UserAccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
 enum PlatformAdminRole {
   SUPER_ADMIN
   SUPPORT
+  OPERATIONS
+  SALES
+}
+
+enum PlatformAdminStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum OrganizationAccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum EnterpriseAccountStatus {
+  LEAD
+  QUALIFIED
+  PROPOSAL
+  CONTRACTING
+  ONBOARDING
+  ACTIVE
+  PAUSED
+  CLOSED_LOST
+  CHURNED
+}
+
+enum EnterpriseTaskStatus {
+  OPEN
+  IN_PROGRESS
+  DONE
+  BLOCKED
+}
+
+enum EnterpriseApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum EnterpriseActivityType {
+  NOTE
+  STATUS_CHANGE
+  TASK_CREATE
+  TASK_UPDATE
+  APPROVAL_CREATE
+  APPROVAL_DECISION
+  ORG_LINKED
+  CONFIG_APPLIED
+  OWNER_ASSIGNED
 }
 
 enum InterviewStatus {
@@ -262,11 +318,18 @@ enum InterviewDifficulty {
 /// Stores all platform users. The `id` field maps directly to Clerk's userId
 /// so we never generate our own user IDs — Clerk is the source of truth.
 model User {
-  id        String   @id // Clerk userId (e.g. "user_2abc...")
-  email     String   @unique
-  role      UserRole @default(CANDIDATE)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id        String            @id // Clerk userId (e.g. "user_2abc...")
+  email     String            @unique
+  role      UserRole          @default(CANDIDATE)
+  status    UserAccountStatus @default(ACTIVE)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  /// Platform-admin suspension controls. Product users remain in Clerk, but a
+  /// suspended local row is denied access to user-facing APIs by ClerkAuthGuard.
+  suspendedAt        DateTime?
+  suspensionReason   String?   @db.Text
+  suspendedByAdminId String?
 
   /// GDPR soft-delete marker. Set by the self-service "delete my account"
   /// flow (see GdprService.anonymizeAccount). When non-null the row's PII
@@ -328,15 +391,26 @@ model User {
 /// Platform-operator roster. Separate from User.role because a platform admin
 /// can also be a candidate or recruiter in the product itself.
 model PlatformAdmin {
-  id          String            @id @default(uuid())
-  clerkUserId String            @unique
-  role        PlatformAdminRole @default(SUPPORT)
-  email       String?
-  createdBy   String?
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  id                   String              @id @default(uuid())
+  /// Nullable because new admins are invited by email first. The first
+  /// successful Clerk login links this row to the verified Clerk user id.
+  clerkUserId          String?             @unique
+  role                 PlatformAdminRole   @default(SUPPORT)
+  status               PlatformAdminStatus @default(ACTIVE)
+  email                String?             @unique
+  invitationId         String?
+  invitationSentAt     DateTime?
+  invitationAcceptedAt DateTime?
+  suspendedAt          DateTime?
+  suspensionReason     String?             @db.Text
+  createdByAdminId     String?
+  updatedByAdminId     String?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
 
   @@index([role])
+  @@index([status])
+  @@index([email])
 }
 
 /// Platform-wide typed key/value settings. Environment variables remain the
@@ -404,52 +478,58 @@ model Project {
 /// authored the posting (for attribution), but isolation is by org, not by
 /// individual recruiter.
 model JobPosting {
-  id                String              @id @default(uuid())
+  id                   String              @id @default(uuid())
   /// Clerk Organization id — the tenant boundary. All recruiter-side reads
   /// filter on this so company data stays isolated.
-  clerkOrgId        String
+  clerkOrgId           String
   /// Clerk userId of the recruiter who created the posting (FK to User).
-  createdByUserId   String
-  title             String
+  createdByUserId      String
+  title                String
   /// Candidate-facing hiring company label. Kept on the posting so public
   /// directory cards do not depend on Clerk organization name resolution.
-  companyName       String?
+  companyName          String?
   /// Candidate-facing role location. Free text so recruiters can write
   /// city/country/region labels without us owning a geography taxonomy.
-  location          String?
+  location             String?
   /// Candidate-facing workplace expectation for filtering public postings.
-  workMode          JobWorkMode?
+  workMode             JobWorkMode?
   /// Recruiter-authored searchable role keywords, technologies, and skills.
-  skills            String[]            @default([])
+  skills               String[]            @default([])
   /// Free-text job description. Propagated to every interview stage's
   /// dynamic variables (the agent prompt reads the first ~1500 chars).
-  description       String              @db.Text
+  description          String              @db.Text
   /// Seniority bar applied to every configured stage.
-  seniority         InterviewDifficulty
+  seniority            InterviewDifficulty
   /// Which interview stages the candidate runs, in flow order. A subset of
   /// { HR, TECHNICAL, LIVE_CODING } chosen by the recruiter per posting.
-  stages            InterviewCategory[]
+  stages               InterviewCategory[]
   /// Optional discipline/specialization hints for the TECHNICAL stage's
   /// plan generator. Null = let the generator infer from the JD.
-  discipline        Discipline?
-  specialization    Specialization?
+  discipline           Discipline?
+  specialization       Specialization?
   /// Preferred programming language for the LIVE_CODING stage editor.
-  codingLanguage    String?
+  codingLanguage       String?
   /// Spoken language for the voice stages (HR + Technical).
-  language          String?
+  language             String?
   /// PUBLIC postings appear in the candidate job directory. PRIVATE postings
   /// are only startable by candidate emails on JobInvitation.
-  visibility        JobVisibility       @default(PUBLIC)
-  status            String              @default("ACTIVE") // ACTIVE | CLOSED | DRAFT
+  visibility           JobVisibility       @default(PUBLIC)
+  status               String              @default("ACTIVE") // ACTIVE | CLOSED | DRAFT
+  /// Platform-operator hard stop. Unlike recruiter close/reopen, this is an
+  /// admin lock that prevents public starts until an operator clears it.
+  adminLocked          Boolean             @default(false)
+  adminLockReason      String?             @db.Text
+  adminLockedByAdminId String?
+  adminLockedAt        DateTime?
   /// Null means no expiry. Expired ACTIVE postings remain stored as ACTIVE
   /// but are treated as closed by `isJobOpen` on public reads and start gates.
-  expiresAt         DateTime?
+  expiresAt            DateTime?
   /// Enterprise scorecard rubric authored by the recruiter. Stored as
   /// structured JSON so v1 can version the contract without adding a table per
   /// competency; backend DTO validation controls the accepted shape.
-  scorecardTemplate Json?
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime            @updatedAt
+  scorecardTemplate    Json?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
 
   // Relations
   recruiter               User                     @relation("RecruiterJobPostings", fields: [createdByUserId], references: [id])
@@ -506,15 +586,19 @@ model RecruiterCommunication {
 }
 
 model RecruiterOrgSettings {
-  clerkOrgId           String               @id
-  retentionDays        Int                  @default(365)
-  transcriptVisibility TranscriptVisibility @default(RECRUITERS)
-  exportEnabled        Boolean              @default(true)
-  requireScorecard     Boolean              @default(false)
+  clerkOrgId           String                    @id
+  status               OrganizationAccountStatus @default(ACTIVE)
+  suspendedAt          DateTime?
+  suspensionReason     String?                   @db.Text
+  suspendedByAdminId   String?
+  retentionDays        Int                       @default(365)
+  transcriptVisibility TranscriptVisibility      @default(RECRUITERS)
+  exportEnabled        Boolean                   @default(true)
+  requireScorecard     Boolean                   @default(false)
   seatLimit            Int?
   updatedByUserId      String?
-  updatedAt            DateTime             @updatedAt
-  createdAt            DateTime             @default(now())
+  updatedAt            DateTime                  @updatedAt
+  createdAt            DateTime                  @default(now())
 }
 
 model OrgMember {
@@ -1364,17 +1448,106 @@ model RecruiterCandidateCollaborationItem {
 }
 
 model AuditLog {
-  id          String   @id @default(uuid())
-  clerkOrgId  String
-  actorUserId String
-  action      String
-  targetType  String
-  targetId    String
-  metadata    Json?
-  createdAt   DateTime @default(now())
+  id           String   @id @default(uuid())
+  clerkOrgId   String
+  actorUserId  String
+  actorAdminId String?
+  actorEmail   String?
+  action       String
+  targetType   String
+  targetId     String
+  metadata     Json?
+  createdAt    DateTime @default(now())
 
   @@index([clerkOrgId, createdAt])
   @@index([clerkOrgId, targetType, targetId])
+  @@index([actorAdminId, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Enterprise sales + onboarding workflow
+// ─────────────────────────────────────────────────────────────────────────────
+
+model EnterpriseAccount {
+  id                          String                  @id @default(uuid())
+  companyName                 String
+  status                      EnterpriseAccountStatus @default(LEAD)
+  ownerAdminId                String?
+  clerkOrgId                  String?                 @unique
+  primaryContactEmail         String?
+  primaryContactName          String?
+  notes                       String?                 @db.Text
+  desiredSeatLimit            Int?
+  desiredRetentionDays        Int?
+  desiredTranscriptVisibility TranscriptVisibility?
+  desiredExportEnabled        Boolean?
+  desiredRequireScorecard     Boolean?
+  desiredConfig               Json?
+  createdByAdminId            String?
+  updatedByAdminId            String?
+  createdAt                   DateTime                @default(now())
+  updatedAt                   DateTime                @updatedAt
+
+  tasks      EnterpriseTask[]
+  approvals  EnterpriseApproval[]
+  activities EnterpriseActivity[]
+
+  @@index([status, updatedAt])
+  @@index([ownerAdminId, updatedAt])
+  @@index([companyName])
+}
+
+model EnterpriseTask {
+  id                String               @id @default(uuid())
+  accountId         String
+  title             String
+  description       String?              @db.Text
+  status            EnterpriseTaskStatus @default(OPEN)
+  assignedToAdminId String?
+  dueAt             DateTime?
+  completedAt       DateTime?
+  createdByAdminId  String?
+  updatedByAdminId  String?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  account EnterpriseAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, status])
+  @@index([assignedToAdminId, status])
+}
+
+model EnterpriseApproval {
+  id                 String                   @id @default(uuid())
+  accountId          String
+  title              String
+  description        String?                  @db.Text
+  status             EnterpriseApprovalStatus @default(PENDING)
+  requestedByAdminId String?
+  decidedByAdminId   String?
+  decisionNote       String?                  @db.Text
+  decidedAt          DateTime?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  account EnterpriseAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, status])
+}
+
+model EnterpriseActivity {
+  id           String                 @id @default(uuid())
+  accountId    String
+  actorAdminId String?
+  actorEmail   String?
+  type         EnterpriseActivityType
+  message      String                 @db.Text
+  metadata     Json?
+  createdAt    DateTime               @default(now())
+
+  account EnterpriseAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
 }
 
 /// An in-app notification addressed to a single candidate. Powers the

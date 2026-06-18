@@ -1,10 +1,15 @@
 import { NotFoundException } from '@nestjs/common';
-import { EvaluationStatus } from '@prisma/client';
+import {
+  EvaluationStatus,
+  PlatformAdminRole,
+  PlatformAdminStatus,
+} from '@prisma/client';
 import { DeepMockProxy, mockDeep, mockReset } from 'jest-mock-extended';
 import { AuditService } from '../audit/audit.service';
 import { EvaluationQueueService } from '../interviews/evaluation-queue.service';
 import { InterviewsService } from '../interviews/interviews.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { type PlatformAdminActor } from './admin-actor';
 import { AdminSystemService } from './admin-system.service';
 
 describe('AdminSystemService', () => {
@@ -22,6 +27,14 @@ describe('AdminSystemService', () => {
       .mockResolvedValue({ status: EvaluationStatus.QUEUED, error: null }),
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const actor: PlatformAdminActor = {
+    adminId: 'adm_1',
+    email: 'admin@karworks.ai',
+    clerkUserId: 'user_admin',
+    role: PlatformAdminRole.SUPER_ADMIN,
+    status: PlatformAdminStatus.ACTIVE,
+    source: 'db',
+  };
 
   beforeEach(() => {
     prisma = mockDeep<PrismaService>();
@@ -86,7 +99,7 @@ describe('AdminSystemService', () => {
       prisma.interview.findUnique.mockResolvedValue(null);
 
       await expect(
-        service.requeueEvaluation('missing', 'admin_1'),
+        service.requeueEvaluation('missing', actor),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(interviews.enqueueEvaluation).not.toHaveBeenCalled();
     });
@@ -98,7 +111,7 @@ describe('AdminSystemService', () => {
         conversationId: 'conv_1',
       } as never);
 
-      const result = await service.requeueEvaluation('iv1', 'admin_1');
+      const result = await service.requeueEvaluation('iv1', actor);
 
       expect(interviews.enqueueEvaluation).toHaveBeenCalledWith(
         'iv1',
@@ -109,7 +122,9 @@ describe('AdminSystemService', () => {
         expect.objectContaining({
           action: 'admin.system.requeue_evaluation',
           targetId: 'iv1',
-          actorUserId: 'admin_1',
+          actorUserId: `admin:${actor.adminId}`,
+          actorAdminId: actor.adminId,
+          actorEmail: actor.email,
         }),
       );
       expect(result).toEqual({

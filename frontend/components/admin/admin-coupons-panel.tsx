@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   createAdminCoupon,
   deactivateAdminCoupon,
+  updateAdminCoupon,
   type AdminCoupon,
   type AdminMe,
 } from "@/lib/api";
@@ -85,6 +86,34 @@ export function AdminCouponsPanel({
       setBusy(false);
     }
   }
+  async function onUpdate(
+    event: React.FormEvent<HTMLFormElement>,
+    coupon: AdminCoupon,
+  ) {
+    event.preventDefault();
+    if (!canWrite) return;
+    setBusy(true);
+    setMessage(null);
+    const form = new FormData(event.currentTarget);
+    const maxRedemptions = String(form.get("maxRedemptions") ?? "").trim();
+    const note = String(form.get("note") ?? "").trim();
+    try {
+      const token = await requireToken();
+      await updateAdminCoupon(token, coupon.id, {
+        maxRedemptions: maxRedemptions ? Number(maxRedemptions) : null,
+        note: note || null,
+        active: form.get("active") === "true",
+      });
+      setMessage("Coupon updated.");
+      router.refresh();
+    } catch (err) {
+      setMessage(
+        err instanceof Error ? err.message : "Could not update coupon.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
       {" "}
@@ -102,22 +131,20 @@ export function AdminCouponsPanel({
         <CardContent className="p-0">
           {" "}
           <Table>
-            
             <TableHeader>
-              
               <TableRow>
-                
-                <TableHead>Code</TableHead><TableHead>Credits</TableHead>
-                <TableHead>Redeemed</TableHead><TableHead>Status</TableHead>
+                <TableHead>Code</TableHead>
+                <TableHead>Credits</TableHead>
+                <TableHead>Redeemed</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead>Note</TableHead>
+                <TableHead>Limit</TableHead>
                 <TableHead className="text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              
               {coupons.map((coupon) => (
                 <TableRow key={coupon.id}>
-                  
                   <TableCell className="font-mono text-xs">
                     {" "}
                     {coupon.code}{" "}
@@ -130,29 +157,69 @@ export function AdminCouponsPanel({
                       ? ` / ${coupon.maxRedemptions}`
                       : ""}{" "}
                   </TableCell>
-                  <TableCell>{coupon.active ? "Active" : "Inactive"}</TableCell>
-                  <TableCell className="max-w-[260px] truncate text-muted-foreground">
-                    {" "}
-                    {coupon.note ?? "—"}{" "}
+                  <TableCell>
+                    <select
+                      name="active"
+                      form={`coupon-${coupon.id}`}
+                      defaultValue={String(coupon.active)}
+                      disabled={!canWrite || busy}
+                      className="h-9 rounded-sm border border-input bg-background/70 px-2.5 text-sm text-foreground"
+                    >
+                      <option value="true">Active</option>
+                      <option value="false">Inactive</option>
+                    </select>
+                  </TableCell>
+                  <TableCell className="max-w-[260px]">
+                    <form
+                      id={`coupon-${coupon.id}`}
+                      onSubmit={(event) => void onUpdate(event, coupon)}
+                    >
+                      <Input
+                        name="note"
+                        defaultValue={coupon.note ?? ""}
+                        disabled={!canWrite || busy}
+                        placeholder="Internal note"
+                      />
+                    </form>
+                  </TableCell>
+                  <TableCell>
+                    <Input
+                      name="maxRedemptions"
+                      form={`coupon-${coupon.id}`}
+                      type="number"
+                      min={coupon.redemptionCount}
+                      defaultValue={coupon.maxRedemptions ?? ""}
+                      disabled={!canWrite || busy}
+                      className="w-28"
+                    />
                   </TableCell>
                   <TableCell className="text-right">
-                    {" "}
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      disabled={!canWrite || busy || !coupon.active}
-                      onClick={() => void onDeactivate(coupon.id)}
-                    >
-                      {" "}
-                      <XCircle className="h-4 w-4" /> Disable</Button>{" "}
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="submit"
+                        form={`coupon-${coupon.id}`}
+                        variant="outline"
+                        size="sm"
+                        disabled={!canWrite || busy}
+                      >
+                        Save
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        disabled={!canWrite || busy || !coupon.active}
+                        onClick={() => void onDeactivate(coupon.id)}
+                      >
+                        <XCircle className="h-4 w-4" /> Disable
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
               {coupons.length === 0 ? (
                 <TableRow>
-                  
                   <TableCell
-                    colSpan={6}
+                    colSpan={7}
                     className="py-12 text-center text-muted-foreground"
                   >
                     {" "}
@@ -235,7 +302,8 @@ export function AdminCouponsPanel({
               disabled={!canWrite || busy}
             >
               {" "}
-              {canWrite ? "Create coupon" : "SUPER_ADMIN required"}</Button>{" "}
+              {canWrite ? "Create coupon" : "SUPER_ADMIN required"}
+            </Button>{" "}
           </form>{" "}
         </CardContent>{" "}
       </Card>{" "}

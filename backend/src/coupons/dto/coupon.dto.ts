@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsInt,
   IsISO8601,
+  IsBoolean,
   IsOptional,
   IsPositive,
   IsString,
@@ -67,6 +68,38 @@ export class CreateCouponDto {
   @IsString()
   @MaxLength(280)
   note?: string;
+}
+
+export class UpdateCouponDto {
+  @ApiPropertyOptional({
+    description:
+      'Total redemptions allowed across all users. Must be >= current redemptions.',
+    example: 250,
+  })
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  maxRedemptions?: number;
+
+  @ApiPropertyOptional({
+    description: 'ISO expiry timestamp. Null/omit leaves the current value.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  expiresAt?: string;
+
+  @ApiPropertyOptional({ description: 'Internal note (campaign name, etc.).' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(280)
+  note?: string;
+
+  @ApiPropertyOptional({
+    description: 'Activate or deactivate the coupon.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
 }
 
 export class CouponResponseDto {

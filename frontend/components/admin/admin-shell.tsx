@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
 import {
   Activity,
+  BriefcaseBusiness,
   Building2,
   FileClock,
   Flag,
@@ -29,6 +30,12 @@ const NAV_ITEMS = [
     href: "/admin/orgs",
     match: "/admin/orgs",
     icon: Building2,
+  },
+  {
+    label: "Enterprise",
+    href: "/admin/enterprise",
+    match: "/admin/enterprise",
+    icon: BriefcaseBusiness,
   },
   {
     label: "Credits & coupons",

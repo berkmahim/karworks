@@ -1,17 +1,29 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { PlatformAdminRole } from '@prisma/client';
 import {
+  PlatformAdminRole,
+  PlatformAdminStatus,
+} from '@prisma/client';
+import {
+  IsBoolean,
   IsEmail,
   IsEnum,
   IsOptional,
   IsString,
   MaxLength,
-  MinLength,
 } from 'class-validator';
 
 export class AdminMeResponseDto {
-  @ApiProperty({ example: 'user_2abc123' })
-  clerkUserId: string;
+  @ApiProperty({
+    nullable: true,
+    description: 'PlatformAdmin row id. Null for env break-glass admins.',
+  })
+  adminId: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Operator email from the admin roster when known.',
+  })
+  email: string | null;
 
   @ApiProperty({ enum: PlatformAdminRole, example: PlatformAdminRole.SUPPORT })
   role: PlatformAdminRole;
@@ -33,8 +45,13 @@ export class PlatformAdminResponseDto {
   })
   id: string | null;
 
-  @ApiProperty({ example: 'user_2abc123' })
-  clerkUserId: string;
+  @ApiPropertyOptional({
+    example: 'user_2abc123',
+    nullable: true,
+    description:
+      'Linked Clerk user id. Null until an invited admin signs in with the invited email.',
+  })
+  clerkUserId: string | null;
 
   @ApiProperty({
     enum: ['db', 'env'],
@@ -46,11 +63,32 @@ export class PlatformAdminResponseDto {
   @ApiProperty({ enum: PlatformAdminRole })
   role: PlatformAdminRole;
 
+  @ApiProperty({ enum: PlatformAdminStatus })
+  status: PlatformAdminStatus;
+
   @ApiPropertyOptional({ example: 'operator@karworks.ai', nullable: true })
   email: string | null;
 
-  @ApiPropertyOptional({ example: 'user_super_admin', nullable: true })
-  createdBy: string | null;
+  @ApiProperty({ example: true })
+  authLinked: boolean;
+
+  @ApiPropertyOptional({ nullable: true })
+  invitationId: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  invitationSentAt: Date | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  invitationAcceptedAt: Date | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  suspensionReason: string | null;
+
+  @ApiPropertyOptional({ example: '5f7f4d61-533f-42bc-9417-447981efc21b', nullable: true })
+  createdByAdminId: string | null;
+
+  @ApiPropertyOptional({ example: '5f7f4d61-533f-42bc-9417-447981efc21b', nullable: true })
+  updatedByAdminId: string | null;
 
   @ApiProperty({ nullable: true })
   createdAt: Date | null;
@@ -61,15 +99,14 @@ export class PlatformAdminResponseDto {
 
 export class CreatePlatformAdminDto {
   @ApiProperty({
-    description: 'Clerk user id to grant platform-admin access to.',
-    example: 'user_2abc123',
-    minLength: 6,
-    maxLength: 120,
+    description:
+      'Operator email to invite. The admin row is linked to Clerk on first login with this verified email.',
+    example: 'support@karworks.ai',
+    maxLength: 255,
   })
-  @IsString()
-  @MinLength(6)
-  @MaxLength(120)
-  clerkUserId: string;
+  @IsEmail()
+  @MaxLength(255)
+  email: string;
 
   @ApiProperty({
     enum: PlatformAdminRole,
@@ -80,14 +117,12 @@ export class CreatePlatformAdminDto {
   role: PlatformAdminRole;
 
   @ApiPropertyOptional({
-    description: 'Optional operator email for the admin roster.',
-    example: 'support@karworks.ai',
-    maxLength: 255,
+    description: 'Send a Clerk invitation email immediately. Defaults to true.',
+    default: true,
   })
   @IsOptional()
-  @IsEmail()
-  @MaxLength(255)
-  email?: string;
+  @IsBoolean()
+  notify?: boolean;
 }
 
 export class UpdatePlatformAdminDto {
@@ -100,7 +135,7 @@ export class UpdatePlatformAdminDto {
   role?: PlatformAdminRole;
 
   @ApiPropertyOptional({
-    description: 'Optional operator email for the admin roster.',
+    description: 'Operator email for the admin roster.',
     nullable: true,
     maxLength: 255,
   })
@@ -108,6 +143,23 @@ export class UpdatePlatformAdminDto {
   @IsEmail()
   @MaxLength(255)
   email?: string | null;
+
+  @ApiPropertyOptional({
+    enum: PlatformAdminStatus,
+    description: 'Set to SUSPENDED to revoke access without deleting history.',
+  })
+  @IsOptional()
+  @IsEnum(PlatformAdminStatus)
+  status?: PlatformAdminStatus;
+
+  @ApiPropertyOptional({
+    description: 'Internal reason required when suspending an admin.',
+    maxLength: 500,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  suspensionReason?: string;
 }
 
 export class AdminOverviewResponseDto {

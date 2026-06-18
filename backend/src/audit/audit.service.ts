@@ -21,6 +21,8 @@ export class AuditService {
   async record(input: {
     clerkOrgId: string;
     actorUserId: string;
+    actorAdminId?: string;
+    actorEmail?: string;
     action: string;
     targetType: string;
     targetId: string;
@@ -31,6 +33,8 @@ export class AuditService {
         data: {
           clerkOrgId: input.clerkOrgId,
           actorUserId: input.actorUserId,
+          actorAdminId: input.actorAdminId ?? null,
+          actorEmail: input.actorEmail ?? null,
           action: input.action,
           targetType: input.targetType,
           targetId: input.targetId,
@@ -132,7 +136,9 @@ export class AuditService {
       'createdAt',
       'action',
       'actorUserId',
+      'actorAdminId',
       'actorEmail',
+      'resolvedOrgActorEmail',
       'targetType',
       'targetId',
       'metadata',
@@ -144,6 +150,8 @@ export class AuditService {
           row.createdAt.toISOString(),
           row.action,
           row.actorUserId,
+          row.actorAdminId ?? '',
+          row.actorEmail ?? '',
           actorEmails.get(row.actorUserId) ?? '',
           row.targetType,
           row.targetId,
@@ -207,6 +215,8 @@ export class AuditService {
     row: {
       id: string;
       actorUserId: string;
+      actorAdminId: string | null;
+      actorEmail: string | null;
       action: string;
       targetType: string;
       targetId: string;
@@ -218,12 +228,13 @@ export class AuditService {
     return {
       id: row.id,
       actorUserId: row.actorUserId,
-      actorEmail: actorEmails.get(row.actorUserId) ?? null,
+      actorEmail: row.actorEmail ?? actorEmails.get(row.actorUserId) ?? null,
       action: row.action,
       targetType: row.targetType,
       targetId: row.targetId,
       metadata: row.metadata,
       createdAt: row.createdAt,
+      actorAdminId: row.actorAdminId,
     };
   }
 

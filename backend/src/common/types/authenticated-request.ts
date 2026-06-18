@@ -1,5 +1,8 @@
 import { Request } from 'express';
-import { PlatformAdminRole } from '@prisma/client';
+import {
+  PlatformAdminRole,
+  PlatformAdminStatus,
+} from '@prisma/client';
 
 /**
  * Extends the Express Request with the Clerk JWT payload attached by
@@ -29,8 +32,16 @@ export interface AuthenticatedRequest extends Request {
     orgRole?: string;
   };
   admin?: {
+    /** PlatformAdmin row id. Null for env break-glass admins. */
+    adminId: string | null;
+    /** Operator email when known. Null for env break-glass admins. */
+    email: string | null;
+    /** Clerk user id linked to this admin session. */
+    clerkUserId: string;
     /** Platform-admin role resolved from DB or ADMIN_USER_IDS. */
     role: PlatformAdminRole;
+    /** Admin account status. Env admins are treated as ACTIVE. */
+    status: PlatformAdminStatus;
     /** Whether access came from the persistent roster or env break-glass list. */
     source: 'db' | 'env';
   };

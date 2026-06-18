@@ -16,6 +16,7 @@ import {
   JobPosting,
   JobVisibility,
   JobWorkMode,
+  OrganizationAccountStatus,
   Prisma,
   RecruiterCandidateCollaborationItem,
   RecruiterCommunication,
@@ -129,6 +130,7 @@ type CandidateInvitationWithJob = JobInvitation & {
     | 'stages'
     | 'status'
     | 'expiresAt'
+    | 'adminLocked'
   >;
 };
 
@@ -359,6 +361,7 @@ export class JobsService {
     const where: Prisma.JobPostingWhereInput = {
       visibility: JobVisibility.PUBLIC,
       status: 'ACTIVE',
+      adminLocked: false,
       OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
       ...(query.workMode ? { workMode: query.workMode } : {}),
       ...(location
@@ -515,6 +518,7 @@ export class JobsService {
             stages: true,
             status: true,
             expiresAt: true,
+            adminLocked: true,
           },
         },
       },
@@ -536,6 +540,7 @@ export class JobsService {
     if (!isJobOpen(job)) {
       throw new ForbiddenException('This job posting has expired or is closed');
     }
+    await this.assertOrganizationAcceptingCandidates(job.clerkOrgId);
     if (job.visibility === JobVisibility.PUBLIC) {
       return { job, invitation: null };
     }
@@ -1418,6 +1423,20 @@ export class JobsService {
       throw new NotFoundException('Job posting not found');
     }
     return job;
+  }
+
+  private async assertOrganizationAcceptingCandidates(
+    clerkOrgId: string,
+  ): Promise<void> {
+    const settings = await this.prisma.recruiterOrgSettings.findUnique({
+      where: { clerkOrgId },
+      select: { status: true },
+    });
+    if (settings?.status === OrganizationAccountStatus.SUSPENDED) {
+      throw new ForbiddenException(
+        'This organization is not accepting candidates right now',
+      );
+    }
   }
 
   private async getFlowForOrgOrThrow(

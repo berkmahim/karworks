@@ -40,23 +40,21 @@ export default async function AdminOrganizationsPage() {
         <CardContent className="p-0">
           {" "}
           <Table>
-            
             <TableHeader>
-              
               <TableRow>
-                
                 <TableHead>Organization</TableHead>
-                <TableHead>Members</TableHead><TableHead>Admins</TableHead>
-                <TableHead>Jobs</TableHead><TableHead>Seat limit</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Members</TableHead>
+                <TableHead>Admins</TableHead>
+                <TableHead>Jobs</TableHead>
+                <TableHead>Seat limit</TableHead>
                 <TableHead>Retention</TableHead>
                 <TableHead className="text-right">Open</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              
               {orgs.map((org) => (
                 <TableRow key={org.clerkOrgId}>
-                  
                   <TableCell>
                     {" "}
                     <div className="flex items-center gap-3">
@@ -69,6 +67,9 @@ export default async function AdminOrganizationsPage() {
                         {org.clerkOrgId}
                       </span>{" "}
                     </div>{" "}
+                  </TableCell>
+                  <TableCell className="font-mono text-xs uppercase">
+                    {org.status}
                   </TableCell>
                   <TableCell>{org.memberCount}</TableCell>
                   <TableCell>{org.orgAdminCount}</TableCell>
@@ -93,9 +94,8 @@ export default async function AdminOrganizationsPage() {
               ))}
               {orgs.length === 0 ? (
                 <TableRow>
-                  
                   <TableCell
-                    colSpan={7}
+                    colSpan={8}
                     className="py-12 text-center text-muted-foreground"
                   >
                     {" "}

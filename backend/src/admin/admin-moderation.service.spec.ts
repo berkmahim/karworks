@@ -1,13 +1,23 @@
 import { NotFoundException } from '@nestjs/common';
+import { PlatformAdminRole, PlatformAdminStatus } from '@prisma/client';
 import { DeepMockProxy, mockDeep, mockReset } from 'jest-mock-extended';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { type PlatformAdminActor } from './admin-actor';
 import { AdminModerationService } from './admin-moderation.service';
 
 describe('AdminModerationService', () => {
   let service: AdminModerationService;
   let prisma: DeepMockProxy<PrismaService>;
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const actor: PlatformAdminActor = {
+    adminId: 'adm_1',
+    email: 'admin@karworks.ai',
+    clerkUserId: 'user_admin',
+    role: PlatformAdminRole.SUPER_ADMIN,
+    status: PlatformAdminStatus.ACTIVE,
+    source: 'db',
+  };
 
   beforeEach(() => {
     prisma = mockDeep<PrismaService>();
@@ -26,7 +36,7 @@ describe('AdminModerationService', () => {
     prisma.interview.findUnique.mockResolvedValue(null);
 
     await expect(
-      service.setFlag('missing', true, 'reason', 'admin_1'),
+      service.setFlag('missing', true, 'reason', actor),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.interview.update).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
@@ -40,12 +50,7 @@ describe('AdminModerationService', () => {
       flagReason: 'multiple faces',
     } as never);
 
-    const result = await service.setFlag(
-      'iv1',
-      true,
-      'multiple faces',
-      'admin_1',
-    );
+    const result = await service.setFlag('iv1', true, 'multiple faces', actor);
 
     expect(prisma.interview.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -58,7 +63,9 @@ describe('AdminModerationService', () => {
         action: 'admin.moderation.flag',
         targetType: 'Interview',
         targetId: 'iv1',
-        actorUserId: 'admin_1',
+        actorUserId: `admin:${actor.adminId}`,
+        actorAdminId: actor.adminId,
+        actorEmail: actor.email,
       }),
     );
     expect(result).toEqual({
@@ -76,7 +83,7 @@ describe('AdminModerationService', () => {
       flagReason: null,
     } as never);
 
-    await service.setFlag('iv1', false, 'ignored when unflagging', 'admin_1');
+    await service.setFlag('iv1', false, 'ignored when unflagging', actor);
 
     expect(prisma.interview.update).toHaveBeenCalledWith(
       expect.objectContaining({

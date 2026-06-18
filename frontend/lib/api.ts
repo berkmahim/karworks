@@ -4245,8 +4245,8 @@ export async function fetchRecruiterRadarComparison(
 export interface AuditLogRow {
   id: string;
   actorUserId: string;
-  /** Resolved from local OrgMember snapshot; null for the synthetic
-   * `system` actor or members whose webhook hasn't landed yet. */
+  actorAdminId: string | null;
+  /** Platform-admin actor email or resolved OrgMember email when available. */
   actorEmail: string | null;
   action: string;
   targetType: string;
@@ -4997,21 +4997,62 @@ export async function deleteAuthoredEnglishMcqQuestion(
 // PLATFORM ADMIN
 // ───────────────────────────────────────────────────────────────────────────
 
-export type PlatformAdminRole = "SUPER_ADMIN" | "SUPPORT";
+export type PlatformAdminRole =
+  | "SUPER_ADMIN"
+  | "SUPPORT"
+  | "OPERATIONS"
+  | "SALES";
+export type PlatformAdminStatus = "INVITED" | "ACTIVE" | "SUSPENDED";
+export type UserAccountStatus = "ACTIVE" | "SUSPENDED";
+export type OrganizationAccountStatus = "ACTIVE" | "SUSPENDED";
+export type EnterpriseAccountStatus =
+  | "LEAD"
+  | "QUALIFIED"
+  | "PROPOSAL"
+  | "CONTRACTING"
+  | "ONBOARDING"
+  | "ACTIVE"
+  | "PAUSED"
+  | "CLOSED_LOST"
+  | "CHURNED";
+export type EnterpriseTaskStatus = "OPEN" | "IN_PROGRESS" | "DONE" | "BLOCKED";
+export type EnterpriseApprovalStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "REJECTED"
+  | "CANCELLED";
+export type EnterpriseActivityType =
+  | "NOTE"
+  | "STATUS_CHANGE"
+  | "TASK_CREATE"
+  | "TASK_UPDATE"
+  | "APPROVAL_CREATE"
+  | "APPROVAL_DECISION"
+  | "ORG_LINKED"
+  | "CONFIG_APPLIED"
+  | "OWNER_ASSIGNED";
 
 export interface AdminMe {
-  clerkUserId: string;
+  adminId: string | null;
+  email: string | null;
   role: PlatformAdminRole;
   source: "db" | "env";
 }
 
 export interface PlatformAdminUser {
   id: string | null;
-  clerkUserId: string;
+  clerkUserId: string | null;
   source: "db" | "env";
   role: PlatformAdminRole;
+  status: PlatformAdminStatus;
   email: string | null;
-  createdBy: string | null;
+  authLinked: boolean;
+  invitationId: string | null;
+  invitationSentAt: string | null;
+  invitationAcceptedAt: string | null;
+  suspensionReason: string | null;
+  createdByAdminId: string | null;
+  updatedByAdminId: string | null;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -5030,14 +5071,16 @@ export interface AdminOverview {
 }
 
 export interface CreatePlatformAdminInput {
-  clerkUserId: string;
+  email: string;
   role: PlatformAdminRole;
-  email?: string;
+  notify?: boolean;
 }
 
 export interface UpdatePlatformAdminInput {
   role?: PlatformAdminRole;
   email?: string | null;
+  status?: PlatformAdminStatus;
+  suspensionReason?: string | null;
 }
 
 /** Returns the current admin context. Null means the caller is not an admin. */
@@ -5107,11 +5150,11 @@ export async function createPlatformAdmin(
 
 export async function updatePlatformAdmin(
   token: string,
-  clerkUserId: string,
+  adminId: string,
   input: UpdatePlatformAdminInput,
 ): Promise<PlatformAdminUser> {
   const res = await fetch(
-    `${BACKEND_URL}/admin/admins/${encodeURIComponent(clerkUserId)}`,
+    `${BACKEND_URL}/admin/admins/${encodeURIComponent(adminId)}`,
     {
       method: "PATCH",
       headers: {
@@ -5130,10 +5173,10 @@ export async function updatePlatformAdmin(
 
 export async function deletePlatformAdmin(
   token: string,
-  clerkUserId: string,
+  adminId: string,
 ): Promise<void> {
   const res = await fetch(
-    `${BACKEND_URL}/admin/admins/${encodeURIComponent(clerkUserId)}`,
+    `${BACKEND_URL}/admin/admins/${encodeURIComponent(adminId)}`,
     {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
@@ -5149,6 +5192,8 @@ export interface AdminUserRow {
   id: string;
   email: string;
   role: PlatformUserRole;
+  status: UserAccountStatus;
+  suspensionReason: string | null;
   anonymizedAt: string | null;
   creditBalance: number;
   interviewCount: number;
@@ -5269,6 +5314,29 @@ export async function updateAdminUserRole(
   return (await res.json()) as AdminUserDetail;
 }
 
+export async function updateAdminUserStatus(
+  token: string,
+  userId: string,
+  input: { status: UserAccountStatus; reason?: string },
+): Promise<AdminUserDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/users/${encodeURIComponent(userId)}/status`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update user status (${res.status}): ${body}`);
+  }
+  return (await res.json()) as AdminUserDetail;
+}
+
 export async function adjustAdminUserCredits(
   token: string,
   userId: string,
@@ -5294,11 +5362,16 @@ export async function adjustAdminUserCredits(
 
 export interface AdminOrgRow {
   clerkOrgId: string;
+  status: OrganizationAccountStatus;
+  suspensionReason: string | null;
   memberCount: number;
   orgAdminCount: number;
   jobPostingCount: number;
   seatLimit: number | null;
   retentionDays: number | null;
+  transcriptVisibility: TranscriptVisibility;
+  exportEnabled: boolean;
+  requireScorecard: boolean;
 }
 
 export interface AdminOrgMember {
@@ -5343,6 +5416,51 @@ export async function fetchAdminOrg(
   } catch {
     return null;
   }
+}
+
+export interface UpdateAdminOrgSettingsInput {
+  status?: OrganizationAccountStatus;
+  suspensionReason?: string;
+  retentionDays?: number;
+  transcriptVisibility?: TranscriptVisibility;
+  exportEnabled?: boolean;
+  requireScorecard?: boolean;
+  seatLimit?: number | null;
+}
+
+export interface AdminOrgSettingsResponse {
+  clerkOrgId: string;
+  status: OrganizationAccountStatus;
+  suspensionReason: string | null;
+  retentionDays: number;
+  transcriptVisibility: TranscriptVisibility;
+  exportEnabled: boolean;
+  requireScorecard: boolean;
+  seatLimit: number | null;
+  seatsUsed: number;
+}
+
+export async function updateAdminOrgSettings(
+  token: string,
+  clerkOrgId: string,
+  input: UpdateAdminOrgSettingsInput,
+): Promise<AdminOrgSettingsResponse> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/orgs/${encodeURIComponent(clerkOrgId)}/settings`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update org settings (${res.status}): ${body}`);
+  }
+  return (await res.json()) as AdminOrgSettingsResponse;
 }
 
 export async function fetchPlatformAudit(
@@ -5431,6 +5549,13 @@ export interface CreateAdminCouponInput {
   note?: string;
 }
 
+export interface UpdateAdminCouponInput {
+  maxRedemptions?: number | null;
+  expiresAt?: string | null;
+  note?: string | null;
+  active?: boolean;
+}
+
 export async function fetchAdminCoupons(token: string): Promise<AdminCoupon[]> {
   try {
     const res = await fetch(`${BACKEND_URL}/admin/coupons`, {
@@ -5476,6 +5601,616 @@ export async function deactivateAdminCoupon(
     throw new Error(`Could not deactivate coupon (${res.status}): ${body}`);
   }
   return (await res.json()) as AdminCoupon;
+}
+
+export async function updateAdminCoupon(
+  token: string,
+  id: string,
+  input: UpdateAdminCouponInput,
+): Promise<AdminCoupon> {
+  const res = await fetch(`${BACKEND_URL}/admin/coupons/${id}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update coupon (${res.status}): ${body}`);
+  }
+  return (await res.json()) as AdminCoupon;
+}
+
+// ── Admin: platform operations ─────────────────────────────────────────────
+
+export interface AdminCandidateStage {
+  category: InterviewCategory;
+  status: InterviewStatus;
+  score: number | null;
+  interviewId: string | null;
+}
+
+export interface AdminCandidateRow {
+  sequentialInterviewId: string;
+  candidateId: string;
+  candidateEmail: string;
+  clerkOrgId: string | null;
+  jobId: string | null;
+  jobTitle: string | null;
+  status: SequentialInterviewStatus;
+  overallScore: number | null;
+  pipelineStatus: CandidatePipelineStatus;
+  note: string | null;
+  stages: AdminCandidateStage[];
+  startedAt: string;
+  completedAt: string | null;
+}
+
+export interface AdminCandidateDetail extends AdminCandidateRow {
+  targetRole: string | null;
+}
+
+export interface AdminCandidateListPage {
+  rows: AdminCandidateRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminCandidateQuery {
+  search?: string;
+  clerkOrgId?: string;
+  jobId?: string;
+  pipelineStatus?: CandidatePipelineStatus;
+  page?: number;
+  pageSize?: number;
+}
+
+const EMPTY_ADMIN_CANDIDATES: AdminCandidateListPage = {
+  rows: [],
+  total: 0,
+  page: 1,
+  pageSize: 25,
+};
+
+function buildAdminCandidateQuery(query: AdminCandidateQuery): string {
+  const params = new URLSearchParams();
+  if (query.search) params.set("search", query.search);
+  if (query.clerkOrgId) params.set("clerkOrgId", query.clerkOrgId);
+  if (query.jobId) params.set("jobId", query.jobId);
+  if (query.pipelineStatus) {
+    params.set("pipelineStatus", query.pipelineStatus);
+  }
+  if (query.page) params.set("page", String(query.page));
+  if (query.pageSize) params.set("pageSize", String(query.pageSize));
+  return params.size > 0 ? `?${params.toString()}` : "";
+}
+
+export async function fetchAdminCandidates(
+  token: string,
+  query: AdminCandidateQuery = {},
+): Promise<AdminCandidateListPage> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/admin/candidates${buildAdminCandidateQuery(query)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return EMPTY_ADMIN_CANDIDATES;
+    return (await res.json()) as AdminCandidateListPage;
+  } catch {
+    return EMPTY_ADMIN_CANDIDATES;
+  }
+}
+
+export async function fetchAdminCandidate(
+  token: string,
+  id: string,
+): Promise<AdminCandidateDetail | null> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/admin/candidates/${encodeURIComponent(id)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as AdminCandidateDetail;
+  } catch {
+    return null;
+  }
+}
+
+export async function updateAdminCandidateReview(
+  token: string,
+  id: string,
+  input: { pipelineStatus?: CandidatePipelineStatus; note?: string | null },
+): Promise<AdminCandidateDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/candidates/${encodeURIComponent(id)}/review`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not update candidate review (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as AdminCandidateDetail;
+}
+
+export interface AdminRecruiterRow {
+  userId: string;
+  email: string;
+  status: UserAccountStatus;
+  orgIds: string[];
+  jobPostingCount: number;
+  createdAt: string;
+}
+
+export interface AdminRecruiterListPage {
+  rows: AdminRecruiterRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminRecruiterQuery {
+  search?: string;
+  clerkOrgId?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+const EMPTY_ADMIN_RECRUITERS: AdminRecruiterListPage = {
+  rows: [],
+  total: 0,
+  page: 1,
+  pageSize: 25,
+};
+
+function buildAdminRecruiterQuery(query: AdminRecruiterQuery): string {
+  const params = new URLSearchParams();
+  if (query.search) params.set("search", query.search);
+  if (query.clerkOrgId) params.set("clerkOrgId", query.clerkOrgId);
+  if (query.page) params.set("page", String(query.page));
+  if (query.pageSize) params.set("pageSize", String(query.pageSize));
+  return params.size > 0 ? `?${params.toString()}` : "";
+}
+
+export async function fetchAdminRecruiters(
+  token: string,
+  query: AdminRecruiterQuery = {},
+): Promise<AdminRecruiterListPage> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/admin/recruiters${buildAdminRecruiterQuery(query)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return EMPTY_ADMIN_RECRUITERS;
+    return (await res.json()) as AdminRecruiterListPage;
+  } catch {
+    return EMPTY_ADMIN_RECRUITERS;
+  }
+}
+
+export interface AdminJobStatusResponse {
+  id: string;
+  status: "ACTIVE" | "CLOSED" | "DRAFT";
+  adminLocked: boolean;
+  adminLockReason: string | null;
+  visibility: JobVisibility;
+  workMode: JobWorkMode | null;
+}
+
+export async function updateAdminJobStatus(
+  token: string,
+  jobId: string,
+  input: {
+    status?: "ACTIVE" | "CLOSED" | "DRAFT";
+    adminLocked?: boolean;
+    reason?: string;
+  },
+): Promise<AdminJobStatusResponse> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/jobs/${encodeURIComponent(jobId)}/status`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update job status (${res.status}): ${body}`);
+  }
+  return (await res.json()) as AdminJobStatusResponse;
+}
+
+// ── Admin: enterprise workflow ─────────────────────────────────────────────
+
+export interface EnterpriseAccount {
+  id: string;
+  companyName: string;
+  status: EnterpriseAccountStatus;
+  ownerAdminId: string | null;
+  clerkOrgId: string | null;
+  primaryContactEmail: string | null;
+  primaryContactName: string | null;
+  notes: string | null;
+  desiredSeatLimit: number | null;
+  desiredRetentionDays: number | null;
+  desiredTranscriptVisibility: TranscriptVisibility | null;
+  desiredExportEnabled: boolean | null;
+  desiredRequireScorecard: boolean | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EnterpriseTask {
+  id: string;
+  title: string;
+  description: string | null;
+  status: EnterpriseTaskStatus;
+  assignedToAdminId: string | null;
+  dueAt: string | null;
+  completedAt: string | null;
+}
+
+export interface EnterpriseApproval {
+  id: string;
+  title: string;
+  description: string | null;
+  status: EnterpriseApprovalStatus;
+  requestedByAdminId: string | null;
+  decidedByAdminId: string | null;
+  decisionNote: string | null;
+  decidedAt: string | null;
+}
+
+export interface EnterpriseActivity {
+  id: string;
+  actorAdminId: string | null;
+  actorEmail: string | null;
+  type: EnterpriseActivityType;
+  message: string;
+  metadata: unknown;
+  createdAt: string;
+}
+
+export interface EnterpriseAccountDetail extends EnterpriseAccount {
+  tasks: EnterpriseTask[];
+  approvals: EnterpriseApproval[];
+  activities: EnterpriseActivity[];
+}
+
+export interface EnterpriseAccountListPage {
+  rows: EnterpriseAccount[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface EnterpriseAccountQuery {
+  status?: EnterpriseAccountStatus;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface EnterpriseAccountInput {
+  companyName?: string;
+  status?: EnterpriseAccountStatus;
+  ownerAdminId?: string | null;
+  clerkOrgId?: string | null;
+  primaryContactEmail?: string | null;
+  primaryContactName?: string | null;
+  notes?: string | null;
+  desiredSeatLimit?: number | null;
+  desiredRetentionDays?: number | null;
+  desiredTranscriptVisibility?: TranscriptVisibility | null;
+  desiredExportEnabled?: boolean | null;
+  desiredRequireScorecard?: boolean | null;
+}
+
+const EMPTY_ENTERPRISE_ACCOUNTS: EnterpriseAccountListPage = {
+  rows: [],
+  total: 0,
+  page: 1,
+  pageSize: 25,
+};
+
+function buildEnterpriseAccountQuery(query: EnterpriseAccountQuery): string {
+  const params = new URLSearchParams();
+  if (query.status) params.set("status", query.status);
+  if (query.search) params.set("search", query.search);
+  if (query.page) params.set("page", String(query.page));
+  if (query.pageSize) params.set("pageSize", String(query.pageSize));
+  return params.size > 0 ? `?${params.toString()}` : "";
+}
+
+export async function fetchEnterpriseAccounts(
+  token: string,
+  query: EnterpriseAccountQuery = {},
+): Promise<EnterpriseAccountListPage> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/admin/enterprise${buildEnterpriseAccountQuery(query)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return EMPTY_ENTERPRISE_ACCOUNTS;
+    return (await res.json()) as EnterpriseAccountListPage;
+  } catch {
+    return EMPTY_ENTERPRISE_ACCOUNTS;
+  }
+}
+
+export async function fetchEnterpriseAccount(
+  token: string,
+  id: string,
+): Promise<EnterpriseAccountDetail | null> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/admin/enterprise/${encodeURIComponent(id)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as EnterpriseAccountDetail;
+  } catch {
+    return null;
+  }
+}
+
+export async function createEnterpriseAccount(
+  token: string,
+  input: EnterpriseAccountInput & { companyName: string },
+): Promise<EnterpriseAccountDetail> {
+  const res = await fetch(`${BACKEND_URL}/admin/enterprise`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not create enterprise account (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as EnterpriseAccountDetail;
+}
+
+export async function updateEnterpriseAccount(
+  token: string,
+  id: string,
+  input: EnterpriseAccountInput,
+): Promise<EnterpriseAccountDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/enterprise/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not update enterprise account (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as EnterpriseAccountDetail;
+}
+
+export async function createEnterpriseTask(
+  token: string,
+  accountId: string,
+  input: {
+    title: string;
+    description?: string;
+    dueAt?: string;
+    assignedToAdminId?: string;
+  },
+): Promise<EnterpriseAccountDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/enterprise/${encodeURIComponent(accountId)}/tasks`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not create enterprise task (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as EnterpriseAccountDetail;
+}
+
+export async function updateEnterpriseTask(
+  token: string,
+  accountId: string,
+  taskId: string,
+  input: {
+    title?: string;
+    description?: string | null;
+    status?: EnterpriseTaskStatus;
+    dueAt?: string | null;
+    assignedToAdminId?: string | null;
+  },
+): Promise<EnterpriseAccountDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/enterprise/${encodeURIComponent(accountId)}/tasks/${encodeURIComponent(taskId)}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not update enterprise task (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as EnterpriseAccountDetail;
+}
+
+export async function createEnterpriseApproval(
+  token: string,
+  accountId: string,
+  input: { title: string; description?: string },
+): Promise<EnterpriseAccountDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/enterprise/${encodeURIComponent(accountId)}/approvals`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not create enterprise approval (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as EnterpriseAccountDetail;
+}
+
+export async function decideEnterpriseApproval(
+  token: string,
+  accountId: string,
+  approvalId: string,
+  input: {
+    status: Exclude<EnterpriseApprovalStatus, "PENDING">;
+    decisionNote?: string;
+  },
+): Promise<EnterpriseAccountDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/enterprise/${encodeURIComponent(accountId)}/approvals/${encodeURIComponent(approvalId)}/decision`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not decide enterprise approval (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as EnterpriseAccountDetail;
+}
+
+export async function addEnterpriseActivity(
+  token: string,
+  accountId: string,
+  message: string,
+): Promise<EnterpriseAccountDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/enterprise/${encodeURIComponent(accountId)}/activities`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ message }),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not add enterprise note (${res.status}): ${body}`);
+  }
+  return (await res.json()) as EnterpriseAccountDetail;
+}
+
+export async function linkEnterpriseOrg(
+  token: string,
+  accountId: string,
+  clerkOrgId: string,
+): Promise<EnterpriseAccountDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/enterprise/${encodeURIComponent(accountId)}/link-org`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ clerkOrgId }),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not link enterprise org (${res.status}): ${body}`);
+  }
+  return (await res.json()) as EnterpriseAccountDetail;
+}
+
+export async function applyEnterpriseConfig(
+  token: string,
+  accountId: string,
+): Promise<EnterpriseAccountDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/admin/enterprise/${encodeURIComponent(accountId)}/apply-config`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not apply enterprise config (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as EnterpriseAccountDetail;
 }
 
 // ── Admin: system health (queue + failed evaluations) ──────────────────────

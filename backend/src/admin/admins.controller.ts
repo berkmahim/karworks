@@ -49,44 +49,44 @@ export class AdminsController {
 
   @Post()
   @AdminRoles(PlatformAdminRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Grant platform-admin access' })
+  @ApiOperation({ summary: 'Invite a platform admin by email' })
   @ApiResponse({ status: 201, type: PlatformAdminResponseDto })
   @ApiResponse({ status: 403, description: 'SUPER_ADMIN role required' })
-  @ApiResponse({ status: 409, description: 'Clerk user is already an admin' })
+  @ApiResponse({ status: 409, description: 'Email is already an admin' })
   create(
     @Req() req: AuthenticatedRequest,
     @Body() dto: CreatePlatformAdminDto,
   ): Promise<PlatformAdminResponseDto> {
-    return this.admin.createAdmin(req.auth.sub, dto);
+    return this.admin.createAdmin(req.admin!, dto);
   }
 
-  @Patch(':clerkUserId')
+  @Patch(':adminId')
   @AdminRoles(PlatformAdminRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Update a platform admin role or roster email' })
-  @ApiParam({ name: 'clerkUserId', description: 'Clerk user id' })
+  @ApiOperation({ summary: 'Update a platform admin role, email, or status' })
+  @ApiParam({ name: 'adminId', description: 'PlatformAdmin row id' })
   @ApiResponse({ status: 200, type: PlatformAdminResponseDto })
   @ApiResponse({ status: 403, description: 'SUPER_ADMIN role required' })
   @ApiResponse({ status: 404, description: 'Platform admin not found' })
   update(
     @Req() req: AuthenticatedRequest,
-    @Param('clerkUserId') clerkUserId: string,
+    @Param('adminId') adminId: string,
     @Body() dto: UpdatePlatformAdminDto,
   ): Promise<PlatformAdminResponseDto> {
-    return this.admin.updateAdmin(clerkUserId, req.auth.sub, dto);
+    return this.admin.updateAdmin(adminId, req.admin!, dto);
   }
 
-  @Delete(':clerkUserId')
+  @Delete(':adminId')
   @HttpCode(204)
   @AdminRoles(PlatformAdminRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Remove a database-backed platform admin' })
-  @ApiParam({ name: 'clerkUserId', description: 'Clerk user id' })
+  @ApiParam({ name: 'adminId', description: 'PlatformAdmin row id' })
   @ApiResponse({ status: 204, description: 'Removed' })
   @ApiResponse({ status: 403, description: 'SUPER_ADMIN role required' })
   @ApiResponse({ status: 404, description: 'Platform admin not found' })
   async remove(
     @Req() req: AuthenticatedRequest,
-    @Param('clerkUserId') clerkUserId: string,
+    @Param('adminId') adminId: string,
   ): Promise<void> {
-    await this.admin.removeAdmin(clerkUserId, req.auth.sub);
+    await this.admin.removeAdmin(adminId, req.admin!);
   }
 }

@@ -68,15 +68,22 @@ import {
   fetchAdminUsers,
   fetchAdminUser,
   updateAdminUserRole,
+  updateAdminUserStatus,
   adjustAdminUserCredits,
   fetchAdminOrgs,
   fetchAdminOrg,
+  updateAdminOrgSettings,
   fetchPlatformAudit,
   fetchPlatformSettings,
   updatePlatformSetting,
   fetchAdminCoupons,
   createAdminCoupon,
   deactivateAdminCoupon,
+  updateAdminCoupon,
+  fetchEnterpriseAccounts,
+  updateEnterpriseAccount,
+  createEnterpriseTask,
+  applyEnterpriseConfig,
 } from "@/lib/api";
 import type { UserProfile, CvAnalysis, InterviewSession } from "@/lib/api";
 
@@ -1592,7 +1599,12 @@ describe("question bank helpers", () => {
 
 describe("platform admin helpers", () => {
   it("fetches the current admin context", async () => {
-    const payload = { clerkUserId: "user_admin", role: "SUPER_ADMIN" };
+    const payload = {
+      adminId: "adm_1",
+      email: "admin@karworks.ai",
+      role: "SUPER_ADMIN",
+      source: "db",
+    };
     mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
 
     await expect(fetchAdminMe("mock-token")).resolves.toEqual(payload);
@@ -1629,49 +1641,144 @@ describe("platform admin helpers", () => {
   });
 
   it("creates a platform admin", async () => {
-    const payload = { clerkUserId: "user_support", role: "SUPPORT" };
+    const payload = {
+      id: "adm_support",
+      email: "support@karworks.ai",
+      role: "SUPPORT",
+      status: "INVITED",
+    };
     mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
 
     await createPlatformAdmin("mock-token", {
-      clerkUserId: "user_support",
-      role: "SUPPORT",
       email: "support@karworks.ai",
+      role: "SUPPORT",
+      notify: true,
     });
 
     const [url, options] = mockFetch.mock.calls[0];
     expect(url).toContain("/admin/admins");
     expect(options).toMatchObject({ method: "POST" });
     expect(JSON.parse(options.body)).toEqual({
-      clerkUserId: "user_support",
-      role: "SUPPORT",
       email: "support@karworks.ai",
+      role: "SUPPORT",
+      notify: true,
     });
   });
 
-  it("updates and deletes platform admins by encoded Clerk id", async () => {
+  it("updates and deletes platform admins by encoded admin id", async () => {
     mockFetch
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ clerkUserId: "user_support", role: "SUPPORT" }),
+        json: async () => ({ id: "adm/support", role: "SUPPORT" }),
       })
       .mockResolvedValueOnce({ ok: false, status: 204 });
 
-    await updatePlatformAdmin("mock-token", "user/support", {
+    await updatePlatformAdmin("mock-token", "adm/support", {
       role: "SUPPORT",
       email: null,
     });
     await expect(
-      deletePlatformAdmin("mock-token", "user/support"),
+      deletePlatformAdmin("mock-token", "adm/support"),
     ).resolves.toBeUndefined();
 
-    expect(mockFetch.mock.calls[0][0]).toContain(
-      "/admin/admins/user%2Fsupport",
-    );
+    expect(mockFetch.mock.calls[0][0]).toContain("/admin/admins/adm%2Fsupport");
     expect(mockFetch.mock.calls[0][1]).toMatchObject({ method: "PATCH" });
-    expect(mockFetch.mock.calls[1][0]).toContain(
-      "/admin/admins/user%2Fsupport",
-    );
+    expect(mockFetch.mock.calls[1][0]).toContain("/admin/admins/adm%2Fsupport");
     expect(mockFetch.mock.calls[1][1]).toMatchObject({ method: "DELETE" });
+  });
+
+  it("updates product user suspension status", async () => {
+    const payload = { id: "user_1", status: "SUSPENDED" };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await updateAdminUserStatus("mock-token", "user_1", {
+      status: "SUSPENDED",
+      reason: "fraud review",
+    });
+
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain("/admin/users/user_1/status");
+    expect(options).toMatchObject({ method: "PATCH" });
+    expect(JSON.parse(options.body)).toEqual({
+      status: "SUSPENDED",
+      reason: "fraud review",
+    });
+  });
+
+  it("updates organization settings through the platform endpoint", async () => {
+    const payload = { clerkOrgId: "org_1", status: "SUSPENDED" };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await updateAdminOrgSettings("mock-token", "org_1", {
+      status: "SUSPENDED",
+      suspensionReason: "billing hold",
+      seatLimit: 50,
+      exportEnabled: false,
+    });
+
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain("/admin/orgs/org_1/settings");
+    expect(options).toMatchObject({ method: "PATCH" });
+    expect(JSON.parse(options.body)).toMatchObject({
+      status: "SUSPENDED",
+      suspensionReason: "billing hold",
+      seatLimit: 50,
+      exportEnabled: false,
+    });
+  });
+
+  it("updates coupon metadata without using org-admin routes", async () => {
+    const payload = { id: "coupon_1", active: true };
+    mockFetch.mockResolvedValue({ ok: true, json: async () => payload });
+
+    await updateAdminCoupon("mock-token", "coupon_1", {
+      active: true,
+      maxRedemptions: 100,
+      note: "enterprise renewal",
+    });
+
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toContain("/admin/coupons/coupon_1");
+    expect(options).toMatchObject({ method: "PATCH" });
+    expect(JSON.parse(options.body)).toEqual({
+      active: true,
+      maxRedemptions: 100,
+      note: "enterprise renewal",
+    });
+  });
+
+  it("calls enterprise workflow endpoints", async () => {
+    const listPayload = { rows: [], total: 0, page: 1, pageSize: 25 };
+    const detailPayload = { id: "ent_1", companyName: "Acme" };
+    mockFetch
+      .mockResolvedValueOnce({ ok: true, json: async () => listPayload })
+      .mockResolvedValueOnce({ ok: true, json: async () => detailPayload })
+      .mockResolvedValueOnce({ ok: true, json: async () => detailPayload })
+      .mockResolvedValueOnce({ ok: true, json: async () => detailPayload });
+
+    await fetchEnterpriseAccounts("mock-token", {
+      status: "ONBOARDING",
+      search: "acme",
+    });
+    await updateEnterpriseAccount("mock-token", "ent_1", {
+      desiredSeatLimit: 100,
+    });
+    await createEnterpriseTask("mock-token", "ent_1", {
+      title: "Security review",
+    });
+    await applyEnterpriseConfig("mock-token", "ent_1");
+
+    expect(mockFetch.mock.calls[0][0]).toContain(
+      "/admin/enterprise?status=ONBOARDING&search=acme",
+    );
+    expect(mockFetch.mock.calls[1][0]).toContain("/admin/enterprise/ent_1");
+    expect(mockFetch.mock.calls[1][1]).toMatchObject({ method: "PATCH" });
+    expect(mockFetch.mock.calls[2][0]).toContain(
+      "/admin/enterprise/ent_1/tasks",
+    );
+    expect(mockFetch.mock.calls[3][0]).toContain(
+      "/admin/enterprise/ent_1/apply-config",
+    );
   });
 
   it("lists users with search, role, and pagination filters", async () => {

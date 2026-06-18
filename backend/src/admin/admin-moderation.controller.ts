@@ -56,6 +56,6 @@ export class AdminModerationController {
     @Param('id') id: string,
     @Body() dto: ModerateInterviewDto,
   ): Promise<ModerationResultDto> {
-    return this.moderation.setFlag(id, dto.flagged, dto.reason, req.auth.sub);
+    return this.moderation.setFlag(id, dto.flagged, dto.reason, req.admin!);
   }
 }

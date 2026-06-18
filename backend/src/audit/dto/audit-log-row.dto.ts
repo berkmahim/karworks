@@ -12,10 +12,17 @@ export class AuditLogRowDto {
 
   @ApiPropertyOptional({
     description:
-      'Resolved actor email (from local OrgMember snapshot) when known. ' +
-      'Falls back to `null` if the actor is not in this org snapshot — ' +
-      'common for the synthetic "system" actor (scheduled jobs, expiry ' +
-      'digests, etc.).',
+      'PlatformAdmin row id when the actor is an internal platform operator.',
+    example: '5f7f4d61-533f-42bc-9417-447981efc21b',
+    nullable: true,
+  })
+  actorAdminId: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Resolved actor email when known. For platform operators this comes ' +
+      'from the admin roster; for org users it falls back to the OrgMember ' +
+      'snapshot. Null for system actors or unknown historical rows.',
     example: 'alex@acme.com',
     nullable: true,
   })

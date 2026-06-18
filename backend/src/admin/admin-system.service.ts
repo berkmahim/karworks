@@ -5,6 +5,11 @@ import { EvaluationQueueService } from '../interviews/evaluation-queue.service';
 import { InterviewsService } from '../interviews/interviews.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  adminAuditActor,
+  adminReferenceId,
+  type PlatformAdminActor,
+} from './admin-actor';
+import {
   FailedEvaluationDto,
   RequeueResultDto,
   SystemHealthDto,
@@ -86,7 +91,7 @@ export class AdminSystemService {
    */
   async requeueEvaluation(
     interviewId: string,
-    actorUserId: string,
+    actor: PlatformAdminActor,
   ): Promise<RequeueResultDto> {
     const row = await this.prisma.interview.findUnique({
       where: { id: interviewId },
@@ -103,11 +108,11 @@ export class AdminSystemService {
     );
 
     this.logger.log(
-      `Admin ${actorUserId} requeued evaluation for interview ${interviewId} (status=${result.status})`,
+      `Admin ${adminReferenceId(actor)} requeued evaluation for interview ${interviewId} (status=${result.status})`,
     );
     void this.audit.record({
       clerkOrgId: PLATFORM_TENANT,
-      actorUserId,
+      ...adminAuditActor(actor),
       action: 'admin.system.requeue_evaluation',
       targetType: 'Interview',
       targetId: interviewId,

@@ -9,9 +9,11 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   adjustAdminUserCredits,
   updateAdminUserRole,
+  updateAdminUserStatus,
   type AdminMe,
   type AdminUserDetail,
   type PlatformUserRole,
+  type UserAccountStatus,
 } from "@/lib/api";
 import { isSuperAdmin } from "@/lib/admin";
 export function AdminUserActions({
@@ -75,6 +77,28 @@ export function AdminUserActions({
       setBusy(false);
     }
   }
+  async function onStatusSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canWrite) return;
+    setBusy(true);
+    setMessage(null);
+    const form = new FormData(event.currentTarget);
+    try {
+      const token = await requireToken();
+      await updateAdminUserStatus(token, user.id, {
+        status: String(form.get("status") ?? user.status) as UserAccountStatus,
+        reason: String(form.get("reason") ?? "") || undefined,
+      });
+      setMessage("User status updated.");
+      router.refresh();
+    } catch (err) {
+      setMessage(
+        err instanceof Error ? err.message : "Could not update status.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div className="space-y-5">
       {" "}
@@ -103,7 +127,46 @@ export function AdminUserActions({
         </div>{" "}
         <Button type="submit" variant="outline" disabled={!canWrite || busy}>
           {" "}
-          {canWrite ? "Update role" : "SUPER_ADMIN required"}</Button>{" "}
+          {canWrite ? "Update role" : "SUPER_ADMIN required"}
+        </Button>{" "}
+      </form>{" "}
+      <form
+        onSubmit={onStatusSubmit}
+        className="space-y-3 border-t border-border pt-5"
+      >
+        {" "}
+        <div className="space-y-1.5">
+          {" "}
+          <Label htmlFor="admin-user-status">Account status</Label>{" "}
+          <select
+            id="admin-user-status"
+            name="status"
+            defaultValue={user.status}
+            disabled={!canWrite || busy}
+            className="h-9 w-full rounded-sm border border-input bg-background/70 px-2.5 text-sm text-foreground"
+          >
+            {" "}
+            <option value="ACTIVE">ACTIVE</option>{" "}
+            <option value="SUSPENDED">SUSPENDED</option>{" "}
+          </select>{" "}
+        </div>{" "}
+        <div className="space-y-1.5">
+          {" "}
+          <Label htmlFor="admin-user-suspension-reason">
+            Suspension reason
+          </Label>{" "}
+          <Textarea
+            id="admin-user-suspension-reason"
+            name="reason"
+            defaultValue={user.suspensionReason ?? ""}
+            placeholder="Required operational context when suspending"
+            disabled={!canWrite || busy}
+          />{" "}
+        </div>{" "}
+        <Button type="submit" variant="outline" disabled={!canWrite || busy}>
+          {" "}
+          {canWrite ? "Update status" : "SUPER_ADMIN required"}
+        </Button>{" "}
       </form>{" "}
       <form onSubmit={onCreditsSubmit} className="space-y-3">
         {" "}
@@ -131,7 +194,8 @@ export function AdminUserActions({
         </div>{" "}
         <Button type="submit" disabled={!canWrite || busy}>
           {" "}
-          {canWrite ? "Apply adjustment" : "SUPER_ADMIN required"}</Button>{" "}
+          {canWrite ? "Apply adjustment" : "SUPER_ADMIN required"}
+        </Button>{" "}
       </form>{" "}
     </div>
   );

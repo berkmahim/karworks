@@ -1,6 +1,9 @@
 import type { JobPosting } from '@prisma/client';
 
-export type JobWithExpiration = Pick<JobPosting, 'status' | 'expiresAt'>;
+export type JobWithExpiration = Pick<
+  JobPosting,
+  'status' | 'expiresAt' | 'adminLocked'
+>;
 
 /**
  * Returns whether a posting can accept new candidates at this instant.
@@ -12,7 +15,9 @@ export function isJobOpen(
   now: Date = new Date(),
 ): boolean {
   return (
-    job.status === 'ACTIVE' && (job.expiresAt == null || job.expiresAt > now)
+    !job.adminLocked &&
+    job.status === 'ACTIVE' &&
+    (job.expiresAt == null || job.expiresAt > now)
   );
 }
 

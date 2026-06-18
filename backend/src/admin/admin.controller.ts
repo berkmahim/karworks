@@ -26,7 +26,7 @@ export class AdminController {
   @ApiResponse({ status: 200, type: AdminMeResponseDto })
   @ApiResponse({ status: 403, description: 'Caller is not a platform admin' })
   me(@Req() req: AuthenticatedRequest): AdminMeResponseDto {
-    return this.admin.getMe(req.auth.sub, req.admin!);
+    return this.admin.getMe(req.admin!);
   }
 
   @Get('overview')

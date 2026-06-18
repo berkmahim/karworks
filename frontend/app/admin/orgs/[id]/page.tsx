@@ -2,6 +2,7 @@ import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Building2 } from "lucide-react";
+import { AdminOrgSettingsForm } from "@/components/admin/admin-org-settings-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -12,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { fetchAdminOrg } from "@/lib/api";
+import { fetchAdminMe, fetchAdminOrg } from "@/lib/api";
 interface PageProps {
   params: Promise<{ id: string }>;
 }
@@ -20,8 +21,10 @@ export default async function AdminOrgDetailPage({ params }: PageProps) {
   const { id } = await params;
   const { getToken } = await auth();
   const token = await getToken();
-  const org = token ? await fetchAdminOrg(token, id) : null;
-  if (!org) notFound();
+  const [currentAdmin, org] = token
+    ? await Promise.all([fetchAdminMe(token), fetchAdminOrg(token, id)])
+    : [null, null];
+  if (!currentAdmin || !org) notFound();
   return (
     <div className="flex flex-col gap-7">
       {" "}
@@ -44,8 +47,9 @@ export default async function AdminOrgDetailPage({ params }: PageProps) {
             <span className="font-mono text-base">{org.clerkOrgId}</span>{" "}
           </CardTitle>{" "}
         </CardHeader>{" "}
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
           {" "}
+          <Stat label="Status" value={org.status} />{" "}
           <Stat label="Members" value={String(org.memberCount)} />{" "}
           <Stat label="Org admins" value={String(org.orgAdminCount)} />{" "}
           <Stat label="Jobs" value={String(org.jobPostingCount)} />{" "}
@@ -63,26 +67,35 @@ export default async function AdminOrgDetailPage({ params }: PageProps) {
         {" "}
         <CardHeader>
           {" "}
+          <CardTitle className="text-base">
+            Platform-managed settings
+          </CardTitle>{" "}
+        </CardHeader>{" "}
+        <CardContent>
+          {" "}
+          <AdminOrgSettingsForm org={org} currentAdmin={currentAdmin} />{" "}
+        </CardContent>{" "}
+      </Card>{" "}
+      <Card className="border-border bg-card/85">
+        {" "}
+        <CardHeader>
+          {" "}
           <CardTitle className="text-base">Members</CardTitle>{" "}
         </CardHeader>{" "}
         <CardContent className="p-0">
           {" "}
           <Table>
-            
             <TableHeader>
-              
               <TableRow>
-                
-                <TableHead>User</TableHead><TableHead>Email</TableHead>
+                <TableHead>User</TableHead>
+                <TableHead>Email</TableHead>
                 <TableHead>Org role</TableHead>
                 <TableHead>Updated</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              
               {org.members.map((member) => (
                 <TableRow key={member.clerkUserId}>
-                  
                   <TableCell className="font-mono text-xs">
                     {" "}
                     {member.clerkUserId}{" "}
@@ -99,7 +112,6 @@ export default async function AdminOrgDetailPage({ params }: PageProps) {
               ))}
               {org.members.length === 0 ? (
                 <TableRow>
-                  
                   <TableCell
                     colSpan={4}
                     className="py-8 text-center text-muted-foreground"

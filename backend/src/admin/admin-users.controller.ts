@@ -28,6 +28,7 @@ import {
   AdminAdjustCreditsDto,
   AdminAdjustCreditsResponseDto,
   AdminListUsersQueryDto,
+  AdminUpdateUserStatusDto,
   AdminUserDetailDto,
   AdminUserListResponseDto,
 } from './dto/admin-core.dto';
@@ -70,7 +71,22 @@ export class AdminUsersController {
     @Param('userId') userId: string,
     @Body() dto: UpdateUserRoleDto,
   ): Promise<AdminUserDetailDto> {
-    return this.admin.updateUserRole(userId, dto.role, req.auth.sub);
+    return this.admin.updateUserRole(userId, dto.role, req.admin!);
+  }
+
+  @Patch(':userId/status')
+  @AdminRoles(PlatformAdminRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Suspend or restore a product user' })
+  @ApiParam({ name: 'userId', description: 'Clerk user id' })
+  @ApiResponse({ status: 200, type: AdminUserDetailDto })
+  @ApiResponse({ status: 403, description: 'SUPER_ADMIN role required' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  updateStatus(
+    @Req() req: AuthenticatedRequest,
+    @Param('userId') userId: string,
+    @Body() dto: AdminUpdateUserStatusDto,
+  ): Promise<AdminUserDetailDto> {
+    return this.admin.updateUserStatus(userId, req.admin!, dto);
   }
 
   @Post(':userId/credits')
@@ -85,6 +101,6 @@ export class AdminUsersController {
     @Param('userId') userId: string,
     @Body() dto: AdminAdjustCreditsDto,
   ): Promise<AdminAdjustCreditsResponseDto> {
-    return this.admin.adjustUserCredits(userId, req.auth.sub, dto);
+    return this.admin.adjustUserCredits(userId, req.admin!, dto);
   }
 }

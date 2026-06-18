@@ -53,6 +53,6 @@ export class AdminSystemController {
     @Req() req: AuthenticatedRequest,
     @Param('interviewId', new ParseUUIDPipe()) interviewId: string,
   ): Promise<RequeueResultDto> {
-    return this.system.requeueEvaluation(interviewId, req.auth.sub);
+    return this.system.requeueEvaluation(interviewId, req.admin!);
   }
 }

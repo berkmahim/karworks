@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   Post,
   Req,
   UseGuards,
@@ -22,7 +23,11 @@ import { AdminRolesGuard } from '../common/guards/admin-roles.guard';
 import { AdminRoles } from '../common/guards/admin-roles.decorator';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 import { CouponsService } from './coupons.service';
-import { CouponResponseDto, CreateCouponDto } from './dto/coupon.dto';
+import {
+  CouponResponseDto,
+  CreateCouponDto,
+  UpdateCouponDto,
+} from './dto/coupon.dto';
 
 /**
  * Platform-admin coupon management. Read access is available to any platform
@@ -50,7 +55,7 @@ export class AdminCouponsController {
     @Req() req: AuthenticatedRequest,
     @Body() dto: CreateCouponDto,
   ): Promise<CouponResponseDto> {
-    return this.coupons.create(req.auth.sub, dto);
+    return this.coupons.create(req.admin!, dto);
   }
 
   @Get()
@@ -75,6 +80,21 @@ export class AdminCouponsController {
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
   ): Promise<CouponResponseDto> {
-    return this.coupons.deactivate(req.auth.sub, id);
+    return this.coupons.deactivate(req.admin!, id);
+  }
+
+  @Patch(':id')
+  @AdminRoles(PlatformAdminRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Update coupon metadata or activation state' })
+  @ApiParam({ name: 'id', description: 'Coupon UUID' })
+  @ApiResponse({ status: 200, type: CouponResponseDto })
+  @ApiResponse({ status: 403, description: 'SUPER_ADMIN role required' })
+  @ApiResponse({ status: 404, description: 'Coupon not found' })
+  update(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: UpdateCouponDto,
+  ): Promise<CouponResponseDto> {
+    return this.coupons.update(req.admin!, id, dto);
   }
 }

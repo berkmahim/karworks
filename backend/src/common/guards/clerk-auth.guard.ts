@@ -1,12 +1,15 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { verifyToken } from '@clerk/backend';
 import { Request } from 'express';
+import { UserAccountStatus } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
 
 /**
  * ClerkAuthGuard validates the Bearer JWT on every protected route.
@@ -23,6 +26,8 @@ import { Request } from 'express';
 @Injectable()
 export class ClerkAuthGuard implements CanActivate {
   private readonly logger = new Logger(ClerkAuthGuard.name);
+
+  constructor(private readonly prisma: PrismaService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
@@ -53,8 +58,12 @@ export class ClerkAuthGuard implements CanActivate {
         orgId,
         orgRole,
       };
+      await this.assertProductUserActive(payload.sub);
       return true;
     } catch (error) {
+      if (error instanceof ForbiddenException) {
+        throw error;
+      }
       this.logger.error('Clerk token verification failed', error);
       throw new UnauthorizedException('Invalid or expired token');
     }
@@ -66,5 +75,15 @@ export class ClerkAuthGuard implements CanActivate {
       return null;
     }
     return authHeader.slice(7); // strip "Bearer "
+  }
+
+  private async assertProductUserActive(userId: string): Promise<void> {
+    const row = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { status: true },
+    });
+    if (row?.status === UserAccountStatus.SUSPENDED) {
+      throw new ForbiddenException('This account has been suspended');
+    }
   }
 }
