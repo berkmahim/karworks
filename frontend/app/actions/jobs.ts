@@ -4,11 +4,13 @@ import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import {
   bulkInviteCandidates,
+  createApplicationWorkflowVersion,
   createJob,
   deleteJob,
   inviteToJob,
   revokeJobInvitation,
   updateJob,
+  type CreateWorkflowVersionInput,
   type CreateJobInput,
   type JobPosting,
 } from "@/lib/api";
@@ -29,22 +31,34 @@ async function requireToken(): Promise<string> {
   return token;
 }
 
-export async function createJobAction(
-  input: CreateJobInput,
-): Promise<JobPosting> {
+type JobActionInput = CreateJobInput & {
+  applicationWorkflow?: CreateWorkflowVersionInput;
+};
+
+export async function createJobAction(input: JobActionInput): Promise<JobPosting> {
   const token = await requireToken();
-  const job = await createJob(token, input);
+  const { applicationWorkflow, ...jobInput } = input;
+  const job = await createJob(token, jobInput);
+  if (applicationWorkflow) {
+    await createApplicationWorkflowVersion(token, job.id, applicationWorkflow);
+  }
   revalidatePath("/recruiter/jobs");
   return job;
 }
 
 export async function updateJobAction(
   id: string,
-  input: Partial<CreateJobInput> & { status?: string },
+  input: Partial<JobActionInput> & { status?: string },
 ): Promise<JobPosting> {
   const token = await requireToken();
-  const job = await updateJob(token, id, input);
+  const { applicationWorkflow, ...jobInput } = input;
+  const job = await updateJob(token, id, jobInput);
+  if (applicationWorkflow) {
+    await createApplicationWorkflowVersion(token, id, applicationWorkflow);
+  }
   revalidatePath("/recruiter/jobs");
+  revalidatePath(`/recruiter/jobs/${id}`);
+  revalidatePath("/recruiter/applications");
   return job;
 }
 

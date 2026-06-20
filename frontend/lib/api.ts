@@ -6382,3 +6382,599 @@ export async function fetchHiringDefensibility(
     return null;
   }
 }
+
+// ── ATS application workflow ────────────────────────────────────────────────
+
+export type ApplicationStatus =
+  | "APPLIED"
+  | "IN_PROGRESS"
+  | "UNDER_REVIEW"
+  | "REJECTED"
+  | "HIRED"
+  | "WITHDRAWN"
+  | "ARCHIVED";
+
+export type ApplicationStageKind =
+  | "CV_SCREENING"
+  | "PHONE_SCREENING"
+  | "HR_INTERVIEW"
+  | "TECHNICAL_INTERVIEW"
+  | "CODING_CHALLENGE"
+  | "ASSIGNMENT"
+  | "FINAL_INTERVIEW"
+  | "OFFER"
+  | "CUSTOM";
+
+export type ApplicationStageStatus =
+  | "LOCKED"
+  | "AVAILABLE"
+  | "IN_PROGRESS"
+  | "SUBMITTED"
+  | "UNDER_REVIEW"
+  | "PASSED"
+  | "FAILED"
+  | "COMPLETED"
+  | "SKIPPED";
+
+export type StageUnlockMode = "AUTOMATIC" | "MANUAL" | "AVAILABLE_FROM_START";
+
+export type StageProgressionTrigger =
+  | "ON_COMPLETION"
+  | "ON_SUBMISSION"
+  | "ON_APPROVAL";
+
+export type AssignmentSubmissionMode =
+  | "FILE_ONLY"
+  | "LINK_ONLY"
+  | "FILE_OR_LINK";
+
+export type AssignmentReviewDecision =
+  | "APPROVED"
+  | "REJECTED"
+  | "REVISION_REQUESTED";
+
+export type ApplicationSource =
+  | "PUBLIC_JOB_PAGE"
+  | "RECRUITER_CREATED"
+  | "REFERRAL"
+  | "IMPORTED"
+  | "EXTERNAL";
+
+export type ApplicationDeadlineState =
+  | "OPEN"
+  | "DUE_SOON"
+  | "OVERDUE"
+  | "CLOSED"
+  | "EXTENDED"
+  | "SUBMITTED";
+
+export interface ApplicationActivity {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  metadata: Record<string, unknown> | null;
+  visibleToCandidate: boolean;
+  createdAt: string;
+}
+
+export interface AssignmentSubmission {
+  id: string;
+  assignmentId: string;
+  attempt: number;
+  linkUrl: string | null;
+  fileName: string | null;
+  fileMimeType: string | null;
+  fileSizeBytes: number | null;
+  malwareScanStatus: string;
+  status: string;
+  submittedAt: string;
+}
+
+export interface AssignmentReview {
+  id: string;
+  submissionId: string;
+  reviewerUserId: string;
+  decision: AssignmentReviewDecision;
+  score: number | null;
+  structuredScorecard: Record<string, unknown> | null;
+  candidateFeedback: string | null;
+  candidateFeedbackVisible: boolean;
+  createdAt: string;
+}
+
+export interface ApplicationAssignment {
+  id: string;
+  stageInstanceId: string;
+  title: string;
+  description: string;
+  requirements: string | null;
+  deadlineAt: string;
+  deadlineState: ApplicationDeadlineState;
+  submissionMode: AssignmentSubmissionMode;
+  allowedExtensions: string[];
+  maxFileSizeBytes: number;
+  revisionsAllowed: boolean;
+  maxRevisions: number | null;
+  reviewerUserId: string | null;
+  submissions: AssignmentSubmission[];
+  reviews: AssignmentReview[];
+}
+
+export interface ApplicationStage {
+  id: string;
+  order: number;
+  kind: ApplicationStageKind;
+  name: string;
+  description: string | null;
+  status: ApplicationStageStatus;
+  unlockMode: StageUnlockMode;
+  progressionTrigger: StageProgressionTrigger;
+  reviewerUserId: string | null;
+  availableAt: string | null;
+  startedAt: string | null;
+  submittedAt: string | null;
+  completedAt: string | null;
+  assignments: ApplicationAssignment[];
+  assignmentTemplate?: ApplicationStageDefinitionInput["assignmentTemplate"];
+  scorecardTemplate?: Record<string, unknown> | null;
+}
+
+export interface JobApplicationDetail {
+  id: string;
+  jobId: string;
+  workflowVersionId: string;
+  candidateId: string | null;
+  candidateEmail: string;
+  candidateName: string | null;
+  source: ApplicationSource;
+  sourceLabel: string | null;
+  status: ApplicationStatus;
+  active: boolean;
+  candidateProfileSnapshot: Record<string, unknown> | null;
+  withdrawnAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  stages: ApplicationStage[];
+  activities: ApplicationActivity[];
+}
+
+export interface JobApplicationListItem {
+  id: string;
+  jobId: string;
+  jobTitle: string;
+  companyName: string | null;
+  location: string | null;
+  candidateEmail: string;
+  candidateName: string | null;
+  status: ApplicationStatus;
+  source: ApplicationSource;
+  active: boolean;
+  currentStageName: string;
+  currentStageStatus: ApplicationStageStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface JobApplicationListResponse {
+  rows: JobApplicationListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface ApplicationStageDefinitionInput {
+  kind: ApplicationStageKind;
+  name: string;
+  description?: string | null;
+  unlockMode?: StageUnlockMode;
+  progressionTrigger?: StageProgressionTrigger;
+  reviewerUserId?: string | null;
+  assignmentTemplate?: {
+    title: string;
+    description: string;
+    requirements?: string | null;
+    deadlineOffsetDays?: number;
+    submissionMode?: AssignmentSubmissionMode;
+    allowedExtensions?: string[];
+    maxFileSizeBytes?: number;
+    revisionsAllowed?: boolean;
+    maxRevisions?: number | null;
+  } | null;
+  scorecardTemplate?: Record<string, unknown> | null;
+}
+
+export interface CreateWorkflowVersionInput {
+  stages: ApplicationStageDefinitionInput[];
+  changeSummary?: string;
+}
+
+export interface RecruiterCreateApplicationInput {
+  jobId: string;
+  candidateEmail: string;
+  candidateName?: string;
+  source?: ApplicationSource;
+  sourceLabel?: string;
+  idempotencyKey?: string;
+}
+
+export interface RecruiterApplicationsQuery {
+  jobId?: string;
+  status?: ApplicationStatus;
+  source?: ApplicationSource;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+  sortBy?: "createdAt" | "updatedAt" | "candidateEmail" | "status";
+  sortDirection?: "asc" | "desc";
+}
+
+export interface CreateApplicationAssignmentInput {
+  title: string;
+  description: string;
+  requirements?: string | null;
+  deadlineAt: string;
+  submissionMode: AssignmentSubmissionMode;
+  allowedExtensions?: string[];
+  maxFileSizeBytes?: number;
+  revisionsAllowed?: boolean;
+  maxRevisions?: number | null;
+  reviewerUserId?: string | null;
+  idempotencyKey?: string;
+}
+
+export interface ReviewAssignmentSubmissionInput {
+  decision: AssignmentReviewDecision;
+  score?: number | null;
+  structuredScorecard?: Record<string, unknown> | null;
+  internalNotes?: string | null;
+  candidateFeedback?: string | null;
+  candidateFeedbackVisible?: boolean;
+  idempotencyKey?: string;
+}
+
+function buildApplicationQuery(query: RecruiterApplicationsQuery): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== "") {
+      params.set(key, String(value));
+    }
+  }
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
+export async function applyToJob(
+  token: string,
+  jobId: string,
+  idempotencyKey?: string,
+): Promise<JobApplicationDetail> {
+  const res = await fetch(`${BACKEND_URL}/applications/jobs/${jobId}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ ...(idempotencyKey ? { idempotencyKey } : {}) }),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not apply to job (${res.status}): ${body}`);
+  }
+  return (await res.json()) as JobApplicationDetail;
+}
+
+export async function fetchCandidateApplications(
+  token: string,
+  includeInactive = false,
+): Promise<JobApplicationListResponse> {
+  try {
+    const query = includeInactive ? "?includeInactive=true" : "";
+    const res = await fetch(`${BACKEND_URL}/applications${query}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return { rows: [], total: 0, page: 1, pageSize: 0 };
+    return (await res.json()) as JobApplicationListResponse;
+  } catch {
+    return { rows: [], total: 0, page: 1, pageSize: 0 };
+  }
+}
+
+export async function fetchCandidateApplication(
+  token: string,
+  id: string,
+): Promise<JobApplicationDetail | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/applications/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as JobApplicationDetail;
+  } catch {
+    return null;
+  }
+}
+
+export async function withdrawApplication(
+  token: string,
+  id: string,
+): Promise<JobApplicationDetail> {
+  const res = await fetch(`${BACKEND_URL}/applications/${id}/withdraw`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not withdraw application (${res.status}): ${body}`);
+  }
+  return (await res.json()) as JobApplicationDetail;
+}
+
+export async function submitApplicationAssignment(
+  token: string,
+  assignmentId: string,
+  input: { linkUrl?: string; file?: File; idempotencyKey?: string },
+): Promise<AssignmentSubmission> {
+  const form = new FormData();
+  if (input.linkUrl) form.set("linkUrl", input.linkUrl);
+  if (input.idempotencyKey) form.set("idempotencyKey", input.idempotencyKey);
+  if (input.file) form.set("file", input.file);
+  const res = await fetch(
+    `${BACKEND_URL}/applications/assignments/${assignmentId}/submissions`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not submit assignment (${res.status}): ${body}`);
+  }
+  return (await res.json()) as AssignmentSubmission;
+}
+
+export async function createApplicationWorkflowVersion(
+  token: string,
+  jobId: string,
+  input: CreateWorkflowVersionInput,
+): Promise<ApplicationStage[]> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/applications/jobs/${jobId}/workflow-versions`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(
+      `Could not create workflow version (${res.status}): ${body}`,
+    );
+  }
+  return (await res.json()) as ApplicationStage[];
+}
+
+export async function fetchActiveApplicationWorkflow(
+  token: string,
+  jobId: string,
+): Promise<ApplicationStage[]> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/applications/jobs/${jobId}/workflow-version`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as ApplicationStage[];
+  } catch {
+    return [];
+  }
+}
+
+export async function createRecruiterApplication(
+  token: string,
+  input: RecruiterCreateApplicationInput,
+): Promise<JobApplicationDetail> {
+  const res = await fetch(`${BACKEND_URL}/recruiter/applications`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not create application (${res.status}): ${body}`);
+  }
+  return (await res.json()) as JobApplicationDetail;
+}
+
+export async function fetchRecruiterApplications(
+  token: string,
+  query: RecruiterApplicationsQuery = {},
+): Promise<JobApplicationListResponse> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/applications${buildApplicationQuery(query)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return { rows: [], total: 0, page: 1, pageSize: 25 };
+    return (await res.json()) as JobApplicationListResponse;
+  } catch {
+    return { rows: [], total: 0, page: 1, pageSize: 25 };
+  }
+}
+
+export async function fetchRecruiterApplication(
+  token: string,
+  id: string,
+): Promise<JobApplicationDetail | null> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/recruiter/applications/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as JobApplicationDetail;
+  } catch {
+    return null;
+  }
+}
+
+export async function updateRecruiterApplicationStatus(
+  token: string,
+  id: string,
+  input: {
+    status: ApplicationStatus;
+    reason?: string;
+    idempotencyKey?: string;
+  },
+): Promise<JobApplicationDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/applications/${id}/status`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not update application (${res.status}): ${body}`);
+  }
+  return (await res.json()) as JobApplicationDetail;
+}
+
+export async function createApplicationAssignment(
+  token: string,
+  applicationId: string,
+  stageId: string,
+  input: CreateApplicationAssignmentInput,
+): Promise<ApplicationAssignment> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/applications/${applicationId}/stages/${stageId}/assignments`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not create assignment (${res.status}): ${body}`);
+  }
+  return (await res.json()) as ApplicationAssignment;
+}
+
+export async function createApplicationStageNote(
+  token: string,
+  applicationId: string,
+  stageId: string,
+  input: {
+    body: string;
+    structuredScorecard?: Record<string, unknown> | null;
+  },
+): Promise<JobApplicationDetail> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/applications/${applicationId}/stages/${stageId}/notes`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not add stage note (${res.status}): ${body}`);
+  }
+  return (await res.json()) as JobApplicationDetail;
+}
+
+export async function extendApplicationAssignmentDeadline(
+  token: string,
+  assignmentId: string,
+  input: { newDeadlineAt: string; reason: string; idempotencyKey?: string },
+): Promise<ApplicationAssignment> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/applications/assignments/${assignmentId}/deadline`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not extend deadline (${res.status}): ${body}`);
+  }
+  return (await res.json()) as ApplicationAssignment;
+}
+
+export async function reviewApplicationAssignmentSubmission(
+  token: string,
+  assignmentId: string,
+  submissionId: string,
+  input: ReviewAssignmentSubmissionInput,
+): Promise<AssignmentReview> {
+  const res = await fetch(
+    `${BACKEND_URL}/recruiter/applications/assignments/${assignmentId}/submissions/${submissionId}/review`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Could not review submission (${res.status}): ${body}`);
+  }
+  return (await res.json()) as AssignmentReview;
+}
+
+export async function fetchApplicationSubmissionFileUrl(
+  token: string,
+  submissionId: string,
+): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `${BACKEND_URL}/recruiter/applications/submissions/${submissionId}/file`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    const payload = (await res.json()) as { url: string };
+    return payload.url;
+  } catch {
+    return null;
+  }
+}

@@ -173,6 +173,88 @@ enum CandidateCollaborationType {
   TASK
 }
 
+enum ApplicationStatus {
+  APPLIED
+  IN_PROGRESS
+  UNDER_REVIEW
+  REJECTED
+  HIRED
+  WITHDRAWN
+  ARCHIVED
+}
+
+enum ApplicationStageKind {
+  CV_SCREENING
+  PHONE_SCREENING
+  HR_INTERVIEW
+  TECHNICAL_INTERVIEW
+  CODING_CHALLENGE
+  ASSIGNMENT
+  FINAL_INTERVIEW
+  OFFER
+  CUSTOM
+}
+
+enum ApplicationStageStatus {
+  LOCKED
+  AVAILABLE
+  IN_PROGRESS
+  SUBMITTED
+  UNDER_REVIEW
+  PASSED
+  FAILED
+  COMPLETED
+  SKIPPED
+}
+
+enum StageUnlockMode {
+  AUTOMATIC
+  MANUAL
+  AVAILABLE_FROM_START
+}
+
+enum StageProgressionTrigger {
+  ON_COMPLETION
+  ON_SUBMISSION
+  ON_APPROVAL
+}
+
+enum AssignmentSubmissionMode {
+  FILE_ONLY
+  LINK_ONLY
+  FILE_OR_LINK
+}
+
+enum AssignmentSubmissionStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  REVISION_REQUESTED
+}
+
+enum AssignmentReviewDecision {
+  APPROVED
+  REJECTED
+  REVISION_REQUESTED
+}
+
+enum ApplicationSource {
+  PUBLIC_JOB_PAGE
+  RECRUITER_CREATED
+  REFERRAL
+  IMPORTED
+  EXTERNAL
+}
+
+enum MalwareScanStatus {
+  NOT_REQUIRED
+  PENDING
+  CLEAN
+  FLAGGED
+  FAILED
+}
+
 enum AtsProvider {
   GREENHOUSE
   LEVER
@@ -384,6 +466,11 @@ model User {
   /// Candidate-saved external job postings used for JD-specific practice.
   customJobPosts CandidateJobPost[]
 
+  /// ATS-style applications where this user is the candidate. Recruiter-created
+  /// sourced/imported applications may start without a candidateId and attach
+  /// later when the candidate signs up with the same email.
+  jobApplications JobApplication[] @relation("CandidateJobApplications")
+
   /// Credit wallet — created lazily on first access with the signup grant.
   creditAccount CreditAccount?
 }
@@ -539,6 +626,9 @@ model JobPosting {
   recruiterCommunications RecruiterCommunication[]
   schedules               InterviewSchedule[]
   invitations             JobInvitation[]
+  workflowVersions        ApplicationWorkflowVersion[]
+  applications            JobApplication[]
+  stageDefinitions        ApplicationStageDefinition[]
 
   /// Hot path: list a company's postings, newest-active first.
   @@index([clerkOrgId, status])
@@ -1328,6 +1418,7 @@ model SequentialInterview {
   recruiterCommunications RecruiterCommunication[]
   collaborationItems      RecruiterCandidateCollaborationItem[]
   schedules               InterviewSchedule[]
+  applicationStage        ApplicationStageInstance?
 
   @@index([candidateId, status])
   /// Recruiter leaderboard: list a posting's candidate flows within a tenant.
@@ -1445,6 +1536,284 @@ model RecruiterCandidateCollaborationItem {
 
   @@index([clerkOrgId, sequentialInterviewId, createdAt])
   @@index([clerkOrgId, resolved])
+}
+
+/// Immutable workflow version for a job posting. Editing/reordering stages
+/// creates a new version so active applications keep their original workflow.
+model ApplicationWorkflowVersion {
+  id              String   @id @default(uuid())
+  clerkOrgId      String
+  jobId           String
+  version         Int
+  isActive        Boolean  @default(true)
+  createdByUserId String
+  changeSummary   String?  @db.Text
+  createdAt       DateTime @default(now())
+
+  job              JobPosting                   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  stageDefinitions ApplicationStageDefinition[]
+  applications     JobApplication[]
+
+  @@unique([jobId, version])
+  @@index([clerkOrgId, jobId, isActive])
+}
+
+/// Recruiter-authored stage definition inside one workflow version. These rows
+/// are snapshots: active applications copy them into ApplicationStageInstance.
+model ApplicationStageDefinition {
+  id                 String                   @id @default(uuid())
+  clerkOrgId         String
+  jobId              String
+  workflowVersionId  String
+  order              Int
+  kind               ApplicationStageKind
+  name               String
+  description        String?                  @db.Text
+  unlockMode         StageUnlockMode          @default(AUTOMATIC)
+  progressionTrigger StageProgressionTrigger  @default(ON_COMPLETION)
+  reviewerUserId     String?
+  assignmentTemplate Json?
+  scorecardTemplate  Json?
+  active             Boolean                  @default(true)
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  job             JobPosting                 @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  workflowVersion ApplicationWorkflowVersion @relation(fields: [workflowVersionId], references: [id], onDelete: Cascade)
+  stageInstances  ApplicationStageInstance[]
+
+  @@index([clerkOrgId, jobId, order])
+  @@index([workflowVersionId, order])
+}
+
+/// Candidate application for a job posting. CandidateId may be null for
+/// recruiter-created sourced/imported applications until the candidate signs up.
+model JobApplication {
+  id                       String            @id @default(uuid())
+  clerkOrgId               String
+  jobId                    String
+  workflowVersionId        String
+  candidateId              String?
+  candidateEmail           String
+  candidateName            String?
+  source                   ApplicationSource @default(PUBLIC_JOB_PAGE)
+  sourceLabel              String?
+  status                   ApplicationStatus @default(APPLIED)
+  active                   Boolean           @default(true)
+  candidateProfileSnapshot Json?
+  createdByUserId          String?
+  withdrawnAt              DateTime?
+  completedAt              DateTime?
+  createdAt                DateTime          @default(now())
+  updatedAt                DateTime          @updatedAt
+
+  job             JobPosting                 @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  workflowVersion ApplicationWorkflowVersion @relation(fields: [workflowVersionId], references: [id])
+  candidate       User?                      @relation("CandidateJobApplications", fields: [candidateId], references: [id], onDelete: SetNull)
+  stages          ApplicationStageInstance[]
+  assignments     ApplicationAssignment[]
+  submissions     ApplicationAssignmentSubmission[]
+  reviews         ApplicationAssignmentReview[]
+  stageNotes      ApplicationStageNote[]
+  activities      ApplicationActivity[]
+
+  @@index([clerkOrgId, jobId, status])
+  @@index([clerkOrgId, candidateEmail])
+  @@index([candidateId, updatedAt])
+  @@index([workflowVersionId])
+}
+
+/// Per-application copy of a stage definition. This row owns current status,
+/// reviewer, timestamps, and optional link to the AI SequentialInterview engine.
+model ApplicationStageInstance {
+  id                    String                  @id @default(uuid())
+  applicationId         String
+  clerkOrgId            String
+  stageDefinitionId     String?
+  order                 Int
+  kind                  ApplicationStageKind
+  name                  String
+  description           String?                 @db.Text
+  status                ApplicationStageStatus  @default(LOCKED)
+  unlockMode            StageUnlockMode         @default(AUTOMATIC)
+  progressionTrigger    StageProgressionTrigger @default(ON_COMPLETION)
+  reviewerUserId        String?
+  scorecardTemplate     Json?
+  sequentialInterviewId String?                 @unique
+  availableAt           DateTime?
+  startedAt             DateTime?
+  submittedAt           DateTime?
+  completedAt           DateTime?
+  decidedAt             DateTime?
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+
+  application         JobApplication              @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  stageDefinition     ApplicationStageDefinition? @relation(fields: [stageDefinitionId], references: [id], onDelete: SetNull)
+  sequentialInterview SequentialInterview?        @relation(fields: [sequentialInterviewId], references: [id], onDelete: SetNull)
+  assignments         ApplicationAssignment[]
+  submissions         ApplicationAssignmentSubmission[]
+  reviews             ApplicationAssignmentReview[]
+  notes               ApplicationStageNote[]
+
+  @@index([clerkOrgId, applicationId, order])
+  @@index([clerkOrgId, status])
+  @@index([reviewerUserId, status])
+}
+
+model ApplicationAssignment {
+  id                 String                  @id @default(uuid())
+  applicationId      String
+  stageInstanceId    String
+  clerkOrgId         String
+  title              String
+  description        String                  @db.Text
+  requirements       String?                 @db.Text
+  deadlineAt         DateTime
+  submissionMode     AssignmentSubmissionMode
+  allowedExtensions  String[]
+  maxFileSizeBytes   Int
+  revisionsAllowed   Boolean                 @default(false)
+  maxRevisions       Int?
+  progressionTrigger StageProgressionTrigger  @default(ON_APPROVAL)
+  reviewerUserId     String?
+  createdByUserId    String
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+
+  application        JobApplication                    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  stageInstance      ApplicationStageInstance          @relation(fields: [stageInstanceId], references: [id], onDelete: Cascade)
+  submissions        ApplicationAssignmentSubmission[]
+  reviews            ApplicationAssignmentReview[]
+  deadlineExtensions ApplicationDeadlineExtension[]
+
+  @@index([clerkOrgId, applicationId])
+  @@index([clerkOrgId, deadlineAt])
+  @@index([reviewerUserId, deadlineAt])
+}
+
+/// Immutable assignment submission attempt. Updates create a new row.
+model ApplicationAssignmentSubmission {
+  id                String                     @id @default(uuid())
+  assignmentId      String
+  applicationId     String
+  stageInstanceId   String
+  clerkOrgId        String
+  candidateId       String?
+  candidateEmail    String
+  attempt           Int
+  linkUrl           String?
+  fileStorageKey    String?
+  fileName          String?
+  fileMimeType      String?
+  fileSizeBytes     Int?
+  fileChecksum      String?
+  malwareScanStatus MalwareScanStatus          @default(NOT_REQUIRED)
+  status            AssignmentSubmissionStatus @default(SUBMITTED)
+  submittedAt       DateTime                   @default(now())
+  createdAt         DateTime                   @default(now())
+
+  assignment    ApplicationAssignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  application   JobApplication              @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  stageInstance ApplicationStageInstance    @relation(fields: [stageInstanceId], references: [id], onDelete: Cascade)
+  reviews       ApplicationAssignmentReview[]
+
+  @@unique([assignmentId, attempt])
+  @@index([clerkOrgId, applicationId, submittedAt])
+  @@index([candidateId, submittedAt])
+}
+
+model ApplicationAssignmentReview {
+  id                       String                   @id @default(uuid())
+  assignmentId             String
+  submissionId             String
+  applicationId            String
+  stageInstanceId          String
+  clerkOrgId               String
+  reviewerUserId           String
+  decision                 AssignmentReviewDecision
+  score                    Int?
+  structuredScorecard      Json?
+  internalNotes            String?                  @db.Text
+  candidateFeedback        String?                  @db.Text
+  candidateFeedbackVisible Boolean                  @default(false)
+  createdAt                DateTime                 @default(now())
+
+  assignment    ApplicationAssignment           @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  submission    ApplicationAssignmentSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  application   JobApplication                  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  stageInstance ApplicationStageInstance        @relation(fields: [stageInstanceId], references: [id], onDelete: Cascade)
+
+  @@index([clerkOrgId, applicationId, createdAt])
+  @@index([reviewerUserId, createdAt])
+}
+
+model ApplicationDeadlineExtension {
+  id             String   @id @default(uuid())
+  assignmentId   String
+  clerkOrgId     String
+  oldDeadlineAt  DateTime
+  newDeadlineAt  DateTime
+  reason         String   @db.Text
+  extendedByUserId String
+  createdAt      DateTime @default(now())
+
+  assignment ApplicationAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@index([clerkOrgId, assignmentId, createdAt])
+}
+
+model ApplicationStageNote {
+  id               String   @id @default(uuid())
+  applicationId    String
+  stageInstanceId  String
+  clerkOrgId       String
+  body             String   @db.Text
+  structuredScorecard Json?
+  internalOnly     Boolean  @default(true)
+  createdByUserId  String
+  createdAt        DateTime @default(now())
+
+  application   JobApplication           @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  stageInstance ApplicationStageInstance @relation(fields: [stageInstanceId], references: [id], onDelete: Cascade)
+
+  @@index([clerkOrgId, applicationId, createdAt])
+  @@index([clerkOrgId, stageInstanceId])
+}
+
+/// Product-facing application timeline. Distinct from AuditLog, which is the
+/// internal compliance/security ledger.
+model ApplicationActivity {
+  id                 String   @id @default(uuid())
+  applicationId      String
+  clerkOrgId         String
+  actorUserId        String?
+  actorRole          String?
+  type               String
+  title              String
+  body               String?  @db.Text
+  metadata           Json?
+  visibleToCandidate Boolean  @default(false)
+  createdAt          DateTime @default(now())
+
+  application JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([clerkOrgId, applicationId, createdAt])
+  @@index([clerkOrgId, type, createdAt])
+}
+
+model ApplicationIdempotencyKey {
+  id         String   @id @default(uuid())
+  clerkOrgId String
+  scope      String
+  key        String
+  targetType String?
+  targetId   String?
+  response   Json?
+  createdAt  DateTime @default(now())
+
+  @@unique([clerkOrgId, scope, key])
+  @@index([clerkOrgId, createdAt])
 }
 
 model AuditLog {

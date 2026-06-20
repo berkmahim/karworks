@@ -219,17 +219,90 @@
   }
 }
 
-/* ── Landing page (self-contained editorial palette) ──────────────────────
- * The marketing landing deliberately diverges from the app's design language:
- * warm bone paper, ink, a single terracotta accent, and a display serif. These
- * helpers (marquee + a fine ruled-paper grid) are scoped to that page only.
+/* ── Landing page helpers ─────────────────────────────────────────────────
+ * The marketing landing uses the same semantic app tokens as the product UI.
+ * These helpers are motion/layout-only and stay scoped to that page.
  */
+.kw-landing {
+  --kw-landing-blue: oklch(0.56 0.15 242);
+  --kw-landing-blue-soft: oklch(0.94 0.035 242);
+  --kw-landing-coral: oklch(0.62 0.18 28);
+  --kw-landing-coral-soft: oklch(0.95 0.045 28);
+  --kw-landing-amber: oklch(0.72 0.14 82);
+  --kw-landing-amber-soft: oklch(0.96 0.05 82);
+  --kw-landing-accent: var(--kw-landing-blue);
+  --kw-landing-accent-strong: var(--foreground);
+  --kw-landing-accent-soft: var(--kw-landing-blue-soft);
+  --kw-landing-accent-rule: color-mix(
+    in oklch,
+    var(--foreground) 18%,
+    transparent
+  );
+}
+
+.dark .kw-landing {
+  --kw-landing-blue: oklch(0.74 0.13 242);
+  --kw-landing-blue-soft: color-mix(
+    in oklch,
+    var(--kw-landing-blue) 16%,
+    var(--background)
+  );
+  --kw-landing-coral: oklch(0.72 0.17 28);
+  --kw-landing-coral-soft: color-mix(
+    in oklch,
+    var(--kw-landing-coral) 14%,
+    var(--background)
+  );
+  --kw-landing-amber: oklch(0.78 0.13 82);
+  --kw-landing-amber-soft: color-mix(
+    in oklch,
+    var(--kw-landing-amber) 14%,
+    var(--background)
+  );
+  --kw-landing-accent-rule: color-mix(
+    in oklch,
+    var(--foreground) 16%,
+    transparent
+  );
+}
+
 @keyframes kw-marquee {
   from {
     transform: translateX(0);
   }
   to {
     transform: translateX(-50%);
+  }
+}
+
+@keyframes kw-studio-orbit {
+  0%,
+  100% {
+    transform: rotateX(58deg) rotateZ(-24deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: rotateX(58deg) rotateZ(-24deg) translate3d(0, -18px, 20px);
+  }
+}
+
+@keyframes kw-studio-scan {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(180%);
+  }
+}
+
+@keyframes kw-wave-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.52);
+    opacity: 0.42;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
   }
 }
 
@@ -241,8 +314,46 @@
   animation: kw-marquee 38s linear infinite;
 }
 
+.kw-studio-stage {
+  perspective: 1400px;
+}
+
+.kw-studio-orbit {
+  transform-style: preserve-3d;
+  animation: kw-studio-orbit 9s ease-in-out infinite;
+}
+
+.kw-studio-orbit:hover {
+  animation-play-state: paused;
+}
+
+.kw-depth-front {
+  transform: translateZ(128px);
+}
+
+.kw-depth-middle {
+  transform: translateZ(44px) translateY(34px);
+}
+
+.kw-depth-back {
+  transform: translateZ(-52px) translateY(78px);
+}
+
+.kw-evidence-scan {
+  animation: kw-studio-scan 4.2s linear infinite;
+}
+
+.kw-wave-bar {
+  transform-origin: bottom;
+  animation: kw-wave-pulse 1.8s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 80ms);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .kw-marquee-track {
+  .kw-marquee-track,
+  .kw-studio-orbit,
+  .kw-evidence-scan,
+  .kw-wave-bar {
     animation: none;
   }
 }

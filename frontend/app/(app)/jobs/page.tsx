@@ -1,14 +1,8 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { auth } from "@clerk/nextjs/server";
-import {
-  ArrowRight,
-  BriefcaseBusiness,
-  Lock,
-  MapPin,
-  Search,
-} from "lucide-react";
+import { BriefcaseBusiness, Lock, MapPin, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ApplyToJobButton } from "@/components/applications/apply-to-job-button";
 import {
   fetchCandidateInvitations,
   fetchPublicJobsList,
@@ -148,11 +142,7 @@ function SectionHeader({ title, detail }: { title: string; detail: string }) {
   );
 }
 
-function InvitationRow({
-  invitation,
-}: {
-  invitation: CandidateJobInvitation;
-}) {
+function InvitationRow({ invitation }: { invitation: CandidateJobInvitation }) {
   return (
     <JobShell
       title={invitation.title}
@@ -163,7 +153,7 @@ function InvitationRow({
       seniority={invitation.seniority}
       stages={invitation.stages}
       statusLabel={invitation.status}
-      href={`/interview/sequential/setup?jobId=${invitation.jobId}`}
+      jobId={invitation.jobId}
       disabled={!invitation.open}
       icon={<Lock className="h-4 w-4" />}
     />
@@ -181,7 +171,7 @@ function PublicJobRow({ job }: { job: PublicJobListItem }) {
       seniority={job.seniority}
       stages={job.stages}
       statusLabel="PUBLIC"
-      href={`/interview/sequential/setup?jobId=${job.id}`}
+      jobId={job.id}
       disabled={!job.open}
       icon={<BriefcaseBusiness className="h-4 w-4" />}
     />
@@ -197,7 +187,7 @@ function JobShell({
   seniority,
   stages,
   statusLabel,
-  href,
+  jobId,
   disabled,
   icon,
 }: {
@@ -209,7 +199,7 @@ function JobShell({
   seniority: string;
   stages: string[];
   statusLabel: string;
-  href: string;
+  jobId: string;
   disabled: boolean;
   icon: ReactNode;
 }) {
@@ -222,7 +212,9 @@ function JobShell({
             {statusLabel}
           </span>
           <span className="border border-border px-2 py-1 font-mono text-[11px] uppercase text-muted-foreground">
-            {INTERVIEW_DIFFICULTY_LABELS[seniority as keyof typeof INTERVIEW_DIFFICULTY_LABELS] ?? seniority}
+            {INTERVIEW_DIFFICULTY_LABELS[
+              seniority as keyof typeof INTERVIEW_DIFFICULTY_LABELS
+            ] ?? seniority}
           </span>
         </div>
         <h3 className="mt-3 text-lg font-semibold tracking-tight text-foreground">
@@ -269,19 +261,7 @@ function JobShell({
           </p>
         )}
       </div>
-      <Button
-        asChild={!disabled}
-        variant={disabled ? "outline" : "default"}
-        disabled={disabled}
-      >
-        {disabled ? (
-          <span>Closed</span>
-        ) : (
-          <Link href={href} className="gap-2">
-            Start interview <ArrowRight className="h-4 w-4" />
-          </Link>
-        )}
-      </Button>
+      <ApplyToJobButton jobId={jobId} disabled={disabled} />
     </article>
   );
 }

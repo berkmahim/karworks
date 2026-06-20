@@ -8,7 +8,7 @@ export default async function NewJobPage() {
   const token = await getToken();
   const templates = token ? await fetchJobTemplates(token) : [];
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="mx-auto w-full max-w-5xl">
       {" "}
       <Link
         href="/recruiter/jobs"

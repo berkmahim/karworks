@@ -4,7 +4,10 @@ import { auth } from "@clerk/nextjs/server";
 import { ArrowLeft } from "lucide-react";
 import { JobForm } from "@/components/recruiter/job-form";
 import { OrgRequired } from "@/components/recruiter/org-required";
-import { fetchJob } from "@/lib/api"; /** * `/recruiter/jobs/[id]/edit` — edit an existing posting. The backend scopes * the fetch to the active org, so a posting from another tenant (or a bad id) * comes back null → 404. Re-uses the same JobForm as the create flow. */
+import {
+  fetchActiveApplicationWorkflow,
+  fetchJob,
+} from "@/lib/api"; /** * `/recruiter/jobs/[id]/edit` — edit an existing posting. The backend scopes * the fetch to the active org, so a posting from another tenant (or a bad id) * comes back null → 404. Re-uses the same JobForm as the create flow. */
 export default async function EditJobPage({
   params,
 }: {
@@ -16,12 +19,17 @@ export default async function EditJobPage({
     return <OrgRequired />;
   }
   const token = await getToken();
-  const job = token ? await fetchJob(id, token) : null;
+  const [job, workflow] = token
+    ? await Promise.all([
+        fetchJob(id, token),
+        fetchActiveApplicationWorkflow(token, id),
+      ])
+    : [null, []];
   if (!job) {
     notFound();
   }
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="mx-auto w-full max-w-5xl">
       {" "}
       <Link
         href="/recruiter/jobs"
@@ -46,7 +54,7 @@ export default async function EditJobPage({
           interviews keep the configuration they started with.{" "}
         </p>{" "}
       </div>{" "}
-      <JobForm job={job} />{" "}
+      <JobForm job={job} initialWorkflow={workflow} />{" "}
     </div>
   );
 }

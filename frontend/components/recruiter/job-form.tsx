@@ -1,7 +1,14 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  Loader2,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -25,6 +32,10 @@ import {
   JOB_WORK_MODE_LABELS,
   SPECIALIZATIONS_BY_DISCIPLINE,
   SPECIALIZATION_LABELS,
+  type ApplicationStageDefinitionInput,
+  type ApplicationStage,
+  type ApplicationStageKind,
+  type AssignmentSubmissionMode,
   type CodingLanguage,
   type Discipline,
   type InterviewDifficulty,
@@ -34,6 +45,8 @@ import {
   type JobVisibility,
   type JobWorkMode,
   type ScorecardCriterion,
+  type StageProgressionTrigger,
+  type StageUnlockMode,
   type Specialization,
 } from "@/lib/api";
 const STAGE_OPTIONS: JobStage[] = [
@@ -95,12 +108,84 @@ const DEFAULT_CRITERIA: ScorecardCriterion[] = [
     description: "Structures answers clearly and collaborates like a teammate.",
     weight: 30,
   },
-]; /** * Recruiter form for creating OR editing a job posting. Captures the * configurable pipeline (which stages to run) plus the shared context * (seniority, JD, track hints) the candidate's interview will inherit. * * Pass `job` to edit an existing posting (pre-fills fields, PATCHes on save); * omit it to create a new one. On success, routes back to the job list where * the magic link can be copied. * * Pass `templates` (create mode only) to offer a "start from a template" * picker that merges a saved blueprint's defaults into the form. */
+];
+
+const APPLICATION_STAGE_KIND_OPTIONS: ApplicationStageKind[] = [
+  "CV_SCREENING",
+  "PHONE_SCREENING",
+  "HR_INTERVIEW",
+  "TECHNICAL_INTERVIEW",
+  "CODING_CHALLENGE",
+  "ASSIGNMENT",
+  "FINAL_INTERVIEW",
+  "OFFER",
+  "CUSTOM",
+];
+
+const APPLICATION_STAGE_KIND_LABELS: Record<ApplicationStageKind, string> = {
+  CV_SCREENING: "CV Screening",
+  PHONE_SCREENING: "Phone Screening",
+  HR_INTERVIEW: "HR Interview",
+  TECHNICAL_INTERVIEW: "Technical Interview",
+  CODING_CHALLENGE: "Coding Challenge",
+  ASSIGNMENT: "Assignment / Case Study",
+  FINAL_INTERVIEW: "Final Interview",
+  OFFER: "Offer",
+  CUSTOM: "Custom Stage",
+};
+
+const UNLOCK_MODE_LABELS: Record<StageUnlockMode, string> = {
+  AVAILABLE_FROM_START: "Available from start",
+  AUTOMATIC: "Unlock automatically",
+  MANUAL: "Unlock manually",
+};
+
+const PROGRESSION_TRIGGER_LABELS: Record<StageProgressionTrigger, string> = {
+  ON_COMPLETION: "After completion",
+  ON_SUBMISSION: "After submission",
+  ON_APPROVAL: "After recruiter approval",
+};
+
+const SUBMISSION_MODE_LABELS: Record<AssignmentSubmissionMode, string> = {
+  FILE_ONLY: "File only",
+  LINK_ONLY: "Link only",
+  FILE_OR_LINK: "File or link",
+};
+
+interface WorkflowStageDraft {
+  localId: string;
+  kind: ApplicationStageKind;
+  name: string;
+  description: string;
+  unlockMode: StageUnlockMode;
+  progressionTrigger: StageProgressionTrigger;
+  reviewerUserId: string;
+  assignmentEnabled: boolean;
+  assignmentTitle: string;
+  assignmentDescription: string;
+  assignmentRequirements: string;
+  assignmentDeadlineDays: string;
+  assignmentSubmissionMode: AssignmentSubmissionMode;
+  assignmentAllowedExtensions: string;
+  assignmentMaxFileSizeMb: string;
+  revisionsAllowed: boolean;
+  maxRevisions: string;
+}
+
+let workflowLocalCounter = 0;
+
+/**
+ * Recruiter form for creating OR editing a job posting. Captures the
+ * configurable pipeline (which stages to run) plus the shared context
+ * (seniority, JD, track hints) the candidate's interview will inherit.
+ */
 export function JobForm({
   job,
+  initialWorkflow,
   templates = [],
 }: {
   job?: JobPosting;
+  initialWorkflow?: ApplicationStage[];
   templates?: JobTemplate[];
 }) {
   const router = useRouter();
@@ -122,6 +207,12 @@ export function JobForm({
   const [invitedEmails, setInvitedEmails] = useState("");
   const [stages, setStages] = useState<JobStage[]>(
     job?.stages ?? ["HR", "TECHNICAL"],
+  );
+  const [workflowStages, setWorkflowStages] = useState<WorkflowStageDraft[]>(
+    () =>
+      initialWorkflow && initialWorkflow.length > 0
+        ? workflowStagesFromDefinitions(initialWorkflow)
+        : defaultWorkflowStages(job?.stages ?? ["HR", "TECHNICAL"]),
   );
   const [language, setLanguage] = useState(job?.language ?? "English");
   const [codingLanguage, setCodingLanguage] = useState<CodingLanguage>(
@@ -173,7 +264,10 @@ export function JobForm({
       if (template.title) setTitle(template.title);
       if (template.description) setDescription(template.description);
       if (template.seniority) setSeniority(template.seniority);
-      if (template.stages.length > 0) setStages(template.stages);
+      if (template.stages.length > 0) {
+        setStages(template.stages);
+        setWorkflowStages(defaultWorkflowStages(template.stages));
+      }
       if (template.language) setLanguage(template.language);
       if (template.codingLanguage)
         setCodingLanguage(template.codingLanguage as CodingLanguage);
@@ -195,6 +289,7 @@ export function JobForm({
     title.trim().length >= 2 &&
     description.trim().length > 0 &&
     stages.length > 0 &&
+    normalizedWorkflowStages(workflowStages).length > 0 &&
     normalizedCriteria(criteria).length > 0 &&
     !submitting;
   const handleSubmit = async () => {
@@ -237,6 +332,12 @@ export function JobForm({
         ...(hasTechnical && discipline && specialization
           ? { specialization }
           : {}),
+        applicationWorkflow: {
+          changeSummary: isEdit
+            ? "Configured from job form update"
+            : "Configured during job creation",
+          stages: normalizedWorkflowStages(workflowStages),
+        },
       };
       if (isEdit) {
         await updateJobAction(job.id, payload);
@@ -451,6 +552,380 @@ export function JobForm({
           ))}{" "}
         </div>{" "}
       </div>{" "}
+      {/* Application workflow */}{" "}
+      <div className="flex flex-col gap-4 border border-border bg-card p-5">
+        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div className="flex flex-col gap-1">
+            <Label className="flex items-center gap-1">
+              Application workflow
+              <InfoHint content="This is the candidate application process recruiters manage after a job is published. Changing it later creates a new workflow version for future applicants only." />
+            </Label>
+            <p className="max-w-3xl text-xs leading-5 text-muted-foreground">
+              Configure candidate-visible stages, unlock rules, recruiter
+              approval gates, reviewer ownership, and automatic assignments.
+              Active applications keep the workflow version they started with.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setWorkflowStages(defaultWorkflowStages(stages))}
+          >
+            Sync from interview stages
+          </Button>
+        </div>
+
+        <div className="flex flex-col gap-3">
+          {workflowStages.map((stage, index) => (
+            <div
+              key={stage.localId}
+              className="grid gap-4 border border-border bg-background p-4"
+            >
+              <div className="grid gap-3 lg:grid-cols-[170px_1fr_1fr_120px]">
+                <div className="flex flex-col gap-2">
+                  <Label>Stage type</Label>
+                  <Select
+                    value={stage.kind}
+                    onValueChange={(value) =>
+                      updateWorkflowStage(index, {
+                        kind: value as ApplicationStageKind,
+                        name:
+                          stage.name.trim() ===
+                          APPLICATION_STAGE_KIND_LABELS[stage.kind]
+                            ? APPLICATION_STAGE_KIND_LABELS[
+                                value as ApplicationStageKind
+                              ]
+                            : stage.name,
+                      })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {APPLICATION_STAGE_KIND_OPTIONS.map((option) => (
+                        <SelectItem key={option} value={option}>
+                          {APPLICATION_STAGE_KIND_LABELS[option]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>Stage name</Label>
+                  <Input
+                    value={stage.name}
+                    onChange={(event) =>
+                      updateWorkflowStage(index, { name: event.target.value })
+                    }
+                    maxLength={120}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>Reviewer user id</Label>
+                  <Input
+                    value={stage.reviewerUserId}
+                    onChange={(event) =>
+                      updateWorkflowStage(index, {
+                        reviewerUserId: event.target.value,
+                      })
+                    }
+                    placeholder="Optional Clerk user id"
+                    maxLength={128}
+                  />
+                </div>
+                <div className="flex items-end justify-end gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => moveWorkflowStage(index, -1)}
+                    disabled={index === 0}
+                    aria-label="Move stage up"
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => moveWorkflowStage(index, 1)}
+                    disabled={index === workflowStages.length - 1}
+                    aria-label="Move stage down"
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() =>
+                      setWorkflowStages((prev) =>
+                        prev.filter((_, stageIndex) => stageIndex !== index),
+                      )
+                    }
+                    disabled={workflowStages.length === 1}
+                    aria-label="Remove application stage"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="flex flex-col gap-2">
+                  <Label>Unlock behavior</Label>
+                  <Select
+                    value={stage.unlockMode}
+                    onValueChange={(value) =>
+                      updateWorkflowStage(index, {
+                        unlockMode: value as StageUnlockMode,
+                      })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(
+                        Object.keys(UNLOCK_MODE_LABELS) as StageUnlockMode[]
+                      ).map((option) => (
+                        <SelectItem key={option} value={option}>
+                          {UNLOCK_MODE_LABELS[option]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>Progression rule</Label>
+                  <Select
+                    value={stage.progressionTrigger}
+                    onValueChange={(value) =>
+                      updateWorkflowStage(index, {
+                        progressionTrigger: value as StageProgressionTrigger,
+                      })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(
+                        Object.keys(
+                          PROGRESSION_TRIGGER_LABELS,
+                        ) as StageProgressionTrigger[]
+                      ).map((option) => (
+                        <SelectItem key={option} value={option}>
+                          {PROGRESSION_TRIGGER_LABELS[option]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <Label>Stage description</Label>
+                <Textarea
+                  value={stage.description}
+                  onChange={(event) =>
+                    updateWorkflowStage(index, {
+                      description: event.target.value,
+                    })
+                  }
+                  placeholder="Candidate-visible expectations for this stage."
+                  rows={2}
+                  maxLength={4000}
+                />
+              </div>
+
+              <div className="border-t border-border pt-4">
+                <label className="flex items-start gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={stage.assignmentEnabled}
+                    onChange={(event) =>
+                      updateWorkflowStage(index, {
+                        assignmentEnabled: event.target.checked,
+                        kind: event.target.checked ? "ASSIGNMENT" : stage.kind,
+                        progressionTrigger: event.target.checked
+                          ? "ON_APPROVAL"
+                          : stage.progressionTrigger,
+                      })
+                    }
+                    className="mt-1 h-4 w-4"
+                  />
+                  <span>
+                    <span className="block font-medium">
+                      Attach assignment template
+                    </span>
+                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                      New applications receive this assignment automatically
+                      with a deadline calculated from the application date.
+                    </span>
+                  </span>
+                </label>
+
+                {stage.assignmentEnabled && (
+                  <div className="mt-4 grid gap-3">
+                    <div className="grid gap-3 md:grid-cols-[1fr_140px_170px]">
+                      <div className="flex flex-col gap-2">
+                        <Label>Assignment title</Label>
+                        <Input
+                          value={stage.assignmentTitle}
+                          onChange={(event) =>
+                            updateWorkflowStage(index, {
+                              assignmentTitle: event.target.value,
+                            })
+                          }
+                          maxLength={160}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <Label>Deadline days</Label>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={90}
+                          value={stage.assignmentDeadlineDays}
+                          onChange={(event) =>
+                            updateWorkflowStage(index, {
+                              assignmentDeadlineDays: event.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <Label>Submission type</Label>
+                        <Select
+                          value={stage.assignmentSubmissionMode}
+                          onValueChange={(value) =>
+                            updateWorkflowStage(index, {
+                              assignmentSubmissionMode:
+                                value as AssignmentSubmissionMode,
+                            })
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(
+                              Object.keys(
+                                SUBMISSION_MODE_LABELS,
+                              ) as AssignmentSubmissionMode[]
+                            ).map((option) => (
+                              <SelectItem key={option} value={option}>
+                                {SUBMISSION_MODE_LABELS[option]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <Label>Assignment description</Label>
+                      <Textarea
+                        value={stage.assignmentDescription}
+                        onChange={(event) =>
+                          updateWorkflowStage(index, {
+                            assignmentDescription: event.target.value,
+                          })
+                        }
+                        rows={3}
+                        maxLength={8000}
+                      />
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-[1fr_170px_150px_140px]">
+                      <div className="flex flex-col gap-2">
+                        <Label>Requirements</Label>
+                        <Input
+                          value={stage.assignmentRequirements}
+                          onChange={(event) =>
+                            updateWorkflowStage(index, {
+                              assignmentRequirements: event.target.value,
+                            })
+                          }
+                          placeholder="Optional acceptance criteria"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <Label>Allowed extensions</Label>
+                        <Input
+                          value={stage.assignmentAllowedExtensions}
+                          onChange={(event) =>
+                            updateWorkflowStage(index, {
+                              assignmentAllowedExtensions: event.target.value,
+                            })
+                          }
+                          placeholder="pdf, zip"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <Label>Max file MB</Label>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={50}
+                          value={stage.assignmentMaxFileSizeMb}
+                          onChange={(event) =>
+                            updateWorkflowStage(index, {
+                              assignmentMaxFileSizeMb: event.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <Label>Max revisions</Label>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={10}
+                          disabled={!stage.revisionsAllowed}
+                          value={stage.maxRevisions}
+                          onChange={(event) =>
+                            updateWorkflowStage(index, {
+                              maxRevisions: event.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={stage.revisionsAllowed}
+                        onChange={(event) =>
+                          updateWorkflowStage(index, {
+                            revisionsAllowed: event.target.checked,
+                          })
+                        }
+                      />
+                      Allow recruiter-requested revisions
+                    </label>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          className="w-fit gap-2"
+          onClick={() =>
+            setWorkflowStages((prev) => [
+              ...prev,
+              createWorkflowStageDraft("ASSIGNMENT", prev.length),
+            ])
+          }
+        >
+          <Plus className="h-4 w-4" /> Add application stage
+        </Button>
+      </div>
       {/* Job description */}{" "}
       <div className="flex flex-col gap-2">
         {" "}
@@ -828,6 +1303,196 @@ export function JobForm({
       ),
     );
   }
+  function updateWorkflowStage(
+    index: number,
+    patch: Partial<WorkflowStageDraft>,
+  ) {
+    setWorkflowStages((prev) =>
+      prev.map((stage, stageIndex) =>
+        stageIndex === index ? { ...stage, ...patch } : stage,
+      ),
+    );
+  }
+  function moveWorkflowStage(index: number, direction: -1 | 1) {
+    setWorkflowStages((prev) => {
+      const target = index + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const [item] = next.splice(index, 1);
+      next.splice(target, 0, item);
+      return next;
+    });
+  }
+}
+
+function defaultWorkflowStages(stages: JobStage[]): WorkflowStageDraft[] {
+  const mapped = stages.map((stage) => workflowStageFromJobStage(stage));
+  return [
+    createWorkflowStageDraft("CV_SCREENING", 0, {
+      unlockMode: "AVAILABLE_FROM_START",
+      progressionTrigger: "ON_COMPLETION",
+    }),
+    ...mapped.map((stage, index) =>
+      createWorkflowStageDraft(stage.kind, index + 1, {
+        name: stage.name,
+        unlockMode: index === 0 ? "AUTOMATIC" : "MANUAL",
+        progressionTrigger: stage.progressionTrigger,
+      }),
+    ),
+  ];
+}
+
+function workflowStageFromJobStage(stage: JobStage): {
+  kind: ApplicationStageKind;
+  name: string;
+  progressionTrigger: StageProgressionTrigger;
+} {
+  if (stage === "HR") {
+    return {
+      kind: "HR_INTERVIEW",
+      name: "HR Interview",
+      progressionTrigger: "ON_COMPLETION",
+    };
+  }
+  if (stage === "TECHNICAL") {
+    return {
+      kind: "TECHNICAL_INTERVIEW",
+      name: "Technical Interview",
+      progressionTrigger: "ON_COMPLETION",
+    };
+  }
+  if (stage === "LIVE_CODING") {
+    return {
+      kind: "CODING_CHALLENGE",
+      name: "Coding Challenge",
+      progressionTrigger: "ON_COMPLETION",
+    };
+  }
+  if (stage === "AI_USAGE") {
+    return {
+      kind: "CUSTOM",
+      name: "AI Usage Assessment",
+      progressionTrigger: "ON_COMPLETION",
+    };
+  }
+  return {
+    kind: "CUSTOM",
+    name: "English Proficiency Assessment",
+    progressionTrigger: "ON_COMPLETION",
+  };
+}
+
+function createWorkflowStageDraft(
+  kind: ApplicationStageKind,
+  index: number,
+  overrides: Partial<WorkflowStageDraft> = {},
+): WorkflowStageDraft {
+  const isAssignment = kind === "ASSIGNMENT";
+  return {
+    localId: `workflow-stage-${workflowLocalCounter++}`,
+    kind,
+    name: APPLICATION_STAGE_KIND_LABELS[kind],
+    description: "",
+    unlockMode: index === 0 ? "AVAILABLE_FROM_START" : "AUTOMATIC",
+    progressionTrigger: isAssignment ? "ON_APPROVAL" : "ON_COMPLETION",
+    reviewerUserId: "",
+    assignmentEnabled: isAssignment,
+    assignmentTitle: "Role case study",
+    assignmentDescription:
+      "Complete the case study and submit your work before the deadline.",
+    assignmentRequirements: "",
+    assignmentDeadlineDays: "7",
+    assignmentSubmissionMode: "FILE_OR_LINK",
+    assignmentAllowedExtensions: "pdf, zip",
+    assignmentMaxFileSizeMb: "10",
+    revisionsAllowed: false,
+    maxRevisions: "1",
+    ...overrides,
+  };
+}
+
+function workflowStagesFromDefinitions(
+  stages: ApplicationStage[],
+): WorkflowStageDraft[] {
+  return [...stages]
+    .sort((a, b) => a.order - b.order)
+    .map((stage, index) => {
+      const template = stage.assignmentTemplate ?? null;
+      const maxFileSizeMb = template?.maxFileSizeBytes
+        ? Math.max(1, Math.round(template.maxFileSizeBytes / 1024 / 1024))
+        : 10;
+      return createWorkflowStageDraft(stage.kind, index, {
+        name: stage.name,
+        description: stage.description ?? "",
+        unlockMode: stage.unlockMode,
+        progressionTrigger: stage.progressionTrigger,
+        reviewerUserId: stage.reviewerUserId ?? "",
+        assignmentEnabled: template !== null,
+        assignmentTitle: template?.title ?? "Role case study",
+        assignmentDescription:
+          template?.description ??
+          "Complete the case study and submit your work before the deadline.",
+        assignmentRequirements: template?.requirements ?? "",
+        assignmentDeadlineDays: String(template?.deadlineOffsetDays ?? 7),
+        assignmentSubmissionMode: template?.submissionMode ?? "FILE_OR_LINK",
+        assignmentAllowedExtensions: (
+          template?.allowedExtensions ?? ["pdf", "zip"]
+        ).join(", "),
+        assignmentMaxFileSizeMb: String(maxFileSizeMb),
+        revisionsAllowed: template?.revisionsAllowed ?? false,
+        maxRevisions: String(template?.maxRevisions ?? 1),
+      });
+    });
+}
+
+function normalizedWorkflowStages(
+  stages: WorkflowStageDraft[],
+): ApplicationStageDefinitionInput[] {
+  return stages
+    .map((stage): ApplicationStageDefinitionInput | null => {
+      const name = stage.name.trim();
+      if (name.length < 2) return null;
+      const assignmentTemplate =
+        stage.assignmentEnabled && stage.assignmentTitle.trim().length >= 2
+          ? {
+              title: stage.assignmentTitle.trim(),
+              description:
+                stage.assignmentDescription.trim() ||
+                "Complete the assignment and submit it before the deadline.",
+              requirements: stage.assignmentRequirements.trim() || null,
+              deadlineOffsetDays: boundedNumber(
+                stage.assignmentDeadlineDays,
+                1,
+                90,
+                7,
+              ),
+              submissionMode: stage.assignmentSubmissionMode,
+              allowedExtensions: parseExtensionList(
+                stage.assignmentAllowedExtensions,
+              ),
+              maxFileSizeBytes:
+                boundedNumber(stage.assignmentMaxFileSizeMb, 1, 50, 10) *
+                1024 *
+                1024,
+              revisionsAllowed: stage.revisionsAllowed,
+              maxRevisions: stage.revisionsAllowed
+                ? boundedNumber(stage.maxRevisions, 1, 10, 1)
+                : null,
+            }
+          : null;
+      return {
+        kind: stage.kind,
+        name,
+        description: stage.description.trim() || null,
+        unlockMode: stage.unlockMode,
+        progressionTrigger: stage.progressionTrigger,
+        reviewerUserId: stage.reviewerUserId.trim() || null,
+        assignmentTemplate,
+      };
+    })
+    .filter(
+      (stage): stage is ApplicationStageDefinitionInput => stage !== null,
+    );
 }
 function expirationPayload(option: ExpirationOption, customDate: string) {
   if (option === "none") {
@@ -881,4 +1546,16 @@ function parseSkillList(value: string): string[] {
         .filter(Boolean),
     ),
   ).slice(0, 30);
+}
+
+function parseExtensionList(value: string): string[] {
+  const parsed = Array.from(
+    new Set(
+      value
+        .split(/[\s,;]+/)
+        .map((extension) => extension.trim().replace(/^\./, "").toLowerCase())
+        .filter(Boolean),
+    ),
+  ).slice(0, 12);
+  return parsed.length > 0 ? parsed : ["pdf", "zip"];
 }

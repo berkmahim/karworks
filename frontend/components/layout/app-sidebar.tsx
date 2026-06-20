@@ -19,6 +19,7 @@ import {
   Building2,
   BarChart3,
   ShieldCheck,
+  ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -52,6 +53,12 @@ const NAV_ITEMS: NavItem[] = [
     href: "/jobs",
     icon: <BriefcaseBusiness className="h-[18px] w-[18px]" />,
     matchPrefix: "/jobs",
+  },
+  {
+    labelKey: "nav.applications",
+    href: "/applications",
+    icon: <ClipboardList className="h-[18px] w-[18px]" />,
+    matchPrefix: "/applications",
   },
   {
     labelKey: "nav.profile",
@@ -120,6 +127,12 @@ const RECRUITER_NAV_ITEMS: NavItem[] = [
     icon: <UsersRound className="h-[18px] w-[18px]" />,
     matchPrefix: "/recruiter/candidates",
     tourId: "nav-candidates",
+  },
+  {
+    labelKey: "nav.applications",
+    href: "/recruiter/applications",
+    icon: <ClipboardList className="h-[18px] w-[18px]" />,
+    matchPrefix: "/recruiter/applications",
   },
   {
     labelKey: "nav.templates",
