@@ -224,44 +224,34 @@
  * These helpers are motion/layout-only and stay scoped to that page.
  */
 .kw-landing {
-  --kw-landing-blue: oklch(0.56 0.15 242);
-  --kw-landing-blue-soft: oklch(0.94 0.035 242);
-  --kw-landing-coral: oklch(0.62 0.18 28);
-  --kw-landing-coral-soft: oklch(0.95 0.045 28);
-  --kw-landing-amber: oklch(0.72 0.14 82);
-  --kw-landing-amber-soft: oklch(0.96 0.05 82);
+  /* Monochrome to match the app's black-and-white palette. The three former
+   * "accents" are now a tonal grayscale ramp (foreground → mid → light),
+   * defined via foreground/background mixes so they invert automatically in
+   * dark mode — no separate dark override needed. */
+  --kw-landing-blue: var(--foreground);
+  --kw-landing-blue-soft: color-mix(
+    in oklch,
+    var(--foreground) 9%,
+    var(--background)
+  );
+  --kw-landing-coral: color-mix(in oklch, var(--foreground) 58%, var(--background));
+  --kw-landing-coral-soft: color-mix(
+    in oklch,
+    var(--foreground) 7%,
+    var(--background)
+  );
+  --kw-landing-amber: color-mix(in oklch, var(--foreground) 40%, var(--background));
+  --kw-landing-amber-soft: color-mix(
+    in oklch,
+    var(--foreground) 5%,
+    var(--background)
+  );
   --kw-landing-accent: var(--kw-landing-blue);
   --kw-landing-accent-strong: var(--foreground);
   --kw-landing-accent-soft: var(--kw-landing-blue-soft);
   --kw-landing-accent-rule: color-mix(
     in oklch,
     var(--foreground) 18%,
-    transparent
-  );
-}
-
-.dark .kw-landing {
-  --kw-landing-blue: oklch(0.74 0.13 242);
-  --kw-landing-blue-soft: color-mix(
-    in oklch,
-    var(--kw-landing-blue) 16%,
-    var(--background)
-  );
-  --kw-landing-coral: oklch(0.72 0.17 28);
-  --kw-landing-coral-soft: color-mix(
-    in oklch,
-    var(--kw-landing-coral) 14%,
-    var(--background)
-  );
-  --kw-landing-amber: oklch(0.78 0.13 82);
-  --kw-landing-amber-soft: color-mix(
-    in oklch,
-    var(--kw-landing-amber) 14%,
-    var(--background)
-  );
-  --kw-landing-accent-rule: color-mix(
-    in oklch,
-    var(--foreground) 16%,
     transparent
   );
 }
