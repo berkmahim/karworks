@@ -219,81 +219,125 @@
   }
 }
 
-/* ── Landing page helpers ─────────────────────────────────────────────────
- * The marketing landing uses the same semantic app tokens as the product UI.
- * These helpers are motion/layout-only and stay scoped to that page.
+/* ── Landing page styles (premium SaaS) ───────────────────────────────────
+ * Scoped to .kw-landing — adds a blue/violet accent pair, gradient orbs,
+ * glass surfaces, glow effects, and grid patterns. All effects layer on top
+ * of the app's semantic tokens so they invert cleanly in dark mode.
  */
 .kw-landing {
-  /* Monochrome to match the app's black-and-white palette. The three former
-   * "accents" are now a tonal grayscale ramp (foreground → mid → light),
-   * defined via foreground/background mixes so they invert automatically in
-   * dark mode — no separate dark override needed. */
-  --kw-landing-blue: var(--foreground);
-  --kw-landing-blue-soft: color-mix(
-    in oklch,
-    var(--foreground) 9%,
-    var(--background)
-  );
-  --kw-landing-coral: color-mix(in oklch, var(--foreground) 58%, var(--background));
-  --kw-landing-coral-soft: color-mix(
-    in oklch,
-    var(--foreground) 7%,
-    var(--background)
-  );
-  --kw-landing-amber: color-mix(in oklch, var(--foreground) 40%, var(--background));
-  --kw-landing-amber-soft: color-mix(
-    in oklch,
-    var(--foreground) 5%,
-    var(--background)
-  );
-  --kw-landing-accent: var(--kw-landing-blue);
-  --kw-landing-accent-strong: var(--foreground);
-  --kw-landing-accent-soft: var(--kw-landing-blue-soft);
-  --kw-landing-accent-rule: color-mix(
-    in oklch,
-    var(--foreground) 18%,
-    transparent
-  );
+  --kw-accent: oklch(0.62 0.19 264);
+  --kw-accent-2: oklch(0.58 0.16 296);
+  --kw-accent-fg: oklch(0.98 0.01 264);
+  --kw-glow-op: 0.14;
+  --kw-glow-op-2: 0.10;
+  --kw-border-glow: color-mix(in oklch, var(--kw-accent) 30%, transparent);
+  --kw-card-shadow: 0 4px 24px oklch(0.18 0.012 264 / 0.06);
+  --kw-mockup-shadow: 0 24px 80px oklch(0.18 0.012 264 / 0.12);
 }
 
+.dark .kw-landing {
+  --kw-glow-op: 0.22;
+  --kw-glow-op-2: 0.18;
+  --kw-border-glow: color-mix(in oklch, var(--kw-accent) 45%, transparent);
+  --kw-card-shadow: 0 4px 24px oklch(0 0 0 / 0.3);
+  --kw-mockup-shadow: 0 24px 80px oklch(0 0 0 / 0.5);
+}
+
+/* Gradient orb — blurred radial bloom for section backgrounds */
+.kw-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Glass surface — translucent with backdrop blur */
+.kw-glass {
+  background: color-mix(in oklch, var(--background) 72%, transparent);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+}
+
+/* Glow primary button */
+.kw-glow-btn {
+  position: relative;
+  border-radius: 10px;
+  background: var(--foreground);
+  color: var(--background);
+  box-shadow: 0 0 0 0 color-mix(in oklch, var(--kw-accent) 0%, transparent);
+  transition: box-shadow 0.3s ease, transform 0.2s ease;
+}
+.kw-glow-btn:hover {
+  box-shadow: 0 8px 30px color-mix(in oklch, var(--kw-accent) 35%, transparent);
+  transform: translateY(-1px);
+}
+
+/* Gradient text — foreground to accent */
+.kw-gradient-text {
+  background: linear-gradient(
+    135deg,
+    var(--foreground) 20%,
+    var(--kw-accent) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* Accent gradient text */
+.kw-gradient-accent {
+  background: linear-gradient(
+    135deg,
+    var(--kw-accent) 0%,
+    var(--kw-accent-2) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* Card hover lift */
+.kw-card-hover {
+  transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+.kw-card-hover:hover {
+  transform: translateY(-4px);
+  border-color: var(--kw-border-glow);
+  box-shadow: 0 12px 40px color-mix(in oklch, var(--kw-accent) 10%, transparent);
+}
+
+/* Dotted grid background for hero */
+.kw-dot-grid {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in oklch, var(--foreground) 14%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
+}
+
+/* Keyframes */
 @keyframes kw-marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-@keyframes kw-studio-orbit {
-  0%,
-  100% {
-    transform: rotateX(58deg) rotateZ(-24deg) translate3d(0, 0, 0);
-  }
-  50% {
-    transform: rotateX(58deg) rotateZ(-24deg) translate3d(0, -18px, 20px);
-  }
-}
-
-@keyframes kw-studio-scan {
-  0% {
-    transform: translateX(-120%);
-  }
-  100% {
-    transform: translateX(180%);
-  }
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
 }
 
 @keyframes kw-wave-pulse {
-  0%,
-  100% {
-    transform: scaleY(0.52);
-    opacity: 0.42;
-  }
-  50% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
+  0%, 100% { transform: scaleY(0.5); opacity: 0.4; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+@keyframes kw-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes kw-pulse-soft {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.05); }
 }
 
 .kw-marquee-track {
@@ -301,49 +345,23 @@
   width: max-content;
   flex-wrap: nowrap;
   white-space: nowrap;
-  animation: kw-marquee 38s linear infinite;
-}
-
-.kw-studio-stage {
-  perspective: 1400px;
-}
-
-.kw-studio-orbit {
-  transform-style: preserve-3d;
-  animation: kw-studio-orbit 9s ease-in-out infinite;
-}
-
-.kw-studio-orbit:hover {
-  animation-play-state: paused;
-}
-
-.kw-depth-front {
-  transform: translateZ(128px);
-}
-
-.kw-depth-middle {
-  transform: translateZ(44px) translateY(34px);
-}
-
-.kw-depth-back {
-  transform: translateZ(-52px) translateY(78px);
-}
-
-.kw-evidence-scan {
-  animation: kw-studio-scan 4.2s linear infinite;
+  animation: kw-marquee 40s linear infinite;
 }
 
 .kw-wave-bar {
   transform-origin: bottom;
-  animation: kw-wave-pulse 1.8s ease-in-out infinite;
-  animation-delay: calc(var(--i) * 80ms);
+  animation: kw-wave-pulse 1.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 70ms);
+}
+
+.kw-float {
+  animation: kw-float 6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .kw-marquee-track,
-  .kw-studio-orbit,
-  .kw-evidence-scan,
-  .kw-wave-bar {
+  .kw-wave-bar,
+  .kw-float {
     animation: none;
   }
 }
