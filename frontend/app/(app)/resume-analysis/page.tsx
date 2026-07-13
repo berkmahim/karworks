@@ -2,25 +2,38 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
+import { motion } from "framer-motion";
 import {
   ArrowRight,
   ChevronRight,
   FileSearch,
   Loader2,
   ListChecks,
+  Sparkles,
+  TrendingUp,
+  AlertCircle,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { InfoHint } from "@/components/ui/info-hint";
 import { CvUploadCard } from "@/components/resume-analysis/cv-upload-card";
 import {
   fetchCvAnalyses,
   type CvAnalysis,
-} from "@/lib/api"; /** * /resume-analysis — history list of every CV analysis ever produced for the * authenticated user, newest first. * * The full "Deep CV Insight" report now lives on `/resume-analysis/[id]` so * each run is preserved, comparable over time, and addressable by URL. The * top of this page carries the self-contained upload dropzone so the user * can kick off another analysis without ever leaving the surface. */
+} from "@/lib/api";
+
+const ACCENT = "oklch(0.62 0.19 264)";
+const ACCENT_2 = "oklch(0.58 0.16 296)";
+
+/**
+ * /resume-analysis — history list of every CV analysis produced for the
+ * authenticated user, newest first. The full Deep CV Insight report lives
+ * on `/resume-analysis/[id]`. This page carries the upload dropzone + the
+ * list of past analyses.
+ */
 export default function ResumeAnalysisPage() {
   const { getToken, isLoaded } = useAuth();
   const [analyses, setAnalyses] = useState<CvAnalysis[]>([]);
   const [loading, setLoading] = useState(true);
+
   const load = useCallback(async () => {
     const token = await getToken();
     if (!token) return;
@@ -28,72 +41,157 @@ export default function ResumeAnalysisPage() {
     setAnalyses(list);
     setLoading(false);
   }, [getToken]);
+
   useEffect(() => {
     if (!isLoaded) return;
     void load();
   }, [isLoaded, load]);
-  // Refetch whenever the tab regains focus so a fresh upload in another tab
-  // (or a background regenerate) surfaces here without a manual reload.
+
   useEffect(() => {
     if (!isLoaded) return;
     const onFocus = () => void load();
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [isLoaded, load]);
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 pt-24">
-        {" "}
-        <Loader2 className="h-8 w-8 text-primary animate-spin" />{" "}
+        <div
+          className="flex h-12 w-12 items-center justify-center rounded-xl"
+          style={{ background: `color-mix(in oklch, ${ACCENT} 10%, transparent)` }}
+        >
+          <Loader2 className="h-6 w-6 animate-spin" style={{ color: ACCENT }} />
+        </div>
         <p className="text-sm text-muted-foreground">
-          {" "}
-          Loading your CV analysis history...{" "}
-        </p>{" "}
+          Loading your CV analysis history…
+        </p>
       </div>
     );
   }
+
   if (analyses.length === 0) {
     return <EmptyState onUploaded={load} />;
   }
+
+  const stats = {
+    total: analyses.length,
+    best: Math.max(...analyses.map((a) => a.overallScore)),
+    latest: analyses[0]?.overallScore ?? 0,
+    avg: Math.round(
+      analyses.reduce((s, a) => s + a.overallScore, 0) / analyses.length,
+    ),
+  };
+
   return (
-    <div className="mx-auto max-w-5xl flex flex-col gap-8 pb-12">
-      {" "}
-      <Header onUploaded={load} />{" "}
+    <div
+      className="mx-auto flex max-w-5xl flex-col gap-6 pb-12"
+      style={{ ["--kw-accent" as string]: ACCENT, ["--kw-accent-2" as string]: ACCENT_2 }}
+    >
+      <Header stats={stats} onUploaded={load} />
+      <AnalysisList analyses={analyses} />
+    </div>
+  );
+}
+
+/* ── Header ─────────────────────────────────────────────────────────── */
+
+function Header({
+  stats,
+  onUploaded,
+}: {
+  stats: { total: number; best: number; latest: number; avg: number };
+  onUploaded: () => void | Promise<void>;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5 }}
+      className="relative overflow-hidden rounded-xl border border-border bg-card p-6 sm:p-8"
+    >
+      <div
+        className="absolute -right-12 -top-12 h-48 w-48 rounded-full opacity-20 blur-3xl"
+        style={{ background: `linear-gradient(135deg, ${ACCENT}, ${ACCENT_2})` }}
+        aria-hidden
+      />
+      <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-2xl">
+          <div className="flex items-center gap-2">
+            <div
+              className="flex h-8 w-8 items-center justify-center rounded-lg"
+              style={{ background: `color-mix(in oklch, ${ACCENT} 10%, transparent)` }}
+            >
+              <ListChecks className="h-4 w-4" style={{ color: ACCENT }} />
+            </div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
+              Deep CV Insight
+            </p>
+          </div>
+          <h1 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">
+            Your <span className="kw-gradient-text">CV Analyses</span>
+          </h1>
+          <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
+            Every CV you upload is scored, dissected, and archived. Click any
+            row for the full deep-insight report, or drop a new PDF to run a
+            fresh analysis.{" "}
+            <InfoHint
+              content="A history of every CV you've analysed, newest first. The number on each row is its overall market-fit score out of 100; the colour and label (Strong fit, Competitive, Needs work, Weak fit) summarise it at a glance."
+              label="About CV analyses"
+            />
+          </p>
+        </div>
+        <div className="grid min-w-[260px] gap-3 sm:grid-cols-3 lg:grid-cols-1 lg:grid-cols-3">
+          <StatTile label="Latest" value={stats.latest} />
+          <StatTile label="Best" value={stats.best} />
+          <StatTile label="Average" value={stats.avg} />
+        </div>
+      </div>
+      <div className="relative mt-6">
+        <CvUploadCard tone="compact" onUploaded={onUploaded} />
+      </div>
+    </motion.div>
+  );
+}
+
+function StatTile({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-center">
+      <p className="text-2xl font-bold tabular-nums tracking-tight">{value}</p>
+      <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+        {label}
+      </p>
+    </div>
+  );
+}
+
+/* ── Analysis list ──────────────────────────────────────────────────── */
+
+function AnalysisList({ analyses }: { analyses: CvAnalysis[] }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-lg font-semibold tracking-tight">History</h2>
+        <span className="text-sm text-muted-foreground">
+          {analyses.length} {analyses.length === 1 ? "analysis" : "analyses"}
+        </span>
+      </div>
       <ul className="flex flex-col gap-3">
-        {" "}
         {analyses.map((a, i) => (
-          <AnalysisRow key={a.id} analysis={a} isLatest={i === 0} />
-        ))}{" "}
-      </ul>{" "}
-    </div>
+          <motion.li
+            key={a.id}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: i * 0.05 }}
+          >
+            <AnalysisRow analysis={a} isLatest={i === 0} />
+          </motion.li>
+        ))}
+      </ul>
+    </section>
   );
 }
-function Header({ onUploaded }: { onUploaded: () => void | Promise<void> }) {
-  return (
-    <div className="flex flex-col gap-5">
-      {" "}
-      <div className="flex flex-col gap-2">
-        {" "}
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-primary">
-          {" "}
-          <ListChecks className="h-3.5 w-3.5" /> Deep CV Insight{" "}
-        </div>{" "}
-        <h1 className="flex items-center gap-1.5 text-3xl font-bold tracking-tight text-foreground">
-          {" "}
-          Your CV Analyses{" "}
-          <InfoHint content="A history of every CV you've analysed, newest first. The number on each row is its overall market-fit score out of 100; the colour and label (Strong fit, Competitive, Needs work, Weak fit) summarise it at a glance. Click a row for the full report." />{" "}
-        </h1>{" "}
-        <p className="text-sm text-muted-foreground max-w-2xl">
-          {" "}
-          Every CV you upload is scored, dissected and archived. Click any row
-          to open its full deep-insight report, or drop a new PDF below to run a
-          fresh analysis without leaving this page.{" "}
-        </p>{" "}
-      </div>{" "}
-      <CvUploadCard tone="compact" onUploaded={onUploaded} />{" "}
-    </div>
-  );
-}
+
 function AnalysisRow({
   analysis,
   isLatest,
@@ -101,130 +199,144 @@ function AnalysisRow({
   analysis: CvAnalysis;
   isLatest: boolean;
 }) {
-  const tone =
-    analysis.overallScore >= 80
-      ? {
-          text: "text-emerald-500",
-          bg: "bg-emerald-500/10",
-          border: "border-emerald-500/30",
-          label: "Strong fit",
-        }
-      : analysis.overallScore >= 65
-        ? {
-            text: "text-zinc-500",
-            bg: "bg-zinc-500/10",
-            border: "border-zinc-500/30",
-            label: "Competitive",
-          }
-        : analysis.overallScore >= 45
-          ? {
-              text: "text-amber-500",
-              bg: "bg-amber-500/10",
-              border: "border-amber-500/30",
-              label: "Needs work",
-            }
-          : {
-              text: "text-red-500",
-              bg: "bg-red-500/10",
-              border: "border-red-500/30",
-              label: "Weak fit",
-            };
+  const tone = getScoreTone(analysis.overallScore);
+
   return (
-    <li>
-      {" "}
-      <Link href={`/resume-analysis/${analysis.id}`} className="block group">
-        {" "}
-        <Card className="transition-colors hover:border-primary/40">
-          {" "}
-          <CardContent className="flex items-center gap-4 p-4">
-            {" "}
-            <div
-              className={`flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-sm border ${tone.border} ${tone.bg}`}
+    <Link
+      href={`/resume-analysis/${analysis.id}`}
+      className="group block rounded-xl border border-border bg-card p-5 transition-all hover:border-foreground/20 hover:shadow-md"
+    >
+      <div className="flex items-center gap-4">
+        <div
+          className={`flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-xl border ${tone.border} ${tone.bg}`}
+        >
+          <span className={`text-xl font-bold tabular-nums ${tone.text}`}>
+            {analysis.overallScore}
+          </span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold text-foreground">
+              {new Date(analysis.createdAt).toLocaleString(undefined, {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+            </h3>
+            {isLatest && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-primary">
+                <Sparkles className="h-2.5 w-2.5" />
+                Latest
+              </span>
+            )}
+            <span
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] ${tone.border} ${tone.bg} ${tone.text}`}
             >
-              {" "}
-              <span className={`text-xl font-bold tabular-nums ${tone.text}`}>
-                {" "}
-                {analysis.overallScore}{" "}
-              </span>{" "}
-            </div>{" "}
-            <div className="flex-1 min-w-0 flex flex-col gap-1">
-              {" "}
-              <div className="flex flex-wrap items-center gap-2">
-                {" "}
-                <h3 className="text-sm font-semibold text-foreground">
-                  {" "}
-                  {new Date(analysis.createdAt).toLocaleString(undefined, {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}{" "}
-                </h3>{" "}
-                {isLatest && (
-                  <Badge className="text-[10px] border border-primary/30 bg-primary/10 text-primary">
-                    {" "}
-                    Latest{" "}
-                  </Badge>
-                )}{" "}
-                <Badge
-                  className={`text-[10px] border ${tone.border} ${tone.bg} ${tone.text}`}
-                >
-                  {" "}
-                  {tone.label}{" "}
-                </Badge>{" "}
-                {analysis.source === "mock" && (
-                  <Badge
-                    className="text-[10px] border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-600 dark:text-amber-400"
-                    title="This row was produced by the deterministic mock fallback (Gemini was unavailable). Re-run analysis once the engine is back."
-                  >
-                    {" "}
-                    Placeholder{" "}
-                  </Badge>
-                )}{" "}
-              </div>{" "}
-              <p className="text-sm text-muted-foreground line-clamp-2">
-                {" "}
-                {analysis.marketFit}{" "}
-              </p>{" "}
-            </div>{" "}
-            <ChevronRight className="h-5 w-5 text-muted-foreground group-hover:text-primary flex-shrink-0 transition-colors" />{" "}
-          </CardContent>{" "}
-        </Card>{" "}
-      </Link>{" "}
-    </li>
+              {tone.icon}
+              {tone.label}
+            </span>
+            {analysis.source === "mock" && (
+              <span
+                className="inline-flex items-center gap-1 rounded-md border border-warning/40 bg-warning/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-warning"
+                title="This row was produced by the deterministic mock fallback (Gemini was unavailable). Re-run analysis once the engine is back."
+              >
+                <AlertCircle className="h-2.5 w-2.5" />
+                Placeholder
+              </span>
+            )}
+          </div>
+          <p className="mt-2 line-clamp-2 text-sm leading-5 text-muted-foreground">
+            {analysis.marketFit}
+          </p>
+        </div>
+        <ChevronRight className="h-5 w-5 flex-shrink-0 text-muted-foreground transition-all group-hover:translate-x-0.5 group-hover:text-foreground" />
+      </div>
+    </Link>
   );
 }
+
+/* ── Empty state ────────────────────────────────────────────────────── */
+
 function EmptyState({
   onUploaded,
 }: {
   onUploaded: () => void | Promise<void>;
 }) {
   return (
-    <div className="mx-auto max-w-2xl pt-12 flex flex-col items-center gap-6 text-center">
-      {" "}
-      <div className="flex h-16 w-16 items-center justify-center rounded-sm bg-primary/10 text-primary">
-        {" "}
-        <FileSearch className="h-8 w-8" />{" "}
-      </div>{" "}
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5 }}
+      className="mx-auto flex max-w-2xl flex-col items-center gap-6 pt-12 text-center"
+      style={{ ["--kw-accent" as string]: ACCENT, ["--kw-accent-2" as string]: ACCENT_2 }}
+    >
+      <div
+        className="flex h-16 w-16 items-center justify-center rounded-2xl"
+        style={{ background: `color-mix(in oklch, ${ACCENT} 10%, transparent)` }}
+      >
+        <FileSearch className="h-8 w-8" style={{ color: ACCENT }} />
+      </div>
       <div className="flex flex-col gap-2">
-        {" "}
-        <h1 className="text-2xl font-bold text-foreground">
-          {" "}
-          Unlock your Deep CV Insight{" "}
-        </h1>{" "}
-        <p className="text-muted-foreground max-w-md mx-auto">
-          {" "}
+        <h1 className="text-2xl font-bold tracking-tight">
+          Unlock your <span className="kw-gradient-text">Deep CV Insight</span>
+        </h1>
+        <p className="mx-auto max-w-md text-sm leading-6 text-muted-foreground">
           Drop your resume below. Gemini scores market fit, surfaces your
           strengths, calls out weaknesses, and drafts a targeted interview
-          strategy — all without leaving this page.{" "}
-        </p>{" "}
-      </div>{" "}
-      <CvUploadCard onUploaded={onUploaded} />{" "}
+          strategy — all without leaving this page.
+        </p>
+      </div>
+      <CvUploadCard onUploaded={onUploaded} />
       <Link
         href="/dashboard"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
-        {" "}
-        Back to dashboard <ArrowRight className="h-3.5 w-3.5" />{" "}
-      </Link>{" "}
-    </div>
+        Back to dashboard <ArrowRight className="h-3.5 w-3.5" />
+      </Link>
+    </motion.div>
   );
+}
+
+/* ── Score tone helper ──────────────────────────────────────────────── */
+
+function getScoreTone(score: number): {
+  text: string;
+  bg: string;
+  border: string;
+  label: string;
+  icon: React.ReactNode;
+} {
+  if (score >= 80) {
+    return {
+      text: "text-success",
+      bg: "bg-success/10",
+      border: "border-success/30",
+      label: "Strong fit",
+      icon: <TrendingUp className="h-2.5 w-2.5" />,
+    };
+  }
+  if (score >= 65) {
+    return {
+      text: "text-primary",
+      bg: "bg-primary/10",
+      border: "border-primary/30",
+      label: "Competitive",
+      icon: <Sparkles className="h-2.5 w-2.5" />,
+    };
+  }
+  if (score >= 45) {
+    return {
+      text: "text-warning",
+      bg: "bg-warning/10",
+      border: "border-warning/30",
+      label: "Needs work",
+      icon: <AlertCircle className="h-2.5 w-2.5" />,
+    };
+  }
+  return {
+    text: "text-destructive",
+    bg: "bg-destructive/10",
+    border: "border-destructive/30",
+    label: "Weak fit",
+    icon: <AlertCircle className="h-2.5 w-2.5" />,
+  };
 }
