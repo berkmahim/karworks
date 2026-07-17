@@ -35,9 +35,13 @@ import {
   Gauge,
   UserCog,
 } from "lucide-react";
+import { motion } from "framer-motion";
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
+
+const ACCENT = "oklch(0.62 0.19 264)";
+const ACCENT_2 = "oklch(0.58 0.16 296)";
 
 const EXPERIENCE_LEVELS = [
   "Junior",
@@ -483,21 +487,50 @@ export function ProfileSetupForm() {
   }
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[360px_1fr]">
+    <div
+      className="grid gap-6 xl:grid-cols-[360px_1fr]"
+      style={{
+        ["--kw-accent" as string]: ACCENT,
+        ["--kw-accent-2" as string]: ACCENT_2,
+      }}
+    >
       <aside className="grid content-start gap-4">
-        <div className="relative overflow-hidden rounded-sm border border-border bg-card/80 p-6 ">
-          <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-primary/10 " />
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="relative overflow-hidden rounded-xl border border-border bg-card p-6"
+        >
+          <div
+            className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full opacity-20 blur-3xl"
+            style={{
+              background: `linear-gradient(135deg, ${ACCENT}, ${ACCENT_2})`,
+            }}
+            aria-hidden
+          />
           <div className="relative">
-            <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-sm border border-primary/25 bg-primary/10 text-primary">
-              <UserCog className="h-5 w-5" />
+            <div
+              className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg"
+              style={{
+                background: `color-mix(in oklch, ${ACCENT} 10%, transparent)`,
+              }}
+            >
+              <UserCog className="h-5 w-5" style={{ color: ACCENT }} />
             </div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
               {hasSavedProfile ? "Profile" : "Initial setup"}
             </p>
-            <h1 className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
-              {hasSavedProfile
-                ? "Edit your profile"
-                : "Build your candidate profile"}
+            <h1 className="mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+              {hasSavedProfile ? (
+                <>
+                  Edit your <span className="kw-gradient-text">profile</span>
+                </>
+              ) : (
+                <>
+                  Build your candidate{" "}
+                  <span className="kw-gradient-text">profile</span>
+                </>
+              )}
             </h1>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
               {hasSavedProfile
@@ -505,9 +538,9 @@ export function ProfileSetupForm() {
                 : "The AI uses this profile to tailor questions and compare interview performance against your background."}
             </p>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="rounded-sm border border-border bg-card/70 p-5">
+        <div className="rounded-xl border border-border bg-card p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               Completion
@@ -516,10 +549,13 @@ export function ProfileSetupForm() {
               {Math.min(profileCompletion, 100)}%
             </span>
           </div>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted/60">
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full rounded-full bg-primary"
-              style={{ width: `${Math.min(profileCompletion, 100)}%` }}
+              className="h-full rounded-full transition-all"
+              style={{
+                width: `${Math.min(profileCompletion, 100)}%`,
+                background: `linear-gradient(90deg, ${ACCENT}, ${ACCENT_2})`,
+              }}
             />
           </div>
           <div className="mt-5 grid gap-3">
@@ -534,7 +570,7 @@ export function ProfileSetupForm() {
           </div>
         </div>
 
-        <div className="rounded-sm border border-border bg-black/20 p-5">
+        <div className="rounded-xl border border-border bg-muted/30 p-5">
           <div className="flex items-start gap-3">
             <Gauge className="mt-0.5 h-4 w-4 text-primary" />
             <div>
@@ -556,7 +592,7 @@ export function ProfileSetupForm() {
         </div>
       </aside>
 
-      <section className="rounded-sm border border-border bg-card/80 p-5  sm:p-6">
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <div className="mb-8 flex flex-col gap-4 border-b border-border pb-6 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex items-center gap-2">
@@ -577,7 +613,7 @@ export function ProfileSetupForm() {
               type="button"
               onClick={handleSubmit}
               disabled={isSubmitting}
-              className="gap-2"
+              className="gap-2 rounded-lg"
             >
               {isSubmitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -646,7 +682,7 @@ export function ProfileSetupForm() {
                 {techStack.map((tag) => (
                   <Badge
                     key={tag}
-                    className="gap-1 bg-primary/15 border border-primary/30 text-primary hover:bg-primary/20 pr-1"
+                    className="gap-1 rounded-md bg-primary/15 border border-primary/30 text-primary hover:bg-primary/20 pr-1"
                   >
                     {tag}
                     <button
@@ -749,7 +785,7 @@ export function ProfileSetupForm() {
                   onClick={() =>
                     setExperiences((p) => [...p, emptyExperience()])
                   }
-                  className="gap-1.5 text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
+                  className="gap-1.5 rounded-lg text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add Position
                 </Button>
@@ -835,7 +871,7 @@ export function ProfileSetupForm() {
                   variant="outline"
                   size="sm"
                   onClick={() => setProjects((p) => [...p, emptyProject()])}
-                  className="gap-1.5 text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
+                  className="gap-1.5 rounded-lg text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add Project
                 </Button>
@@ -924,7 +960,7 @@ export function ProfileSetupForm() {
                   onClick={() =>
                     setEducationList((p) => [...p, emptyEducation()])
                   }
-                  className="gap-1.5 text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
+                  className="gap-1.5 rounded-lg text-xs border-border bg-muted/50 text-foreground hover:bg-muted"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add Education
                 </Button>
@@ -1078,13 +1114,13 @@ export function ProfileSetupForm() {
 
         {/* Error */}
         {error && (
-          <p className="text-sm text-red-600 dark:text-red-400 bg-red-950/30 border border-red-900/40 rounded-lg px-4 py-2">
+          <p className="text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-4 py-2">
             {error}
           </p>
         )}
 
         {saveSuccess && (
-          <div className="flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/10 px-4 py-3 text-sm text-primary">
+          <div className="flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 px-4 py-3 text-sm text-success">
             <CheckCircle className="h-4 w-4" />
             Profile saved. Your latest information will load here next time.
           </div>
@@ -1132,7 +1168,7 @@ export function ProfileSetupForm() {
                   type="button"
                   onClick={goNext}
                   disabled={isSubmitting}
-                  className="gap-2 bg-primary hover:bg-primary/90 text-foreground"
+                  className="gap-2 rounded-lg bg-primary hover:bg-primary/90 text-foreground"
                 >
                   Next <ArrowRight className="w-4 h-4" />
                 </Button>
@@ -1152,7 +1188,7 @@ export function ProfileSetupForm() {
                   type="button"
                   onClick={handleSubmit}
                   disabled={isSubmitting}
-                  className="gap-2 bg-primary hover:bg-primary/90 text-foreground min-w-[160px]"
+                  className="gap-2 rounded-lg bg-primary hover:bg-primary/90 text-foreground min-w-[160px]"
                 >
                   {isSubmitting ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -1254,7 +1290,7 @@ function RelationCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-sm border border-border bg-muted/40 p-4 flex flex-col gap-3">
+    <div className="rounded-lg border border-border bg-muted/40 p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between mb-1">
         <span className="text-sm font-medium text-foreground truncate max-w-[200px]">
           {label}
@@ -1262,7 +1298,7 @@ function RelationCard({
         <button
           type="button"
           onClick={onRemove}
-          className="text-muted-foreground/60 hover:text-red-600 dark:text-red-400 transition-colors"
+          className="text-muted-foreground/60 hover:text-destructive transition-colors"
           aria-label="Remove"
         >
           <Trash2 className="w-4 h-4" />
@@ -1275,7 +1311,7 @@ function RelationCard({
 
 function EmptySlot({ label }: { label: string }) {
   return (
-    <div className="rounded-sm border border-dashed border-border bg-black/10 py-6 flex items-center justify-center">
+    <div className="rounded-lg border border-dashed border-border bg-muted/20 py-6 flex items-center justify-center">
       <p className="text-sm text-muted-foreground/60">{label}</p>
     </div>
   );
@@ -1369,14 +1405,14 @@ function ResumeUpload({
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
       className={[
-        "rounded-sm border-2 border-dashed px-5 py-8 flex flex-col items-center gap-3 text-center transition-colors",
+        "rounded-xl border-2 border-dashed px-5 py-8 flex flex-col items-center gap-3 text-center transition-colors",
         isDragging
           ? "border-primary bg-primary/5"
           : status.kind === "uploaded"
-            ? "border-emerald-700/60 bg-emerald-950/20"
+            ? "border-success/40 bg-success/10"
             : status.kind === "error"
-              ? "border-red-800/60 bg-red-950/20"
-              : "border-border bg-muted/50/40 hover:border-border",
+              ? "border-destructive/40 bg-destructive/10"
+              : "border-border bg-muted/30 hover:border-foreground/20",
       ].join(" ")}
     >
       <input
@@ -1397,11 +1433,11 @@ function ResumeUpload({
         </>
       ) : status.kind === "uploaded" ? (
         <>
-          <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
-          <p className="text-sm font-medium text-emerald-300 dark:text-emerald-700 dark:text-emerald-200">
+          <CheckCircle2 className="w-8 h-8 text-success" />
+          <p className="text-sm font-medium text-success">
             {status.fileName}
           </p>
-          <p className="text-xs text-emerald-500/80 dark:text-emerald-600 dark:text-emerald-400/80">
+          <p className="text-xs text-success/80">
             Parsed and ready for deep evaluation.
           </p>
           <div className="flex items-center gap-3 mt-1">
@@ -1409,7 +1445,7 @@ function ResumeUpload({
               type="button"
               size="sm"
               onClick={() => router.push("/interview/new")}
-              className="gap-2"
+              className="gap-2 rounded-lg"
             >
               <Mic className="w-3.5 h-3.5" />
               Start a relevant interview
@@ -1425,8 +1461,8 @@ function ResumeUpload({
         </>
       ) : status.kind === "error" ? (
         <>
-          <AlertCircle className="w-8 h-8 text-red-600 dark:text-red-400" />
-          <p className="text-sm text-red-700 dark:text-red-300">
+          <AlertCircle className="w-8 h-8 text-destructive" />
+          <p className="text-sm text-destructive">
             {status.message}
           </p>
           <Button
@@ -1434,7 +1470,7 @@ function ResumeUpload({
             variant="outline"
             size="sm"
             onClick={handlePick}
-            className="gap-2 border-border bg-muted/50 text-foreground hover:bg-muted"
+            className="gap-2 rounded-lg border-border bg-muted/50 text-foreground hover:bg-muted"
           >
             <FileText className="w-3.5 h-3.5" /> Try another file
           </Button>
