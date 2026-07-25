@@ -97,6 +97,27 @@ describe('CandidateJobPostsService', () => {
     });
   });
 
+  it('uses parsed CV evidence when calculating job-post fit', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      techStack: [],
+      targetRole: 'Frontend Engineer',
+      cvText:
+        'Delivered React and TypeScript products with Next.js, REST, PostgreSQL, AWS, and Docker.',
+    });
+    prisma.candidateJobPost.create.mockResolvedValue(
+      makePost({ matchScore: 100, skillGaps: [] }),
+    );
+
+    await service.create(CANDIDATE_ID, { sourceText: SOURCE });
+
+    expect(prisma.candidateJobPost.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        matchScore: 100,
+        skillGaps: [],
+      }),
+    });
+  });
+
   it('lists and renames only owned posts', async () => {
     prisma.candidateJobPost.findMany.mockResolvedValue([makePost()]);
     await expect(service.list(CANDIDATE_ID)).resolves.toHaveLength(1);
@@ -126,6 +147,7 @@ describe('CandidateJobPostsService', () => {
       nextStage: null,
       difficulty: InterviewDifficulty.SENIOR,
       targetJobDescription: SOURCE,
+      customInstructions: null,
       codingLanguage: 'typescript',
       jobId: null,
       clerkOrgId: null,

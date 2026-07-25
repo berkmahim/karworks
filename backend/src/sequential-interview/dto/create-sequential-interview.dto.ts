@@ -44,6 +44,19 @@ export class CreateSequentialInterviewDto {
 
   @ApiPropertyOptional({
     description:
+      'Candidate-authored guidance shared by every stage in this self-serve ' +
+      'pipeline. Recruiter-created job pipelines do not accept this override.',
+    example:
+      'Challenge me on leadership tradeoffs and require concrete examples from my own work.',
+    maxLength: 3000,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(3000)
+  customInstructions?: string;
+
+  @ApiPropertyOptional({
+    description:
       'Spoken language to conduct every voice stage in (HR + ' +
       'Technical). Persisted as `languageOverride` on each voice ' +
       "child Interview. Falls back to the candidate's profile " +

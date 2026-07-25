@@ -60,11 +60,11 @@ Examples for calibration:
   RIGHT: "Hata mesajı ne diyor?"
   RIGHT: "Veritabanı şeması nasıl?"`;
 
-const GENERIC_NON_ENGLISH_POLICY = (lang: string) => `Senior engineers in non-English-speaking markets often use English technical terms in their everyday speech because those terms have no natural localised equivalent. Translating them literally produces unnatural, textbook-sounding interviews.
+const GENERIC_NON_ENGLISH_POLICY = `Senior engineers in non-English-speaking markets often use English technical terms in their everyday speech because those terms have no natural localised equivalent. Translating them literally produces unnatural, textbook-sounding interviews.
 
-When a technical term (framework name, protocol name, design pattern, concept like "dependency injection" / "middleware" / "race condition" / "rate limiting" / "containerization" / "async/await") is the standard form used by working ${lang}-speaking engineers, KEEP IT IN ENGLISH inside an otherwise-${lang} sentence. Pronounce English terms in their normal English form — do NOT phonetically transliterate them.
+When a technical term (framework name, protocol name, design pattern, concept like "dependency injection" / "middleware" / "race condition" / "rate limiting" / "containerization" / "async/await") is the standard form used by engineers who speak the selected interview language, KEEP IT IN ENGLISH inside an otherwise-local-language sentence. Pronounce English terms in their normal English form — do NOT phonetically transliterate them.
 
-Translate everyday vocabulary, generic verbs, and basic computer concepts (function, variable, error, database, class, object, loop) using the natural ${lang} word.
+Translate everyday vocabulary, generic verbs, and basic computer concepts (function, variable, error, database, class, object, loop) using the natural word in the selected interview language.
 
 When in doubt, prefer the English term. An interview that sounds lightly code-switched matches how engineers actually speak; an interview full of literal translations sounds like a textbook.`;
 
@@ -96,5 +96,5 @@ export function terminologyPolicyFor(
   if (norm === "turkish") {
     return TURKISH_POLICY;
   }
-  return GENERIC_NON_ENGLISH_POLICY(lang);
+  return GENERIC_NON_ENGLISH_POLICY;
 }

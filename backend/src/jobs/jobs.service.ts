@@ -565,6 +565,29 @@ export class JobsService {
     return { job, invitation };
   }
 
+  /**
+   * Build the immutable interview brief copied into job-linked rooms.
+   * Structured posting fields and the recruiter scorecard are included beside
+   * the free-text description so no client can silently replace or omit them.
+   */
+  buildInterviewContext(job: JobPosting): string {
+    const scorecard = job.scorecardTemplate
+      ? JSON.stringify(job.scorecardTemplate)
+      : 'Not configured';
+    return [
+      `JOB TITLE: ${job.title}`,
+      `COMPANY: ${job.companyName ?? 'Not specified'}`,
+      `SENIORITY: ${job.seniority}`,
+      `EXPLICIT SKILLS: ${job.skills.join(', ') || 'Not specified'}`,
+      `DISCIPLINE: ${job.discipline ?? 'Not specified'}`,
+      `SPECIALIZATION: ${job.specialization ?? 'Not specified'}`,
+      'RECRUITER SCORECARD:',
+      scorecard,
+      'RECRUITER JOB DESCRIPTION:',
+      job.description.trim(),
+    ].join('\n');
+  }
+
   async markInvitationAccepted(
     invitationId: string,
     candidateId: string,

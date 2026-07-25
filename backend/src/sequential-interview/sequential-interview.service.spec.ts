@@ -55,6 +55,7 @@ const mockCredits = {
 
 const mockJobs = {
   assertJobApplicationAllowed: jest.fn(),
+  buildInterviewContext: jest.fn(),
   markInvitationAccepted: jest.fn(),
 };
 
@@ -80,6 +81,7 @@ const parentRow = {
   candidateId: CANDIDATE,
   status: SequentialInterviewStatus.IN_PROGRESS,
   targetJobDescription: null,
+  customInstructions: null,
   difficulty: InterviewDifficulty.MID,
   codingLanguage: null,
   createdAt: new Date('2026-05-17T00:00:00Z'),
@@ -136,6 +138,9 @@ describe('SequentialInterviewService', () => {
     );
     jest.clearAllMocks();
     mockJobs.assertJobApplicationAllowed.mockReset();
+    mockJobs.buildInterviewContext
+      .mockReset()
+      .mockImplementation((job: { description: string }) => job.description);
     mockJobs.markInvitationAccepted.mockReset();
   });
 
@@ -552,18 +557,31 @@ describe('SequentialInterviewService', () => {
 
       const result = await service.create(CANDIDATE, {
         difficulty: InterviewDifficulty.MID,
+        customInstructions: 'Use production examples.',
       });
 
       // The HR child is the first interview.create call.
       const hrData = (
         txClient.interview.create.mock.calls[0][0] as {
-          data: { category: string; status: string; sequentialStage: string };
+          data: {
+            category: string;
+            status: string;
+            sequentialStage: string;
+            customInstructions: string | null;
+          };
         }
       ).data;
       expect(hrData).toMatchObject({
         category: InterviewCategory.HR,
         status: InterviewStatus.PENDING,
         sequentialStage: 'hr',
+        customInstructions: 'Use production examples.',
+      });
+
+      expect(txClient.sequentialInterview.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          customInstructions: 'Use production examples.',
+        }),
       });
 
       // None of the three children is created already-completed.

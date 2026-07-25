@@ -915,6 +915,12 @@ model Interview {
   /// chars to keep the model attention budget reasonable.
   targetJobDescription String? @db.Text
 
+  /// Candidate-authored guidance for a self-created interview, such as
+  /// "focus on distributed-systems tradeoffs" or "use scenario questions".
+  /// Job-linked interviews always leave this null because the recruiter-owned
+  /// posting and scorecard are authoritative for those sessions.
+  customInstructions String? @db.Text
+
   /// Server-generated outline for THIS specific session, produced by Gemini
   /// before the agent connects. Shape: `{ subareas: SubArea[],
   /// maxFollowupsPerSubarea: number, rationale: string }`. Persisted so
@@ -1395,6 +1401,9 @@ model SequentialInterview {
   /// role + difficulty + JD was this flow targeting" without diffing
   /// three child rows.
   targetJobDescription String?             @db.Text
+  /// Shared candidate-authored guidance copied to each stage in a self-serve
+  /// flow. Recruiter job flows always leave this null.
+  customInstructions   String?             @db.Text
   difficulty           InterviewDifficulty
 
   /// Preferred programming language for the coding stage — the editor

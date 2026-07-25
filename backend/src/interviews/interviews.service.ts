@@ -46,6 +46,7 @@ import {
   PlanGeneratorService,
   type GeneratedInterviewPlan,
   type GeneratePlanInput,
+  isPreparedInterviewPlan,
 } from './plan-generator.service';
 import { CodingProblemSelectorService } from '../coding-interview/coding-problem-selector.service';
 import { CodingSubmissionService } from '../coding-interview/coding-submission.service';
@@ -87,6 +88,7 @@ import type {
   EnglishMcqAttemptResponseDto,
   EnglishMcqQuestionSetDto,
 } from './dto/english-proficiency.dto';
+import { JobsService } from '../jobs/jobs.service';
 
 /** How many times the background worker retries a single evaluation. */
 const MAX_EVALUATION_ATTEMPTS = 4;
@@ -467,6 +469,7 @@ export class InterviewsService implements OnModuleInit {
     private readonly visualSignals: VisualSignalsService,
     private readonly credits: CreditsService,
     private readonly platformSettings: PlatformSettingsService,
+    private readonly jobs: JobsService,
   ) {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
     if (!apiKey) {
@@ -532,6 +535,21 @@ export class InterviewsService implements OnModuleInit {
     dto: CreateInterviewDto,
   ): Promise<InterviewResponseDto> {
     try {
+      const job = dto.jobId
+        ? (await this.jobs.assertJobApplicationAllowed(dto.jobId, candidateId))
+            .job
+        : null;
+      if (job && !job.stages.includes(dto.category)) {
+        throw new ForbiddenException(
+          'This interview category is not configured for the job posting',
+        );
+      }
+      if (job && dto.customInstructions?.trim()) {
+        throw new BadRequestException(
+          'Job-linked interviews use recruiter requirements and do not accept candidate instruction overrides',
+        );
+      }
+
       // Discipline/specialization are only meaningful for TECHNICAL; the
       // LIVE_CODING and HR flows always store null even if the client
       // accidentally sent values (DTO ValidateIf already drops them, this is
@@ -540,26 +558,34 @@ export class InterviewsService implements OnModuleInit {
 
       const data: Prisma.InterviewUncheckedCreateInput = {
         candidateId,
-        jobId: dto.jobId ?? null,
+        jobId: job?.id ?? null,
+        clerkOrgId: job?.clerkOrgId ?? null,
         status: InterviewStatus.PENDING,
         category: dto.category,
-        discipline: isTechnical ? (dto.discipline ?? null) : null,
-        specialization: isTechnical ? (dto.specialization ?? null) : null,
-        difficulty: dto.difficulty,
-        targetRoleOverride: dto.targetRoleOverride ?? null,
-        seniorityOverride: dto.seniorityOverride ?? null,
-        techStackOverride: dto.techStackOverride ?? [],
-        languageOverride: dto.languageOverride ?? null,
+        discipline: isTechnical
+          ? (job?.discipline ?? dto.discipline ?? null)
+          : null,
+        specialization: isTechnical
+          ? (job?.specialization ?? dto.specialization ?? null)
+          : null,
+        difficulty: job?.seniority ?? dto.difficulty,
+        targetRoleOverride: job?.title ?? dto.targetRoleOverride ?? null,
+        seniorityOverride: job?.seniority ?? dto.seniorityOverride ?? null,
+        techStackOverride: job?.skills ?? dto.techStackOverride ?? [],
+        languageOverride: job?.language ?? dto.languageOverride ?? null,
         // Persist JD verbatim. Trim whitespace so an accidental "  " from
         // the form doesn't trigger has_job_description=true on the agent.
-        targetJobDescription: dto.targetJobDescription?.trim() || null,
+        targetJobDescription: job
+          ? this.jobs.buildInterviewContext(job)
+          : dto.targetJobDescription?.trim() || null,
+        customInstructions: job ? null : dto.customInstructions?.trim() || null,
       };
 
       // Every self-serve single interview (technical / HR / behavioural /
       // live-coding) costs the same start fee — billed once here, never per
       // code run. Recruiter magic-link flows (jobId set) screen the candidate,
       // so they're never charged to take them.
-      const shouldCharge = !dto.jobId;
+      const shouldCharge = !job;
 
       // When charging, create + spend commit atomically so insufficient credits
       // (402) rolls the interview back.
@@ -604,8 +630,8 @@ export class InterviewsService implements OnModuleInit {
    *    preview screen can show the plan and let them regenerate / cancel.
    *  - Idempotent: re-running replaces the prior plan. The candidate may
    *    regenerate as many times as they want before starting.
-   *  - Keeps `create()` cheap (no Gemini round-trip) for callers that
-   *    don't need a tailored plan (e.g. daily-challenge, retries).
+   *  - Keeps `create()` cheap (no Gemini round-trip). Voice-room entry later
+   *    enforces generation through `prepareLiveRoom` for every caller.
    *
    * Authorisation: ownership is enforced — only the candidate who owns
    * the interview can regenerate its plan.
@@ -655,6 +681,7 @@ export class InterviewsService implements OnModuleInit {
       cvText: candidate?.cvText ?? null,
       cvSummary,
       jobDescription: interview.targetJobDescription ?? null,
+      customInstructions: interview.customInstructions ?? null,
       seniority: interview.difficulty ?? InterviewDifficulty.MID,
       category: interview.category,
       discipline: interview.discipline,
@@ -677,6 +704,69 @@ export class InterviewsService implements OnModuleInit {
       `Plan generated for interview ${interviewId} (${plan.subareas.length} subareas, followup-cap=${plan.maxFollowupsPerSubarea})`,
     );
     return plan;
+  }
+
+  /**
+   * Prepare a voice room before the browser is allowed to connect. Legacy or
+   * unprepared rows are upgraded to the full tailored-question contract here,
+   * including sequential job stages that skipped the standalone preview UI.
+   */
+  async prepareLiveRoom(
+    interviewId: string,
+    candidateId: string,
+    timeBudgetMinutes: number,
+  ): Promise<InterviewResponseDto> {
+    try {
+      const interview = await this.prisma.interview.findUnique({
+        where: { id: interviewId },
+      });
+      if (!interview) {
+        throw new NotFoundException(`Interview ${interviewId} not found`);
+      }
+      if (interview.candidateId !== candidateId) {
+        throw new ForbiddenException(
+          'You can only prepare your own interview room',
+        );
+      }
+      if (
+        interview.category === InterviewCategory.LIVE_CODING ||
+        interview.category === InterviewCategory.AI_USAGE
+      ) {
+        throw new BadRequestException(
+          'This interview category does not use a live voice room',
+        );
+      }
+
+      if (!isPreparedInterviewPlan(interview.generatedPlan)) {
+        await this.generatePlanForInterview(
+          interviewId,
+          candidateId,
+          timeBudgetMinutes,
+        );
+        const prepared = await this.prisma.interview.findUnique({
+          where: { id: interviewId },
+        });
+        if (!prepared) {
+          throw new NotFoundException(`Interview ${interviewId} not found`);
+        }
+        return this.toResponseDto(prepared);
+      }
+
+      return this.toResponseDto(interview);
+    } catch (error) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof ForbiddenException ||
+        error instanceof BadRequestException
+      ) {
+        throw error;
+      }
+      this.logger.error(
+        `Failed to prepare live room ${interviewId} for candidate ${candidateId}`,
+        error,
+      );
+      throw error;
+    }
   }
 
   /**
@@ -890,6 +980,7 @@ export class InterviewsService implements OnModuleInit {
         // Carry the JD too — a per-question retry should still feel like the
         // same role context, not generic.
         targetJobDescription: source.targetJobDescription,
+        customInstructions: source.customInstructions,
         // The new bits — these flip the agent into "single-question" mode.
         practiceQuestion: cleanQuestion,
         practiceQuestionSourceInterviewId: sourceInterviewId,
@@ -2325,6 +2416,7 @@ ${fenceUntrusted(
     dto.practiceQuestionSourceInterviewId =
       interview.practiceQuestionSourceInterviewId ?? null;
     dto.targetJobDescription = interview.targetJobDescription ?? null;
+    dto.customInstructions = interview.customInstructions ?? null;
     // Cast through unknown — Prisma types `Json?` columns as
     // `Prisma.JsonValue | null`, but we know the structural shape.
     dto.generatedPlan = (interview.generatedPlan ??

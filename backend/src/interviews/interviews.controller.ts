@@ -53,6 +53,7 @@ import { VisualSignalsService } from './visual-signals.service';
 import { ElevenlabsService } from '../elevenlabs/elevenlabs.service';
 import type { Response } from 'express';
 import { Res, StreamableFile } from '@nestjs/common';
+import { PrepareInterviewRoomDto } from './dto/prepare-interview-room.dto';
 
 /**
  * InterviewsController exposes REST endpoints for interview session management.
@@ -344,6 +345,37 @@ export class InterviewsController {
     @Body() body: GeneratePlanRequestDto,
   ): Promise<GeneratedInterviewPlanDto> {
     return this.interviewsService.generatePlanForInterview(
+      interviewId,
+      req.auth.sub,
+      body.timeBudgetMinutes ?? 30,
+    );
+  }
+
+  @Post(':id/room/prepare')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Prepare a live voice room with its authoritative interview plan',
+    description:
+      'Ensures the caller-owned room has a server-generated CV/job alignment ' +
+      'and exact tailored question contract before the browser may connect to ' +
+      'the voice provider. Idempotent for already-prepared rooms.',
+  })
+  @ApiParam({ name: 'id', description: 'Interview UUID', required: true })
+  @ApiResponse({
+    status: 200,
+    description: 'Prepared interview session',
+    type: InterviewResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Category is not a voice room' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing Clerk token' })
+  @ApiResponse({ status: 403, description: 'Interview not owned by caller' })
+  @ApiResponse({ status: 404, description: 'Interview not found' })
+  prepareRoom(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) interviewId: string,
+    @Body() body: PrepareInterviewRoomDto,
+  ): Promise<InterviewResponseDto> {
+    return this.interviewsService.prepareLiveRoom(
       interviewId,
       req.auth.sub,
       body.timeBudgetMinutes ?? 30,

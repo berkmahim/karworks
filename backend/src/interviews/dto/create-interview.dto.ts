@@ -146,4 +146,18 @@ export class CreateInterviewDto {
   @IsString()
   @MaxLength(8000)
   targetJobDescription?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Candidate-authored guidance for a self-created room, such as focus ' +
+      'areas or preferred question style. Ignored for job-linked rooms, ' +
+      'where the recruiter posting is authoritative.',
+    example:
+      'Focus on distributed-systems tradeoffs and ask me to justify decisions with production examples.',
+    maxLength: 3000,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(3000)
+  customInstructions?: string;
 }

@@ -44,6 +44,10 @@ Interview plan:
 
 If the dashboard prompt does not include these variables, the frontend can pass them successfully but the agent will not obey them.
 
+The complete copy-paste prompt, including prepared questions, CV/job alignment,
+custom room instructions, and practice-retry behavior, is maintained in
+`docs/elevenlabs-interview-agent-prompt.md`.
+
 ## Provider Configuration
 
 Keep the current ElevenLabs infrastructure for the immediate fix, but tune the agent settings to match the prompt contract:

@@ -60,6 +60,13 @@ export class SequentialInterviewResponseDto {
   @ApiPropertyOptional()
   targetJobDescription: string | null;
 
+  @ApiPropertyOptional({
+    description:
+      'Candidate-authored guidance shared across a self-serve pipeline. Null ' +
+      'for recruiter job pipelines.',
+  })
+  customInstructions: string | null;
+
   @ApiProperty({ enum: InterviewDifficulty })
   difficulty: InterviewDifficulty;
 

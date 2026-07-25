@@ -173,12 +173,15 @@ export default function StartInterviewPage() {
   const { getToken } = useAuth();
 
   const [category, setCategory] = useState<InterviewCategory | null>(null);
-  const [difficulty, setDifficulty] = useState<InterviewDifficulty | null>(null);
+  const [difficulty, setDifficulty] = useState<InterviewDifficulty | null>(
+    null,
+  );
   const [timeBudget, setTimeBudget] = useState<15 | 30 | 45>(30);
   const [language, setLanguage] = useState("");
   const [codingLanguage, setCodingLanguage] =
     useState<CodingLanguage>("javascript");
   const [jobDescription, setJobDescription] = useState("");
+  const [customInstructions, setCustomInstructions] = useState("");
   const [discipline, setDiscipline] = useState<Discipline | null>(null);
   const [specialization, setSpecialization] = useState<Specialization | null>(
     null,
@@ -261,6 +264,7 @@ export default function StartInterviewPage() {
         overrides.languageOverride = language.trim();
       }
       const trimmedJd = jobDescription.trim();
+      const trimmedInstructions = customInstructions.trim();
       const interviewId = await createInterview(token, {
         category,
         ...(category === "TECHNICAL" && discipline && specialization
@@ -270,6 +274,9 @@ export default function StartInterviewPage() {
         ...overrides,
         ...(category === "TECHNICAL" && trimmedJd
           ? { targetJobDescription: trimmedJd }
+          : {}),
+        ...(trimmedInstructions
+          ? { customInstructions: trimmedInstructions }
           : {}),
       });
       let plan: GeneratedInterviewPlan | null = null;
@@ -333,6 +340,9 @@ export default function StartInterviewPage() {
       const interviewId = await createInterview(token, {
         category,
         difficulty,
+        ...(category === "ENGLISH_PROFICIENCY" && customInstructions.trim()
+          ? { customInstructions: customInstructions.trim() }
+          : {}),
       });
       router.push(
         category === "AI_USAGE"
@@ -369,7 +379,7 @@ export default function StartInterviewPage() {
   };
 
   const handleStartInterview = () => {
-    if (!preview) return;
+    if (!preview?.plan) return;
     router.push(`/interview/${preview.interviewId}`);
   };
 
@@ -377,13 +387,18 @@ export default function StartInterviewPage() {
   const isCoding = category === "LIVE_CODING";
   const isTyped = category === "AI_USAGE" || category === "ENGLISH_PROFICIENCY";
   const isVoice = category === "TECHNICAL" || category === "HR";
+  const acceptsCustomInstructions =
+    isVoice || category === "ENGLISH_PROFICIENCY";
   const canSubmit = category !== null && difficulty !== null && !submitting;
   const categoryLabel = category ? INTERVIEW_CATEGORY_LABELS[category] : null;
 
   return (
     <div
       className="flex flex-col gap-6"
-      style={{ ["--kw-accent" as string]: ACCENT, ["--kw-accent-2" as string]: ACCENT_2 }}
+      style={{
+        ["--kw-accent" as string]: ACCENT,
+        ["--kw-accent-2" as string]: ACCENT_2,
+      }}
     >
       <HeroSection />
       <CategoryPicker selected={category} onPick={handlePickCategory} />
@@ -412,6 +427,8 @@ export default function StartInterviewPage() {
               onCodingLanguage={setCodingLanguage}
               jobDescription={jobDescription}
               onJobDescription={setJobDescription}
+              customInstructions={customInstructions}
+              onCustomInstructions={setCustomInstructions}
               discipline={discipline}
               onDiscipline={setDiscipline}
               specialization={specialization}
@@ -421,6 +438,7 @@ export default function StartInterviewPage() {
               isTechnical={isTechnical}
               isCoding={isCoding}
               isVoice={isVoice}
+              acceptsCustomInstructions={acceptsCustomInstructions}
               onBack={handleBackToCategories}
             />
             <CtaPanel
@@ -479,7 +497,9 @@ function HeroSection() {
     >
       <div
         className="absolute -right-12 -top-12 h-48 w-48 rounded-full opacity-20 blur-3xl"
-        style={{ background: `linear-gradient(135deg, ${ACCENT}, ${ACCENT_2})` }}
+        style={{
+          background: `linear-gradient(135deg, ${ACCENT}, ${ACCENT_2})`,
+        }}
         aria-hidden
       />
       <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
@@ -503,7 +523,9 @@ function HeroSection() {
         >
           <div
             className="flex h-10 w-10 items-center justify-center rounded-lg"
-            style={{ background: `color-mix(in oklch, ${ACCENT} 10%, transparent)` }}
+            style={{
+              background: `color-mix(in oklch, ${ACCENT} 10%, transparent)`,
+            }}
           >
             <Layers className="h-5 w-5" style={{ color: ACCENT }} />
           </div>
@@ -626,6 +648,8 @@ function SetupPanel(props: {
   onCodingLanguage: (l: CodingLanguage) => void;
   jobDescription: string;
   onJobDescription: (j: string) => void;
+  customInstructions: string;
+  onCustomInstructions: (instructions: string) => void;
   discipline: Discipline | null;
   onDiscipline: (d: Discipline) => void;
   specialization: Specialization | null;
@@ -635,6 +659,7 @@ function SetupPanel(props: {
   isTechnical: boolean;
   isCoding: boolean;
   isVoice: boolean;
+  acceptsCustomInstructions: boolean;
   onBack: () => void;
 }) {
   return (
@@ -645,7 +670,10 @@ function SetupPanel(props: {
           title={`${props.categoryLabel} interview`}
           description="Pick a seniority bar and the relevant options. The AI tailors the rest from your CV."
           action={
-            <BackButton onClick={props.onBack} label="Choose a different category" />
+            <BackButton
+              onClick={props.onBack}
+              label="Choose a different category"
+            />
           }
         />
         <div className="flex flex-col gap-8 px-5 py-5 sm:px-6">
@@ -668,7 +696,11 @@ function SetupPanel(props: {
                   >
                     {mins} min
                     <span className="ml-1.5 text-[10px] text-muted-foreground">
-                      {mins === 15 ? "speed run" : mins === 30 ? "standard" : "deep dive"}
+                      {mins === 15
+                        ? "speed run"
+                        : mins === 30
+                          ? "standard"
+                          : "deep dive"}
                     </span>
                   </Pill>
                 ))}
@@ -697,7 +729,8 @@ function SetupPanel(props: {
                 </SelectContent>
               </Select>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                The AI speaks and listens in this language for the whole session.
+                The AI speaks and listens in this language for the whole
+                session.
               </p>
             </SubSection>
           )}
@@ -716,7 +749,8 @@ function SetupPanel(props: {
                 ))}
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Sets the editor&apos;s starting language. Switchable later inside the coding room.
+                Sets the editor&apos;s starting language. Switchable later
+                inside the coding room.
               </p>
             </SubSection>
           )}
@@ -724,7 +758,8 @@ function SetupPanel(props: {
           {props.isTechnical && (
             <SubSection title="Job description" optional>
               <p className="-mt-1 mb-1 text-xs leading-relaxed text-muted-foreground">
-                Paste a JD to bias the questions toward what a specific role demands. Leave blank to practise from your CV.
+                Paste a JD to bias the questions toward what a specific role
+                demands. Leave blank to practise from your CV.
               </p>
               <textarea
                 value={props.jobDescription}
@@ -737,6 +772,26 @@ function SetupPanel(props: {
               {props.jobDescription.trim().length > 0 && (
                 <span className="text-[10px] text-muted-foreground">
                   {props.jobDescription.trim().length} chars
+                </span>
+              )}
+            </SubSection>
+          )}
+
+          {props.acceptsCustomInstructions && (
+            <SubSection title="Interview instructions" optional>
+              <textarea
+                value={props.customInstructions}
+                onChange={(event) =>
+                  props.onCustomInstructions(event.target.value)
+                }
+                placeholder="Focus areas, interview style, scenarios, or constraints for this session."
+                maxLength={3000}
+                rows={4}
+                className="w-full resize-y rounded-lg border border-border bg-muted/30 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/30"
+              />
+              {props.customInstructions.trim().length > 0 && (
+                <span className="text-[10px] text-muted-foreground">
+                  {props.customInstructions.trim().length} chars
                 </span>
               )}
             </SubSection>
@@ -862,9 +917,12 @@ function CtaPanel(props: {
           </p>
           <p className="mt-1.5 text-lg font-semibold text-foreground">
             {props.categoryLabel} ·{" "}
-            {props.difficulty ? INTERVIEW_DIFFICULTY_LABELS[props.difficulty] : "—"}
+            {props.difficulty
+              ? INTERVIEW_DIFFICULTY_LABELS[props.difficulty]
+              : "—"}
             {props.isVoice && ` · ${props.timeBudget} min`}
-            {props.isCoding && ` · ${CODING_LANGUAGE_LABELS[props.codingLanguage]}`}
+            {props.isCoding &&
+              ` · ${CODING_LANGUAGE_LABELS[props.codingLanguage]}`}
           </p>
           {props.error && (
             <p className="mt-2 text-xs text-destructive">{props.error}</p>
@@ -932,8 +990,7 @@ function PreviewSection({
             <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm">
               <p className="font-medium text-warning">Plan generation failed</p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {planError}. You can still start the interview — the agent will
-                use a generic outline calibrated to your settings.
+                {planError}. Regenerate the plan before starting the interview.
               </p>
             </div>
           )}
@@ -949,6 +1006,24 @@ function PreviewSection({
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {plan.rationale}
                 </p>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                    CV and role alignment
+                  </p>
+                  <span className="rounded-md border border-border bg-muted/30 px-2 py-1 text-[10px] font-semibold text-foreground">
+                    {plan.alignment.status.replaceAll("_", " ")}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  {plan.alignment.summary}
+                </p>
+                {plan.alignment.gaps.length > 0 && (
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                    Verify: {plan.alignment.gaps.join(", ")}
+                  </p>
+                )}
               </div>
               <ol className="flex flex-col gap-2">
                 {plan.subareas.map((s, i) => (
@@ -975,6 +1050,9 @@ function PreviewSection({
                         </h3>
                         <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                           {s.focus}
+                        </p>
+                        <p className="mt-2 text-sm leading-relaxed text-foreground">
+                          {s.primaryQuestion}
                         </p>
                       </div>
                     </div>
@@ -1022,7 +1100,12 @@ function PreviewSection({
               Adjust settings
             </Button>
           </div>
-          <Button size="lg" onClick={onStart} className="gap-2 rounded-lg">
+          <Button
+            size="lg"
+            onClick={onStart}
+            disabled={!plan || regenerating}
+            className="gap-2 rounded-lg"
+          >
             <Mic className="h-4 w-4" /> Start interview
           </Button>
         </div>

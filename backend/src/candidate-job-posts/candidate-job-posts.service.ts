@@ -90,7 +90,11 @@ export class CandidateJobPostsService {
       where: { id: candidateId },
       select: { techStack: true, targetRole: true, cvText: true },
     });
-    const match = this.matchProfile(parsed, profile?.techStack ?? []);
+    const match = this.matchProfile(
+      parsed,
+      profile?.techStack ?? [],
+      profile?.cvText ?? null,
+    );
     const name =
       dto.name?.trim() ||
       [parsed.jobTitle, parsed.companyName].filter(Boolean).join(' · ') ||
@@ -259,17 +263,23 @@ export class CandidateJobPostsService {
   private matchProfile(
     parsed: ParsedJobPost,
     techStack: string[],
+    cvText: string | null,
   ): { score: number; gaps: string[] } {
-    const candidate = new Set(
-      techStack.map((skill) => skill.toLowerCase().replace(/\s+/g, '')),
-    );
+    const normalizeSkill = (value: string) =>
+      value.toLowerCase().replace(/[^a-z0-9+#.]+/g, '');
+    const candidateStack = new Set(techStack.map(normalizeSkill));
+    const candidateCv = cvText ?? '';
     const required = Array.from(
       new Set([...parsed.requiredSkills, ...parsed.technologies]),
     );
     if (required.length === 0) return { score: 55, gaps: [] };
-    const matched = required.filter((skill) =>
-      candidate.has(skill.toLowerCase().replace(/\s+/g, '')),
-    );
+    const matched = required.filter((skill) => {
+      if (candidateStack.has(normalizeSkill(skill))) return true;
+      const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`, 'i').test(
+        candidateCv,
+      );
+    });
     const score = Math.max(
       20,
       Math.round((matched.length / required.length) * 100),

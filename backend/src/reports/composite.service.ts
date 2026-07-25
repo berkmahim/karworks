@@ -17,6 +17,10 @@ import { CodingSubmissionService } from '../coding-interview/coding-submission.s
 import { InterviewCategory } from '@prisma/client';
 import { retryOnUniqueConflict } from '../common/prisma/retry-on-unique-conflict';
 import { NotificationsService } from '../notifications/notifications.service';
+import {
+  fenceUntrusted,
+  UNTRUSTED_INPUT_DIRECTIVE,
+} from '../common/llm/untrusted-input';
 
 const PROFILE_INCLUDE = {
   education: true,
@@ -336,14 +340,21 @@ Your output must include:
 Be honest but constructive. Base every claim on evidence from the evaluations.
 Return only the JSON object defined by the response schema.
 
+${UNTRUSTED_INPUT_DIRECTIVE}
+
 == CANDIDATE PROFILE (declared) ==
-${profileBlock}
+${fenceUntrusted('CANDIDATE PROFILE JSON', profileBlock, 12_000)}
 
 == CV TEXT ==
-${user.cvText ?? '(No CV uploaded)'}
+${fenceUntrusted('CANDIDATE CV', user.cvText ?? '(No CV uploaded)', 24_000)}
 
 == INTERVIEW EVALUATIONS (${evaluations.length} voice interview(s)) ==
-${evaluationsSummary || '(No voice interviews on file — base your narrative on the CV / profile / live-coding signal below.)'}
+${fenceUntrusted(
+  'MODEL-GENERATED INTERVIEW EVALUATIONS',
+  evaluationsSummary ||
+    '(No voice interviews on file — base your narrative on the CV / profile / live-coding signal below.)',
+  16_000,
+)}
 
 == LIVE-CODING SUBMISSIONS (${codingScores.length} session(s)) ==
 ${

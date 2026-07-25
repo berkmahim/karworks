@@ -662,6 +662,7 @@ function TechnicalSetupScreen({
   const [timeBudget, setTimeBudget] = useState<15 | 30 | 45>(30);
   const [language, setLanguage] = useState("");
   const [jobDescription, setJobDescription] = useState("");
+  const [customInstructions, setCustomInstructions] = useState("");
   const [discipline, setDiscipline] = useState<Discipline | null>(null);
   const [specialization, setSpecialization] = useState<Specialization | null>(
     null,
@@ -712,6 +713,7 @@ function TechnicalSetupScreen({
       }
 
       const trimmedJd = jobDescription.trim();
+      const trimmedInstructions = customInstructions.trim();
       const interviewId = await createInterview(token, {
         category: "TECHNICAL",
         // Discipline + specialization are optional power-user hints — only
@@ -720,6 +722,9 @@ function TechnicalSetupScreen({
         difficulty,
         ...overrides,
         ...(trimmedJd ? { targetJobDescription: trimmedJd } : {}),
+        ...(trimmedInstructions
+          ? { customInstructions: trimmedInstructions }
+          : {}),
       });
 
       let plan: GeneratedInterviewPlan | null = null;
@@ -881,6 +886,33 @@ function TechnicalSetupScreen({
             placeholder="Title, requirements, tech stack, day-to-day responsibilities — the more, the sharper the questions."
             maxLength={8000}
             rows={7}
+            className="w-full resize-y rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-border focus:outline-none focus:ring-1 focus:ring-border"
+          />
+        </section>
+
+        <section className="mb-10">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 className="text-lg font-medium text-foreground">
+              5. Interview instructions{" "}
+              <span className="ml-1 text-xs font-normal text-muted-foreground">
+                · optional
+              </span>
+            </h2>
+            {customInstructions.trim().length > 0 && (
+              <span className="text-xs text-muted-foreground">
+                {customInstructions.trim().length} chars
+              </span>
+            )}
+          </div>
+          <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+            Set the focus or question style for this room.
+          </p>
+          <textarea
+            value={customInstructions}
+            onChange={(event) => setCustomInstructions(event.target.value)}
+            placeholder="Example: Focus on distributed-systems tradeoffs and require concrete production examples."
+            maxLength={3000}
+            rows={5}
             className="w-full resize-y rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-border focus:outline-none focus:ring-1 focus:ring-border"
           />
         </section>
@@ -1374,6 +1406,7 @@ function HrSetupScreen({
     null,
   );
   const [timeBudget, setTimeBudget] = useState<15 | 30 | 45>(30);
+  const [customInstructions, setCustomInstructions] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1401,6 +1434,9 @@ function HrSetupScreen({
       const interviewId = await createInterview(token, {
         category: "HR",
         difficulty,
+        ...(customInstructions.trim()
+          ? { customInstructions: customInstructions.trim() }
+          : {}),
       });
 
       let plan: GeneratedInterviewPlan | null = null;
@@ -1511,6 +1547,33 @@ function HrSetupScreen({
           </div>
         </section>
 
+        <section className="mb-10">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 className="text-lg font-medium text-foreground">
+              3. Interview instructions{" "}
+              <span className="ml-1 text-xs font-normal text-muted-foreground">
+                · optional
+              </span>
+            </h2>
+            {customInstructions.trim().length > 0 && (
+              <span className="text-xs text-muted-foreground">
+                {customInstructions.trim().length} chars
+              </span>
+            )}
+          </div>
+          <p className="mb-3 text-xs text-muted-foreground">
+            Choose the behaviours, situations, or probing style for this room.
+          </p>
+          <textarea
+            value={customInstructions}
+            onChange={(event) => setCustomInstructions(event.target.value)}
+            placeholder="Example: Focus on stakeholder conflict and leadership under ambiguity. Require one concrete STAR example per theme."
+            maxLength={3000}
+            rows={5}
+            className="w-full resize-y rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-border focus:outline-none focus:ring-1 focus:ring-border"
+          />
+        </section>
+
         {/* CTA */}
         <Card className="border-border bg-card p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -1560,9 +1623,8 @@ function HrSetupScreen({
 /**
  * Plan-preview screen, shown after "Generate plan" and before the live
  * session. The candidate sees the dynamic outline Gemini produced and can
- * regenerate, adjust, or start. If plan generation failed we still render
- * the screen with the error + a "start anyway" path that uses the static
- * fallback outline.
+ * regenerate, adjust, or start. A failed plan blocks room entry because the
+ * live agent must not connect without the prepared CV/context contract.
  */
 function PlanPreview({
   category,
@@ -1619,14 +1681,28 @@ function PlanPreview({
           <div className="mb-6 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
             <p className="font-medium">Plan generation failed</p>
             <p className="mt-1 text-xs leading-relaxed text-amber-700 dark:text-amber-300/80">
-              {planError}. You can still start the interview — the agent will
-              use a generic outline calibrated to your settings.
+              {planError}. Retry generation before starting the interview.
             </p>
           </div>
         )}
 
         {plan && (
           <>
+            <div className="mb-4 border-l-2 border-primary bg-primary/5 px-4 py-3">
+              <p className="text-xs font-semibold uppercase text-muted-foreground">
+                CV and role alignment ·{" "}
+                {plan.alignment.status.replaceAll("_", " ")}
+              </p>
+              <p className="mt-1 text-sm leading-relaxed text-foreground">
+                {plan.alignment.summary}
+              </p>
+              {plan.alignment.gaps.length > 0 && (
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  To verify: {plan.alignment.gaps.join(" · ")}
+                </p>
+              )}
+            </div>
+
             <Card className="mb-4 border-border bg-card p-6">
               <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Why this outline
@@ -1652,6 +1728,9 @@ function PlanPreview({
                       </h3>
                       <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
                         {s.focus}
+                      </p>
+                      <p className="mt-3 text-sm font-medium leading-relaxed text-foreground">
+                        {s.primaryQuestion}
                       </p>
                     </div>
                   </div>
@@ -1695,7 +1774,12 @@ function PlanPreview({
               Adjust settings
             </Button>
           </div>
-          <Button size="lg" onClick={onStart} className="gap-2">
+          <Button
+            size="lg"
+            onClick={onStart}
+            className="gap-2"
+            disabled={!plan || regenerating}
+          >
             <ArrowRight className="h-4 w-4" />
             Start interview
           </Button>

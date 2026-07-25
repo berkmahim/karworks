@@ -11,6 +11,10 @@ import {
 } from '@google/generative-ai';
 import { InterviewDifficulty } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  fenceUntrusted,
+  UNTRUSTED_INPUT_DIRECTIVE,
+} from '../common/llm/untrusted-input';
 
 /**
  * Output of `selectProblems()` — the chosen `CodingProblem` ids in the
@@ -263,25 +267,34 @@ export class CodingProblemSelectorService {
   private buildPrompt(input: SelectProblemsInput): string {
     const { min, max } = targetProblemCount(input.timeBudgetMinutes);
 
-    const catalogBlock = input.catalog
-      .map(
-        (p) =>
-          `  - slug=${p.slug} difficulty=${p.difficulty} topics=[${p.topics.join(', ')}] title="${p.title}"\n    ${p.summaryForSelector}`,
-      )
-      .join('\n');
+    const catalogBlock = fenceUntrusted(
+      'CODING PROBLEM CATALOG',
+      JSON.stringify(input.catalog),
+      16_000,
+    );
 
     const jdBlock = input.jobDescription
-      ? `=== JOB DESCRIPTION ===\n${input.jobDescription.slice(0, 2500)}`
+      ? `=== JOB DESCRIPTION ===\n${fenceUntrusted(
+          'JOB DESCRIPTION',
+          input.jobDescription,
+          4000,
+        )}`
       : '=== JOB DESCRIPTION ===\n(none provided)';
 
     const cvBlock = input.cvText
-      ? `=== CANDIDATE CV (PII-redacted) ===\n${input.cvText.slice(0, 2500)}`
+      ? `=== CANDIDATE CV (PII-redacted) ===\n${fenceUntrusted(
+          'CANDIDATE CV',
+          input.cvText,
+          4000,
+        )}`
       : '=== CANDIDATE CV ===\n(no CV on file)';
 
     return `You are a senior engineering hiring manager picking coding problem(s) for a live, voice-narrated coding interview. You are NOT writing the problem — you're SELECTING from a fixed catalog.
 
 == TASK ==
 Pick ${min === max ? `exactly ${min}` : `between ${min} and ${max}`} problem(s) from the catalog below, in the order the candidate should solve them (easiest first if more than one).
+
+${UNTRUSTED_INPUT_DIRECTIVE}
 
 == CALIBRATION ==
 - Candidate seniority: ${input.seniority}. Choose problems whose difficulty value matches this exactly. Going one tier easier is acceptable for a warm-up first problem; going harder is NOT (we don't want candidates demoralised on the wrong end of the curve).
@@ -303,7 +316,7 @@ ${catalogBlock}
 ${jdBlock}
 
 == CV SUMMARY (Gemini-generated) ==
-${input.cvSummary}
+${fenceUntrusted('MODEL-GENERATED CV SUMMARY', input.cvSummary, 4000)}
 
 ${cvBlock}
 

@@ -9,6 +9,7 @@ import { ElevenlabsModule } from '../elevenlabs/elevenlabs.module';
 import { CodingInterviewModule } from '../coding-interview/coding-interview.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { CreditsModule } from '../credits/credits.module';
+import { JobsModule } from '../jobs/jobs.module';
 
 /**
  * InterviewsModule bundles the REST controller and service for interview
@@ -26,6 +27,7 @@ import { CreditsModule } from '../credits/credits.module';
     CodingInterviewModule,
     NotificationsModule,
     CreditsModule,
+    JobsModule,
   ],
   controllers: [InterviewsController, PublicInterviewsController],
   providers: [

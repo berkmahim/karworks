@@ -84,6 +84,7 @@ interface FlowConfig {
   stages: SequentialStage[];
   difficulty: InterviewDifficulty;
   targetJobDescription: string | null;
+  customInstructions: string | null;
   languageOverride: string | null;
   codingLanguage: string | null;
   discipline: Discipline | null;
@@ -152,6 +153,7 @@ export class SequentialInterviewService {
       stages: orderStages(ALL_STAGES),
       difficulty: dto.difficulty,
       targetJobDescription: dto.targetJobDescription?.trim() || null,
+      customInstructions: dto.customInstructions?.trim() || null,
       languageOverride: dto.languageOverride?.trim() || null,
       codingLanguage: dto.codingLanguage ?? null,
       discipline: dto.discipline ?? null,
@@ -193,7 +195,8 @@ export class SequentialInterviewService {
       candidateId,
       stages,
       difficulty: job.seniority,
-      targetJobDescription: job.description?.trim() || null,
+      targetJobDescription: this.jobs.buildInterviewContext(job),
+      customInstructions: null,
       languageOverride: job.language?.trim() || null,
       codingLanguage: job.codingLanguage ?? null,
       discipline: job.discipline ?? null,
@@ -227,6 +230,7 @@ export class SequentialInterviewService {
       stages: orderStages(ALL_STAGES),
       difficulty: dto.difficulty,
       targetJobDescription: dto.targetJobDescription?.trim() || null,
+      customInstructions: dto.customInstructions?.trim() || null,
       languageOverride: dto.languageOverride?.trim() || null,
       codingLanguage: dto.codingLanguage ?? null,
       discipline: dto.discipline ?? null,
@@ -252,6 +256,7 @@ export class SequentialInterviewService {
       stages,
       difficulty,
       targetJobDescription,
+      customInstructions,
       languageOverride,
       codingLanguage,
       discipline,
@@ -278,6 +283,7 @@ export class SequentialInterviewService {
             category: CATEGORY_BY_STAGE[slot],
             difficulty,
             targetJobDescription,
+            customInstructions,
             jobId,
             clerkOrgId,
             sequentialStage: slot,
@@ -301,6 +307,7 @@ export class SequentialInterviewService {
           englishInterviewId: ids.english ?? null,
           codingInterviewId: ids.coding ?? null,
           targetJobDescription,
+          customInstructions,
           difficulty,
           codingLanguage,
           jobId,
@@ -517,6 +524,7 @@ export class SequentialInterviewService {
       candidateId: parent.candidateId,
       status: derivedStatus,
       targetJobDescription: parent.targetJobDescription,
+      customInstructions: parent.customInstructions,
       difficulty: parent.difficulty,
       codingLanguage: parent.codingLanguage,
       createdAt: parent.createdAt,

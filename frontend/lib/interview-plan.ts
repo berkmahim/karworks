@@ -29,6 +29,12 @@ export interface SubArea {
   title: string;
   /** One sentence describing what the agent is probing for. */
   focus: string;
+  /** Exact generated opening question. Absent on legacy static plans. */
+  primaryQuestion?: string;
+  /** Observable evidence the answer should establish. */
+  evidenceTarget?: string;
+  /** Ordered recruiter-style probes for this question. */
+  followUpAngles?: string[];
 }
 
 export interface InterviewPlan {
@@ -1133,6 +1139,18 @@ export function getJobDescriptionFallbackPlan(
  */
 export function formatPlanForPrompt(plan: InterviewPlan): string {
   return plan.subareas
-    .map((s, i) => `${i + 1}. ${s.title} — ${s.focus}`)
+    .map((s, i) => {
+      const lines = [`${i + 1}. ${s.title} — ${s.focus}`];
+      if (s.primaryQuestion) {
+        lines.push(`   PRIMARY QUESTION: ${s.primaryQuestion}`);
+      }
+      if (s.evidenceTarget) {
+        lines.push(`   EVIDENCE TARGET: ${s.evidenceTarget}`);
+      }
+      if (s.followUpAngles && s.followUpAngles.length > 0) {
+        lines.push(`   FOLLOW-UP ANGLES: ${s.followUpAngles.join(" | ")}`);
+      }
+      return lines.join("\n");
+    })
     .join("\n");
 }

@@ -192,6 +192,7 @@ export default function NewSequentialInterviewPage() {
     null,
   );
   const [jobDescription, setJobDescription] = useState("");
+  const [customInstructions, setCustomInstructions] = useState("");
   // Spoken language for the voice stages (HR + Technical). Pre-filled
   // from the candidate's profile and sent to the backend as
   // `languageOverride` only when it differs from the profile default,
@@ -263,6 +264,9 @@ export default function NewSequentialInterviewPage() {
         codingLanguage,
         ...(languageOverride ? { languageOverride } : {}),
         ...(trimmedJd ? { targetJobDescription: trimmedJd } : {}),
+        ...(customInstructions.trim()
+          ? { customInstructions: customInstructions.trim() }
+          : {}),
         // Discipline + specialization are technical-stage power-user
         // hints. Only send when BOTH are chosen — a discipline without
         // a specialization is the same as no hint to the plan
@@ -429,11 +433,43 @@ export default function NewSequentialInterviewPage() {
           />
         </section>
 
-        {/* Step 3 — Spoken language */}
+        {/* Step 3 — custom instructions */}
         <section className="mb-10">
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="text-lg font-medium text-foreground">
-              3. Spoken language
+              3. Interview instructions{" "}
+              <span className="ml-1 text-xs font-normal text-muted-foreground">
+                · optional
+              </span>
+            </h2>
+            {customInstructions.trim().length > 0 && (
+              <span className="text-xs text-muted-foreground">
+                {customInstructions.trim().length} chars
+              </span>
+            )}
+          </div>
+          <p className="mb-3 text-xs text-muted-foreground">
+            Set shared focus or probing preferences for the self-created stages.
+          </p>
+          <Label htmlFor="pipeline-instructions" className="sr-only">
+            Interview instructions
+          </Label>
+          <textarea
+            id="pipeline-instructions"
+            value={customInstructions}
+            onChange={(event) => setCustomInstructions(event.target.value)}
+            placeholder="Example: Prioritize leadership tradeoffs and require concrete evidence from my own work."
+            maxLength={3000}
+            rows={5}
+            className="w-full resize-y rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-border focus:outline-none focus:ring-1 focus:ring-border"
+          />
+        </section>
+
+        {/* Step 4 — Spoken language */}
+        <section className="mb-10">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 className="text-lg font-medium text-foreground">
+              4. Spoken language
             </h2>
             {language && (
               <span className="text-xs text-muted-foreground">{language}</span>
@@ -463,10 +499,10 @@ export default function NewSequentialInterviewPage() {
           </Select>
         </section>
 
-        {/* Step 4 — Preferred coding language */}
+        {/* Step 5 — Preferred coding language */}
         <section className="mb-10">
           <h2 className="mb-2 text-lg font-medium text-foreground">
-            4. Preferred coding language
+            5. Preferred coding language
           </h2>
           <p className="mb-4 text-xs text-muted-foreground">
             Opens the editor in this language when you reach the coding stage.

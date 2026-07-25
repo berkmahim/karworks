@@ -13,6 +13,10 @@ import {
 } from '@google/generative-ai';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodingLanguage } from './executor.types';
+import {
+  fenceUntrusted,
+  UNTRUSTED_INPUT_DIRECTIVE,
+} from '../common/llm/untrusted-input';
 
 /**
  * Shape of one hint surfaced to the candidate. Mirrors the Prisma
@@ -232,16 +236,17 @@ export class CodingHintService {
     hintNumber: number;
     priorHints: string[];
   }): string {
-    const priorBlock =
-      input.priorHints.length > 0
-        ? `\n== PRIOR HINTS YOU'VE ALREADY GIVEN ==\n${input.priorHints
-            .map((h, i) => `Hint ${i + 1}: ${h}`)
-            .join(
-              '\n',
-            )}\nGive a NEW hint — do not repeat or paraphrase the above.`
-        : '';
+    const priorBlock = input.priorHints.length
+      ? `\n== PRIOR HINTS YOU'VE ALREADY GIVEN ==\n${fenceUntrusted(
+          'PRIOR MODEL HINTS',
+          JSON.stringify(input.priorHints),
+          3000,
+        )}\nGive a NEW hint — do not repeat or paraphrase the above.`
+      : '';
 
     return `You are a senior engineer pair-programming with a candidate who's stuck on a live-coding interview problem. They've asked for hint #${input.hintNumber}.
+
+${UNTRUSTED_INPUT_DIRECTIVE}
 
 == RULES ==
 1. One sentence. Genuinely one — no compound clauses, no "; also..." extensions.
@@ -254,11 +259,17 @@ export class CodingHintService {
 5. If the code is empty / barely started, the hint should be about STRUCTURE, not algorithm — "start by reading the input once to see what shape it's in."
 
 == PROBLEM ==
-${input.problemTitle}
-${input.problemDescription.slice(0, 1500)}
+${fenceUntrusted(
+  'CODING PROBLEM',
+  JSON.stringify({
+    title: input.problemTitle,
+    description: input.problemDescription,
+  }),
+  2500,
+)}
 
 == CANDIDATE'S CURRENT CODE (${input.language}) ==
-${input.code.slice(0, 3000) || '(empty)'}${priorBlock}
+${fenceUntrusted('CANDIDATE CODE', input.code || '(empty)', 4000)}${priorBlock}
 
 Return ONLY the JSON object with a single "hint" field.`;
   }

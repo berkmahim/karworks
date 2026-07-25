@@ -15,6 +15,7 @@ import { CodingSubmissionService } from '../coding-interview/coding-submission.s
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreditsService } from '../credits/credits.service';
 import { PlatformSettingsService } from '../admin/platform-settings.service';
+import { JobsService } from '../jobs/jobs.service';
 import {
   VisualSignalsService,
   type VisualSignalSummary,
@@ -63,6 +64,7 @@ function makeMockInterview(overrides: Partial<Interview> = {}): Interview {
     id: MOCK_INTERVIEW_ID,
     candidateId: MOCK_CANDIDATE_ID,
     jobId: null,
+    clerkOrgId: null,
     status: InterviewStatus.PENDING,
     transcript: null,
     videoUrl: null,
@@ -75,6 +77,7 @@ function makeMockInterview(overrides: Partial<Interview> = {}): Interview {
     seniorityOverride: null,
     techStackOverride: [],
     languageOverride: null,
+    customInstructions: null,
     ...overrides,
   };
 }
@@ -85,6 +88,45 @@ const BASE_CREATE_DTO = {
   specialization: Specialization.GENERAL_BACKEND,
   difficulty: InterviewDifficulty.MID,
 } as const;
+
+const PREPARED_PLAN = {
+  subareas: [
+    {
+      title: 'Role evidence',
+      focus: 'Verify the strongest CV-to-role overlap.',
+      primaryQuestion:
+        'Tell me about the most relevant production system you personally owned.',
+      evidenceTarget: 'Personal ownership, scale, decisions, and outcome.',
+      followUpAngles: ['What tradeoff did you make?', 'What would you change?'],
+    },
+    {
+      title: 'Requirement depth',
+      focus: 'Verify depth against a high-priority role requirement.',
+      primaryQuestion:
+        'Describe a production decision that best demonstrates your depth in this role.',
+      evidenceTarget:
+        'A concrete decision, constraints, and justified tradeoff.',
+      followUpAngles: ['What alternative did you reject?'],
+    },
+    {
+      title: 'Failure reflection',
+      focus: 'Test learning and judgment through a real failure mode.',
+      primaryQuestion:
+        'Tell me about a relevant failure you owned and what you changed afterward.',
+      evidenceTarget: 'Ownership, diagnosis, corrective action, and learning.',
+      followUpAngles: ['How did you know the change worked?'],
+    },
+  ],
+  maxFollowupsPerSubarea: 2,
+  rationale: 'The plan verifies the most important role evidence.',
+  alignment: {
+    status: 'PARTIAL_MATCH' as const,
+    summary: 'Relevant backend evidence exists, but Kafka is unproven.',
+    matchedSignals: ['Backend API ownership'],
+    gaps: ['Kafka'],
+    verificationQuestion: 'What direct Kafka experience do you have?',
+  },
+};
 
 // Per-question coaching feedback fixture used by both the persisted-row
 // fixture and the simulated Gemini response, so the test asserts exactly
@@ -217,6 +259,11 @@ const mockPlatformSettingsService = {
   isVisualAffectEnabled: jest.fn().mockResolvedValue(false),
 };
 
+const mockJobsService = {
+  assertJobApplicationAllowed: jest.fn(),
+  buildInterviewContext: jest.fn(),
+};
+
 const mockCreditsService = {
   spend: jest.fn().mockResolvedValue(40),
   grant: jest.fn().mockResolvedValue(50),
@@ -301,6 +348,7 @@ describe('InterviewsService', () => {
           provide: PlatformSettingsService,
           useValue: mockPlatformSettingsService,
         },
+        { provide: JobsService, useValue: mockJobsService },
       ],
     }).compile();
 
@@ -309,6 +357,9 @@ describe('InterviewsService', () => {
     mockReset(mockPrismaService);
     mockVisualSignalsService.summarize.mockResolvedValue(null);
     mockPlatformSettingsService.isVisualAffectEnabled.mockResolvedValue(false);
+    mockJobsService.buildInterviewContext.mockReturnValue(
+      'JOB TITLE: Senior Backend Engineer\nRECRUITER JOB DESCRIPTION:\nBuild APIs.',
+    );
     // Run interactive-transaction callbacks against the same prisma mock so
     // `tx.interview.create(...)` is the asserted mock; default the charge ok.
     (mockPrismaService.$transaction as unknown as jest.Mock).mockImplementation(
@@ -344,6 +395,7 @@ describe('InterviewsService', () => {
         data: {
           candidateId: MOCK_CANDIDATE_ID,
           jobId: null,
+          clerkOrgId: null,
           status: InterviewStatus.PENDING,
           category: InterviewCategory.TECHNICAL,
           discipline: Discipline.BACKEND,
@@ -356,6 +408,7 @@ describe('InterviewsService', () => {
           // JD field added in the entry-flow redesign — null when the
           // candidate did not paste a description.
           targetJobDescription: null,
+          customInstructions: null,
         },
       });
     });
@@ -388,9 +441,27 @@ describe('InterviewsService', () => {
       expect(result.difficulty).toBe(InterviewDifficulty.SENIOR);
     });
 
-    it('passes jobId when provided', async () => {
+    it('derives job-linked room requirements from the server-owned posting', async () => {
+      mockJobsService.assertJobApplicationAllowed.mockResolvedValue({
+        job: {
+          id: MOCK_JOB_ID,
+          clerkOrgId: 'org_1',
+          title: 'Senior Platform Engineer',
+          seniority: InterviewDifficulty.SENIOR,
+          stages: [InterviewCategory.TECHNICAL],
+          discipline: Discipline.BACKEND,
+          specialization: Specialization.JAVA_SPRING,
+          skills: ['Java', 'Kafka'],
+          language: 'English',
+        },
+        invitation: null,
+      });
       mockPrismaService.interview.create.mockResolvedValue(
-        makeMockInterview({ jobId: MOCK_JOB_ID }),
+        makeMockInterview({
+          jobId: MOCK_JOB_ID,
+          clerkOrgId: 'org_1',
+          difficulty: InterviewDifficulty.SENIOR,
+        }),
       );
 
       const result = await service.create(MOCK_CANDIDATE_ID, {
@@ -399,22 +470,22 @@ describe('InterviewsService', () => {
       });
 
       expect(mockPrismaService.interview.create).toHaveBeenCalledWith({
-        data: {
-          candidateId: MOCK_CANDIDATE_ID,
+        data: expect.objectContaining({
           jobId: MOCK_JOB_ID,
-          status: InterviewStatus.PENDING,
-          category: InterviewCategory.TECHNICAL,
+          clerkOrgId: 'org_1',
           discipline: Discipline.BACKEND,
-          specialization: Specialization.GENERAL_BACKEND,
-          difficulty: InterviewDifficulty.MID,
-          targetRoleOverride: null,
-          seniorityOverride: null,
-          techStackOverride: [],
-          languageOverride: null,
-          targetJobDescription: null,
-        },
+          specialization: Specialization.JAVA_SPRING,
+          difficulty: InterviewDifficulty.SENIOR,
+          targetRoleOverride: 'Senior Platform Engineer',
+          seniorityOverride: InterviewDifficulty.SENIOR,
+          techStackOverride: ['Java', 'Kafka'],
+          targetJobDescription:
+            'JOB TITLE: Senior Backend Engineer\nRECRUITER JOB DESCRIPTION:\nBuild APIs.',
+          customInstructions: null,
+        }),
       });
       expect(result.jobId).toBe(MOCK_JOB_ID);
+      expect(mockCreditsService.spend).not.toHaveBeenCalled();
     });
 
     it('persists per-interview overrides when supplied', async () => {
@@ -529,6 +600,71 @@ describe('InterviewsService', () => {
       await expect(
         service.create(MOCK_CANDIDATE_ID, BASE_CREATE_DTO),
       ).rejects.toThrow('DB connection lost');
+    });
+  });
+
+  describe('prepareLiveRoom', () => {
+    it('generates the complete plan before returning an unprepared room', async () => {
+      const unprepared = makeMockInterview({
+        generatedPlan: null,
+        targetJobDescription: 'Requires NestJS and Kafka.',
+        customInstructions: 'Use production scenarios.',
+      });
+      const prepared = makeMockInterview({
+        generatedPlan: PREPARED_PLAN,
+        targetJobDescription: unprepared.targetJobDescription,
+        customInstructions: unprepared.customInstructions,
+      });
+      mockPrismaService.interview.findUnique
+        .mockResolvedValueOnce(unprepared)
+        .mockResolvedValueOnce(unprepared)
+        .mockResolvedValueOnce(prepared);
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        cvText: 'Built NestJS APIs in production.',
+        cvAnalyses: [],
+      } as never);
+      mockPlanGeneratorService.generatePlan.mockResolvedValue(PREPARED_PLAN);
+      mockPrismaService.interview.update.mockResolvedValue(prepared);
+
+      const result = await service.prepareLiveRoom(
+        MOCK_INTERVIEW_ID,
+        MOCK_CANDIDATE_ID,
+        30,
+      );
+
+      expect(mockPlanGeneratorService.generatePlan).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cvText: 'Built NestJS APIs in production.',
+          jobDescription: 'Requires NestJS and Kafka.',
+          customInstructions: 'Use production scenarios.',
+        }),
+      );
+      expect(result.generatedPlan).toEqual(PREPARED_PLAN);
+    });
+
+    it('is idempotent when the room already has the complete contract', async () => {
+      mockPrismaService.interview.findUnique.mockResolvedValue(
+        makeMockInterview({ generatedPlan: PREPARED_PLAN }),
+      );
+
+      const result = await service.prepareLiveRoom(
+        MOCK_INTERVIEW_ID,
+        MOCK_CANDIDATE_ID,
+        30,
+      );
+
+      expect(result.generatedPlan).toEqual(PREPARED_PLAN);
+      expect(mockPlanGeneratorService.generatePlan).not.toHaveBeenCalled();
+    });
+
+    it('rejects typed assessment rooms', async () => {
+      mockPrismaService.interview.findUnique.mockResolvedValue(
+        makeMockInterview({ category: InterviewCategory.AI_USAGE }),
+      );
+
+      await expect(
+        service.prepareLiveRoom(MOCK_INTERVIEW_ID, MOCK_CANDIDATE_ID, 30),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 

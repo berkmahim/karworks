@@ -283,15 +283,32 @@ export class CodingCodeReviewService {
 ${UNTRUSTED_INPUT_DIRECTIVE}
 
 == PROBLEM ==
-${input.problemTitle}
-${input.problemDescription.slice(0, 1500)}
+${fenceUntrusted(
+  'CODING PROBLEM',
+  JSON.stringify({
+    title: input.problemTitle,
+    description: input.problemDescription,
+  }),
+  2500,
+)}
 
-== CANDIDATE SUBMISSION (${input.language}) ==
+== SUBMISSION METADATA ==
+${fenceUntrusted(
+  'SUBMISSION METADATA',
+  JSON.stringify({ language: input.language }),
+  250,
+)}
+
+== CANDIDATE SUBMISSION ==
 ${fenceUntrusted('SUBMITTED CODE', input.code, 5000)}
 
 == TEST RESULTS ==
 ${input.passedCount} / ${input.totalCount} passed (${Math.round(passRate * 100)}%)
-${testFailureCitations || '(All tests passed.)'}${hintHint}
+${fenceUntrusted(
+  'CODE TEST FAILURE SUMMARY',
+  testFailureCitations || '(All tests passed.)',
+  2500,
+)}${hintHint}
 
 == OUTPUT GUIDANCE ==
 - summary: 2-3 sentences. Lead with the headline (correct? close? wrong direction?).

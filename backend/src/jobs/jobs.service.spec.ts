@@ -133,6 +133,45 @@ describe('JobsService', () => {
     mockReset(emailTemplates);
   });
 
+  describe('buildInterviewContext', () => {
+    it('includes every recruiter-owned requirement source in the room brief', () => {
+      const context = service.buildInterviewContext(
+        makeJob({
+          skills: ['React', 'TypeScript'],
+          scorecardTemplate: {
+            name: 'Frontend rubric',
+            competencies: [{ name: 'Architecture', weight: 40 }],
+          },
+        }),
+      );
+
+      expect(context).toContain('JOB TITLE: Senior Frontend Engineer');
+      expect(context).toContain('EXPLICIT SKILLS: React, TypeScript');
+      expect(context).toContain('Build the product UI.');
+      expect(context).toContain('Frontend rubric');
+      expect(context).toContain('Architecture');
+    });
+
+    it('keeps scorecard requirements and the full bounded posting description', () => {
+      const description = `Critical requirement. ${'x'.repeat(7_900)}`;
+      const context = service.buildInterviewContext(
+        makeJob({
+          description,
+          scorecardTemplate: {
+            name: 'Non-negotiable rubric',
+            competencies: [{ name: 'Incident ownership', weight: 100 }],
+          },
+        }),
+      );
+
+      expect(context.indexOf('Non-negotiable rubric')).toBeLessThan(
+        context.indexOf('RECRUITER JOB DESCRIPTION:'),
+      );
+      expect(context).toContain('Incident ownership');
+      expect(context).toContain(description);
+    });
+  });
+
   describe('create', () => {
     it('persists the posting with org + author from the session, not the body', async () => {
       const job = makeJob();

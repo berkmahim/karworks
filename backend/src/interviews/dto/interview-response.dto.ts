@@ -119,8 +119,14 @@ export class InterviewResponseDto {
 
   @ApiPropertyOptional({
     description:
-      'Server-generated outline for THIS specific session. Shape: ' +
-      '`{ subareas: SubArea[], maxFollowupsPerSubarea: number, rationale: string }`. ' +
+      'Candidate-authored guidance for a self-created interview. Null for ' +
+      'job-linked rooms, where recruiter-owned requirements are authoritative.',
+  })
+  customInstructions?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Server-generated question and alignment contract for THIS specific session. ' +
       'Null when plan generation has not run yet — the dynamic-variable ' +
       'builder falls back to the static specialization-keyed outlines.',
     type: 'object',
@@ -204,6 +210,58 @@ export class GeneratedInterviewSubareaDto {
     description: 'One sentence describing what the agent is probing for.',
   })
   focus: string;
+
+  @ApiProperty({
+    description:
+      'Exact tailored opening question for this subarea, generated from the ' +
+      'available CV, job requirements, and room instructions.',
+  })
+  primaryQuestion: string;
+
+  @ApiProperty({
+    description:
+      'Observable evidence a professional interviewer should seek in the answer.',
+  })
+  evidenceTarget: string;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'Ordered recruiter-style follow-up angles. The live agent uses only ' +
+      'those needed to verify depth, ownership, and tradeoffs.',
+  })
+  followUpAngles: string[];
+}
+
+export const CV_JOB_ALIGNMENT_STATUSES = [
+  'STRONG_MATCH',
+  'PARTIAL_MATCH',
+  'WEAK_MATCH',
+  'UNKNOWN',
+] as const;
+
+export class CvJobAlignmentDto {
+  @ApiProperty({ enum: CV_JOB_ALIGNMENT_STATUSES })
+  status: (typeof CV_JOB_ALIGNMENT_STATUSES)[number];
+
+  @ApiProperty({
+    description:
+      'Evidence-based summary of how the CV aligns with the job requirements.',
+  })
+  summary: string;
+
+  @ApiProperty({ type: [String] })
+  matchedSignals: string[];
+
+  @ApiProperty({ type: [String] })
+  gaps: string[];
+
+  @ApiProperty({
+    description:
+      'Neutral question the live interviewer asks when the CV does not prove ' +
+      'the highest-priority requirement or no CV is available.',
+  })
+  verificationQuestion: string;
 }
 
 export class GeneratedInterviewPlanDto {
@@ -225,4 +283,12 @@ export class GeneratedInterviewPlanDto {
       'Shown on the preview screen so the candidate can sanity-check.',
   })
   rationale: string;
+
+  @ApiProperty({
+    type: CvJobAlignmentDto,
+    description:
+      'Structured CV-to-job fit assessment used to decide what the live ' +
+      'interviewer must verify explicitly.',
+  })
+  alignment: CvJobAlignmentDto;
 }
